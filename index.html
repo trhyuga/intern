@@ -167,6 +167,23 @@
   .thumb.eclipse .fleet i{ width:0; height:0; border-top:5px solid transparent; border-bottom:5px solid transparent; border-left:18px solid #9ab8e8; filter:drop-shadow(0 0 5px #5ab0ff); }
   .thumb.eclipse .fleet i:nth-child(2n){ transform:translateY(-8px) scale(.8); }
   .thumb.eclipse .fleet i:nth-child(3){ border-left-width:26px; border-top-width:7px; border-bottom-width:7px; }
+  .thumb.ashen{
+    background:
+      radial-gradient(circle at 50% 118%, rgba(255,120,40,.85), rgba(255,70,20,.35) 34%, transparent 60%),
+      radial-gradient(circle at 78% 26%, #000 0 12px, rgba(190,70,255,.8) 14px, rgba(190,70,255,.2) 26px, transparent 40px),
+      linear-gradient(175deg, #1a0c10 0%, #3a1812 60%, #120808 100%);
+  }
+  .thumb.ashen::before{ content:''; position:absolute; left:0; right:0; bottom:0; height:62px; background:#0c0606;
+    clip-path:polygon(0 100%,0 62%,8% 62%,8% 40%,14% 40%,14% 62%,30% 62%,34% 30%,38% 62%,46% 62%,46% 14%,50% 0,54% 14%,54% 62%,62% 62%,66% 34%,70% 62%,86% 62%,86% 44%,92% 44%,92% 62%,100% 62%,100% 100%); }
+  .thumb.ashen .logo{
+    top:50px; color:#fff4e0; font-family:'Hiragino Mincho ProN','Yu Mincho',serif; font-size:30px; letter-spacing:.16em;
+    text-shadow:0 0 14px rgba(255,140,60,.9), 0 0 30px rgba(255,80,20,.6);
+  }
+  .thumb.ashen .logo small{ color:#e8c87a; font-size:10px; letter-spacing:.4em; text-shadow:0 0 6px #000; }
+  .thumb.ashen .embers i{ position:absolute; bottom:10px; width:3px; height:3px; border-radius:50%; background:#ffb060; box-shadow:0 0 6px #ff7a20; animation:ember 4s linear infinite; }
+  .thumb.ashen .embers i:nth-child(1){ left:18%; animation-delay:0s; } .thumb.ashen .embers i:nth-child(2){ left:42%; animation-delay:-1.3s; }
+  .thumb.ashen .embers i:nth-child(3){ left:63%; animation-delay:-2.1s; } .thumb.ashen .embers i:nth-child(4){ left:84%; animation-delay:-3s; }
+  @keyframes ember{ 0%{transform:translateY(0);opacity:0} 15%{opacity:1} 100%{transform:translate(14px,-150px);opacity:0} }
   @keyframes cruise{ 0%{transform:translateX(0)} 100%{transform:translateX(560px)} }
 
   .card .body{ padding:20px 22px 22px; display:flex; flex-direction:column; gap:10px; flex:1; }
@@ -341,6 +358,32 @@
         <div class="actions">
           <a class="btn-play" href="intern2026/202610/internU/">▶ あそぶ</a>
           <a class="btn-sub" href="https://github.com/trhyuga/intern/tree/main/intern2026/202610/internU" target="_blank" rel="noopener">コード</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- internV: 灰燼の魔導騎士 -->
+    <div class="card">
+      <div class="thumb ashen">
+        <div class="logo">灰燼の魔導騎士<small>ASHEN ARCANUM</small></div>
+        <div class="embers"><i></i><i></i><i></i><i></i></div>
+      </div>
+      <div class="body">
+        <div class="meta">
+          <span class="tag t1">GAME</span>
+          <span class="tag t2">3D FPS</span>
+          <span class="tag t3">iPhone横持ち</span>
+        </div>
+        <h3>灰燼の魔導騎士 ― ASHEN ARCANUM ―</h3>
+        <div class="creator"><span class="avatar">V</span>制作: internV（intern2026）</div>
+        <p class="desc">
+          剣と魔道具の異世界で、魔物と魔族を魔導銃で撃ち抜く一人称視点のアクション。
+          倒れても経験は残り、銃を改造しスキルを覚えて何度でも挑む。周回するほど敵は多様に、
+          七つの聖印を集めれば真の結末へ。3Dも音楽もすべてプログラムで生成。
+        </p>
+        <div class="actions">
+          <a class="btn-play" href="intern2026/202610/internV/">▶ あそぶ</a>
+          <a class="btn-sub" href="https://github.com/trhyuga/intern/tree/main/intern2026/202610/internV" target="_blank" rel="noopener">コード</a>
         </div>
       </div>
     </div>

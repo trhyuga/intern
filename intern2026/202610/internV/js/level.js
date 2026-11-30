@@ -187,7 +187,7 @@ export class Level {
       { x0: 11, y0: 27, x1: 16, y1: 32 },  // 的の広場
       { x0: 20, y0: 26, x1: 26, y1: 33 },  // 最初の戦い
     ];
-    rooms.forEach((rm, k) => { rm.type = ['start', 'train', 'combat'][k]; rm.index = k; rm.state = k ? 'idle' : 'clear'; this.carve(rm.x0, rm.y0, rm.x1, rm.y1); });
+    rooms.forEach((rm, k) => { rm.type = ['start', 'train', 'wait'][k]; rm.index = k; rm.state = k ? 'idle' : 'clear'; this.carve(rm.x0, rm.y0, rm.x1, rm.y1); });
     this.connect(rooms[0], rooms[1]); this.connect(rooms[1], rooms[2]);
     this.rooms = rooms;
     this.start = { ...this.center(5, 29.5), yaw: -Math.PI / 2 };

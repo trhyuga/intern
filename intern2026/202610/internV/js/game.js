@@ -52,6 +52,7 @@ export function loadChapter(id, fresh) {
   L.rooms.forEach(rm => { if (rm.type !== 'start' && rm.exit) L.setGate(rm.exit, false); });
   if (opts.abyssGate) { const ab = L.rooms.find(r => r.type === 'abyss'); if (ab && ab.entry) L.setGate(ab.entry, false); }
   // 敵の顔ぶれ
+  run.pool = ['goblin'];
   if (id > 0) { run.pool = []; POOLS[id].slice(0, 1 + t).forEach(a => run.pool.push(...a)); if (firstRun) run.pool = POOLS[id][0].slice(0, 2 + (id >= 3 ? 1 : 0)); }
   const prev = G.player;
   G.player = new Player(L.start);
@@ -136,7 +137,7 @@ function rooms(dt) {
   // 次へ進む道しるべ
   if (tut && TUTORIAL[tut.i] && TUTORIAL[tut.i].id !== 'fight') UI.compass(null);
   else if (!run.room || run.room.state !== 'active') {
-    const next = L.rooms.find(r => r.state === 'idle' && r.type !== 'shrine' && r.type !== 'abyss' && r.type !== 'train') || (L.rooms.find(r => r.type === 'abyss' && r.state === 'idle' && r.entry && r.entry.open));
+    const next = L.rooms.find(r => r.state === 'idle' && r.type !== 'shrine' && r.type !== 'abyss' && r.type !== 'train' && r.type !== 'wait') || (L.rooms.find(r => r.type === 'abyss' && r.state === 'idle' && r.entry && r.entry.open));
     if (next) { const c = L.roomCenter(next); UI.compass(Math.atan2(c.x - pl.pos.x, c.z - pl.pos.z)); }
     else UI.compass(null);
   } else UI.compass(null);

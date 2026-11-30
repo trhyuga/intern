@@ -41,7 +41,7 @@ button { font-family: inherit; color: inherit; cursor: pointer; }
 #cinema .cap { position: absolute; left: 10%; right: 10%; bottom: 13vh; text-align: center; font-size: clamp(14px, 2.6vw, 24px); line-height: 1.8; white-space: pre-line;
   text-shadow: 0 0 12px #000, 0 0 4px #000; opacity: 0; transform: translateY(8px); transition: opacity 0.9s, transform 0.9s; letter-spacing: 0.08em; }
 #cinema .cap.on { opacity: 1; transform: none; }
-#cinema .credits { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); text-align: center; font-size: clamp(14px, 2.4vw, 22px); line-height: 2.1; opacity: 0; transition: opacity 2s; text-shadow: 0 0 12px #000; }
+#cinema .credits { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); text-align: center; font-size: clamp(12px, 2vw, 19px); line-height: 1.8; opacity: 0; transition: opacity 2s; text-shadow: 0 0 12px #000; }
 #cinema .credits div:first-child { font-size: 1.5em; color: var(--gold); letter-spacing: 0.1em; }
 #cinema .credits.on { opacity: 1; }
 #cinema .skip { position: absolute; right: calc(16px + var(--sr)); top: calc(10vh + 6px); pointer-events: auto; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.3); border-radius: 20px; padding: 6px 14px; font-size: 13px; }
@@ -182,7 +182,7 @@ button { font-family: inherit; color: inherit; cursor: pointer; }
 .btn.sword { width: 58px; height: 58px; right: calc(136px + var(--sr)); bottom: calc(34px + var(--sb)); }
 .btn.dash { width: 62px; height: 62px; right: calc(206px + var(--sr)); bottom: calc(18px + var(--sb)); }
 .btn.reload { width: 48px; height: 48px; right: calc(56px + var(--sr)); bottom: calc(150px + var(--sb)); font-size: 11px; }
-.btn.sk { width: 50px; height: 50px; border-color: rgba(180,140,255,0.7); overflow: hidden; }
+.btn.sk { width: 50px; height: 50px; border-color: rgba(180,140,255,0.7); }
 .btn.sk em { font-style: normal; font-size: 20px; } .btn.sk span { position: absolute; bottom: -18px; font-size: 9px; white-space: nowrap; }
 .btn.sk .cd { position: absolute; inset: 0; background: conic-gradient(rgba(0,0,0,0.7) var(--p, 0%), transparent 0); border-radius: 50%; }
 .btn.sk1 { right: calc(206px + var(--sr)); bottom: calc(100px + var(--sb)); }

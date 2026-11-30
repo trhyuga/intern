@@ -111,7 +111,7 @@ function buildOpeningActors(C) {
   });
   C.marchers = marchers;
   // 空に浮かぶ魔王の影
-  const king = showcaseModel('king'); king.root.scale.setScalar(9); king.root.position.set(0, 40, -150); g.add(king.root); king.root.visible = false; C.king = king;
+  const king = showcaseModel('king'); king.root.scale.setScalar(15); king.root.position.set(0, 40, -150); g.add(king.root); king.root.visible = false; C.king = king;
   // 主人公の銃（大写し）
   const gun = new THREE.Group();
   const brass = new THREE.MeshLambertMaterial({ map: tex('brass'), color: 0xd0a050 }), dark = new THREE.MeshLambertMaterial({ map: tex('metal'), color: 0x3a3a44 }), wood = new THREE.MeshLambertMaterial({ map: tex('planks'), color: 0x8a6040 });
@@ -153,6 +153,7 @@ export function stopCinema() {
   C = null;
 }
 
+export function seekCinema(t) { if (C) C.t = t; }
 export function skipCinema() { if (!C) return; const d = C.done; stopCinema(); d && d(); }
 
 const col = new THREE.Color(), col2 = new THREE.Color();
@@ -208,7 +209,7 @@ function opening(t, dt, S, cam) {
     const k = (t - 20) / 8;
     if (!C.ashOn) { C.ashOn = 1; C.marchers.forEach(m => m.root.visible = false); play('title', 0); FX.setAmbient('dust'); fires.forEach(L => L.intensity = 0); }
     skyLerp(0x3a3436, 0x2a2628, k); S.hemi.color.set(0xb0a8a8); S.hemi.intensity = 0.7;
-    C.king.root.position.set(0, 55, -150); C.king.root.rotation.y = Math.sin(t * 0.2) * 0.1;
+    C.king.root.position.set(0, 62, -170); C.king.root.rotation.y = Math.sin(t * 0.2) * 0.1;
     if (C.king.wingL) { const f = Math.sin(t * 1.5) * 0.3; C.king.wingL.rotation.y = f; C.king.wingR.rotation.y = -f; }
     look(cam, lerp(40, 10, ease(k)), lerp(10, 6, k), lerp(40, 70, ease(k)), 0, lerp(20, 30, k), -100);
     for (let i = 0; i < 3; i++) FX.spawn(cam.position.x + rand(-20, 20), cam.position.y + rand(5, 12), cam.position.z + rand(-30, 5), rand(-0.3, 0.3), rand(-1.2, -0.6), rand(-0.3, 0.3), 0xbbbbbb, rand(0.08, 0.16), 6, { a: 0.8 });

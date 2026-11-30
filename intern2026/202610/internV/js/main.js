@@ -8,7 +8,7 @@ import * as Audio from './audio.js';
 import { initInput, consume, resetInput, requestGyro, I } from './input.js';
 import * as FX from './fx.js';
 import { tex } from './textures.js';
-import { playCinema, updateCinema, skipCinema, stopCinema } from './cinema.js';
+import { playCinema, updateCinema, skipCinema, stopCinema, seekCinema } from './cinema.js';
 import { startRun, updateGame, quitToCamp, finishRun, loadChapter, debugWarpBoss } from './game.js';
 import * as UI from './ui.js';
 
@@ -209,7 +209,8 @@ async function boot() {
     UI.show('tap', false);
     const q = new URLSearchParams(location.search);
     if (G.debug && q.get('ch')) { if (q.get('god')) G.debugGod = true; goRun(+q.get('ch')); if (q.get('boss')) setTimeout(debugWarpBoss, 500); return; }
-    if (G.debug && q.get('end')) { destroyCamp(); playCinema(q.get('end') === 'true' ? 'true' : 'ending', toCamp); return; }
+    if (G.debug && q.get('end')) { destroyCamp(); playCinema(q.get('end') === 'true' ? 'true' : 'ending', toCamp); if (q.get('seek')) seekCinema(+q.get('seek')); return; }
+    if (G.debug && q.get('op')) { destroyCamp(); playCinema('opening', toTitle); seekCinema(+q.get('op')); return; }
     if (G.debug && q.get('camp')) { toCamp(); return; }
     if (!S.seenOpening) { destroyCamp(); playCinema('opening', () => { S.seenOpening = true; save(); toTitle(); }); }
     else toTitle();

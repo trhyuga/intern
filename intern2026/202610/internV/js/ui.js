@@ -124,6 +124,7 @@ export function compass(a) {
 let bossRef = null;
 export function bossBar(b) { bossRef = b; H.bossbar.classList.toggle('on', !!b); if (b) H.bossbar.querySelector('.bn').textContent = b.T.name; }
 export function bossIntro(name, line, defeat) {
+  H.banner.classList.remove('on'); bannerT = 0;
   H.bossintro.innerHTML = `<div class="bn">${esc(name)}</div><div class="bl">${esc(line)}</div>`;
   H.bossintro.classList.add('on'); introT = defeat ? 3.6 : 4.5;
 }
