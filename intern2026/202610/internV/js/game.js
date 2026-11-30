@@ -4,17 +4,17 @@
 //  ・倒れると、持ち帰った魂晶の半分が残る。経験値はすべて残る
 //  ・序章はチュートリアル（遊びながら操作を覚える）
 // ============================================================
-import { THREE, G, rand, pick, on, emit, clamp } from './core.js?v=2';
-import { Level, CELL } from './level.js?v=2';
-import { Player } from './player.js?v=2';
-import { Enemy, TYPES, updateShots, clearShots, removeEnemy } from './enemies.js?v=2';
-import * as FX from './fx.js?v=2';
-import { play, setIntensity, sfx } from './audio.js?v=2';
-import { S, save, addXP, tier, CHAPTERS } from './progress.js?v=2';
-import { CHAPTER_INTRO, BOSS_LINE, BOSS_DEFEAT, TUTORIAL } from './story.js?v=2';
-import { I, resetInput } from './input.js?v=2';
-import { tex } from './textures.js?v=2';
-import * as UI from './ui.js?v=2';
+import { THREE, G, rand, pick, on, emit, clamp } from './core.js?v=3';
+import { Level, CELL } from './level.js?v=3';
+import { Player } from './player.js?v=3';
+import { Enemy, TYPES, updateShots, clearShots, removeEnemy } from './enemies.js?v=3';
+import * as FX from './fx.js?v=3';
+import { play, setIntensity, sfx } from './audio.js?v=3';
+import { S, save, addXP, tier, CHAPTERS } from './progress.js?v=3';
+import { CHAPTER_INTRO, BOSS_LINE, BOSS_DEFEAT, TUTORIAL } from './story.js?v=3';
+import { I, resetInput } from './input.js?v=3';
+import { tex } from './textures.js?v=3';
+import * as UI from './ui.js?v=3';
 
 // 章ごとの敵の顔ぶれ（周回の段階で増える）
 const POOLS = {

@@ -1,13 +1,14 @@
 // ============================================================
 //  画面：戦闘中の表示（HUD）、野営地（出撃・武器・スキル・記録・設定）、結果
 // ============================================================
-import { THREE, G, on, emit, clamp } from './core.js?v=2';
-import { S, save, reset, SLOTS, slotData, slotInfo, saveSlot, loadSlot, deleteSlot, WEAPONS, WEAPON_ORDER, PARTS, PART_SLOTS, SKILLS, SKILL_ORDER, TREE, CHAPTERS, xpNeed, buildOf, weaponLevelCost, canLearn, nodeCost } from './progress.js?v=2';
-import { gunStats } from './weapons.js?v=2';
-import { sfx, setVolume, getVolume, setSilentPlay, audioSessionSupported } from './audio.js?v=2';
-import { setWake, wakeSupported } from './wake.js?v=2';
-import { requestGyro } from './input.js?v=2';
-import { LORE, campTalk, FRAGMENTS } from './story.js?v=2';
+import { THREE, G, on, emit, clamp } from './core.js?v=3';
+import { S, save, reset, exportCode, importCode, SLOTS, slotData, slotInfo, saveSlot, loadSlot, deleteSlot, WEAPONS, WEAPON_ORDER, PARTS, PART_SLOTS, SKILLS, SKILL_ORDER, TREE, CHAPTERS, xpNeed, buildOf, weaponLevelCost, canLearn, nodeCost } from './progress.js?v=3';
+import { gunStats } from './weapons.js?v=3';
+import { sfx, setVolume, getVolume, setSilentPlay, audioSessionSupported } from './audio.js?v=3';
+import { setWake, wakeSupported } from './wake.js?v=3';
+import { canFullscreen, needsHomeScreen, isStandalone, enterFullscreen } from './fullscreen.js?v=3';
+import { requestGyro } from './input.js?v=3';
+import { LORE, campTalk, FRAGMENTS } from './story.js?v=3';
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -352,12 +353,17 @@ export function settingsHTML() {
     ${rng('aimAssist', '照準の補助', 0, 1, 0.1, st.aimAssist, '敵の近くで照準が少し吸い付く（タッチ操作のとき）')}
     ${tog('autoFire', '自動射撃', '照準が敵に重なると自動で撃つ（タッチ操作のとき）')}
     ${tog('vibrate', '振動', '対応している端末のみ')}
+    ${needsHomeScreen() ? `<div class="setrow"><label>全画面で遊ぶ<small>iPhone の Safari では、ホーム画面に追加して開くと全画面になります</small></label><button class="sbtn" data-ui2="homeguide">方法を見る</button></div>`
+      : isStandalone() ? `<div class="setrow"><label>全画面<small>ホーム画面から開いているので、全画面で動いています</small></label></div>`
+      : canFullscreen() ? tog('fullscreen', '横向きで全画面にする', '画面に触れたとき、全画面にして横向きに固定します') : ''}
     ${tog('wake', '遊んでいる間、画面を消さない', wakeSupported() ? '自動でスリープしないようにします' : 'この端末・ブラウザでは使えないようです（iPhone は iOS 16.4 以降）')}
     ${tog('silentPlay', 'マナーモード中も音を鳴らす', audioSessionSupported() ? '消音スイッチを入れていても音を出します' : 'この端末・ブラウザでは切り替えられないようです')}
     <div class="setrow"><label>画質<small>カクつくときは「軽い」に</small></label><div class="seg">${['auto', 'high', 'low'].map(q => `<button data-q="${q}" class="${st.quality === q ? 'on' : ''}">${{ auto: '自動', high: '高い', low: '軽い' }[q]}</button>`).join('')}</div></div>
     ${rng('vbgm', '音楽の音量', 0, 1, 0.05, v.bgm)}
     ${rng('vse', '効果音の音量', 0, 1, 0.05, v.se)}
     <div class="setrow"><label>オープニングをもう一度見る</label><button class="sbtn" data-ui2="opening">再生</button></div>
+    <div class="setrow"><label>記録を書き出す<small>文字の列をコピーします。ホーム画面のアプリと Safari のあいだや、別の端末へ記録を移せます</small></label><button class="sbtn" data-ui2="export">書き出す</button></div>
+    <div class="setrow"><label>記録を読み込む<small>書き出した文字の列を貼り付けます（いまの記録は置き換わります）</small></label><button class="sbtn" data-ui2="import">読み込む</button></div>
     <div class="setrow"><label>記録を消して最初から<small>レベル・武器・聖印などがすべて消えます</small></label><button class="sbtn" data-ui2="reset" style="border-color:var(--red)">消去</button></div>`;
 }
 
@@ -371,6 +377,7 @@ export function bindSettings(root, rerender) {
     S.settings[k] = !S.settings[k]; save(); sfx('ui');
     if (k === 'wake') setWake(S.settings.wake);
     if (k === 'silentPlay') setSilentPlay(S.settings.silentPlay);
+    if (k === 'fullscreen' && S.settings.fullscreen) enterFullscreen();
     rerender();
   });
   root.querySelectorAll('[data-rng]').forEach(r => r.oninput = () => {
@@ -382,6 +389,20 @@ export function bindSettings(root, rerender) {
   root.querySelectorAll('[data-ui2]').forEach(b => b.onclick = () => {
     const a = b.dataset.ui2;
     if (a === 'opening') emit('ui', 'opening');
+    if (a === 'homeguide') show('homeguide');
+    if (a === 'export') {
+      const code = exportCode();
+      const done = () => alert('記録をコピーしました。読み込む側の「記録を読み込む」に貼り付けてください。');
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(done, () => prompt('この文字の列をすべてコピーしてください', code));
+      else prompt('この文字の列をすべてコピーしてください', code);
+    }
+    if (a === 'import') {
+      const code = prompt('書き出した記録（ASHEN1: で始まる文字の列）を貼り付けてください');
+      if (code === null) return;
+      if (!confirm('いまの記録は、貼り付けた記録に置き換わります。よろしいですか？')) return;
+      if (importCode(code)) { sfx('levelup'); alert('記録を読み込みました。'); emit('ui', 'loaded'); }
+      else { sfx('ng'); alert('読み込めませんでした。文字の列が途中で切れていないか確かめてください。'); }
+    }
     if (a === 'reset') { if (confirm('本当に記録を消しますか？') && confirm('もう一度確認します。消したら元に戻せません。')) { reset(); location.reload(); } }
   });
 }

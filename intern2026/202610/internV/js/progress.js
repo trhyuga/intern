@@ -121,7 +121,7 @@ function fresh() {
     seenOpening: false, tutorialDone: false,
     loreSeen: [],
     checkpoint: null,                // 出撃の途中の記録（部屋を片付けるたびに更新）
-    settings: { gyro: false, gyroSens: 1.0, gyroInvert: false, lookSens: 1.0, autoFire: true, aimAssist: 0.6, quality: 'auto', vibrate: true, wake: true, silentPlay: false },
+    settings: { gyro: false, gyroSens: 1.0, gyroInvert: false, lookSens: 1.0, autoFire: true, aimAssist: 0.6, quality: 'auto', vibrate: true, wake: true, silentPlay: false, fullscreen: true, homeGuideSeen: false },
   };
 }
 
@@ -159,6 +159,19 @@ export function saveSlot(n) {
 export function loadSlot(n) {
   const d = slotData(n); if (!d) return false;
   const st = S.settings; S = merge(d.profile); S.settings = st; save(); return true;
+}
+// ---------- 記録の書き出し・読み込み（ホーム画面のアプリと Safari のあいだで記録を移すため） ----------
+export function exportCode() {
+  const json = JSON.stringify({ app: 'ashen', profile: { ...S, checkpoint: null } });
+  return 'ASHEN1:' + btoa(unescape(encodeURIComponent(json)));
+}
+export function importCode(code) {
+  try {
+    const t = String(code || '').trim(); if (!t.startsWith('ASHEN1:')) return false;
+    const d = JSON.parse(decodeURIComponent(escape(atob(t.slice(7)))));
+    if (!d || d.app !== 'ashen' || !d.profile || d.profile.v !== 1) return false;
+    const st = S.settings; S = merge(d.profile); S.settings = st; save(); return true;
+  } catch (e) { return false; }
 }
 export function deleteSlot(n) { try { localStorage.removeItem(slotKey(n)); } catch (e) { } }
 
