@@ -4,9 +4,9 @@
 //  ・当たり判定はマス目で行う（軽い）
 //  ・敵の道案内は、プレイヤーのいるマスからの距離の地図（幅優先探索）で行う
 // ============================================================
-import { THREE, G, seeded } from './core.js?v=7';
-import { tex } from './textures.js?v=7';
-import { createSky } from './sky.js?v=7';
+import { THREE, G, seeded } from './core.js?v=8';
+import { tex } from './textures.js?v=8';
+import { createSky } from './sky.js?v=8';
 
 export const CELL = 4;
 

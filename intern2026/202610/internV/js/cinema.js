@@ -3,13 +3,13 @@
 //  ・王都の町並み・城・空の裂け目・魔王の影・灰・朝日を、その場で組み立てる
 //  ・字幕は場面に合わせて出し、BGM も合わせて流す
 // ============================================================
-import { THREE, G, rand, lerp, clamp, seeded } from './core.js?v=7';
-import { tex } from './textures.js?v=7';
-import { createSky } from './sky.js?v=7';
-import * as FX from './fx.js?v=7';
-import { play, sfx, setIntensity } from './audio.js?v=7';
-import { showcaseModel } from './enemies.js?v=7';
-import { OPENING, ENDING, TRUE_ENDING, CREDITS } from './story.js?v=7';
+import { THREE, G, rand, lerp, clamp, seeded } from './core.js?v=8';
+import { tex } from './textures.js?v=8';
+import { createSky } from './sky.js?v=8';
+import * as FX from './fx.js?v=8';
+import { play, sfx, setIntensity, stop as stopMusic } from './audio.js?v=8';
+import { showcaseModel } from './enemies.js?v=8';
+import { OPENING, ENDING, TRUE_ENDING, CREDITS } from './story.js?v=8';
 
 let C = null; // 再生中の演出
 
@@ -98,7 +98,7 @@ export function playCinema(kind, done) {
   document.getElementById('cinema').classList.add('show');
   cap.textContent = ''; cap.classList.remove('on', 'title'); credits.innerHTML = ''; credits.classList.remove('on');
   const lines = kind === 'opening' ? OPENING : kind === 'true' ? TRUE_ENDING : ENDING;
-  const dur = kind === 'opening' ? 54 : kind === 'true' ? 62 : 52;
+  const dur = kind === 'opening' ? 53.5 : kind === 'true' ? 62 : 52;
   C = { kind, set, t: 0, dur, lines, li: -1, cap, credits, done, extra: [] };
   play(kind === 'opening' ? 'title' : kind === 'true' ? 'trueend' : 'ending', 0);
   if (kind === 'opening') buildOpeningActors(C);
@@ -180,9 +180,11 @@ export function updateCinema(dt) {
     if (li >= 0) setTimeout(() => {
       if (!C) return;
       const L = C.lines[li];
-      // 最後は題字を大きく出す
+      // 無音のタメ：字幕を消して音楽を止める
+      if (L.blank) { stopMusic(); C.cap.textContent = ''; return; }
+      // 最後は銃声と重い低音のあと、題字を大きく出す
       C.cap.classList.toggle('title', !!L.title);
-      if (L.title) { C.cap.innerHTML = '灰燼の魔導騎士<small>ASHEN ARCANUM</small>'; sfx('boom_low'); }
+      if (L.title) { C.cap.innerHTML = '灰燼の魔導騎士<small>ASHEN ARCANUM</small>'; sfx('shot_lance', 0, 1.2); sfx('boom_low', 0, 1.2); G.shake = 0.6; }
       else C.cap.textContent = L.text;
       C.cap.classList.add('on');
     }, 350);

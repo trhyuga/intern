@@ -5,8 +5,8 @@
 //    タブや URL の欄を消すには「ホーム画面に追加」してアプリとして開くしかないので、その手順を案内する
 //  ・ホーム画面から開いたとき（standalone / fullscreen）は、何もしなくても全画面
 // ============================================================
-import { S } from './progress.js?v=7';
-import { IOS } from './core.js?v=7';
+import { S } from './progress.js?v=8';
+import { IOS } from './core.js?v=8';
 
 export const isStandalone = () => !!(navigator.standalone || (window.matchMedia && (matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches)));
 export const canFullscreen = () => !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
