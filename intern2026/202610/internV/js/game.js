@@ -4,17 +4,17 @@
 //  ・倒れると、持ち帰った魂晶の半分が残る。経験値はすべて残る
 //  ・序章はチュートリアル（遊びながら操作を覚える）
 // ============================================================
-import { THREE, G, rand, pick, on, emit, clamp } from './core.js?v=3';
-import { Level, CELL } from './level.js?v=3';
-import { Player } from './player.js?v=3';
-import { Enemy, TYPES, updateShots, clearShots, removeEnemy } from './enemies.js?v=3';
-import * as FX from './fx.js?v=3';
-import { play, setIntensity, sfx } from './audio.js?v=3';
-import { S, save, addXP, tier, CHAPTERS } from './progress.js?v=3';
-import { CHAPTER_INTRO, BOSS_LINE, BOSS_DEFEAT, TUTORIAL } from './story.js?v=3';
-import { I, resetInput } from './input.js?v=3';
-import { tex } from './textures.js?v=3';
-import * as UI from './ui.js?v=3';
+import { THREE, G, rand, pick, on, emit, clamp } from './core.js?v=4';
+import { Level, CELL } from './level.js?v=4';
+import { Player } from './player.js?v=4';
+import { Enemy, TYPES, updateShots, clearShots, removeEnemy } from './enemies.js?v=4';
+import * as FX from './fx.js?v=4';
+import { play, setIntensity, sfx } from './audio.js?v=4';
+import { S, save, addXP, tier, CHAPTERS } from './progress.js?v=4';
+import { CHAPTER_INTRO, BOSS_LINE, BOSS_DEFEAT, TUTORIAL } from './story.js?v=4';
+import { I, resetInput } from './input.js?v=4';
+import { tex } from './textures.js?v=4';
+import * as UI from './ui.js?v=4';
 
 // 章ごとの敵の顔ぶれ（周回の段階で増える）
 const POOLS = {
@@ -75,7 +75,7 @@ export function loadChapter(id, fresh, cp) {
   if (prev && !fresh) { G.player.hp = Math.max(prev.hp, G.player.maxHp * 0.5); G.player.revived = prev.revived; }
   if (cp) { G.player.hp = Math.max(1, Math.min(G.player.maxHp, cp.hp)); G.player.revived = !!cp.revived; }
   if (prev) prev.dispose();
-  FX.setAmbient({ village: 'embers', city: 'embers', crypt: 'dust', forest: 'fireflies', fortress: 'embers', abyss: 'void' }[ch.theme]);
+  FX.setAmbient(L.theme.ambient);
   G.mode = 'play'; G.enemyTime = 1; G.enemyTimeT = 0;
   resetInput();
   play(ch.song, 0);

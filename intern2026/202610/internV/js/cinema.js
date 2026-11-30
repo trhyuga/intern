@@ -3,12 +3,13 @@
 //  ・王都の町並み・城・空の裂け目・魔王の影・灰・朝日を、その場で組み立てる
 //  ・字幕は場面に合わせて出し、BGM も合わせて流す
 // ============================================================
-import { THREE, G, rand, lerp, clamp, seeded } from './core.js?v=3';
-import { tex } from './textures.js?v=3';
-import * as FX from './fx.js?v=3';
-import { play, sfx, setIntensity } from './audio.js?v=3';
-import { showcaseModel } from './enemies.js?v=3';
-import { OPENING, ENDING, TRUE_ENDING, CREDITS } from './story.js?v=3';
+import { THREE, G, rand, lerp, clamp, seeded } from './core.js?v=4';
+import { tex } from './textures.js?v=4';
+import { createSky } from './sky.js?v=4';
+import * as FX from './fx.js?v=4';
+import { play, sfx, setIntensity } from './audio.js?v=4';
+import { showcaseModel } from './enemies.js?v=4';
+import { OPENING, ENDING, TRUE_ENDING, CREDITS } from './story.js?v=4';
 
 let C = null; // 再生中の演出
 
@@ -19,11 +20,11 @@ function buildCity(group, ruined) {
   const r = seeded(7);
   const N = 520;
   const geo = new THREE.BoxGeometry(1, 1, 1); geo.translate(0, 0.5, 0);
-  const houses = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ map: tex('brick', 1, 1) }), N);
+  const houses = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ map: tex('timber', 1, 1), color: ruined ? 0xc8c0b4 : 0xffffff }), N);
   const roofG = new THREE.ConeGeometry(0.78, 1, 4); roofG.rotateY(Math.PI / 4); roofG.translate(0, 0.5, 0);
-  const roofs = new THREE.InstancedMesh(roofG, new THREE.MeshLambertMaterial({ color: ruined ? 0x2a2a2a : 0x7a3a2a, flatShading: true }), N);
+  const roofs = new THREE.InstancedMesh(roofG, new THREE.MeshLambertMaterial({ map: tex('tiles', 2, 2), color: ruined ? 0x8a7a70 : 0xffffff, flatShading: true }), N);
   const winG = new THREE.PlaneGeometry(0.5, 0.6);
-  const wins = new THREE.InstancedMesh(winG, new THREE.MeshBasicMaterial({ color: 0xffb060 }), N * 2);
+  const wins = new THREE.InstancedMesh(winG, new THREE.MeshLambertMaterial({ map: tex('window') }), N * 2);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
   let n = 0, w = 0;
   const homes = [];
@@ -45,9 +46,9 @@ function buildCity(group, ruined) {
   houses.count = n; roofs.count = n; wins.count = w;
   group.add(houses, roofs, wins);
   // 城
-  const st = new THREE.MeshLambertMaterial({ map: tex('brick', 2, 3), color: ruined ? 0x6a6660 : 0xb0a898 });
+  const st = new THREE.MeshLambertMaterial({ map: tex('limestone', 2, 3), color: ruined ? 0xd0c8bc : 0xffffff });
   const keep = new THREE.Mesh(new THREE.BoxGeometry(22, 26, 22), st); keep.position.set(0, 13, -40); group.add(keep);
-  const roofM = new THREE.MeshLambertMaterial({ color: ruined ? 0x303030 : 0x3a4a7a, flatShading: true });
+  const roofM = new THREE.MeshLambertMaterial({ color: ruined ? 0x4a5a80 : 0x3a5aa0, flatShading: true });
   [[-14, -28], [14, -28], [-14, -52], [14, -52], [0, -40]].forEach(([x, z], i) => {
     const h = i === 4 ? 46 : 34;
     const tw = new THREE.Mesh(new THREE.CylinderGeometry(i === 4 ? 5 : 4, i === 4 ? 5.5 : 4.5, h, 12), st); tw.position.set(x, h / 2, z); group.add(tw);
@@ -55,20 +56,23 @@ function buildCity(group, ruined) {
   });
   // 地面
   const gg = new THREE.PlaneGeometry(600, 600); gg.rotateX(-Math.PI / 2);
-  const ground = new THREE.Mesh(gg, new THREE.MeshLambertMaterial({ map: tex(ruined ? 'dirt' : 'cobble', 80, 80), color: ruined ? 0x777777 : 0xaaaaaa })); group.add(ground);
+  const ground = new THREE.Mesh(gg, new THREE.MeshLambertMaterial({ map: tex(ruined ? 'dirtLight' : 'cobbleLight', 80, 80), color: 0xffffff })); group.add(ground);
   return { homes, wins };
 }
 
 function setupScene(kind) {
   const scene = G.scene;
   const g = new THREE.Group();
-  const hemi = new THREE.HemisphereLight(0xffd0a0, 0x302018, 1.0); g.add(hemi);
-  const sun = new THREE.DirectionalLight(0xffa060, 1.4); sun.position.set(-60, 50, -100); g.add(sun);
+  const hemi = new THREE.HemisphereLight(0xe8f0ff, 0x6a5a40, 1.2); g.add(hemi);
+  const sun = new THREE.DirectionalLight(0xfff0d8, 2.4); sun.position.set(-60, 50, -100); g.add(sun);
   const ruined = kind !== 'opening';
   const city = buildCity(g, ruined);
   scene.add(g);
-  scene.fog = new THREE.Fog(0x402020, 30, 260);
-  scene.background = new THREE.Color(0x402020);
+  scene.fog = new THREE.Fog(0xe6f0f8, 40, 320);
+  scene.background = new THREE.Color(0xe6f0f8);
+  G.renderer.toneMappingExposure = 1.05;
+  const sky = createSky({ top: 0x3f86d8, horizon: 0xe6f0f8, sun: 0xfff0c8, sunDir: [-0.5, 0.35, -0.8], clouds: 0.55 });
+  g.add(sky.mesh);
   // 空の裂け目（深淵の門）
   const rift = new THREE.Group();
   const rg = new THREE.Mesh(new THREE.TorusGeometry(26, 2.5, 8, 64), new THREE.MeshBasicMaterial({ color: 0xc040ff, transparent: true, opacity: 0.0, fog: false }));
@@ -78,11 +82,11 @@ function setupScene(kind) {
   rift.add(rgl, rc, rg); rift.position.set(0, 110, -160); g.add(rift);
   // 太陽
   const sunS = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex('glow'), color: 0xffc080, blending: THREE.AdditiveBlending, transparent: true, fog: false, depthWrite: false }));
-  sunS.scale.set(90, 90, 1); sunS.position.set(-120, 40, -220); g.add(sunS);
+  sunS.scale.set(90, 90, 1); sunS.position.set(-120, 40, -220); sunS.visible = false; g.add(sunS);
   // 火事の灯り
   const fires = [];
   for (let k = 0; k < 4; k++) { const L = new THREE.PointLight(0xff6020, 0, 60, 1.4); g.add(L); fires.push(L); }
-  return { g, hemi, sun, rift, rg, rc, rgl, sunS, fires, city };
+  return { g, hemi, sun, rift, rg, rc, rgl, sunS, fires, city, sky };
 }
 
 // ---------- 再生 ----------
@@ -126,7 +130,7 @@ function buildOpeningActors(C) {
 function buildEndingActors(C) {
   const g = C.set.g;
   // 丘
-  const hill = new THREE.Mesh(new THREE.SphereGeometry(40, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ map: tex('grass', 8, 8), color: 0x889977 }));
+  const hill = new THREE.Mesh(new THREE.SphereGeometry(40, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ map: tex('grassBright', 8, 8) }));
   hill.scale.set(1, 0.25, 1); hill.position.set(0, -2, 150); g.add(hill);
   // 突き立てられた魔導銃
   const gun = new THREE.Group();
@@ -157,7 +161,14 @@ export function seekCinema(t) { if (C) C.t = t; }
 export function skipCinema() { if (!C) return; const d = C.done; stopCinema(); d && d(); }
 
 const col = new THREE.Color(), col2 = new THREE.Color();
-function skyLerp(a, b, k) { col.set(a); col2.set(b); col.lerp(col2, clamp(k, 0, 1)); G.scene.background.copy(col); G.scene.fog.color.copy(col); }
+const col3 = new THREE.Color(), col4 = new THREE.Color();
+// a→b：地平（霧も同じ色）、ta→tb：天頂
+function skyLerp(a, b, k, ta = 0x3f86d8, tb = ta) {
+  k = clamp(k, 0, 1);
+  col.set(a); col2.set(b); col.lerp(col2, k); G.scene.background.copy(col); G.scene.fog.color.copy(col);
+  col3.set(ta); col4.set(tb); col3.lerp(col4, k);
+  if (C && C.set.sky) { C.set.sky.u.horizon.value.copy(col); C.set.sky.u.top.value.copy(col3); }
+}
 
 export function updateCinema(dt) {
   if (!C) return;
@@ -168,6 +179,7 @@ export function updateCinema(dt) {
     C.li = li; C.cap.classList.remove('on');
     if (li >= 0) setTimeout(() => { if (!C) return; C.cap.textContent = C.lines[li].text; C.cap.classList.add('on'); }, 350);
   }
+  S.sky.update(cam, t);
   if (C.kind === 'opening') opening(t, dt, S, cam);
   else ending(t, dt, S, cam);
   if (t >= C.dur) { const d = C.done; stopCinema(); d && d(); }
@@ -178,16 +190,17 @@ function look(cam, x, y, z, tx, ty, tz) { cam.position.set(x, y, z); cam.lookAt(
 function opening(t, dt, S, cam) {
   const fires = S.fires;
   if (t < 7) {
-    // 夕暮れの王都を上空から
+    // 晴れた昼の王都を上空から
     const k = ease(t / 7);
-    skyLerp(0xffb080, 0xd08070, k); S.hemi.intensity = 1.1; S.sun.intensity = 1.4;
+    skyLerp(0xe6f0f8, 0xf2e8d4, k, 0x3f86d8, 0x4a80cc); S.hemi.intensity = 1.2; S.sun.intensity = 2.4;
     look(cam, lerp(-90, -40, k), lerp(70, 50, k), lerp(120, 90, k), 0, 15, -40);
     if (!C.bell) { C.bell = 1; sfx('heartbeat', 0, 0.3); }
   } else if (t < 12) {
     // 空が裂ける
     const k = (t - 7) / 5;
-    skyLerp(0xd08070, 0x301028, k);
-    S.hemi.intensity = lerp(1.1, 0.5, k); S.sun.intensity = lerp(1.4, 0.2, k); S.sunS.material.opacity = 1 - k;
+    skyLerp(0xf2e8d4, 0x9a5a78, k, 0x4a80cc, 0x2a1448);
+    S.sky.u.clouds.value = 0.55 + k * 0.3; S.sky.u.cloudColor.value.set(0xffffff).lerp(col2.set(0x6a4a70), k);
+    S.hemi.intensity = lerp(1.2, 0.75, k); S.sun.intensity = lerp(2.4, 0.8, k);
     S.rg.material.opacity = k; S.rgl.material.opacity = k * 0.8; S.rc.material.opacity = k;
     S.rift.scale.setScalar(0.2 + ease(k) * 0.8); S.rg.rotation.z += dt * 0.5;
     look(cam, -20 + Math.sin(t * 13) * k * 0.3, 30, 90, 0, 80, -160);
@@ -196,7 +209,7 @@ function opening(t, dt, S, cam) {
   } else if (t < 20) {
     // 燃える大通り、行進する魔物
     const k = (t - 12) / 8;
-    skyLerp(0x401018, 0x501a10, k); S.hemi.intensity = 0.5; S.hemi.color.set(0xff8060);
+    skyLerp(0xe8a070, 0xd88858, k, 0x5a3a60, 0x4a3058); S.hemi.intensity = 0.95; S.hemi.color.set(0xffc0a0); S.sun.intensity = 1.2;
     S.rift.visible = true; S.rg.rotation.z += dt * 0.5;
     if (!C.fireOn) { C.fireOn = 1; FX.setAmbient('embers'); play('ch1', 1); fires.forEach((L, i) => { L.position.set((i % 2 ? 10 : -10), 4, 60 - i * 18); L.intensity = 80; }); sfx('growl', -0.4, 1); }
     fires.forEach((L, i) => L.intensity = 60 + Math.sin(t * 9 + i) * 20);
@@ -207,20 +220,22 @@ function opening(t, dt, S, cam) {
   } else if (t < 28) {
     // 灰の降る廃墟
     const k = (t - 20) / 8;
-    if (!C.ashOn) { C.ashOn = 1; C.marchers.forEach(m => m.root.visible = false); play('title', 0); FX.setAmbient('dust'); fires.forEach(L => L.intensity = 0); }
-    skyLerp(0x3a3436, 0x2a2628, k); S.hemi.color.set(0xb0a8a8); S.hemi.intensity = 0.7;
+    // 煙の残る明け方
+    if (!C.ashOn) { C.ashOn = 1; C.marchers.forEach(m => m.root.visible = false); play('title', 0); FX.setAmbient(null); fires.forEach(L => L.intensity = 0); S.sky.u.cloudColor.value.set(0xe8d8d0); S.sky.u.clouds.value = 0.7; }
+    skyLerp(0xd8b8a0, 0xf0caa8, k, 0x5a6a90, 0x6a88c0); S.hemi.color.set(0xf8e8d8); S.hemi.intensity = 1.0; S.sun.intensity = 1.4;
     C.king.root.position.set(0, 62, -170); C.king.root.rotation.y = Math.sin(t * 0.2) * 0.1;
     if (C.king.wingL) { const f = Math.sin(t * 1.5) * 0.3; C.king.wingL.rotation.y = f; C.king.wingR.rotation.y = -f; }
     look(cam, lerp(40, 10, ease(k)), lerp(10, 6, k), lerp(40, 70, ease(k)), 0, lerp(20, 30, k), -100);
-    for (let i = 0; i < 3; i++) FX.spawn(cam.position.x + rand(-20, 20), cam.position.y + rand(5, 12), cam.position.z + rand(-30, 5), rand(-0.3, 0.3), rand(-1.2, -0.6), rand(-0.3, 0.3), 0xbbbbbb, rand(0.08, 0.16), 6, { a: 0.8 });
+    for (let i = 0; i < 2; i++) FX.spawn(cam.position.x + rand(-20, 20), cam.position.y + rand(5, 12), cam.position.z + rand(-30, 5), rand(-0.3, 0.3), rand(-1.0, -0.5), rand(-0.3, 0.3), 0xe8e0d8, rand(0.08, 0.14), 6, { a: 0.7 });
   } else if (t < 34) {
     // 立ち上がる（一人称で、地面から目線が上がる）
     const k = (t - 28) / 6;
-    if (!C.rise) { C.rise = 1; sfx('heartbeat', 0, 0.8); }
+    if (!C.rise) { C.rise = 1; sfx('heartbeat', 0, 0.8); S.sky.set({ sunDir: [0, 0.12, -1], sun: 0xffc890 }); }
+    skyLerp(0xf0caa8, 0xffdcb0, k, 0x6a88c0, 0x7aa0d8); S.hemi.intensity = 1.1; S.sun.intensity = 2.0;
     const up = ease(clamp((k - 0.2) / 0.6, 0, 1));
     cam.position.set(0, lerp(0.3, 1.6, up), 70); cam.rotation.order = 'YXZ'; cam.rotation.set(lerp(-1.2, 0.05, up), 0, lerp(0.4, 0, up));
     if (k > 0.5 && !C.hb2) { C.hb2 = 1; sfx('heartbeat', 0, 1); }
-    for (let i = 0; i < 4; i++) FX.spawn(rand(-10, 10), rand(3, 10), rand(55, 72), rand(-0.3, 0.3), rand(-1.2, -0.6), 0, 0xbbbbbb, rand(0.06, 0.12), 6, { a: 0.8 });
+    for (let i = 0; i < 2; i++) FX.spawn(rand(-10, 10), rand(3, 10), rand(55, 72), rand(-0.3, 0.3), rand(-0.6, -0.2), 0, 0xffe8c0, rand(0.06, 0.1), 6, { a: 0.8 });
   } else if (t < 42) {
     // 魔導銃の大写し
     const k = (t - 34) / 8;
@@ -236,6 +251,7 @@ function opening(t, dt, S, cam) {
     const k = ease(clamp((t - 42) / 8, 0, 1));
     C.gun.visible = false;
     if (!C.last) { C.last = 1; play('ch1', 2); sfx('boom_low'); }
+    skyLerp(0xffdcb0, 0xf8d8a8, k, 0x7aa0d8, 0x4a74c0);
     look(cam, 0, lerp(1.6, 3, k), lerp(70, 64, k), 0, lerp(8, 40, k), -100);
     if (C.king.P) { }
   }
@@ -248,17 +264,18 @@ function ending(t, dt, S, cam) {
   const k = clamp(t / C.dur, 0, 1);
   if (tru) {
     // 灰色 → 朝焼け → 青空
-    if (t < 14) skyLerp(0x302c2c, 0xffa070, t / 14);
-    else skyLerp(0xffa070, 0x90c0ff, (t - 14) / 20);
+    if (t < 14) skyLerp(0xf0c8a0, 0xffc890, t / 14, 0x5a6a90, 0x6a90d0);
+    else skyLerp(0xffc890, 0xdcecfa, (t - 14) / 20, 0x6a90d0, 0x3f86d8);
     S.hemi.color.set(0xfff0e0); S.hemi.intensity = lerp(0.5, 1.4, clamp(t / 20, 0, 1)); S.sun.intensity = lerp(0.2, 1.8, clamp(t / 20, 0, 1));
-    S.sunS.position.set(-120, lerp(-20, 60, ease(clamp(t / 30, 0, 1))), -220); S.sunS.material.opacity = 1;
+    S.sky.set({ sunDir: [-0.5, lerp(-0.02, 0.4, ease(clamp(t / 30, 0, 1))), -0.8], sun: 0xffe0b0 });
     if (!C.amb) { C.amb = 1; FX.setAmbient('light'); }
     if (C.flowers && t > 18) C.flowers.count = Math.min(C.flowerMax, Math.floor((t - 18) * 110));
   } else {
-    skyLerp(0x3a3436, 0x4a4448, k);
-    S.hemi.color.set(0xb0a8a8); S.hemi.intensity = 0.8; S.sunS.material.opacity = 0.2;
-    if (!C.amb) { C.amb = 1; FX.setAmbient('dust'); }
-    for (let i = 0; i < 3; i++) FX.spawn(cam.position.x + rand(-25, 25), cam.position.y + rand(4, 14), cam.position.z + rand(-40, 5), rand(-0.3, 0.3), rand(-1.2, -0.6), 0, 0xbbbbbb, rand(0.08, 0.16), 7, { a: 0.8 });
+    // かすんだ晴れ空（遠くにまだ黒い影）
+    skyLerp(0xeae2d2, 0xf2ead8, k, 0x7aa0c8, 0x6a9ad8);
+    S.hemi.color.set(0xf0ecf0); S.hemi.intensity = 1.15; S.sun.intensity = 2.0;
+    if (!C.amb) { C.amb = 1; FX.setAmbient('pollen'); S.sky.u.clouds.value = 0.75; }
+    
   }
   // 丘の上から王都を見渡し、ゆっくり回る
   const a = lerp(0.6, -0.5, ease(k));

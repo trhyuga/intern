@@ -1,7 +1,7 @@
 // ============================================================
 //  絵（テクスチャ）をその場で描いて作る。画像ファイルは使わない
 // ============================================================
-import { THREE, seeded } from './core.js?v=3';
+import { THREE, seeded } from './core.js?v=4';
 
 const cache = {};
 
@@ -152,6 +152,108 @@ function flame() {
   return c;
 }
 
+
+// ---------- 明るい中世の町の模様 ----------
+// 木組みの家の壁（白い漆喰に黒い梁）。1枚が1階ぶん（4m×4m）
+function timber(seed = 51, plaster = '#efe5cf', beam = '#4a2f1a') {
+  const S = 256, [c, x] = canvas(S, S), r = seeded(seed);
+  x.fillStyle = plaster; x.fillRect(0, 0, S, S);
+  for (let k = 0; k < 900; k++) { x.fillStyle = `rgba(${150 + r() * 60},${130 + r() * 50},${100 + r() * 40},${r() * 0.12})`; x.fillRect(r() * S, r() * S, 2 + r() * 6, 2 + r() * 6); }
+  const b = 18;
+  x.fillStyle = beam;
+  x.fillRect(0, 0, S, b); x.fillRect(0, S - b, S, b); x.fillRect(0, 0, b / 2, S); x.fillRect(S - b / 2, 0, b / 2, S);
+  x.fillRect(S / 2 - b / 2, 0, b, S);
+  x.fillRect(0, S * 0.52, S, b * 0.8);
+  x.lineWidth = b * 0.8; x.strokeStyle = beam;
+  const brace = (x0, y0, x1, y1) => { x.beginPath(); x.moveTo(x0, y0); x.lineTo(x1, y1); x.stroke(); };
+  if (r() < 0.5) { brace(b, S * 0.52, S / 2 - b, b); brace(S - b, S * 0.52, S / 2 + b, b); }
+  else { brace(b, b, S / 2 - b, S * 0.52); brace(S - b, b, S / 2 + b, S * 0.52); }
+  brace(b, S - b, S / 2 - b, S * 0.56); brace(S - b, S - b, S / 2 + b, S * 0.56);
+  // 梁の木目
+  for (let k = 0; k < 400; k++) { x.fillStyle = `rgba(0,0,0,${r() * 0.15})`; x.fillRect(r() * S, r() * S, r() * 10, 1); }
+  noise(x, S, S, 14, r);
+  return c;
+}
+// 赤い瓦
+function tiles(seed = 61) {
+  const S = 128, [c, x] = canvas(S, S), r = seeded(seed);
+  x.fillStyle = '#6a2a18'; x.fillRect(0, 0, S, S);
+  const rows = 8, cols = 6, h = S / rows, w = S / cols;
+  for (let j = 0; j < rows; j++) for (let i = -1; i <= cols; i++) {
+    const px = i * w + (j % 2) * w / 2, py = j * h;
+    const g = x.createLinearGradient(0, py, 0, py + h);
+    const base = [176 + r() * 40, 70 + r() * 25, 40 + r() * 15];
+    g.addColorStop(0, `rgb(${base[0] + 30},${base[1] + 20},${base[2] + 10})`); g.addColorStop(1, `rgb(${base[0] - 50},${base[1] - 30},${base[2] - 15})`);
+    x.fillStyle = g; x.beginPath(); x.moveTo(px + 1, py); x.lineTo(px + w - 1, py); x.quadraticCurveTo(px + w - 1, py + h, px + w / 2, py + h + 2); x.quadraticCurveTo(px + 1, py + h, px + 1, py); x.fill();
+  }
+  noise(x, S, S, 12, r);
+  return c;
+}
+// 大理石の市松模様（聖堂の床）
+function marble(seed = 71) {
+  const S = 256, [c, x] = canvas(S, S), r = seeded(seed);
+  for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {
+    x.fillStyle = (i + j) % 2 ? '#d9d2c2' : '#a49a8a'; x.fillRect(i * S / 2, j * S / 2, S / 2, S / 2);
+  }
+  x.strokeStyle = 'rgba(80,70,60,0.25)';
+  for (let k = 0; k < 40; k++) { x.lineWidth = 0.5 + r(); x.beginPath(); let px = r() * S, py = r() * S; x.moveTo(px, py); for (let t = 0; t < 5; t++) { px += (r() - 0.5) * 40; py += (r() - 0.5) * 40; x.lineTo(px, py); } x.stroke(); }
+  x.fillStyle = 'rgba(60,50,40,0.5)'; x.fillRect(0, S / 2 - 1, S, 2); x.fillRect(S / 2 - 1, 0, 2, S); x.fillRect(0, 0, S, 2); x.fillRect(0, 0, 2, S);
+  noise(x, S, S, 10, r);
+  return c;
+}
+// 明るい地面（草・土の道）
+function groundBright(base, seed, kind) {
+  const S = 256, [c, x] = canvas(S, S), r = seeded(seed);
+  x.fillStyle = base; x.fillRect(0, 0, S, S);
+  for (let k = 0; k < 1600; k++) {
+    if (kind === 'grass') x.fillStyle = `rgba(${70 + r() * 70},${120 + r() * 70},${30 + r() * 40},0.65)`;
+    else x.fillStyle = `rgba(${140 + r() * 50},${115 + r() * 40},${80 + r() * 30},0.5)`;
+    x.fillRect(r() * S, r() * S, 1 + r() * 2, 2 + r() * 5);
+  }
+  if (kind === 'grass') for (let k = 0; k < 40; k++) { x.fillStyle = ['#ffffff', '#ffe060', '#ff90b0', '#b0a0ff'][Math.floor(r() * 4)]; x.beginPath(); x.arc(r() * S, r() * S, 1.5 + r() * 1.5, 0, 7); x.fill(); }
+  noise(x, S, S, 22, r);
+  return c;
+}
+// 紋章の旗（縦長）
+function banner(field, charge, seed = 81) {
+  const W = 64, H = 160, [c, x] = canvas(W, H);
+  x.fillStyle = field; x.beginPath(); x.moveTo(0, 0); x.lineTo(W, 0); x.lineTo(W, H - 24); x.lineTo(W / 2, H); x.lineTo(0, H - 24); x.closePath(); x.fill();
+  x.strokeStyle = '#e8c060'; x.lineWidth = 5; x.stroke();
+  x.fillStyle = '#e8c060'; x.fillRect(0, 0, W, 10);
+  // 紋（百合・獅子の代わりの簡単な形）
+  x.fillStyle = charge; x.beginPath();
+  const cx = W / 2, cy = H * 0.45;
+  x.moveTo(cx, cy - 26); x.quadraticCurveTo(cx + 12, cy - 6, cx, cy + 8); x.quadraticCurveTo(cx - 12, cy - 6, cx, cy - 26); x.fill();
+  x.beginPath(); x.moveTo(cx - 3, cy + 2); x.quadraticCurveTo(cx - 22, cy - 18, cx - 20, cy + 2); x.quadraticCurveTo(cx - 16, cy + 8, cx - 3, cy + 6); x.fill();
+  x.beginPath(); x.moveTo(cx + 3, cy + 2); x.quadraticCurveTo(cx + 22, cy - 18, cx + 20, cy + 2); x.quadraticCurveTo(cx + 16, cy + 8, cx + 3, cy + 6); x.fill();
+  x.fillRect(cx - 14, cy + 8, 28, 5); x.fillRect(cx - 3, cy + 13, 6, 12);
+  return c;
+}
+// 縞の天幕
+function stripes(a, b, seed = 91) {
+  const S = 128, [c, x] = canvas(S, S), r = seeded(seed);
+  for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? a : b; x.fillRect(i * S / 8, 0, S / 8, S); }
+  noise(x, S, S, 10, r);
+  return c;
+}
+// 窓（昼の窓：格子と鎧戸）
+function windowTex() {
+  const W = 64, H = 96, [c, x] = canvas(W, H);
+  x.fillStyle = '#5a3a20'; x.fillRect(0, 0, W, H);
+  const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#9ec4e0'); g.addColorStop(1, '#3a5a7a');
+  x.fillStyle = g; x.fillRect(8, 8, W - 16, H - 16);
+  x.fillStyle = '#3a2410'; x.fillRect(W / 2 - 2, 8, 4, H - 16); x.fillRect(8, H / 2 - 2, W - 16, 4);
+  x.fillStyle = 'rgba(255,255,255,0.35)'; x.fillRect(12, 12, 8, 20);
+  return c;
+}
+// ステンドグラスの光（縦の帯に色）
+function stained() {
+  const W = 64, H = 256, [c, x] = canvas(W, H);
+  const cols = ['#ff5060', '#5080ff', '#ffd040', '#60e080', '#c070ff'];
+  for (let i = 0; i < 5; i++) { const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, cols[i] + 'cc'); g.addColorStop(1, cols[i] + '00'); x.fillStyle = g; x.fillRect(i * W / 5, 0, W / 5, H); }
+  return c;
+}
+
 const MAKERS = {
   brick: () => bricks('#6f6a62', '#2b2824', 1),
   brickDark: () => bricks('#4b4655', '#17151c', 21),
@@ -170,12 +272,28 @@ const MAKERS = {
   smoke: () => smoke(),
   rune: () => rune(),
   flame: () => flame(),
+  timber: () => timber(51),
+  timber2: () => timber(52, '#f2e2c2', '#5a3820'),
+  tiles: () => tiles(61),
+  marble: () => marble(71),
+  limestone: () => bricks('#d6c9a8', '#8a7c60', 72, 6, 3),
+  stoneGrey: () => bricks('#b4aea2', '#5e5a52', 73, 7, 4),
+  cobbleLight: () => cobble('#c4b89c', 74),
+  grassBright: () => groundBright('#6a9a3a', 75, 'grass'),
+  dirtLight: () => groundBright('#b49a70', 76, 'dirt'),
+  bannerRed: () => banner('#a81e2a', '#f0c850'),
+  bannerBlue: () => banner('#244a9a', '#f0c850'),
+  bannerGreen: () => banner('#2a6a3a', '#f0e0a0'),
+  stripeRB: () => stripes('#b02a30', '#f2e8d0'),
+  stripeBY: () => stripes('#2a4a9a', '#f0d070'),
+  window: () => windowTex(),
+  stained: () => stained(),
 };
 
 export function tex(name, rx = 1, ry = rx) {
   const key = name + ':' + rx + ':' + ry;
   if (cache[key]) return cache[key];
-  if (!cache[name]) cache[name] = toTex(MAKERS[name](), !['glow', 'smoke', 'rune', 'flame'].includes(name));
+  if (!cache[name]) cache[name] = toTex(MAKERS[name](), !['glow', 'smoke', 'rune', 'flame', 'bannerRed', 'bannerBlue', 'bannerGreen', 'window', 'stained'].includes(name));
   if (rx === 1 && ry === 1) return cache[name];
   const t = cache[name].clone(); t.repeat.set(rx, ry); t.needsUpdate = true;
   cache[key] = t; return t;

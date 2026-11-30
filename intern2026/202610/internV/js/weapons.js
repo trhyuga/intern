@@ -4,12 +4,12 @@
 //  ・手元の銃は別の場面（vmScene）に描いて、壁にめり込まないようにする
 //  ・当たり判定は光線と球（頭・胴）。頭なら会心
 // ============================================================
-import { THREE, G, rand, clamp, emit } from './core.js?v=3';
-import { WEAPONS, PARTS, S, buildOf, partById, weaponLevelMul, has } from './progress.js?v=3';
-import * as FX from './fx.js?v=3';
-import { sfx } from './audio.js?v=3';
-import { tex } from './textures.js?v=3';
-import { I, consume } from './input.js?v=3';
+import { THREE, G, rand, clamp, emit } from './core.js?v=4';
+import { WEAPONS, PARTS, S, buildOf, partById, weaponLevelMul, has } from './progress.js?v=4';
+import * as FX from './fx.js?v=4';
+import { sfx } from './audio.js?v=4';
+import { tex } from './textures.js?v=4';
+import { I, consume } from './input.js?v=4';
 
 // ---------- 性能の計算 ----------
 export function gunStats(id) {

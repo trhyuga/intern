@@ -2,8 +2,8 @@
 //  演出：粒子（火花・魔力・灰・爆発）、弾道の光、閃光
 //  粒子はすべて1つの Points にまとめて、1回の描画で済ませる（スマホで軽く）
 // ============================================================
-import { THREE, G, rand } from './core.js?v=3';
-import { tex } from './textures.js?v=3';
+import { THREE, G, rand } from './core.js?v=4';
+import { tex } from './textures.js?v=4';
 
 const MAX = 1800;
 let points, geo, pos, col, size, alpha, P = [], head = 0;
@@ -118,12 +118,15 @@ export function updateFX(dt) {
   if (ambient && cam) {
     ambT -= dt;
     while (ambT < 0) {
-      ambT += ambient === 'fireflies' ? 0.08 : 0.04;
+      ambT += ambient === 'fireflies' ? 0.08 : ambient === 'leaves' ? 0.07 : ambient === 'pollen' || ambient === 'motes' ? 0.05 : 0.04;
       const x = cam.position.x + rand(-18, 18), z = cam.position.z + rand(-18, 18);
       if (ambient === 'embers') spawn(x, rand(0, 4), z, rand(-0.3, 0.3), rand(0.6, 1.6), rand(-0.3, 0.3), Math.random() < 0.7 ? 0xff7a30 : 0xffc070, rand(0.06, 0.14), rand(2, 4));
       else if (ambient === 'fireflies') spawn(x, rand(0.5, 3), z, rand(-0.4, 0.4), rand(-0.1, 0.3), rand(-0.4, 0.4), 0xb8ff80, rand(0.1, 0.18), rand(2, 4));
       else if (ambient === 'dust') spawn(x, rand(0, 4), z, rand(-0.1, 0.1), rand(-0.05, 0.1), rand(-0.1, 0.1), 0x8899cc, rand(0.05, 0.1), rand(3, 5), { a: 0.6 });
       else if (ambient === 'void') spawn(x, rand(0, 6), z, rand(-0.2, 0.2), rand(0.3, 0.9), rand(-0.2, 0.2), Math.random() < 0.5 ? 0xa060ff : 0xff60c0, rand(0.08, 0.16), rand(2, 4));
+      else if (ambient === 'pollen') spawn(x, rand(0.3, 5), z, rand(-0.3, 0.3), rand(-0.05, 0.2), rand(-0.3, 0.3), Math.random() < 0.6 ? 0xfff6c0 : 0xffffff, rand(0.05, 0.1), rand(3, 5), { a: 0.8 });
+      else if (ambient === 'motes') spawn(x, rand(0.3, 5), z, rand(-0.08, 0.08), rand(-0.05, 0.08), rand(-0.08, 0.08), 0xffe0a0, rand(0.05, 0.1), rand(3, 5), { a: 0.7 });
+      else if (ambient === 'leaves') spawn(x, rand(3, 9), z, rand(-0.6, 0.6), rand(-0.9, -0.4), rand(-0.6, 0.6), Math.random() < 0.5 ? 0x8ac040 : 0xe0b040, rand(0.1, 0.16), rand(4, 7), { a: 0.9 });
       else if (ambient === 'light') spawn(x, rand(0, 6), z, rand(-0.2, 0.2), rand(0.4, 1.0), rand(-0.2, 0.2), Math.random() < 0.5 ? 0xffe0a0 : 0xffffff, rand(0.08, 0.2), rand(2, 4));
     }
   }

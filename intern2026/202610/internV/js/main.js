@@ -2,21 +2,23 @@
 //  起動と全体の流れ：描画の準備、画質の自動調整、画面の移り変わり、毎フレームの処理
 //  タップ → （初回）オープニング → タイトル → 序章 or 野営地 → 出撃 → 結果 → 野営地 …
 // ============================================================
-import { THREE, G, on, emit, rand, TOUCH, IOS } from './core.js?v=3';
-import { S, save, CHAPTERS } from './progress.js?v=3';
-import * as Audio from './audio.js?v=3';
-import { initWake, acquireWake } from './wake.js?v=3';
-import { initFullscreen, needsHomeScreen } from './fullscreen.js?v=3';
-import { initInput, consume, resetInput, requestGyro, I } from './input.js?v=3';
-import * as FX from './fx.js?v=3';
-import { tex } from './textures.js?v=3';
-import { playCinema, updateCinema, skipCinema, stopCinema, seekCinema } from './cinema.js?v=3';
-import { startRun, updateGame, quitToCamp, finishRun, loadChapter, debugWarpBoss, resumeRun, hasCheckpoint, suspendRun, abandonCheckpoint } from './game.js?v=3';
-import * as UI from './ui.js?v=3';
+import { THREE, G, on, emit, rand, TOUCH, IOS } from './core.js?v=4';
+import { S, save, CHAPTERS } from './progress.js?v=4';
+import * as Audio from './audio.js?v=4';
+import { initWake, acquireWake } from './wake.js?v=4';
+import { initFullscreen, needsHomeScreen } from './fullscreen.js?v=4';
+import { shouldGate, showInstall } from './install.js?v=4';
+import { initInput, consume, resetInput, requestGyro, I } from './input.js?v=4';
+import * as FX from './fx.js?v=4';
+import { tex } from './textures.js?v=4';
+import { createSky } from './sky.js?v=4';
+import { playCinema, updateCinema, skipCinema, stopCinema, seekCinema } from './cinema.js?v=4';
+import { startRun, updateGame, quitToCamp, finishRun, loadChapter, debugWarpBoss, resumeRun, hasCheckpoint, suspendRun, abandonCheckpoint } from './game.js?v=4';
+import * as UI from './ui.js?v=4';
 
 const $ = s => document.querySelector(s);
 G.isTouch = TOUCH;
-if (G.debug) { window.__G = G; window.__save = save; import('./progress.js?v=3').then(m => { window.__P = m; }); }
+if (G.debug) { window.__G = G; window.__save = save; import('./progress.js?v=4').then(m => { window.__P = m; }); }
 
 // ---------- 描画の準備 ----------
 const canvas = document.getElementById('cv');
@@ -47,6 +49,9 @@ const DPR = Math.min(window.devicePixelRatio || 1, 3);
 let pr = 1, prMin = 0.6, prMax = 2;
 function applyQuality() {
   const q = S.settings.quality;
+  // 太陽の影は「高い」のときだけ（スマホでは重いため）。次に章を作るときから効く
+  G.shadows = q === 'high';
+  renderer.shadowMap.enabled = G.shadows; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   if (q === 'high') { prMax = Math.min(DPR, 2); prMin = Math.min(DPR, 1.25); pr = prMax; }
   else if (q === 'low') { prMax = Math.min(DPR, 1); prMin = 0.6; pr = Math.min(DPR, 0.85); }
   else { prMax = Math.min(DPR, 2); prMin = 0.65; pr = Math.min(DPR, IOS ? 1.5 : 1.6); }
@@ -82,24 +87,44 @@ let campSet = null;
 function buildCamp() {
   if (campSet) return;
   const g = new THREE.Group();
-  G.scene.background = new THREE.Color(0x080a14); G.scene.fog = new THREE.Fog(0x080a14, 8, 60);
-  g.add(new THREE.HemisphereLight(0x6a7aa0, 0x1a1008, 0.6));
-  const moon = new THREE.DirectionalLight(0x8aa0ff, 0.5); moon.position.set(-20, 30, -10); g.add(moon);
-  const gg = new THREE.PlaneGeometry(200, 200); gg.rotateX(-Math.PI / 2);
-  g.add(new THREE.Mesh(gg, new THREE.MeshLambertMaterial({ map: tex('grass', 40, 40) })));
-  // 焚き火
+  const title = G.mode === 'title' || G.mode === 'boot';
+  // 昼下がりの空（タイトルは夕暮れの金色）
+  const sky = createSky(title ? { top: 0x4a7cc8, horizon: 0xffd8a0, bottom: 0x7a8a50, sun: 0xffd090, sunDir: [-0.8, 0.22, -0.5], clouds: 0.55, cloudColor: 0xfff0d8 }
+    : { top: 0x3f86d8, horizon: 0xd8ecf8, bottom: 0x7a9a50, sun: 0xfff0c8, sunDir: [-0.6, 0.5, -0.6], clouds: 0.55 });
+  g.add(sky.mesh);
+  G.scene.background = new THREE.Color(title ? 0xf0d0a0 : 0xd0e4f2); G.scene.fog = new THREE.Fog(title ? 0xf0d0a0 : 0xd0e4f2, 25, 140);
+  renderer.toneMappingExposure = 1.05;
+  g.add(new THREE.HemisphereLight(0xe8f2ff, 0x7a6a40, 1.15));
+  const sunL = new THREE.DirectionalLight(title ? 0xffc890 : 0xfff2d8, 2.4); sunL.position.set(-30, title ? 14 : 30, -20); g.add(sunL);
+  const gg = new THREE.PlaneGeometry(240, 240); gg.rotateX(-Math.PI / 2);
+  g.add(new THREE.Mesh(gg, new THREE.MeshLambertMaterial({ map: tex('grassBright', 50, 50) })));
+  // 焚き火（昼なので小さめ）
   const logM = new THREE.MeshLambertMaterial({ map: tex('bark') });
   for (let k = 0; k < 5; k++) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 1.1, 6), logM); l.rotation.set(Math.PI / 2 - 0.5, k / 5 * Math.PI * 2, 0); l.position.set(Math.cos(k / 5 * 6.28) * 0.25, 0.25, Math.sin(k / 5 * 6.28) * 0.25); g.add(l); }
-  const stoneM = new THREE.MeshLambertMaterial({ color: 0x5a5650, flatShading: true });
-  for (let k = 0; k < 10; k++) { const s = new THREE.Mesh(new THREE.DodecahedronGeometry(0.16, 0), stoneM); s.position.set(Math.cos(k / 10 * 6.28) * 0.75, 0.08, Math.sin(k / 10 * 6.28) * 0.75); g.add(s); }
+  const stoneM = new THREE.MeshLambertMaterial({ color: 0xa8a49a, flatShading: true });
+  for (let k = 0; k < 10; k++) { const st = new THREE.Mesh(new THREE.DodecahedronGeometry(0.16, 0), stoneM); st.position.set(Math.cos(k / 10 * 6.28) * 0.75, 0.08, Math.sin(k / 10 * 6.28) * 0.75); g.add(st); }
   const flames = [];
-  for (let k = 0; k < 3; k++) { const f = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex('flame'), color: 0xffa050, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); f.position.set((k - 1) * 0.15, 0.55, 0); f.scale.set(0.6, 1.1, 1); g.add(f); flames.push(f); }
-  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex('glow'), color: 0xff7a30, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.5 })); glow.scale.set(5, 5, 1); glow.position.y = 0.6; g.add(glow);
-  const fire = new THREE.PointLight(0xff8a40, 30, 22, 1.6); fire.position.set(0, 1.0, 0); g.add(fire);
-  // 天幕
-  const tentM = new THREE.MeshLambertMaterial({ color: 0x7a6a50, flatShading: true });
-  [[-4, -3, 0.6], [4.2, -2.5, -0.5], [0.5, -5.5, 0.1]].forEach(([x, z, r]) => { const t = new THREE.Mesh(new THREE.ConeGeometry(1.8, 2.4, 4), tentM); t.position.set(x, 1.2, z); t.rotation.y = r; g.add(t); });
-  // 銃掛け（主人公の魔導銃）
+  for (let k = 0; k < 3; k++) { const f = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex('flame'), color: 0xffa050, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); f.position.set((k - 1) * 0.15, 0.55, 0); f.scale.set(0.5, 0.9, 1); g.add(f); flames.push(f); }
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex('glow'), color: 0xff9a40, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.25 })); glow.scale.set(3, 3, 1); glow.position.y = 0.6; g.add(glow);
+  const fire = new THREE.PointLight(0xff9a50, 6, 10, 1.6); fire.position.set(0, 1.0, 0); g.add(fire);
+  // 騎士団の天幕（縞の布と、てっぺんの旗）
+  const poleM = new THREE.MeshLambertMaterial({ map: tex('planks') });
+  [[-4.5, -3, 0.6, 'stripeRB'], [4.4, -3.2, -0.5, 'stripeBY'], [0.4, -6.2, 0.1, 'stripeRB'], [-8.5, -7, 0.3, 'stripeBY'], [8.5, -8, 0.2, 'stripeRB']].forEach(([x, z, r, t], k) => {
+    const tent = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.7, 1.8, 12, 1, true), new THREE.MeshLambertMaterial({ map: tex(t, 3, 1), side: THREE.DoubleSide })); body.position.y = 0.9; tent.add(body);
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(2.0, 1.6, 12), new THREE.MeshLambertMaterial({ map: tex(t, 3, 1) })); roof.position.y = 2.6; tent.add(roof);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.2, 5), poleM); pole.position.y = 3.9; tent.add(pole);
+    const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.4), new THREE.MeshLambertMaterial({ color: k % 2 ? 0x244a9a : 0xa81e2a, side: THREE.DoubleSide })); flag.position.set(0.36, 4.3, 0); tent.add(flag);
+    tent.userData.flag = flag;
+    tent.position.set(x, 0, z); tent.rotation.y = r; g.add(tent);
+  });
+  // 紋章の旗竿
+  [[2.6, 1.8, 'bannerBlue'], [-2.6, 2.2, 'bannerRed']].forEach(([x, z, b]) => {
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 4.2, 6), poleM); pole.position.set(x, 2.1, z); g.add(pole);
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.06, 0.06), poleM); bar.position.set(x, 4.0, z); g.add(bar);
+    const ban = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 2.75), new THREE.MeshLambertMaterial({ map: tex(b), transparent: true, alphaTest: 0.5, side: THREE.DoubleSide })); ban.position.set(x, 2.6, z); g.add(ban);
+  });
+  // 武器掛け（主人公の魔導銃）
   const rack = new THREE.Group(); const wood = new THREE.MeshLambertMaterial({ map: tex('planks') });
   const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.4, 0.08), wood); p1.position.set(-0.4, 0.7, 0); rack.add(p1);
   const p2 = p1.clone(); p2.position.x = 0.4; rack.add(p2);
@@ -107,30 +132,38 @@ function buildCamp() {
   const gun = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.1, 1.0), new THREE.MeshLambertMaterial({ map: tex('brass') })); gun.position.set(0, 1.2, 0.05); gun.rotation.z = 1.4; rack.add(gun);
   const rune = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.7), new THREE.MeshBasicMaterial({ color: 0x7fd8ff })); rune.position.set(0, 1.26, 0.08); rune.rotation.z = 1.4; rack.add(rune);
   rack.position.set(1.6, 0, -1.6); rack.rotation.y = -0.4; g.add(rack);
-  // 木々
+  // 遠くの城（丘の上）
+  const stone = new THREE.MeshLambertMaterial({ map: tex('limestone', 2, 3) }), roofB = new THREE.MeshLambertMaterial({ color: 0x3a5aa0, flatShading: true });
+  const castle = new THREE.Group();
+  const keep = new THREE.Mesh(new THREE.BoxGeometry(14, 16, 12), stone); keep.position.y = 8; castle.add(keep);
+  [[-9, -6], [9, -6], [-9, 6], [9, 6], [0, 0]].forEach(([x, z], i) => {
+    const h = i === 4 ? 30 : 22;
+    const tw = new THREE.Mesh(new THREE.CylinderGeometry(i === 4 ? 3.2 : 2.6, i === 4 ? 3.4 : 2.8, h, 12), stone); tw.position.set(x, h / 2, z); castle.add(tw);
+    const cn = new THREE.Mesh(new THREE.ConeGeometry(i === 4 ? 4.2 : 3.5, 8, 12), roofB); cn.position.set(x, h + 4, z); castle.add(cn);
+  });
+  const hill = new THREE.Mesh(new THREE.SphereGeometry(40, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ map: tex('grassBright', 10, 10) })); hill.scale.set(1.4, 0.3, 1); castle.add(hill);
+  castle.position.set(-10, 0, -95); castle.scale.setScalar(1.2); g.add(castle);
+  // 木々（明るい緑）
   const tg = new THREE.ConeGeometry(1.6, 5, 7); tg.translate(0, 2.5, 0);
-  const trees = new THREE.InstancedMesh(tg, new THREE.MeshLambertMaterial({ color: 0x1a2e20, flatShading: true }), 90);
-  const m4 = new THREE.Matrix4(); for (let k = 0; k < 90; k++) { const a = rand(0, 6.28), d = rand(9, 40); m4.makeScale(1, rand(0.8, 1.8), 1); m4.setPosition(Math.cos(a) * d, 0, Math.sin(a) * d); trees.setMatrixAt(k, m4); }
+  const trees = new THREE.InstancedMesh(tg, new THREE.MeshLambertMaterial({ color: 0x4a8a3a, flatShading: true }), 90);
+  const m4 = new THREE.Matrix4(); for (let k = 0; k < 90; k++) { const a = rand(0, 6.28), d = rand(12, 45); if (Math.abs(Math.sin(a) * d + 60) < 30 && Math.cos(a) * d < 0) continue; m4.makeScale(1, rand(0.8, 1.8), 1); m4.setPosition(Math.cos(a) * d, 0, Math.sin(a) * d); trees.setMatrixAt(k, m4); }
   g.add(trees);
-  // 星
-  const n = 600, pos = new Float32Array(n * 3);
-  for (let k = 0; k < n; k++) { const a = Math.random() * 6.28, e = 0.1 + Math.random() * 1.4, R = 200; pos[k * 3] = Math.cos(a) * Math.cos(e) * R; pos[k * 3 + 1] = Math.sin(e) * R; pos[k * 3 + 2] = Math.sin(a) * Math.cos(e) * R; }
-  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  g.add(new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 1.3, sizeAttenuation: false, fog: false })));
   G.scene.add(g);
-  campSet = { g, flames, fire, glow, t: 0 };
-  FX.setAmbient(null);
+  campSet = { g, flames, fire, glow, sky, t: 0, title };
+  FX.setAmbient('pollen');
 }
 function destroyCamp() {
   if (!campSet) return;
   G.scene.remove(campSet.g); campSet.g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+  campSet.sky.dispose();
   campSet = null;
 }
 function updateCamp(dt) {
   if (!campSet) return;
   const c = campSet; c.t += dt;
   c.flames.forEach((f, k) => { const s = 1 + Math.sin(c.t * 12 + k * 2) * 0.12 + Math.sin(c.t * 7 + k) * 0.08; f.scale.set(0.6 * s, 1.1 * s, 1); });
-  c.fire.intensity = 26 + Math.sin(c.t * 11) * 5 + Math.sin(c.t * 17) * 3;
+  c.fire.intensity = 6 + Math.sin(c.t * 11) * 1.5 + Math.sin(c.t * 17);
+  c.sky.update(G.camera, c.t);
   if (Math.random() < dt * 25) FX.spawn(rand(-0.2, 0.2), 0.6, rand(-0.2, 0.2), rand(-0.3, 0.3), rand(1.2, 2.4), rand(-0.3, 0.3), Math.random() < 0.7 ? 0xff8a30 : 0xffd080, rand(0.05, 0.1), rand(1.2, 2.2));
   const cam = G.camera;
   if (G.mode === 'title') { const a = c.t * 0.05 + 2.4; cam.position.set(Math.cos(a) * 6.5, 2.0, Math.sin(a) * 6.5); cam.lookAt(0, 1.0, 0); }
@@ -147,8 +180,10 @@ function homeGuide() {
   UI.show('homeguide'); S.settings.homeGuideSeen = true; save();
 }
 function toTitle() {
-  stopCinema(); hideAll(); buildCamp();
-  G.mode = 'title'; UI.show('title');
+  stopCinema(); hideAll();
+  G.mode = 'title';
+  if (campSet && !campSet.title) destroyCamp();
+  buildCamp(); UI.show('title');
   $('#titlefoot').textContent = S.runs ? `Lv ${S.level} ／ クリア ${S.clears} 回 ／ 聖印 ${S.fragments.length}/7` : 'はじめての方は、まず序章で操作を覚えましょう';
   $('[data-ui=start]').textContent = S.runs ? 'つづきから' : 'はじめる';
   $('#t-resume').style.display = hasCheckpoint() ? '' : 'none';
@@ -167,8 +202,10 @@ function askResume() {
   $('#resultpanel [data-r=later]').onclick = () => { Audio.sfx('ui'); UI.show('result', false); S.checkpoint.suspended = true; save(); toTitle(); };
 }
 function toCamp() {
-  stopCinema(); hideAll(); quitToCamp(); buildCamp();
-  G.mode = 'camp'; UI.openCamp();
+  stopCinema(); hideAll(); quitToCamp();
+  G.mode = 'camp';
+  if (campSet && campSet.title) destroyCamp();
+  buildCamp(); UI.openCamp();
   setTimeout(homeGuide, 600);
   Audio.play('camp', 0);
   if (document.pointerLockElement) document.exitPointerLock();
@@ -260,7 +297,14 @@ function onFrameError(e) {
 }
 
 // ---------- 起動 ----------
+// service worker（更新はすぐ反映、電波が切れても起動できる）
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => { }); });
+}
+
 async function boot() {
+  // スマホ・タブレットのブラウザで開いたときは、ゲームを始めず「ホーム画面に追加」の案内だけを出す
+  if (shouldGate()) { G.mode = 'gate'; showInstall(); return; }
   initInput(document.getElementById('hud'));
   initWake();
   // iPhone の Safari で横向きにしたら、一度だけ「ホーム画面に追加すると全画面」の案内を出す（遊んでいる最中は出さない）
@@ -303,7 +347,7 @@ const WHITE = new THREE.Color(0xffffff);
 function loop(now) {
   requestAnimationFrame(loop);
   let dt = Math.min(0.05, (now - last) / 1000); last = now;
-  if (contextLost || G.mode === 'error') return;
+  if (contextLost || G.mode === 'error' || G.mode === 'gate') return;
   G.realTime += dt;
   errT += dt; if (errT > 3) { errT = 0; errCount = 0; }
   try {

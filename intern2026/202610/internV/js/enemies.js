@@ -5,10 +5,10 @@
 //  ・飛行型は高く飛び、急降下してくる
 //  ・ボスは技の組み合わせで戦い、体力が半分を切ると技が増える
 // ============================================================
-import { THREE, G, rand, randi, pick, clamp, angDiff, emit } from './core.js?v=3';
-import * as FX from './fx.js?v=3';
-import { sfx } from './audio.js?v=3';
-import { tex } from './textures.js?v=3';
+import { THREE, G, rand, randi, pick, clamp, angDiff, emit } from './core.js?v=4';
+import * as FX from './fx.js?v=4';
+import { sfx } from './audio.js?v=4';
+import { tex } from './textures.js?v=4';
 
 // ---------- 種類 ----------
 // body/head：当たりの球（y：高さ、r：半径、f：前へのずれ）
@@ -40,7 +40,7 @@ const gCone = (r, h, s = 6) => geoCache['k' + r + h + s] ||= new THREE.ConeGeome
 function mesh(geo, mat, x = 0, y = 0, z = 0, parent) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (parent) parent.add(m); return m; }
 function pivot(parent, x, y, z) { const p = new THREE.Group(); p.position.set(x, y, z); parent.add(p); return p; }
 // 暗い場所でも形が見えるよう、少しだけ自ら光らせる
-const lam = (c, extra = {}) => { const m = new THREE.MeshLambertMaterial({ color: c, flatShading: true, ...extra }); if (!extra.emissive) { m.emissive = new THREE.Color(c).multiplyScalar(0.22); } m.userData.base = m.emissive.getHex(); return m; };
+const lam = (c, extra = {}) => { const m = new THREE.MeshLambertMaterial({ color: c, flatShading: true, ...extra }); if (!extra.emissive) { m.emissive = new THREE.Color(c).multiplyScalar(0.1); } m.userData.base = m.emissive.getHex(); return m; };
 const glowM = c => new THREE.MeshBasicMaterial({ color: c });
 
 function buildModel(type) {
@@ -305,6 +305,7 @@ export class Enemy {
     this.spawnT = this.isBoss ? 2.2 : 0.7;
     if (this.elite) this.decorateElite();
     this.mesh.position.set(x, -3, z);
+    if (G.shadows) this.mesh.traverse(o => { if (o.isMesh && o !== this.P.shadow) o.castShadow = true; });
     G.scene.add(this.mesh);
     // 湧いた場所の魔法陣
     FX.ring(x, z, 1.2 * this.scale, this.isBoss ? 0xff3050 : 0xb050ff, 0.8, this.isBoss ? 80 : 30);

@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#0a0608">
+<meta name="theme-color" content="#2a4a8a">
 <meta name="apple-mobile-web-app-title" content="灰燼の魔導騎士">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -15,8 +15,8 @@
 <title>灰燼の魔導騎士 ― ASHEN ARCANUM ―</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Shippori+Mincho+B1:wght@600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=3">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Cinzel+Decorative:wght@700&family=Shippori+Mincho+B1:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <div id="app">
@@ -31,6 +31,18 @@
       <div class="tap-note">音が鳴ります ／ スマホは横持ちで</div>
       <div class="tap-load" id="loadmsg"></div>
     </div>
+  </section>
+
+  <!-- ホーム画面に追加する案内（スマホのブラウザで開いたとき） -->
+  <section id="install" class="screen">
+    <div class="ins-wrap">
+      <img class="ins-icon" src="icons/icon-512.png" alt="">
+      <div class="logo-main">灰燼の魔導騎士</div>
+      <div class="logo-sub">ASHEN ARCANUM</div>
+      <div class="ins-lead">ホーム画面に追加して遊ぶゲームです。<br>追加すると、タブも URL の欄もない全画面で遊べます。</div>
+      <div id="install-steps"></div>
+    </div>
+    <div id="install-arrow"><span>ここ</span>↓</div>
   </section>
 
   <!-- 演出 -->
@@ -171,6 +183,6 @@
 
   <div id="rotate"><div>📱↻<br>スマホを横向きにしてください</div></div>
 </div>
-<script type="module" src="js/main.js?v=3"></script>
+<script type="module" src="js/main.js?v=4"></script>
 </body>
 </html>

@@ -4,18 +4,27 @@
 //  ・当たり判定はマス目で行う（軽い）
 //  ・敵の道案内は、プレイヤーのいるマスからの距離の地図（幅優先探索）で行う
 // ============================================================
-import { THREE, G, seeded } from './core.js?v=3';
-import { tex } from './textures.js?v=3';
+import { THREE, G, seeded } from './core.js?v=4';
+import { tex } from './textures.js?v=4';
+import { createSky } from './sky.js?v=4';
 
 export const CELL = 4;
 
+// 章ごとの見た目（明るい中世ヨーロッパ。終章だけ紫の薄明かり）
+// sky：空の色と太陽・雲、sun：太陽の光、hemi：空と地面からの照り返し、torchI：松明の灯りの強さ
 const THEMES = {
-  village:  { sky: 0x1a1020, fog: 0x2a1a22, fogD: [14, 70], hemi: [0x9a8ab0, 0x3a2a18, 1.0], moon: [0xffb080, 1.0], wall: 'house', wallTex: 'planks', floor: 'dirt', wallH: [5, 7], ceiling: false, torch: 0xff8a3a, embers: true },
-  city:     { sky: 0x2a1410, fog: 0x3a1c14, fogD: [16, 85], hemi: [0xa08070, 0x301810, 0.85], moon: [0xff9a60, 1.0], wall: 'house', wallTex: 'brick', floor: 'cobble', wallH: [6, 11], ceiling: false, torch: 0xff8a3a, embers: true },
-  crypt:    { sky: 0x05060a, fog: 0x080a12, fogD: [6, 42], hemi: [0x6a7a9a, 0x14141e, 0.8], moon: [0x88aaff, 0.45], wall: 'block', wallTex: 'brickDark', floor: 'cobbleDark', wallH: [5, 5], ceiling: 5, torch: 0x6ab0ff, embers: false },
-  forest:   { sky: 0x0b1410, fog: 0x0e1a14, fogD: [8, 55], hemi: [0x6a8a7a, 0x101a10, 0.7], moon: [0xaaccff, 0.7], wall: 'trees', wallTex: 'bark', floor: 'grass', wallH: [8, 14], ceiling: false, torch: 0x8affb0, embers: false, fireflies: true },
-  fortress: { sky: 0x140808, fog: 0x200c0a, fogD: [12, 70], hemi: [0x9a6a6a, 0x200808, 0.75], moon: [0xff5040, 0.8], wall: 'fort', wallTex: 'brickRed', floor: 'cobbleRed', wallH: [9, 12], ceiling: false, torch: 0xff4a2a, embers: true },
-  abyss:    { sky: 0x0a0414, fog: 0x12061e, fogD: [10, 75], hemi: [0x8a6aba, 0x10041a, 0.7], moon: [0xc080ff, 0.9], wall: 'void', wallTex: 'brickDark', floor: 'cobbleDark', wallH: [7, 16], ceiling: false, torch: 0xc06aff, embers: true },
+  village:  { sky: { top: 0x3f86d8, horizon: 0xd6ecfa, bottom: 0x8aa070, sun: 0xfff0c8, sunDir: [-0.5, 0.55, -0.6], clouds: 0.55 }, fog: 0xc8e0f0, fogD: [30, 150],
+              hemi: [0xdfefff, 0x8a7a50, 1.15], sun: [0xfff2d8, 2.6], wall: 'house', wallTex: 'timber', floor: 'dirtLight', wallH: [5, 7], torch: 0xffa040, torchI: 0.25, banners: true, ambient: 'pollen', exposure: 1.05 },
+  city:     { sky: { top: 0x3a80d4, horizon: 0xdcecf6, bottom: 0x9a9080, sun: 0xfff0c8, sunDir: [0.4, 0.6, -0.5], clouds: 0.5 }, fog: 0xcfe2ef, fogD: [30, 150],
+              hemi: [0xe2f0ff, 0x8a7a60, 1.15], sun: [0xfff2d8, 2.6], wall: 'house', wallTex: 'timber', floor: 'cobbleLight', wallH: [6, 11], torch: 0xffa040, torchI: 0.25, banners: true, market: true, ambient: 'pollen', exposure: 1.05 },
+  crypt:    { sky: null, fog: 0x8a7860, fogD: [16, 70],
+              hemi: [0xfff0d8, 0x8a7458, 1.25], sun: [0xffe6c0, 0.9], wall: 'block', wallTex: 'limestone', floor: 'marble', wallH: [6, 6], ceiling: 6, ceilTex: 'limestone', torch: 0xffc070, torchI: 1.2, torchMore: true, stained: true, candles: true, ambient: 'motes', exposure: 1.15 },
+  forest:   { sky: { top: 0x4a90da, horizon: 0xe2f2e6, bottom: 0x5a7a40, sun: 0xfff4d0, sunDir: [0.3, 0.7, 0.4], clouds: 0.35 }, fog: 0xcfe6d6, fogD: [22, 110],
+              hemi: [0xe8f6e0, 0x5a6a30, 1.1], sun: [0xfff0c8, 2.4], wall: 'trees', wallTex: 'bark', floor: 'grassBright', wallH: [8, 14], torch: 0xc0ffb0, torchI: 0.2, rays: true, ambient: 'leaves', exposure: 1.05 },
+  fortress: { sky: { top: 0x3c5ca8, horizon: 0xffb878, bottom: 0x8a6a50, sun: 0xffc080, sunDir: [-0.7, 0.18, -0.6], clouds: 0.6, cloudColor: 0xffd8b0 }, fog: 0xf0c8a0, fogD: [26, 130],
+              hemi: [0xffe0c0, 0x705040, 1.05], sun: [0xffb070, 2.4], wall: 'fort', wallTex: 'stoneGrey', floor: 'cobbleLight', wallH: [9, 12], torch: 0xff8a3a, torchI: 0.6, banners: true, bannerKinds: ['bannerRed'], ambient: 'embers', exposure: 1.05 },
+  abyss:    { sky: { top: 0x1a1040, horizon: 0xb060a0, bottom: 0x301030, sun: 0xffa0e0, sunDir: [0.2, 0.08, -1], clouds: 0.3, cloudColor: 0x8a5ab0, stars: 1, aurora: 1 }, fog: 0x6a4a80, fogD: [20, 110],
+              hemi: [0xc8b0ff, 0x402050, 1.0], sun: [0xe0a0ff, 1.4], wall: 'void', wallTex: 'brickDark', floor: 'cobbleDark', wallH: [7, 16], torch: 0xc06aff, torchI: 1.0, ambient: 'void', exposure: 1.1 },
 };
 
 export class Level {
@@ -197,21 +206,32 @@ export class Level {
   // ---------- 見た目を組み立てる ----------
   build(scene) {
     const th = this.theme, r = this.r, W = this.W, H = this.H;
-    scene.background = new THREE.Color(th.sky);
+    scene.background = new THREE.Color(th.fog);
     scene.fog = new THREE.Fog(th.fog, th.fogD[0], th.fogD[1]);
+    G.renderer.toneMappingExposure = th.exposure || 1.1;
     const g = this.group;
-    const hemi = new THREE.HemisphereLight(th.hemi[0], th.hemi[1], th.hemi[2] * 1.6); g.add(hemi);
-    const moon = new THREE.DirectionalLight(th.moon[0], th.moon[1] * 1.3); moon.position.set(-40, 80, 30); g.add(moon);
-    this.ambientLights = [hemi, moon];
+    const hemi = new THREE.HemisphereLight(th.hemi[0], th.hemi[1], th.hemi[2]); g.add(hemi);
+    // 太陽（画質「高い」のときは影を落とす。影の範囲はプレイヤーについて動く）
+    const sd = th.sky ? th.sky.sunDir : [-0.4, 0.8, -0.3];
+    const sun = new THREE.DirectionalLight(th.sun[0], th.sun[1]);
+    this.sunOff = new THREE.Vector3(...sd).normalize().multiplyScalar(60);
+    sun.position.copy(this.sunOff); g.add(sun); g.add(sun.target);
+    if (G.shadows && !th.ceiling) {
+      sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
+      const sc = sun.shadow.camera; sc.left = -32; sc.right = 32; sc.top = 32; sc.bottom = -32; sc.near = 1; sc.far = 160;
+      sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.04;
+    }
+    this.sun = sun;
+    this.ambientLights = [hemi, sun];
 
     // 床
     const floorGeo = new THREE.PlaneGeometry(W * CELL, H * CELL); floorGeo.rotateX(-Math.PI / 2);
     const floorMat = new THREE.MeshLambertMaterial({ map: tex(th.floor, W, H) });
-    const floor = new THREE.Mesh(floorGeo, floorMat); floor.position.set(W * CELL / 2, 0, H * CELL / 2); g.add(floor);
+    const floor = new THREE.Mesh(floorGeo, floorMat); floor.position.set(W * CELL / 2, 0, H * CELL / 2); floor.receiveShadow = true; g.add(floor);
     // 天井
     if (th.ceiling) {
       const cg = new THREE.PlaneGeometry(W * CELL, H * CELL); cg.rotateX(Math.PI / 2);
-      const c = new THREE.Mesh(cg, new THREE.MeshLambertMaterial({ map: tex('brickDark', W / 2, H / 2), color: 0x555566 }));
+      const c = new THREE.Mesh(cg, new THREE.MeshLambertMaterial({ map: tex(th.ceilTex || 'brickDark', W / 2, H / 2), color: 0xd8ccb8 }));
       c.position.set(W * CELL / 2, th.ceiling, H * CELL / 2); g.add(c);
     }
 
@@ -229,6 +249,7 @@ export class Level {
     this.buildGates();
     this.buildDecor(edge.filter(e => e[2] === 1));
     this.buildSky();
+    this.buildMedieval(edge.filter(e => e[2] === 1));
     scene.add(g);
   }
 
@@ -240,7 +261,8 @@ export class Level {
       const trunkG = new THREE.CylinderGeometry(0.35, 0.6, 1, 7); trunkG.translate(0, 0.5, 0);
       const leafG = new THREE.ConeGeometry(2.6, 1, 8); leafG.translate(0, 0.5, 0);
       const trunk = new THREE.InstancedMesh(trunkG, new THREE.MeshLambertMaterial({ map: tex('bark', 1, 3) }), n);
-      const leaf = new THREE.InstancedMesh(leafG, new THREE.MeshLambertMaterial({ color: 0x1f3a26, flatShading: true }), n * 2);
+      const leaf = new THREE.InstancedMesh(leafG, new THREE.MeshLambertMaterial({ color: 0x4a8a3a, flatShading: true }), n * 2);
+      trunk.castShadow = true; leaf.castShadow = true;
       let k = 0, kl = 0;
       cells.forEach(([i, j]) => {
         for (let t = 0; t < 3; t++) {
@@ -254,27 +276,34 @@ export class Level {
       trunk.count = k; leaf.count = kl; g.add(trunk, leaf);
       // 木の間から先が見えないように、暗い下草の壁
       const hedgeG = new THREE.BoxGeometry(CELL, 2.2, CELL); hedgeG.translate(0, 1.1, 0);
-      const hedge = new THREE.InstancedMesh(hedgeG, new THREE.MeshLambertMaterial({ color: 0x14261a, map: tex('grass', 1, 1) }), cells.length);
+      const hedge = new THREE.InstancedMesh(hedgeG, new THREE.MeshLambertMaterial({ color: 0x6a9a50, map: tex('grassBright', 1, 1) }), cells.length);
       cells.forEach(([i, j], n2) => { m4.makeTranslation((i + 0.5) * CELL, 0, (j + 0.5) * CELL); hedge.setMatrixAt(n2, m4); });
       g.add(hedge);
       return;
     }
     const geo = new THREE.BoxGeometry(CELL, 1, CELL); geo.translate(0, 0.5, 0);
-    const mat = new THREE.MeshLambertMaterial({ map: tex(th.wallTex, 1, 1.5) });
-    const walls = new THREE.InstancedMesh(geo, mat, cells.length);
-    const heights = [];
-    cells.forEach(([i, j], n) => {
-      const h = th.wallH[0] + Math.floor(r() * (th.wallH[1] - th.wallH[0] + 1));
-      heights.push(h);
-      m4.compose(p.set((i + 0.5) * CELL, 0, (j + 0.5) * CELL), q.identity(), s.set(1, h, 1)); walls.setMatrixAt(n, m4);
+    // 高さが同じ壁をまとめる（模様を1階＝4mごとに繰り返すため）
+    const heights = cells.map(() => th.wallH[0] + Math.floor(r() * (th.wallH[1] - th.wallH[0] + 1)));
+    const byH = {};
+    cells.forEach((c, n) => { (byH[heights[n]] = byH[heights[n]] || []).push(n); });
+    let mat = null;
+    Object.keys(byH).forEach((hk, gi) => {
+      const h = +hk, list = byH[hk];
+      const tname = th.wallTex === 'timber' && gi % 2 ? 'timber2' : th.wallTex;
+      const m = new THREE.MeshLambertMaterial({ map: tex(tname, 1, h / CELL) });
+      if (!mat) mat = m;
+      const walls = new THREE.InstancedMesh(geo, m, list.length);
+      list.forEach((n, k) => { const [i, j] = cells[n]; m4.compose(p.set((i + 0.5) * CELL, 0, (j + 0.5) * CELL), q.identity(), s.set(1, h, 1)); walls.setMatrixAt(k, m4); });
+      walls.castShadow = walls.receiveShadow = true;
+      g.add(walls);
     });
-    g.add(walls);
     if (th.wall === 'house') {
       // 家の屋根と、窓の灯り
       const roofG = new THREE.ConeGeometry(CELL * 0.78, 1, 4); roofG.rotateY(Math.PI / 4); roofG.translate(0, 0.5, 0);
-      const roof = new THREE.InstancedMesh(roofG, new THREE.MeshLambertMaterial({ color: 0x3a2420, flatShading: true }), cells.length);
-      const winG = new THREE.PlaneGeometry(0.9, 1.2);
-      const winMat = new THREE.MeshBasicMaterial({ color: 0xffa040, fog: true });
+      const roof = new THREE.InstancedMesh(roofG, new THREE.MeshLambertMaterial({ map: tex('tiles', 3, 2), flatShading: true }), cells.length);
+      roof.castShadow = true;
+      const winG = new THREE.PlaneGeometry(0.9, 1.3);
+      const winMat = new THREE.MeshLambertMaterial({ map: tex('window') });
       const wins = new THREE.InstancedMesh(winG, winMat, cells.length * 2); let w = 0;
       cells.forEach(([i, j], n) => {
         m4.compose(p.set((i + 0.5) * CELL, heights[n], (j + 0.5) * CELL), q.identity(), s.set(1, 2 + r() * 2, 1)); roof.setMatrixAt(n, m4);
@@ -302,7 +331,7 @@ export class Level {
     if (th.wall === 'void') {
       // 深淵：宙に浮かぶ岩
       const rg = new THREE.DodecahedronGeometry(1, 0);
-      const rocks = new THREE.InstancedMesh(rg, new THREE.MeshLambertMaterial({ color: 0x2a1a3a, flatShading: true }), 60);
+      const rocks = new THREE.InstancedMesh(rg, new THREE.MeshLambertMaterial({ color: 0x5a3a7a, flatShading: true }), 60);
       for (let k = 0; k < 60; k++) {
         const c = cells[Math.floor(r() * cells.length)];
         m4.compose(p.set((c[0] + 0.5) * CELL, 14 + r() * 20, (c[1] + 0.5) * CELL), q.setFromEuler(new THREE.Euler(r() * 3, r() * 3, 0)), s.setScalar(1 + r() * 3)); rocks.setMatrixAt(k, m4);
@@ -317,7 +346,7 @@ export class Level {
     let geo, mat;
     if (th.wall === 'trees') { geo = new THREE.CylinderGeometry(1.2, 1.6, 7, 9); mat = new THREE.MeshLambertMaterial({ map: tex('bark', 2, 2) }); }
     else if (th.wall === 'void') { geo = new THREE.CylinderGeometry(0.9, 1.4, 6, 6); mat = new THREE.MeshLambertMaterial({ color: 0x3a2050, emissive: 0x200a30, flatShading: true }); }
-    else { geo = new THREE.CylinderGeometry(1.1, 1.3, 6, 10); mat = new THREE.MeshLambertMaterial({ map: tex(th.wallTex, 2, 2) }); }
+    else { geo = new THREE.CylinderGeometry(1.1, 1.3, 6, 10); mat = new THREE.MeshLambertMaterial({ map: tex(th.wallTex === 'timber' ? 'stoneGrey' : th.wallTex, 2, 2) }); }
     geo.translate(0, 3, 0);
     const pil = new THREE.InstancedMesh(geo, mat, cells.length);
     cells.forEach(([i, j], n) => { m4.makeTranslation((i + 0.5) * CELL, 0, (j + 0.5) * CELL); pil.setMatrixAt(n, m4); });
@@ -346,9 +375,10 @@ export class Level {
     const glowMat = new THREE.SpriteMaterial({ map: tex('glow'), color: th.torch, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.35 });
     const postG = new THREE.CylinderGeometry(0.08, 0.12, 0.7, 6), postM = new THREE.MeshLambertMaterial({ color: 0x2a2018 });
     let count = 0;
+    const tChance = th.torchMore ? 0.3 : th.torchI < 0.5 ? 0.1 : 0.22;
     for (const [i, j] of wallCells) {
       if (count > 70) break;
-      if (r() > 0.22) continue;
+      if (r() > tChance) continue;
       for (const [di, dj] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
         if (this.isSolidCell(i + di, j + dj)) continue;
         const x = (i + 0.5 + di * 0.56) * CELL, z = (j + 0.5 + dj * 0.56) * CELL;
@@ -389,7 +419,7 @@ export class Level {
     let nc = 0, nb = 0, ns = 0; const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
     props.forEach(([x, z, k]) => {
       q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), k * 6);
-      if (th.wall === 'block' || th.wall === 'void') { // 墓石
+      if (th.wall === 'void') { // 墓石
         m4.compose(p.set(x, 0.6, z), q, s.set(0.9, 1.2 + k, 0.25)); stones.setMatrixAt(ns++, m4);
       } else if (k < 0.5) { const sz = 0.8 + k * 0.6; m4.compose(p.set(x, sz / 2, z), q, s.setScalar(sz)); crates.setMatrixAt(nc++, m4); }
       else { m4.compose(p.set(x, 0.55, z), q, s.set(1, 1, 1)); barrels.setMatrixAt(nb++, m4); }
@@ -427,20 +457,71 @@ export class Level {
   }
 
   buildSky() {
-    const th = this.theme, g = this.group;
-    // 月
-    const moon = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex('glow'), color: th.moon[0], fog: false, depthWrite: false, transparent: true }));
-    moon.scale.set(60, 60, 1); moon.position.set(-150, 160, 80);
-    const moonCore = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex('glow'), color: 0xffffff, fog: false, depthWrite: false, transparent: true }));
-    moonCore.scale.set(18, 18, 1); moonCore.position.copy(moon.position);
-    if (!th.ceiling) g.add(moon, moonCore);
-    // 星
-    if (!th.ceiling) {
-      const n = 500, pos = new Float32Array(n * 3);
-      for (let k = 0; k < n; k++) { const a = Math.random() * Math.PI * 2, e = 0.15 + Math.random() * 1.2, R = 300; pos[k * 3] = 128 + Math.cos(a) * Math.cos(e) * R; pos[k * 3 + 1] = Math.sin(e) * R; pos[k * 3 + 2] = 128 + Math.sin(a) * Math.cos(e) * R; }
-      const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      const stars = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 1.2, sizeAttenuation: false, fog: false, transparent: true, opacity: 0.8 }));
-      g.add(stars);
+    const th = this.theme;
+    if (!th.sky) return;
+    this.sky = createSky(th.sky);
+    this.group.add(this.sky.mesh);
+  }
+
+  // 中世の町らしい飾り：紋章の旗・市場の日よけ・聖堂の光の筋とろうそく・森の光の筋
+  buildMedieval(wallCells) {
+    const th = this.theme, r = this.r, g = this.group, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
+    const faces = [];
+    for (const [i, j] of wallCells) for (const [di, dj, ry] of [[0, 1, 0], [0, -1, Math.PI], [1, 0, Math.PI / 2], [-1, 0, -Math.PI / 2]]) if (!this.isSolidCell(i + di, j + dj)) faces.push([i, j, di, dj, ry]);
+    if (th.banners) {
+      const kinds = th.bannerKinds || ['bannerRed', 'bannerBlue', 'bannerGreen'];
+      const geo = new THREE.PlaneGeometry(1.1, 2.75);
+      const lists = kinds.map(() => []);
+      faces.forEach(f => { if (r() < 0.16) lists[Math.floor(r() * kinds.length)].push(f); });
+      kinds.forEach((k, n) => {
+        const L = lists[n]; if (!L.length) return;
+        const im = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ map: tex(k), transparent: true, alphaTest: 0.5, side: THREE.DoubleSide }), L.length);
+        L.forEach(([i, j, di, dj, ry], c) => { q.setFromAxisAngle(Y, ry); m4.compose(p.set((i + 0.5 + di * 0.52) * CELL + (dj ? (r() - 0.5) * 1.5 : 0), 3.6, (j + 0.5 + dj * 0.52) * CELL + (di ? (r() - 0.5) * 1.5 : 0)), q, s.set(1, 1, 1)); im.setMatrixAt(c, m4); });
+        g.add(im);
+      });
+    }
+    if (th.market) {
+      // 市場の日よけ（縞の布を斜めに張り、柱で支える）
+      const cloth = new THREE.PlaneGeometry(3.2, 2.0), post = new THREE.CylinderGeometry(0.07, 0.07, 2.6, 6); post.translate(0, 1.3, 0);
+      const mats = [new THREE.MeshLambertMaterial({ map: tex('stripeRB'), side: THREE.DoubleSide }), new THREE.MeshLambertMaterial({ map: tex('stripeBY'), side: THREE.DoubleSide })];
+      const pm = new THREE.MeshLambertMaterial({ map: tex('planks') });
+      let n = 0;
+      for (const [i, j, di, dj, ry] of faces) {
+        if (n > 14 || r() > 0.1) continue;
+        const [ci, cj] = [i + di, j + dj]; let near = false;
+        for (const gt of this.gates) if (Math.abs(gt.i - ci) + Math.abs(gt.j - cj) <= 1) near = true;
+        if (near) continue;
+        const x = (i + 0.5 + di * 0.5) * CELL + di * 1.0, z = (j + 0.5 + dj * 0.5) * CELL + dj * 1.0;
+        const c = new THREE.Mesh(cloth, mats[n % 2]); c.position.set(x, 2.7, z); c.rotation.set(0, ry, 0); c.rotateX(-1.1); g.add(c);
+        for (const side of [-1, 1]) { const o = new THREE.Mesh(post, pm); o.position.set(x + di * 0.9 + (dj ? side * 1.4 : 0), 0, z + dj * 0.9 + (di ? side * 1.4 : 0)); g.add(o); }
+        // 品物の木箱
+        const crate = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.8, 0.8), pm); crate.position.set(x, 0.4, z); crate.rotation.y = ry; g.add(crate);
+        n++;
+      }
+    }
+    if (th.stained || th.rays) {
+      // 光の筋（加算合成の板。聖堂はステンドグラスの色、森は木漏れ日）
+      const geo = new THREE.PlaneGeometry(2.2, th.stained ? 7 : 14);
+      const mat = new THREE.MeshBasicMaterial({ map: tex(th.stained ? 'stained' : 'glow'), color: th.stained ? 0xffffff : 0xfff0c0, transparent: true, opacity: th.stained ? 0.32 : 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+      this.rooms.forEach(rm => {
+        const n = th.stained ? 3 : 4;
+        for (let k = 0; k < n; k++) {
+          const x = (rm.x0 + 0.5 + r() * (rm.x1 - rm.x0)) * CELL, z = (rm.y0 + 0.5 + r() * (rm.y1 - rm.y0)) * CELL;
+          const m = new THREE.Mesh(geo, mat); m.position.set(x, th.stained ? 3 : 6, z); m.rotation.set(0, r() * 3, th.stained ? 0.35 : 0.25); g.add(m);
+          const m2 = m.clone(); m2.rotation.y += Math.PI / 2; g.add(m2);
+        }
+      });
+    }
+    if (th.candles) {
+      // ろうそくの群れ（部屋の隅）
+      const cg = new THREE.CylinderGeometry(0.06, 0.06, 1, 6); cg.translate(0, 0.5, 0);
+      const cm = new THREE.MeshLambertMaterial({ color: 0xfff4dc });
+      const fm = new THREE.SpriteMaterial({ map: tex('flame'), color: 0xffc070, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
+      const list = [];
+      this.rooms.forEach(rm => { [[rm.x0, rm.y0], [rm.x1, rm.y0], [rm.x0, rm.y1], [rm.x1, rm.y1]].forEach(([ci, cj]) => { const bx = (ci + 0.5) * CELL, bz = (cj + 0.5) * CELL; for (let k = 0; k < 5; k++) list.push([bx + (r() - 0.5) * 1.6, bz + (r() - 0.5) * 1.6, 0.3 + r() * 0.6]); }); });
+      const im = new THREE.InstancedMesh(cg, cm, list.length);
+      list.forEach(([x, z, h], k) => { m4.compose(p.set(x, 0, z), q.identity(), s.set(1, h, 1)); im.setMatrixAt(k, m4); const f = new THREE.Sprite(fm); f.position.set(x, h + 0.12, z); f.scale.set(0.14, 0.26, 1); g.add(f); });
+      g.add(im);
     }
   }
 
@@ -464,7 +545,10 @@ export class Level {
       const near = this.torches.map(tc => [tc, (tc.x - px) ** 2 + (tc.z - pz) ** 2]).sort((a, b) => a[1] - b[1]).slice(0, 4);
       this.lights.forEach((L, k) => { const n = near[k]; if (n && n[1] < 30 * 30) { L.position.set(n[0].x, n[0].y, n[0].z); L.userData.tc = n[0]; L.userData.on = 1; } else L.userData.on = 0; });
     }
-    this.lights.forEach(L => { const tc = L.userData.tc; L.intensity = L.userData.on ? 14 * (tc ? tc.k : 1) : 0; });
+    this.lights.forEach(L => { const tc = L.userData.tc; L.intensity = L.userData.on ? 14 * (this.theme.torchI ?? 1) * (tc ? tc.k : 1) : 0; });
+    // 太陽の影の範囲をプレイヤーについて動かす
+    if (this.sun) { this.sun.target.position.set(px, 0, pz); this.sun.position.set(px + this.sunOff.x, this.sunOff.y, pz + this.sunOff.z); }
+    if (this.sky) this.sky.update(G.camera, t);
     if (this.floatRocks) this.floatRocks.rotation.y = Math.sin(t * 0.05) * 0.02;
   }
 
