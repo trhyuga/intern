@@ -355,3 +355,41 @@ body.gate #rotate { display: none !important; }
 .ipic.tool .sh .ishare { width: 22px; height: 22px; vertical-align: 0; }
 #install-arrow { left: 50%; right: auto; transform: translateX(-50%); animation: bob2 1s ease-in-out infinite; }
 @keyframes bob2 { 50% { transform: translate(-50%, 8px); } }
+
+/* ============================================================
+   読みやすさ：明るい景色の上の文字には、濃い下地か帯を敷き、縁取りを強くする
+   ============================================================ */
+:root { --plate: rgba(12, 18, 38, 0.62); --edge: 0 0 2px #000, 0 0 5px rgba(0,0,0,0.9), 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000; }
+/* 戦闘中の数値（体力・レベル・魂晶・時間・弾数）は、半透明の濃い板の上に */
+.tl { background: var(--plate); padding: 6px 10px 6px 12px; border-radius: 8px; border: 1px solid rgba(240,205,114,0.5); }
+#hptext, .lvline, .crys, .time, .ammo, .ammo .wname, .ammo .swaphint { text-shadow: var(--edge); }
+.lvline { color: #ffe08a; }
+.tr { background: var(--plate); padding: 4px 6px 4px 12px; border-radius: 22px; border: 1px solid rgba(240,205,114,0.5); }
+.time { color: #e8ecf8; }
+.ammo { background: var(--plate); border: 1px solid rgba(240,205,114,0.5); padding: 4px 12px 6px; border-radius: 10px; }
+.ammo .wname { color: #ffe08a; } .ammo .acount span, .ammo .swaphint { color: #d8dcea; }
+.btn { text-shadow: var(--edge); }
+.btn.sk span { text-shadow: var(--edge); color: #fff; }
+.stickhint { color: rgba(255,255,255,0.85); background: rgba(12,18,38,0.3); border-color: rgba(255,255,255,0.6); text-shadow: var(--edge); }
+.dn { text-shadow: var(--edge); }
+.bossbar .bn { text-shadow: var(--edge); color: #ffe0d8; }
+/* 章の題字・ボスの名前・レベルアップは、横に伸びる濃い帯の上に */
+.banner { top: 22%; padding: 14px 0 16px; background: linear-gradient(90deg, transparent 0%, rgba(10,14,30,0.7) 18%, rgba(10,14,30,0.7) 82%, transparent 100%); }
+.banner .t1 { text-shadow: 0 2px 0 #6a3a08, var(--edge); }
+.banner .t2 { color: #ffe08a; text-shadow: var(--edge); }
+.banner .t3 { text-shadow: var(--edge); }
+.bossintro { padding: 12px 0 14px; background: linear-gradient(90deg, transparent 0%, rgba(30,6,10,0.72) 18%, rgba(30,6,10,0.72) 82%, transparent 100%); }
+.bossintro .bn, .bossintro .bl { text-shadow: var(--edge); }
+.levelup { text-shadow: var(--edge), 0 0 18px #fa0; background: rgba(10,14,30,0.55); padding: 4px 18px; border-radius: 10px; }
+/* 演出の字幕：濃い板の上に */
+#cinema .cap { left: 50%; right: auto; width: max-content; max-width: 84%; transform: translate(-50%, 8px); background: rgba(6, 8, 18, 0.62); padding: 10px 22px; border-radius: 10px; text-shadow: var(--edge); }
+#cinema .cap.on { transform: translate(-50%, 0); }
+#cinema .cap.title { background: none; padding: 0; font-size: clamp(30px, 6.5vw, 62px); font-weight: 800; letter-spacing: 0.18em; color: #fff6d8; text-shadow: 0 3px 0 #7a4a10, var(--edge), 0 0 30px rgba(255,200,120,0.8); bottom: 40vh; }
+#cinema .cap.title small { display: block; font-family: var(--deco); font-size: 0.32em; letter-spacing: 0.5em; color: #ffe08a; margin-top: 6px; }
+#cinema .credits { background: rgba(6, 8, 18, 0.6); padding: 16px 0; text-shadow: var(--edge); }
+#cinema .skip { background: rgba(6,8,18,0.6); }
+/* 野営地：景色の上の部分も羊皮紙の下地に */
+.camp-main { background: linear-gradient(90deg, rgba(248,238,212,0.93) 0%, rgba(248,238,212,0.86) 70%, rgba(248,238,212,0.7) 100%); }
+.camp-main > .stat, .camp-main .stat { color: #4a3920; text-shadow: none; }
+.title-foot { color: #3a2a16; }
+#title .tbtn { font-weight: 700; }

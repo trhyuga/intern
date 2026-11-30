@@ -3,13 +3,13 @@
 //  ・王都の町並み・城・空の裂け目・魔王の影・灰・朝日を、その場で組み立てる
 //  ・字幕は場面に合わせて出し、BGM も合わせて流す
 // ============================================================
-import { THREE, G, rand, lerp, clamp, seeded } from './core.js?v=6';
-import { tex } from './textures.js?v=6';
-import { createSky } from './sky.js?v=6';
-import * as FX from './fx.js?v=6';
-import { play, sfx, setIntensity } from './audio.js?v=6';
-import { showcaseModel } from './enemies.js?v=6';
-import { OPENING, ENDING, TRUE_ENDING, CREDITS } from './story.js?v=6';
+import { THREE, G, rand, lerp, clamp, seeded } from './core.js?v=7';
+import { tex } from './textures.js?v=7';
+import { createSky } from './sky.js?v=7';
+import * as FX from './fx.js?v=7';
+import { play, sfx, setIntensity } from './audio.js?v=7';
+import { showcaseModel } from './enemies.js?v=7';
+import { OPENING, ENDING, TRUE_ENDING, CREDITS } from './story.js?v=7';
 
 let C = null; // 再生中の演出
 
@@ -68,7 +68,7 @@ function setupScene(kind) {
   const ruined = kind !== 'opening';
   const city = buildCity(g, ruined);
   scene.add(g);
-  scene.fog = new THREE.Fog(0xe6f0f8, 40, 320);
+  scene.fog = new THREE.Fog(0xe6f0f8, 80, 560);
   scene.background = new THREE.Color(0xe6f0f8);
   G.renderer.toneMappingExposure = 1.05;
   const sky = createSky({ top: 0x3f86d8, horizon: 0xe6f0f8, sun: 0xfff0c8, sunDir: [-0.5, 0.35, -0.8], clouds: 0.55 });
@@ -96,9 +96,9 @@ export function playCinema(kind, done) {
   const set = setupScene(kind);
   const cap = document.querySelector('#cinema .cap'), credits = document.querySelector('#cinema .credits');
   document.getElementById('cinema').classList.add('show');
-  cap.textContent = ''; cap.classList.remove('on'); credits.innerHTML = ''; credits.classList.remove('on');
+  cap.textContent = ''; cap.classList.remove('on', 'title'); credits.innerHTML = ''; credits.classList.remove('on');
   const lines = kind === 'opening' ? OPENING : kind === 'true' ? TRUE_ENDING : ENDING;
-  const dur = kind === 'opening' ? 50 : kind === 'true' ? 62 : 52;
+  const dur = kind === 'opening' ? 54 : kind === 'true' ? 62 : 52;
   C = { kind, set, t: 0, dur, lines, li: -1, cap, credits, done, extra: [] };
   play(kind === 'opening' ? 'title' : kind === 'true' ? 'trueend' : 'ending', 0);
   if (kind === 'opening') buildOpeningActors(C);
@@ -177,7 +177,15 @@ export function updateCinema(dt) {
   let li = -1; C.lines.forEach((l, i) => { if (t >= l.t) li = i; });
   if (li !== C.li) {
     C.li = li; C.cap.classList.remove('on');
-    if (li >= 0) setTimeout(() => { if (!C) return; C.cap.textContent = C.lines[li].text; C.cap.classList.add('on'); }, 350);
+    if (li >= 0) setTimeout(() => {
+      if (!C) return;
+      const L = C.lines[li];
+      // 最後は題字を大きく出す
+      C.cap.classList.toggle('title', !!L.title);
+      if (L.title) { C.cap.innerHTML = '灰燼の魔導騎士<small>ASHEN ARCANUM</small>'; sfx('boom_low'); }
+      else C.cap.textContent = L.text;
+      C.cap.classList.add('on');
+    }, 350);
   }
   S.sky.update(cam, t);
   if (C.kind === 'opening') opening(t, dt, S, cam);
@@ -192,7 +200,7 @@ function opening(t, dt, S, cam) {
   if (t < 7) {
     // 晴れた昼の王都を上空から
     const k = ease(t / 7);
-    skyLerp(0xe6f0f8, 0xf2e8d4, k, 0x3f86d8, 0x4a80cc); S.hemi.intensity = 1.2; S.sun.intensity = 2.4;
+    skyLerp(0xcfe2f4, 0xf0e2c8, k, 0x2f74d0, 0x4a80cc); S.hemi.intensity = 1.2; S.sun.intensity = 2.4;
     look(cam, lerp(-90, -40, k), lerp(70, 50, k), lerp(120, 90, k), 0, 15, -40);
     if (!C.bell) { C.bell = 1; sfx('heartbeat', 0, 0.3); }
   } else if (t < 12) {
