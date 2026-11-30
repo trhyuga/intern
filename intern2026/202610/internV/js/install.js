@@ -7,8 +7,8 @@
 //  ・LINE の中のブラウザ：openExternalBrowser=1 を付けて開き直し、外のブラウザへ移す
 //  ・PC はホーム画面がないので、そのまま遊べる。?debug=1 / ?browser=1 でも案内を飛ばせる
 // ============================================================
-import { isStandalone } from './fullscreen.js?v=5';
-import { S, exportCode } from './progress.js?v=5';
+import { isStandalone } from './fullscreen.js?v=6';
+import { S, exportCode } from './progress.js?v=6';
 
 const UA = navigator.userAgent;
 const IOS = /iP(hone|od)/.test(UA);
@@ -50,7 +50,7 @@ const SHARE = `<svg class="ishare" viewBox="0 0 24 24" width="20" height="20" ar
 // Safari の下のツールバー（‹ › 共有 本 タブ）
 const picTool = `<div class="ipic tool"><span>‹</span><span>›</span><span class="sh">${SHARE}</span><span>📖</span><span>⧉</span></div>`;
 const picMenu = `<div class="ipic menu"><span>ブックマークを追加</span><span class="hl">⬆︎ 共有</span><span>タブを閉じる</span></div>`;
-const picShare = `<div class="ipic menu"><span>コピー</span><span class="hl">⊞ ホーム画面に追加</span><span>ブックマーク</span></div>`;
+const picShare = `<div class="ipic menu"><span>☆ お気に入りに追加</span><span>▢ クイックメモに追加</span><span>⌕ ページを検索</span><span class="hl">⊞ ホーム画面に追加</span></div>`;
 const picAdd = `<div class="ipic addbar"><span>キャンセル</span><b>ホーム画面に追加</b><span class="hl">追加</span></div>`;
 
 function render(installed) {
@@ -83,7 +83,7 @@ function render(installed) {
   } else {
     // iPhone の Safari：下のツールバーの共有ボタンから（「…」だけの表示は補足で案内）
     h += step(1, `画面の下の <b>共有ボタン</b> ${SHARE} をタップ`, picTool);
-    h += step(2, '下へスクロールして <b>「ホーム画面に追加」</b>をタップ', picShare);
+    h += step(2, '開いた画面を下へスクロールし、いちばん下の <b>「ホーム画面に追加」</b>をタップ', picShare);
     h += step(3, '<b>「追加」</b>をタップ', picAdd);
     h += `<div class="inote">共有ボタンが見当たらない（URL 欄が下にあり、右に「…」がある）ときは、<b>「…」→「共有」</b>とタップして ② へ。</div>`;
   }

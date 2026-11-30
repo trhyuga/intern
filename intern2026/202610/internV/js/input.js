@@ -4,8 +4,8 @@
 //  ・右側をなぞると視点が回る。射撃ボタンを押したままなぞっても視点が回る
 //  ・ジャイロ（端末の傾き）で狙いを微調整できる（設定で ON）
 // ============================================================
-import { G } from './core.js?v=5';
-import { S } from './progress.js?v=5';
+import { G } from './core.js?v=6';
+import { S } from './progress.js?v=6';
 
 export const I = {
   mx: 0, my: 0,            // 移動（-1〜1）
