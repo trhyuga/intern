@@ -1,17 +1,149 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>internV</title>
-<style>
-  body{margin:0;min-height:100vh;display:grid;place-items:center;font-family:system-ui,sans-serif;background:#111;color:#eee;text-align:center}
-</style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0a0608">
+<meta name="description" content="剣と魔道具の世界で、魔物と魔族を撃ち抜く一人称視点のアクション。スマホ横持ち向け。">
+<title>灰燼の魔導騎士 ― ASHEN ARCANUM ―</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Shippori+Mincho+B1:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=1">
 </head>
 <body>
-  <div>
-    <h1>internV</h1>
-    <p>ここから作品づくりをはじめましょう。</p>
-  </div>
+<div id="app">
+  <canvas id="cv"></canvas>
+
+  <!-- 起動（音を鳴らすために最初のタップが必要） -->
+  <section id="tap" class="screen show">
+    <div class="tap-inner">
+      <div class="logo-main">灰燼の魔導騎士</div>
+      <div class="logo-sub">ASHEN ARCANUM</div>
+      <div class="tap-hint">画面をタップしてはじめる</div>
+      <div class="tap-note">音が鳴ります ／ スマホは横持ちで</div>
+      <div class="tap-load" id="loadmsg"></div>
+    </div>
+  </section>
+
+  <!-- 演出 -->
+  <section id="cinema" class="screen">
+    <div class="bars"></div>
+    <div class="cap"></div>
+    <div class="credits"></div>
+    <button class="skip" data-ui="skip">スキップ ▶</button>
+  </section>
+
+  <!-- タイトル -->
+  <section id="title" class="screen">
+    <div class="title-wrap">
+      <div class="logo-main big">灰燼の魔導騎士</div>
+      <div class="logo-sub">ASHEN ARCANUM</div>
+      <div class="title-menu">
+        <button class="tbtn primary" data-ui="start">はじめる</button>
+        <button class="tbtn" data-ui="opening">オープニング</button>
+        <button class="tbtn" data-ui="settings">設定</button>
+      </div>
+      <div class="title-foot" id="titlefoot"></div>
+    </div>
+  </section>
+
+  <!-- 野営地 -->
+  <section id="camp" class="screen">
+    <div class="camp-side">
+      <div class="camp-head">
+        <div class="lv">Lv <b id="c-lv">1</b></div>
+        <div class="xpbar"><i id="c-xp"></i></div>
+        <div class="cr">◆ <b id="c-cr">0</b></div>
+      </div>
+      <nav class="tabs">
+        <button data-tab="sortie" class="on">出撃</button>
+        <button data-tab="arms">武器</button>
+        <button data-tab="skill">スキル</button>
+        <button data-tab="record">記録</button>
+        <button data-tab="config">設定</button>
+      </nav>
+      <div class="mentor" id="mentor"></div>
+    </div>
+    <div class="camp-main" id="campmain"></div>
+  </section>
+
+  <!-- 戦闘中の表示 -->
+  <section id="hud" class="screen">
+    <div class="vignette"></div>
+    <div class="hurtflash"></div>
+    <div class="flashwhite"></div>
+    <div class="timeslow"></div>
+    <div class="dir" id="dirs"></div>
+    <div class="cross"><i></i><i></i><i></i><i></i><b class="hitm"></b></div>
+    <div class="scopefx"></div>
+
+    <div class="tl">
+      <div class="hp"><div class="hpbar"><i id="hpfill"></i><s id="hpghost"></s></div><span id="hptext">100</span></div>
+      <div class="lvline">Lv <b id="h-lv">1</b> <span class="xpm"><i id="h-xp"></i></span></div>
+    </div>
+    <div class="tc">
+      <div class="compass" id="compass"><i></i></div>
+      <div class="obj" id="obj"></div>
+      <div class="bossbar" id="bossbar"><div class="bn"></div><div class="bb"><i></i></div></div>
+    </div>
+    <div class="tr">
+      <div class="crys">◆ <b id="h-cr">0</b></div>
+      <div class="time" id="h-time">0:00</div>
+      <button class="pausebtn" data-act="pause">Ⅱ</button>
+    </div>
+
+    <div class="ammo" data-act="swap">
+      <div class="wname" id="wname">魔導連弩</div>
+      <div class="acount"><b id="ammo">12</b>/<span id="mag">12</span></div>
+      <div class="swaphint" id="swaphint">⇄ 持ち替え</div>
+    </div>
+
+    <div class="pad">
+      <button class="btn fire" data-act="fire"><span>撃つ</span></button>
+      <button class="btn ads" data-act="ads"><span>覗く</span></button>
+      <button class="btn sword" data-act="sword"><span>剣</span></button>
+      <button class="btn dash" data-act="jump"><span>回避</span></button>
+      <button class="btn reload" data-act="reload"><span>装填</span></button>
+      <button class="btn sk sk1" data-act="skill1"><em></em><span></span><i class="cd"></i></button>
+      <button class="btn sk sk2" data-act="skill2"><em></em><span></span><i class="cd"></i></button>
+    </div>
+
+    <div class="stick"><div class="knob"></div></div>
+    <div class="stickhint">移動</div>
+
+    <div class="banner" id="banner"></div>
+    <div class="toast" id="toast"></div>
+    <div class="bossintro" id="bossintro"></div>
+    <div class="levelup" id="levelup"></div>
+    <div id="dmgnums"></div>
+  </section>
+
+  <!-- 一時停止 -->
+  <section id="pause" class="screen modal">
+    <div class="panel">
+      <h2>一時停止</h2>
+      <button class="tbtn primary" data-ui="resume">つづける</button>
+      <button class="tbtn" data-ui="pset">設定</button>
+      <button class="tbtn danger" data-ui="retreat">野営地へ撤退（魂晶は半分）</button>
+    </div>
+  </section>
+
+  <!-- 結果 -->
+  <section id="result" class="screen modal">
+    <div class="panel wide" id="resultpanel"></div>
+  </section>
+
+  <!-- 設定（どこからでも開く） -->
+  <section id="settings" class="screen modal">
+    <div class="panel wide" id="setpanel"></div>
+  </section>
+
+  <div id="rotate"><div>📱↻<br>スマホを横向きにしてください</div></div>
+</div>
+<script type="module" src="js/main.js?v=1"></script>
 </body>
 </html>

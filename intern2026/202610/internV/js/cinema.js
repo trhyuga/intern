@@ -1,0 +1,272 @@
+// ============================================================
+//  演出：オープニングと結末を、ゲームと同じ 3D の中でカメラを動かして見せる
+//  ・王都の町並み・城・空の裂け目・魔王の影・灰・朝日を、その場で組み立てる
+//  ・字幕は場面に合わせて出し、BGM も合わせて流す
+// ============================================================
+import { THREE, G, rand, lerp, clamp, seeded } from './core.js';
+import { tex } from './textures.js';
+import * as FX from './fx.js';
+import { play, sfx, setIntensity } from './audio.js';
+import { showcaseModel } from './enemies.js';
+import { OPENING, ENDING, TRUE_ENDING, CREDITS } from './story.js';
+
+let C = null; // 再生中の演出
+
+const ease = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+
+// 王都の模型
+function buildCity(group, ruined) {
+  const r = seeded(7);
+  const N = 520;
+  const geo = new THREE.BoxGeometry(1, 1, 1); geo.translate(0, 0.5, 0);
+  const houses = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ map: tex('brick', 1, 1) }), N);
+  const roofG = new THREE.ConeGeometry(0.78, 1, 4); roofG.rotateY(Math.PI / 4); roofG.translate(0, 0.5, 0);
+  const roofs = new THREE.InstancedMesh(roofG, new THREE.MeshLambertMaterial({ color: ruined ? 0x2a2a2a : 0x7a3a2a, flatShading: true }), N);
+  const winG = new THREE.PlaneGeometry(0.5, 0.6);
+  const wins = new THREE.InstancedMesh(winG, new THREE.MeshBasicMaterial({ color: 0xffb060 }), N * 2);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
+  let n = 0, w = 0;
+  const homes = [];
+  for (let k = 0; k < N * 3 && n < N; k++) {
+    const a = r() * Math.PI * 2, d = 18 + Math.pow(r(), 0.8) * 110;
+    const x = Math.cos(a) * d, z = Math.sin(a) * d;
+    // 大通り（城へ向かう道）は空ける
+    if (Math.abs(x) < 4 && z > 0) continue;
+    const wd = 3 + r() * 3, h = 3 + r() * 6 * (1 - d / 160), dp = 3 + r() * 3;
+    q.setFromAxisAngle(Y, Math.round(r() * 4) * Math.PI / 2 + (r() - 0.5) * 0.2);
+    const hh = ruined && r() < 0.5 ? h * 0.4 : h;
+    m4.compose(p.set(x, 0, z), q, s.set(wd, hh, dp)); houses.setMatrixAt(n, m4);
+    if (!(ruined && hh < h)) { m4.compose(p.set(x, hh, z), q, s.set(wd * 1.15, 1.5 + r() * 2, dp * 1.15)); roofs.setMatrixAt(n, m4); }
+    else { m4.compose(p.set(0, -50, 0), q, s.set(0.01, 0.01, 0.01)); roofs.setMatrixAt(n, m4); }
+    if (!ruined && w < N * 2 && r() < 0.8) { const fr = new THREE.Vector3(0, 0, dp / 2 + 0.02).applyQuaternion(q); m4.compose(p.set(x + fr.x, 1 + r() * (hh - 1.5), z + fr.z), q, s.set(1, 1, 1)); wins.setMatrixAt(w++, m4); }
+    homes.push([x, hh, z]);
+    n++;
+  }
+  houses.count = n; roofs.count = n; wins.count = w;
+  group.add(houses, roofs, wins);
+  // 城
+  const st = new THREE.MeshLambertMaterial({ map: tex('brick', 2, 3), color: ruined ? 0x6a6660 : 0xb0a898 });
+  const keep = new THREE.Mesh(new THREE.BoxGeometry(22, 26, 22), st); keep.position.set(0, 13, -40); group.add(keep);
+  const roofM = new THREE.MeshLambertMaterial({ color: ruined ? 0x303030 : 0x3a4a7a, flatShading: true });
+  [[-14, -28], [14, -28], [-14, -52], [14, -52], [0, -40]].forEach(([x, z], i) => {
+    const h = i === 4 ? 46 : 34;
+    const tw = new THREE.Mesh(new THREE.CylinderGeometry(i === 4 ? 5 : 4, i === 4 ? 5.5 : 4.5, h, 12), st); tw.position.set(x, h / 2, z); group.add(tw);
+    if (!(ruined && i % 2)) { const cn = new THREE.Mesh(new THREE.ConeGeometry(i === 4 ? 6.5 : 5.5, 12, 12), roofM); cn.position.set(x, h + 6, z); group.add(cn); }
+  });
+  // 地面
+  const gg = new THREE.PlaneGeometry(600, 600); gg.rotateX(-Math.PI / 2);
+  const ground = new THREE.Mesh(gg, new THREE.MeshLambertMaterial({ map: tex(ruined ? 'dirt' : 'cobble', 80, 80), color: ruined ? 0x777777 : 0xaaaaaa })); group.add(ground);
+  return { homes, wins };
+}
+
+function setupScene(kind) {
+  const scene = G.scene;
+  const g = new THREE.Group();
+  const hemi = new THREE.HemisphereLight(0xffd0a0, 0x302018, 1.0); g.add(hemi);
+  const sun = new THREE.DirectionalLight(0xffa060, 1.4); sun.position.set(-60, 50, -100); g.add(sun);
+  const ruined = kind !== 'opening';
+  const city = buildCity(g, ruined);
+  scene.add(g);
+  scene.fog = new THREE.Fog(0x402020, 30, 260);
+  scene.background = new THREE.Color(0x402020);
+  // 空の裂け目（深淵の門）
+  const rift = new THREE.Group();
+  const rg = new THREE.Mesh(new THREE.TorusGeometry(26, 2.5, 8, 64), new THREE.MeshBasicMaterial({ color: 0xc040ff, transparent: true, opacity: 0.0, fog: false }));
+  const rc = new THREE.Mesh(new THREE.CircleGeometry(25, 48), new THREE.MeshBasicMaterial({ color: 0x0a0010, transparent: true, opacity: 0, fog: false }));
+  const rgl = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex('glow'), color: 0xc040ff, blending: THREE.AdditiveBlending, transparent: true, opacity: 0, fog: false, depthWrite: false }));
+  rgl.scale.set(140, 140, 1);
+  rift.add(rgl, rc, rg); rift.position.set(0, 110, -160); g.add(rift);
+  // 太陽
+  const sunS = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex('glow'), color: 0xffc080, blending: THREE.AdditiveBlending, transparent: true, fog: false, depthWrite: false }));
+  sunS.scale.set(90, 90, 1); sunS.position.set(-120, 40, -220); g.add(sunS);
+  // 火事の灯り
+  const fires = [];
+  for (let k = 0; k < 4; k++) { const L = new THREE.PointLight(0xff6020, 0, 60, 1.4); g.add(L); fires.push(L); }
+  return { g, hemi, sun, rift, rg, rc, rgl, sunS, fires, city };
+}
+
+// ---------- 再生 ----------
+export function playCinema(kind, done) {
+  stopCinema();
+  G.mode = 'cinema';
+  const set = setupScene(kind);
+  const cap = document.querySelector('#cinema .cap'), credits = document.querySelector('#cinema .credits');
+  document.getElementById('cinema').classList.add('show');
+  cap.textContent = ''; cap.classList.remove('on'); credits.innerHTML = ''; credits.classList.remove('on');
+  const lines = kind === 'opening' ? OPENING : kind === 'true' ? TRUE_ENDING : ENDING;
+  const dur = kind === 'opening' ? 50 : kind === 'true' ? 62 : 52;
+  C = { kind, set, t: 0, dur, lines, li: -1, cap, credits, done, extra: [] };
+  play(kind === 'opening' ? 'title' : kind === 'true' ? 'trueend' : 'ending', 0);
+  if (kind === 'opening') buildOpeningActors(C);
+  else buildEndingActors(C);
+  G.camera.fov = 55; G.camera.updateProjectionMatrix();
+}
+
+function buildOpeningActors(C) {
+  const g = C.set.g;
+  // 行進する魔物の影
+  const marchers = [];
+  ['goblin', 'knight', 'goblin', 'skeleton', 'knight', 'ogre', 'goblin', 'knight'].forEach((type, i) => {
+    const m = showcaseModel(type); m.root.position.set((i % 2 ? 1.8 : -1.8) + rand(-0.5, 0.5), 0, 40 + i * 4); m.root.rotation.y = Math.PI; g.add(m.root); marchers.push(m);
+  });
+  C.marchers = marchers;
+  // 空に浮かぶ魔王の影
+  const king = showcaseModel('king'); king.root.scale.setScalar(9); king.root.position.set(0, 40, -150); g.add(king.root); king.root.visible = false; C.king = king;
+  // 主人公の銃（大写し）
+  const gun = new THREE.Group();
+  const brass = new THREE.MeshLambertMaterial({ map: tex('brass'), color: 0xd0a050 }), dark = new THREE.MeshLambertMaterial({ map: tex('metal'), color: 0x3a3a44 }), wood = new THREE.MeshLambertMaterial({ map: tex('planks'), color: 0x8a6040 });
+  const add = (geo, m, x, y, z, rx = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.x = rx; gun.add(o); return o; };
+  add(new THREE.BoxGeometry(0.08, 0.1, 0.6), wood, 0, 0, 0.1);
+  add(new THREE.CylinderGeometry(0.03, 0.03, 0.6, 10), dark, 0, 0.02, -0.4, Math.PI / 2);
+  for (let k = 0; k < 4; k++) add(new THREE.CylinderGeometry(0.05, 0.05, 0.03, 12), brass, 0, 0.02, -0.15 - k * 0.12, Math.PI / 2);
+  const rune = add(new THREE.BoxGeometry(0.03, 0.03, 0.5), new THREE.MeshBasicMaterial({ color: 0x7fd8ff }), 0, 0.07, -0.2);
+  gun.position.set(0, 0.25, 0); gun.visible = false; g.add(gun); C.gun = gun; C.gunRune = rune;
+}
+
+function buildEndingActors(C) {
+  const g = C.set.g;
+  // 丘
+  const hill = new THREE.Mesh(new THREE.SphereGeometry(40, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ map: tex('grass', 8, 8), color: 0x889977 }));
+  hill.scale.set(1, 0.25, 1); hill.position.set(0, -2, 150); g.add(hill);
+  // 突き立てられた魔導銃
+  const gun = new THREE.Group();
+  const dark = new THREE.MeshLambertMaterial({ map: tex('metal'), color: 0x3a3a44 }), brass = new THREE.MeshLambertMaterial({ map: tex('brass') });
+  const b = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.4, 0.12), dark); b.position.y = 0.7; gun.add(b);
+  const gd = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.06, 0.1), brass); gd.position.y = 1.15; gun.add(gd);
+  gun.position.set(0, 7.6, 150); gun.rotation.z = 0.12; g.add(gun); C.gun = gun;
+  if (C.kind === 'true') {
+    // 白い花
+    const fg = new THREE.SphereGeometry(0.12, 6, 4);
+    const flowers = new THREE.InstancedMesh(fg, new THREE.MeshBasicMaterial({ color: 0xffffff }), 1400);
+    const m4 = new THREE.Matrix4(); let n = 0;
+    for (let k = 0; k < 1400; k++) { const a = rand(0, 6.28), d = Math.sqrt(Math.random()) * 38; const x = Math.cos(a) * d, z = 150 + Math.sin(a) * d; const y = -2 + 10 * Math.sqrt(Math.max(0, 1 - (d / 40) ** 2)) + 0.1; m4.makeTranslation(x, y, z); flowers.setMatrixAt(n++, m4); }
+    flowers.count = 0; g.add(flowers); C.flowers = flowers; C.flowerMax = n;
+  }
+}
+
+export function stopCinema() {
+  if (!C) return;
+  G.scene.remove(C.set.g);
+  C.set.g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+  document.getElementById('cinema').classList.remove('show');
+  FX.clearFX();
+  C = null;
+}
+
+export function skipCinema() { if (!C) return; const d = C.done; stopCinema(); d && d(); }
+
+const col = new THREE.Color(), col2 = new THREE.Color();
+function skyLerp(a, b, k) { col.set(a); col2.set(b); col.lerp(col2, clamp(k, 0, 1)); G.scene.background.copy(col); G.scene.fog.color.copy(col); }
+
+export function updateCinema(dt) {
+  if (!C) return;
+  C.t += dt; const t = C.t, S = C.set, cam = G.camera;
+  // 字幕
+  let li = -1; C.lines.forEach((l, i) => { if (t >= l.t) li = i; });
+  if (li !== C.li) {
+    C.li = li; C.cap.classList.remove('on');
+    if (li >= 0) setTimeout(() => { if (!C) return; C.cap.textContent = C.lines[li].text; C.cap.classList.add('on'); }, 350);
+  }
+  if (C.kind === 'opening') opening(t, dt, S, cam);
+  else ending(t, dt, S, cam);
+  if (t >= C.dur) { const d = C.done; stopCinema(); d && d(); }
+}
+
+function look(cam, x, y, z, tx, ty, tz) { cam.position.set(x, y, z); cam.lookAt(tx, ty, tz); }
+
+function opening(t, dt, S, cam) {
+  const fires = S.fires;
+  if (t < 7) {
+    // 夕暮れの王都を上空から
+    const k = ease(t / 7);
+    skyLerp(0xffb080, 0xd08070, k); S.hemi.intensity = 1.1; S.sun.intensity = 1.4;
+    look(cam, lerp(-90, -40, k), lerp(70, 50, k), lerp(120, 90, k), 0, 15, -40);
+    if (!C.bell) { C.bell = 1; sfx('heartbeat', 0, 0.3); }
+  } else if (t < 12) {
+    // 空が裂ける
+    const k = (t - 7) / 5;
+    skyLerp(0xd08070, 0x301028, k);
+    S.hemi.intensity = lerp(1.1, 0.5, k); S.sun.intensity = lerp(1.4, 0.2, k); S.sunS.material.opacity = 1 - k;
+    S.rg.material.opacity = k; S.rgl.material.opacity = k * 0.8; S.rc.material.opacity = k;
+    S.rift.scale.setScalar(0.2 + ease(k) * 0.8); S.rg.rotation.z += dt * 0.5;
+    look(cam, -20 + Math.sin(t * 13) * k * 0.3, 30, 90, 0, 80, -160);
+    if (!C.crack) { C.crack = 1; sfx('boom_low'); sfx('thunder', 0, 0.8); G.shake = 1; }
+    if (Math.random() < dt * 3) { const x = rand(-40, 40); FX.lightning(x, 110, -160, x + rand(-40, 40), 0, rand(-80, 20), 0xd080ff); }
+  } else if (t < 20) {
+    // 燃える大通り、行進する魔物
+    const k = (t - 12) / 8;
+    skyLerp(0x401018, 0x501a10, k); S.hemi.intensity = 0.5; S.hemi.color.set(0xff8060);
+    S.rift.visible = true; S.rg.rotation.z += dt * 0.5;
+    if (!C.fireOn) { C.fireOn = 1; FX.setAmbient('embers'); play('ch1', 1); fires.forEach((L, i) => { L.position.set((i % 2 ? 10 : -10), 4, 60 - i * 18); L.intensity = 80; }); sfx('growl', -0.4, 1); }
+    fires.forEach((L, i) => L.intensity = 60 + Math.sin(t * 9 + i) * 20);
+    look(cam, 1.5 + Math.sin(t * 0.7) * 0.6, 1.4, lerp(80, 64, ease(k)), 0, 2.2, 30);
+    C.marchers.forEach((m, i) => { m.root.position.z -= dt * 2.4; const ph = t * 8 + i; if (m.legL) { m.legL.rotation.x = Math.sin(ph) * 0.6; m.legR.rotation.x = -Math.sin(ph) * 0.6; } if (m.armL) m.armL.rotation.x = -Math.sin(ph) * 0.5; });
+    if (Math.random() < dt * 30) { const x = rand(-25, 25), z = rand(0, 90); FX.spawn(x, rand(0, 3), z, rand(-1, 1), rand(2, 5), rand(-1, 1), Math.random() < 0.5 ? 0xff6020 : 0xffaa40, rand(0.8, 2), rand(0.6, 1.4), { grow: 1 }); }
+    if (t > 16) { C.king.root.visible = true; C.king.root.position.y = lerp(10, 40, ease(clamp((t - 16) / 4, 0, 1))); }
+  } else if (t < 28) {
+    // 灰の降る廃墟
+    const k = (t - 20) / 8;
+    if (!C.ashOn) { C.ashOn = 1; C.marchers.forEach(m => m.root.visible = false); play('title', 0); FX.setAmbient('dust'); fires.forEach(L => L.intensity = 0); }
+    skyLerp(0x3a3436, 0x2a2628, k); S.hemi.color.set(0xb0a8a8); S.hemi.intensity = 0.7;
+    C.king.root.position.set(0, 55, -150); C.king.root.rotation.y = Math.sin(t * 0.2) * 0.1;
+    if (C.king.wingL) { const f = Math.sin(t * 1.5) * 0.3; C.king.wingL.rotation.y = f; C.king.wingR.rotation.y = -f; }
+    look(cam, lerp(40, 10, ease(k)), lerp(10, 6, k), lerp(40, 70, ease(k)), 0, lerp(20, 30, k), -100);
+    for (let i = 0; i < 3; i++) FX.spawn(cam.position.x + rand(-20, 20), cam.position.y + rand(5, 12), cam.position.z + rand(-30, 5), rand(-0.3, 0.3), rand(-1.2, -0.6), rand(-0.3, 0.3), 0xbbbbbb, rand(0.08, 0.16), 6, { a: 0.8 });
+  } else if (t < 34) {
+    // 立ち上がる（一人称で、地面から目線が上がる）
+    const k = (t - 28) / 6;
+    if (!C.rise) { C.rise = 1; sfx('heartbeat', 0, 0.8); }
+    const up = ease(clamp((k - 0.2) / 0.6, 0, 1));
+    cam.position.set(0, lerp(0.3, 1.6, up), 70); cam.rotation.order = 'YXZ'; cam.rotation.set(lerp(-1.2, 0.05, up), 0, lerp(0.4, 0, up));
+    if (k > 0.5 && !C.hb2) { C.hb2 = 1; sfx('heartbeat', 0, 1); }
+    for (let i = 0; i < 4; i++) FX.spawn(rand(-10, 10), rand(3, 10), rand(55, 72), rand(-0.3, 0.3), rand(-1.2, -0.6), 0, 0xbbbbbb, rand(0.06, 0.12), 6, { a: 0.8 });
+  } else if (t < 42) {
+    // 魔導銃の大写し
+    const k = (t - 34) / 8;
+    C.gun.visible = true;
+    C.gun.position.set(0, 1.4, 68);
+    C.gun.rotation.set(0.1, t * 0.35, 0.05);
+    look(cam, Math.sin(t * 0.35) * 0.4 + 0.9, 1.6, 68.6 + 0.3, 0, 1.4, 68);
+    const glow = clamp(k * 2, 0, 1); C.gunRune.material.color.setRGB(0.5 * glow, 0.85 * glow, glow);
+    if (k > 0.3 && !C.ignite) { C.ignite = 1; sfx('reloaded'); sfx('skill_shield'); }
+    if (k > 0.3 && Math.random() < dt * 40) FX.spawn(rand(-0.3, 0.3), 1.4 + rand(-0.1, 0.2), 68 + rand(-0.5, 0.3), 0, rand(0.2, 0.6), 0, 0x7fd8ff, 0.05, 0.8);
+  } else {
+    // 城と魔王の影へ向き直る
+    const k = ease(clamp((t - 42) / 8, 0, 1));
+    C.gun.visible = false;
+    if (!C.last) { C.last = 1; play('ch1', 2); sfx('boom_low'); }
+    look(cam, 0, lerp(1.6, 3, k), lerp(70, 64, k), 0, lerp(8, 40, k), -100);
+    if (C.king.P) { }
+  }
+}
+
+function ending(t, dt, S, cam) {
+  const tru = C.kind === 'true';
+  S.rift.visible = false;
+  S.fires.forEach(L => L.intensity = 0);
+  const k = clamp(t / C.dur, 0, 1);
+  if (tru) {
+    // 灰色 → 朝焼け → 青空
+    if (t < 14) skyLerp(0x302c2c, 0xffa070, t / 14);
+    else skyLerp(0xffa070, 0x90c0ff, (t - 14) / 20);
+    S.hemi.color.set(0xfff0e0); S.hemi.intensity = lerp(0.5, 1.4, clamp(t / 20, 0, 1)); S.sun.intensity = lerp(0.2, 1.8, clamp(t / 20, 0, 1));
+    S.sunS.position.set(-120, lerp(-20, 60, ease(clamp(t / 30, 0, 1))), -220); S.sunS.material.opacity = 1;
+    if (!C.amb) { C.amb = 1; FX.setAmbient('light'); }
+    if (C.flowers && t > 18) C.flowers.count = Math.min(C.flowerMax, Math.floor((t - 18) * 110));
+  } else {
+    skyLerp(0x3a3436, 0x4a4448, k);
+    S.hemi.color.set(0xb0a8a8); S.hemi.intensity = 0.8; S.sunS.material.opacity = 0.2;
+    if (!C.amb) { C.amb = 1; FX.setAmbient('dust'); }
+    for (let i = 0; i < 3; i++) FX.spawn(cam.position.x + rand(-25, 25), cam.position.y + rand(4, 14), cam.position.z + rand(-40, 5), rand(-0.3, 0.3), rand(-1.2, -0.6), 0, 0xbbbbbb, rand(0.08, 0.16), 7, { a: 0.8 });
+  }
+  // 丘の上から王都を見渡し、ゆっくり回る
+  const a = lerp(0.6, -0.5, ease(k));
+  if (t < C.dur * 0.75) look(cam, Math.sin(a) * 30, 18 - k * 6, 150 + Math.cos(a) * 30, 0, 12, 0);
+  else { const k2 = ease((t - C.dur * 0.75) / (C.dur * 0.25)); look(cam, lerp(Math.sin(a) * 30, 3, k2), lerp(18 - k * 6, 9, k2), lerp(150 + Math.cos(a) * 30, 155, k2), 0, lerp(12, 8.2, k2), lerp(0, 150, k2)); }
+  // スタッフロール
+  const lastLine = C.lines[C.lines.length - 1].t;
+  if (t > lastLine + 6 && !C.credOn) {
+    C.credOn = 1; C.cap.classList.remove('on');
+    C.credits.innerHTML = CREDITS.map(l => `<div>${l || '&nbsp;'}</div>`).join(''); C.credits.classList.add('on');
+  }
+}

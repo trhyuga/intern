@@ -1,0 +1,385 @@
+// ============================================================
+//  武器：魔導銃（5種）と剣
+//  ・性能 ＝ 銃の基本 × 強化段階 × 部品 × スキルツリー
+//  ・手元の銃は別の場面（vmScene）に描いて、壁にめり込まないようにする
+//  ・当たり判定は光線と球（頭・胴）。頭なら会心
+// ============================================================
+import { THREE, G, rand, clamp, emit } from './core.js';
+import { WEAPONS, PARTS, S, buildOf, partById, weaponLevelMul, has } from './progress.js';
+import * as FX from './fx.js';
+import { sfx } from './audio.js';
+import { tex } from './textures.js';
+import { I, consume } from './input.js';
+
+// ---------- 性能の計算 ----------
+export function gunStats(id) {
+  const W = WEAPONS[id], b = buildOf(id), lv = S.weapons[id] || 1;
+  const sc = partById(b.scope), gr = partById(b.grip), mg = partById(b.mag), br = partById(b.barrel), en = partById(b.engrave);
+  const treeRecoil = has('g3') ? 0.8 : 1;
+  return {
+    id, name: W.name, color: W.color, sfx: W.sfx, auto: W.auto, pellets: W.pellets, range: W.range,
+    dmg: W.dmg * weaponLevelMul(lv) * br.dmg,
+    rate: W.rate * br.rate,
+    mag: Math.round(W.mag * mg.magMul),
+    reload: W.reload * (has('g1') ? 0.75 : 1),
+    spread: W.spread * gr.spread * treeRecoil,
+    recoil: W.recoil * gr.recoil * treeRecoil,
+    zoom: sc.zoom, adsSpeed: sc.adsSpeed,
+    crit: 1.8 + (sc.critBonus || 0) + (en.crit || 0) + (has('g2') ? 0.25 : 0),
+    elem: mg.elem, lifesteal: en.lifesteal || 0, burst: !!en.burst,
+    pierce: !!W.pierce, chain: !!W.chain, proj: !!W.proj, splash: W.splash || 0,
+    scope: b.scope, lv,
+  };
+}
+
+// ---------- 手元の銃の形 ----------
+const M = {
+  wood: () => new THREE.MeshLambertMaterial({ map: tex('planks'), color: 0x8a6040 }),
+  metal: () => new THREE.MeshLambertMaterial({ map: tex('metal'), color: 0x9098a8 }),
+  dark: () => new THREE.MeshLambertMaterial({ map: tex('metal'), color: 0x3a3a44 }),
+  brass: () => new THREE.MeshLambertMaterial({ map: tex('brass'), color: 0xd0a050 }),
+  glove: () => new THREE.MeshLambertMaterial({ color: 0x3a2a20 }),
+  glow: c => new THREE.MeshBasicMaterial({ color: c }),
+};
+function bx(g, w, h, d, m, x, y, z) { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); g.add(o); return o; }
+function cy(g, r1, r2, l, m, x, y, z, seg = 10) { const o = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, l, seg), m); o.rotation.x = Math.PI / 2; o.position.set(x, y, z); g.add(o); return o; }
+
+const VM_SCALE = 0.6;
+// 銃の前（-z）が銃口
+function buildGun(id, st) {
+  const g = new THREE.Group(), W = WEAPONS[id];
+  const wood = M.wood(), metal = M.metal(), dark = M.dark(), brass = M.brass(), glow = M.glow(W.color);
+  let muzzle = -0.6, rune = null;
+  switch (id) {
+    case 'bow': {
+      bx(g, 0.07, 0.08, 0.6, wood, 0, 0, -0.1);
+      bx(g, 0.06, 0.12, 0.2, wood, 0, -0.06, 0.25);
+      const l1 = bx(g, 0.18, 0.025, 0.03, dark, -0.09, 0.02, -0.4); l1.rotation.y = 0.45;
+      const l2 = bx(g, 0.18, 0.025, 0.03, dark, 0.09, 0.02, -0.4); l2.rotation.y = -0.45;
+      bx(g, 0.3, 0.003, 0.003, M.glow(0x9ac0e0), 0, 0.03, -0.34);
+      bx(g, 0.1, 0.05, 0.36, metal, 0, 0.03, -0.15);
+      rune = bx(g, 0.012, 0.012, 0.3, glow, 0, 0.062, -0.2);
+      bx(g, 0.1, 0.1, 0.12, brass, 0, 0.0, -0.42);
+      muzzle = -0.45; break;
+    }
+    case 'rifle': {
+      bx(g, 0.08, 0.1, 0.55, dark, 0, 0, -0.1);
+      cy(g, 0.025, 0.025, 0.4, metal, 0, 0.02, -0.55);
+      bx(g, 0.07, 0.14, 0.28, wood, 0, -0.04, 0.3);
+      for (let k = 0; k < 3; k++) cy(g, 0.045, 0.045, 0.03, brass, 0, 0.02, -0.3 - k * 0.12);
+      rune = bx(g, 0.05, 0.18, 0.08, glow, 0, -0.13, -0.08); rune.rotation.x = -0.25;
+      muzzle = -0.76; break;
+    }
+    case 'shotgun': {
+      cy(g, 0.07, 0.05, 0.5, wood, 0, 0, -0.15);
+      cy(g, 0.09, 0.06, 0.12, brass, 0, 0, -0.45);
+      cy(g, 0.12, 0.09, 0.06, brass, 0, 0, -0.52);
+      bx(g, 0.08, 0.14, 0.25, wood, 0, -0.06, 0.2);
+      rune = new THREE.Mesh(new THREE.OctahedronGeometry(0.06), glow); rune.position.set(0, 0.1, -0.2); g.add(rune);
+      muzzle = -0.56; break;
+    }
+    case 'lance': {
+      bx(g, 0.08, 0.1, 0.5, dark, 0, 0, 0);
+      const p1 = bx(g, 0.025, 0.025, 0.55, metal, -0.045, 0.02, -0.45), p2 = bx(g, 0.025, 0.025, 0.55, metal, 0.045, 0.02, -0.45);
+      for (let k = 0; k < 4; k++) cy(g, 0.07, 0.07, 0.02, brass, 0, 0.02, -0.25 - k * 0.1);
+      rune = bx(g, 0.03, 0.03, 0.5, glow, 0, 0.02, -0.45);
+      bx(g, 0.07, 0.13, 0.22, wood, 0, -0.05, 0.3);
+      muzzle = -0.75; break;
+    }
+    case 'cannon': {
+      cy(g, 0.11, 0.13, 0.6, brass, 0, 0.02, -0.25, 12);
+      cy(g, 0.14, 0.14, 0.05, dark, 0, 0.02, -0.55, 12);
+      bx(g, 0.1, 0.16, 0.3, wood, 0, -0.08, 0.15);
+      rune = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), glow); rune.position.set(0, 0.15, -0.1); g.add(rune);
+      muzzle = -0.6; break;
+    }
+  }
+  // 照準器
+  if (st.scope === 'scope1') { bx(g, 0.05, 0.04, 0.06, dark, 0, 0.1, -0.1); const r = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.006, 6, 16), M.glow(0x80ffd0)); r.position.set(0, 0.15, -0.1); g.add(r); }
+  if (st.scope === 'scope2') { cy(g, 0.035, 0.035, 0.28, dark, 0, 0.12, -0.08); cy(g, 0.045, 0.045, 0.03, brass, 0, 0.12, -0.22); cy(g, 0.045, 0.045, 0.03, brass, 0, 0.12, 0.06); }
+  // 手
+  bx(g, 0.09, 0.09, 0.12, M.glove(), 0, -0.1, 0.18);
+  bx(g, 0.09, 0.08, 0.1, M.glove(), 0, -0.07, -0.3);
+  g.scale.setScalar(VM_SCALE);
+  g.userData.muzzle = new THREE.Vector3(0, 0.02, muzzle).multiplyScalar(VM_SCALE);
+  g.userData.rune = rune;
+  g.userData.sightY = (st.scope === 'scope2' ? 0.12 : st.scope === 'scope1' ? 0.13 : 0.07) * VM_SCALE;
+  return g;
+}
+
+function buildSword() {
+  const g = new THREE.Group();
+  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.9, 0.012), new THREE.MeshLambertMaterial({ map: tex('metal'), color: 0xd0d8e8, emissive: 0x203050 }));
+  blade.position.y = 0.55; g.add(blade);
+  const edge = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.86, 0.014), new THREE.MeshBasicMaterial({ color: 0xa0d8ff })); edge.position.set(0.02, 0.55, 0); g.add(edge);
+  const guard = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.04, 0.05), M.brass()); guard.position.y = 0.1; g.add(guard);
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.18, 6), M.glove()); grip.position.y = 0; g.add(grip);
+  g.scale.setScalar(0.75);
+  return g;
+}
+
+// ---------- 持ち物と射撃 ----------
+export class Arsenal {
+  constructor(loadout) {
+    this.guns = loadout.filter(Boolean).map(id => {
+      const st = gunStats(id);
+      const model = buildGun(id, st);
+      return { id, st, ammo: st.mag, model };
+    });
+    this.cur = 0; this.cool = 0; this.reloading = 0; this.swapT = 0;
+    this.kick = 0; this.kickYaw = 0; this.ads = 0;
+    this.group = new THREE.Group(); G.vmScene.add(this.group);
+    this.guns.forEach((g, i) => { g.model.visible = i === 0; this.group.add(g.model); });
+    this.sword = buildSword(); this.sword.visible = false; G.vmScene.add(this.sword);
+    this.swordT = 0; this.swordCD = 0; this.swordHitDone = false;
+    // 銃口の光
+    this.flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex('glow'), color: 0xffffff, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+    this.flash.scale.set(0.35, 0.35, 1); this.flash.visible = false; G.vmScene.add(this.flash);
+    this.flashT = 0;
+    this.bolts = []; // 聖火砲の弾
+    this.semiLatch = false;
+  }
+  get gun() { return this.guns[this.cur]; }
+
+  dispose() {
+    G.vmScene.remove(this.group, this.sword, this.flash);
+    this.bolts.forEach(b => G.scene.remove(b.m));
+  }
+
+  swap() {
+    if (this.guns.length < 2 || this.swapT > 0) return;
+    this.reloading = 0; this.cur = (this.cur + 1) % this.guns.length; this.swapT = 0.35;
+    this.guns.forEach((g, i) => g.model.visible = i === this.cur);
+    sfx('reload', 0, 0.5); emit('weapon');
+  }
+
+  reload() {
+    const g = this.gun; if (this.reloading > 0 || g.ammo >= g.st.mag || this.swordT > 0) return;
+    this.reloading = g.st.reload; sfx('reload'); emit('weapon');
+  }
+
+  update(dt, pl) {
+    const g = this.gun, st = g.st;
+    this.cool -= dt; this.swapT = Math.max(0, this.swapT - dt); this.swordCD -= dt;
+    if (this.reloading > 0) { this.reloading -= dt; if (this.reloading <= 0) { g.ammo = st.mag; sfx('reloaded'); emit('weapon'); } }
+    if (consume('reload')) this.reload();
+    if (consume('swap')) this.swap();
+    if (consume('sword')) this.swing(pl);
+
+    // 覗き込み
+    const adsWant = I.ads && this.reloading <= 0 && this.swordT <= 0 ? 1 : 0;
+    this.ads += (adsWant - this.ads) * Math.min(1, dt * 9 * st.adsSpeed);
+    pl.zoom = 1 + (st.zoom - 1) * this.ads;
+
+    // 射撃
+    let want = I.fire || pl.autoFiring;
+    if (!st.auto) { if (!I.fire && !pl.autoFiring) this.semiLatch = false; if (this.semiLatch) want = false; }
+    if (want && this.cool <= 0 && this.reloading <= 0 && this.swapT <= 0 && this.swordT <= 0) {
+      if (g.ammo <= 0) { this.reload(); if (this.cool <= 0) { sfx('empty'); this.cool = 0.3; } }
+      else { this.fire(pl); this.semiLatch = true; }
+    }
+    this.updateSword(dt, pl);
+    this.updateBolts(dt);
+    this.animate(dt, pl);
+  }
+
+  fire(pl) {
+    const g = this.gun, st = g.st;
+    g.ammo--; this.cool = 1 / st.rate;
+    sfx(st.sfx, 0, 0.8);
+    // 反動
+    this.kick = Math.min(1.5, this.kick + st.recoil * 0.25);
+    pl.pitchKick += st.recoil * 0.012 * (1 - this.ads * 0.4);
+    pl.yawKick += rand(-1, 1) * st.recoil * 0.004;
+    this.flashT = 0.05; this.flash.material.color.setHex(st.color);
+    const cam = G.camera;
+    const origin = cam.position;
+    const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion);
+    // 銃口の位置（世界）：画面の右下から
+    const mz = new THREE.Vector3(0.18 * (1 - this.ads), -0.16 * (1 - this.ads * 0.6), -0.7).applyQuaternion(cam.quaternion).add(origin);
+    FX.flash(mz.x, mz.y, mz.z, st.color, 6, 0.05);
+    const adsMul = has('g5') ? 1 + 0.2 * this.ads : 1;
+    if (st.proj) {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6), new THREE.MeshBasicMaterial({ color: st.color }));
+      m.position.copy(mz); G.scene.add(m);
+      this.bolts.push({ m, x: mz.x, y: mz.y, z: mz.z, vx: fwd.x * 42, vy: fwd.y * 42 + 0.5, vz: fwd.z * 42, life: 2.5, st, adsMul });
+      return;
+    }
+    const spreadDeg = st.spread * (1 - this.ads * 0.7) * (pl.moving ? 1.4 : 1) * (pl.onGround ? 1 : 1.8);
+    const right = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion), up = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion);
+    let anyHit = false;
+    for (let p = 0; p < st.pellets; p++) {
+      const sa = spreadDeg * Math.PI / 180;
+      const r1 = Math.sqrt(Math.random()) * Math.tan(sa), a = Math.random() * Math.PI * 2;
+      const dir = fwd.clone().addScaledVector(right, Math.cos(a) * r1).addScaledVector(up, Math.sin(a) * r1).normalize();
+      const res = this.ray(origin, dir, st.range, st.pierce);
+      const endT = res.wall;
+      const end = origin.clone().addScaledVector(dir, endT);
+      FX.tracer(mz.x, mz.y, mz.z, end.x, end.y, end.z, st.color, st.pierce ? 0.25 : 0.07);
+      if (st.pierce) FX.lightning(mz.x, mz.y, mz.z, end.x, end.y, end.z, st.color);
+      if (!res.hits.length) { FX.impact(end.x, end.y, end.z, 0xffe0b0, 4); continue; }
+      for (const h of res.hits) {
+        anyHit = true;
+        let dmg = st.dmg * adsMul;
+        if (st.pellets > 1) dmg *= clamp(1.25 - h.t / st.range, 0.35, 1);
+        this.applyHit(h.e, dmg, h.head, h.point, st, dir);
+        if (st.chain) this.chain(h.e, dmg * 0.5, st);
+        if (!st.pierce) break;
+      }
+    }
+    if (anyHit) emit('hitmark');
+  }
+
+  // 光線と敵の球。pierce なら壁までの全部、そうでなければ一番近い一体
+  ray(o, d, range, pierce) {
+    let wall = G.level.rayDist(o.x, o.z, d.x, d.z, range) / Math.max(0.05, Math.hypot(d.x, d.z));
+    if (d.y < -0.001) wall = Math.min(wall, (o.y - 0.02) / -d.y);
+    wall = Math.min(wall, range);
+    const hits = [];
+    for (const e of G.enemies) {
+      if (!e.alive || e.state === 'spawn' && e.t < 0.3) continue;
+      let best = null;
+      for (const part of ['head', 'body']) {
+        const s = e.sphere(part);
+        const ox = s.x - o.x, oy = s.y - o.y, oz = s.z - o.z;
+        const tca = ox * d.x + oy * d.y + oz * d.z; if (tca < 0) continue;
+        const d2 = ox * ox + oy * oy + oz * oz - tca * tca; if (d2 > s.r * s.r) continue;
+        const t = tca - Math.sqrt(s.r * s.r - d2);
+        if (t > wall) continue;
+        if (!best || t < best.t - 0.05 || (part === 'head' && Math.abs(t - best.t) < s.r)) best = { e, t, head: part === 'head' };
+      }
+      if (best) { best.point = o.clone().addScaledVector(d, best.t); hits.push(best); }
+    }
+    hits.sort((a, b) => a.t - b.t);
+    return { wall: pierce || !hits.length ? wall : hits[0].t, hits: pierce ? hits : hits.slice(0, 1) };
+  }
+
+  applyHit(e, dmg, head, point, st, dir) {
+    const crit = head;
+    const d = dmg * (crit ? st.crit : 1);
+    const killed = e.damage(d, { crit, elem: st.elem, fromX: G.player.pos.x, fromZ: G.player.pos.z, kx: dir.x * 1.5, kz: dir.z * 1.5, weapon: st.id });
+    FX.impact(point.x, point.y, point.z, crit ? 0xffff60 : e.T.eye, crit ? 12 : 7);
+    emit('dmgNum', point, d, crit, e);
+    sfx(crit ? 'crit' : 'hit', 0, 0.7);
+    if (killed) this.onKill(e, st);
+  }
+
+  onKill(e, st, sword) {
+    const pl = G.player;
+    if (st && st.lifesteal) pl.heal(st.lifesteal);
+    if (has('g4') && !sword) { const g = this.gun; g.ammo = Math.min(g.st.mag, g.ammo + 2); emit('weapon'); }
+    if (st && st.burst) {
+      FX.explosion(e.x, 1, e.z, 0xffd080, 2.5);
+      for (const o of G.enemies) if (o !== e && o.alive && Math.hypot(o.x - e.x, o.z - e.z) < 3.5) o.damage(30, { fromX: e.x, fromZ: e.z });
+    }
+  }
+
+  chain(from, dmg, st) {
+    let src = from; const used = new Set([from]);
+    for (let k = 0; k < 2; k++) {
+      let best = null, bd = 9;
+      for (const e of G.enemies) { if (!e.alive || used.has(e)) continue; const d = Math.hypot(e.x - src.x, e.z - src.z); if (d < bd) { bd = d; best = e; } }
+      if (!best) break;
+      used.add(best);
+      const a = src.sphere('body'), b = best.sphere('body');
+      FX.lightning(a.x, a.y, a.z, b.x, b.y, b.z, st.color);
+      if (best.damage(dmg, { elem: st.elem, stun: 0.3 })) this.onKill(best, st);
+      src = best;
+    }
+  }
+
+  updateBolts(dt) {
+    for (let k = this.bolts.length - 1; k >= 0; k--) {
+      const b = this.bolts[k]; b.life -= dt;
+      b.vy -= 3 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
+      b.m.position.set(b.x, b.y, b.z);
+      FX.spawn(b.x, b.y, b.z, rand(-0.5, 0.5), rand(0, 1), rand(-0.5, 0.5), b.st.color, 0.5, 0.35);
+      let hit = b.life <= 0 || b.y <= 0.1 || G.level.blocked(b.x, b.z);
+      if (!hit) for (const e of G.enemies) { if (!e.alive) continue; const s = e.sphere('body'); if ((s.x - b.x) ** 2 + (s.y - b.y) ** 2 + (s.z - b.z) ** 2 < (s.r + 0.3) ** 2) { hit = true; break; } }
+      if (hit) {
+        const R = b.st.splash;
+        FX.explosion(b.x, Math.max(0.3, b.y), b.z, b.st.color, R); sfx('explode', 0, 0.9); G.shake = Math.max(G.shake || 0, 0.25);
+        let any = false;
+        for (const e of G.enemies) {
+          if (!e.alive) continue; const s = e.sphere('body'); const d = Math.hypot(s.x - b.x, s.y - b.y, s.z - b.z);
+          if (d < R + s.r) { any = true; const dmg = b.st.dmg * b.adsMul * (1 - 0.5 * clamp((d - s.r) / R, 0, 1)); emit('dmgNum', new THREE.Vector3(s.x, s.y + 0.5, s.z), dmg, false, e);
+            if (e.damage(dmg, { elem: b.st.elem || 'fire', kx: (s.x - b.x) * 2, kz: (s.z - b.z) * 2 })) this.onKill(e, b.st); }
+        }
+        if (any) emit('hitmark');
+        G.scene.remove(b.m); b.m.geometry.dispose(); b.m.material.dispose(); this.bolts.splice(k, 1);
+      }
+    }
+  }
+
+  // ---------- 剣 ----------
+  swing(pl) {
+    if (this.swordCD > 0 || this.swordT > 0) return;
+    const fast = has('s4');
+    this.swordDur = fast ? 0.3 : 0.4; this.swordT = this.swordDur; this.swordCD = this.swordDur + 0.12; this.swordHitDone = false;
+    this.reloadPaused = this.reloading;
+    sfx('swing');
+  }
+  updateSword(dt, pl) {
+    if (this.swordT <= 0) { this.sword.visible = false; return; }
+    this.swordT -= dt;
+    const k = 1 - this.swordT / this.swordDur; // 0→1
+    this.sword.visible = true;
+    // 右上から左下へ振り下ろす
+    const a = -1.2 + k * 2.6;
+    this.sword.position.set(0.35 - k * 0.6, -0.15 + Math.sin(k * Math.PI) * 0.12, -0.45);
+    this.sword.rotation.set(-0.6, 0.3, a);
+    // 振っている最中は弾を弾く
+    this.deflecting = has('s2') && k > 0.1 && k < 0.8;
+    if (!this.swordHitDone && k > 0.3) {
+      this.swordHitDone = true;
+      const reach = has('s4') ? 3.6 : 2.9, fx = -Math.sin(pl.yaw), fz = -Math.cos(pl.yaw);
+      let dmg = 55 * (has('s1') ? 1.3 : 1) * (1 + (S.level - 1) * 0.03);
+      if (has('s3') && pl.dashAge < 0.6) dmg *= 2;
+      let hitAny = false;
+      for (const e of G.enemies) {
+        if (!e.alive) continue;
+        const dx = e.x - pl.pos.x, dz = e.z - pl.pos.z, d = Math.hypot(dx, dz) - e.rad;
+        if (d > reach) continue;
+        if ((dx * fx + dz * fz) / (Math.hypot(dx, dz) || 1) < 0.35 && d > 0.6) continue;
+        if (e.T.fly && e.y > 2.6 && !e.isBoss) continue;
+        hitAny = true;
+        const s = e.sphere('body');
+        const killed = e.damage(dmg, { ignoreShield: true, melee: true, kx: fx * 6, kz: fz * 6, stun: 0.25, fromX: pl.pos.x, fromZ: pl.pos.z });
+        FX.burst(s.x, s.y, s.z, 0xa0d8ff, 14, 6, 0.35, 0.3, { drag: 3 });
+        emit('dmgNum', new THREE.Vector3(s.x, s.y + 0.4, s.z), dmg, false, e);
+        if (killed) { this.onKill(e, this.gun.st, true); if (has('s5')) pl.skillCDs.forEach((c, i) => pl.skillCDs[i] = Math.max(0, c - 2)); }
+      }
+      if (hitAny) { sfx('slash'); G.shake = Math.max(G.shake || 0, 0.15); emit('hitmark'); pl.hitStop = 0.05; }
+    }
+  }
+
+  // ---------- 手元の動き ----------
+  animate(dt, pl) {
+    const g = this.gun, m = g.model, t = G.realTime;
+    this.kick += (0 - this.kick) * Math.min(1, dt * 12);
+    const bobA = pl.moving && pl.onGround ? 1 : 0;
+    const bx = Math.sin(pl.bobPhase) * 0.012 * bobA * (1 - this.ads * 0.8), by = Math.abs(Math.cos(pl.bobPhase)) * 0.01 * bobA * (1 - this.ads * 0.8);
+    const breath = Math.sin(t * 1.6) * 0.003;
+    const hip = [0.16, -0.19, -0.32], ads = [0, -g.model.userData.sightY, -0.26];
+    let px = hip[0] + (ads[0] - hip[0]) * this.ads, py = hip[1] + (ads[1] - hip[1]) * this.ads, pz = hip[2] + (ads[2] - hip[2]) * this.ads;
+    // 視点を回したときに少し遅れてついてくる
+    this.swayX = (this.swayX || 0) * 0.85 + pl.lookVelX * 0.02; this.swayY = (this.swayY || 0) * 0.85 + pl.lookVelY * 0.02;
+    px += bx - clamp(this.swayX, -0.04, 0.04) * (1 - this.ads * 0.7);
+    py += by + breath + clamp(this.swayY, -0.03, 0.03) * (1 - this.ads * 0.7);
+    pz += this.kick * 0.06;
+    // 装填・持ち替え・剣の間は下げる
+    let low = 0;
+    if (this.reloading > 0) { const k = this.reloading / g.st.reload; low = Math.sin(Math.min(1, (1 - k)) * Math.PI) * 0.18; }
+    if (this.swapT > 0) low = Math.max(low, this.swapT / 0.35 * 0.3);
+    if (this.swordT > 0) low = Math.max(low, 0.25);
+    m.position.set(px + low * 0.3, py - low, pz);
+    m.rotation.set(this.kick * 0.18 + low * 1.2 + 0.04 * (1 - this.ads), low * 0.3 + 0.07 * (1 - this.ads), low * 0.4);
+    if (m.userData.rune) { const r = m.userData.rune; const k = 0.7 + Math.sin(t * 4) * 0.3; r.material.color.setHex(g.st.color).multiplyScalar(this.reloading > 0 ? 0.3 : k); }
+    // 銃口の光
+    if (this.flashT > 0) {
+      this.flashT -= dt; this.flash.visible = true;
+      const mp = m.userData.muzzle.clone().applyEuler(m.rotation).add(m.position);
+      this.flash.position.copy(mp); const s = 0.3 + Math.random() * 0.25; this.flash.scale.set(s, s, 1);
+    } else this.flash.visible = false;
+  }
+}
