@@ -1,5 +1,5 @@
 /* ============================================================
-   灰燼の魔導騎士 ― 画面の見た目
+   暁のルーンブレイド ― 画面の見た目
    スマホの横持ちが基本。左右の切り欠き（セーフエリア）を避けて並べる
    ============================================================ */
 :root {
@@ -393,3 +393,28 @@ body.gate #rotate { display: none !important; }
 .camp-main > .stat, .camp-main .stat { color: #4a3920; text-shadow: none; }
 .title-foot { color: #3a2a16; }
 #title .tbtn { font-weight: 700; }
+
+/* 野営地の左メニュー：夜空（深い藍に星と月明かり、金の縁） */
+.camp-side {
+  background:
+    radial-gradient(1.2px 1.2px at 18% 12%, #fff 60%, transparent 61%),
+    radial-gradient(1px 1px at 72% 22%, #dfe8ff 60%, transparent 61%),
+    radial-gradient(1.4px 1.4px at 40% 34%, #fff 60%, transparent 61%),
+    radial-gradient(1px 1px at 86% 48%, #cfd8ff 60%, transparent 61%),
+    radial-gradient(1.2px 1.2px at 12% 58%, #fff 60%, transparent 61%),
+    radial-gradient(1px 1px at 60% 66%, #e8eeff 60%, transparent 61%),
+    radial-gradient(1.3px 1.3px at 30% 80%, #fff 60%, transparent 61%),
+    radial-gradient(1px 1px at 78% 88%, #dfe8ff 60%, transparent 61%),
+    radial-gradient(circle at 80% 62%, rgba(255,244,210,0.95) 0 9px, rgba(255,240,200,0.25) 11px, rgba(160,180,255,0.12) 34px, transparent 60px),
+    linear-gradient(180deg, #121c3e 0%, #0a1128 55%, #060a1a 100%);
+  border-right: 2px solid #c9a24a;
+  box-shadow: 6px 0 18px rgba(0,0,0,0.45), inset -1px 0 0 rgba(255,220,140,0.25);
+}
+.camp-head { color: #dfe6ff; }
+.camp-head .lv b { color: #ffd66a; text-shadow: 0 0 8px rgba(255,200,90,0.5); }
+.xpbar { background: rgba(255,255,255,0.12); }
+.xpbar i { background: linear-gradient(90deg, #b08a3a, #ffd66a); }
+.tabs button { color: #c8d2f0; letter-spacing: 0.25em; }
+.tabs button.on { color: #fff3cf; background: linear-gradient(90deg, rgba(255,214,106,0.22), rgba(255,214,106,0)); border-left-color: #ffd66a; text-shadow: 0 0 8px rgba(255,210,120,0.6); }
+.mentor { color: #e6e0d0; background: rgba(8,12,30,0.65); border: 1px solid rgba(201,162,74,0.6); box-shadow: inset 0 0 12px rgba(0,0,0,0.4); }
+.mentor b { color: #ffd66a; }

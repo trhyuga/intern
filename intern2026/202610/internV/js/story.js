@@ -18,7 +18,7 @@ export const OPENING = [
   { t: 48.2, title: true },
 ];
 
-export const TITLE = { main: '灰燼の魔導騎士', sub: 'ASHEN ARCANUM' };
+export const TITLE = { main: '暁のルーンブレイド', sub: 'RUNEBLADE CHRONICLE' };
 
 // 章の導入
 export const CHAPTER_INTRO = {
@@ -107,12 +107,12 @@ export const TRUE_ENDING = [
   { t: 6, text: '世界中に降り積もった灰が、\nひとひら、またひとひらと、光に変わっていく。' },
   { t: 14, text: '千年ぶりに、エルヴァンの空に朝日が昇った。' },
   { t: 21, text: '王都の丘には、白い花が咲き乱れていた。\n人々はそれを「騎士の花」と呼んだ。' },
-  { t: 29, text: '灰燼の魔導騎士の名は、誰も知らない。\nただ、花の咲く丘に、一挺の魔導銃が残されていた。' },
+  { t: 29, text: 'ルーンブレイドと呼ばれた騎士の名を、誰も知らない。\nただ、花の咲く丘に、一挺の魔導銃が残されていた。' },
   { t: 38, text: '――ありがとう。\nこの国に、もう一度朝を。' },
 ];
 
 export const CREDITS = [
-  '灰燼の魔導騎士 ― ASHEN ARCANUM ―',
+  '暁のルーンブレイド ― RUNEBLADE CHRONICLE ―',
   '',
   '企画・制作　internV',
   'プログラム・絵・音楽　すべてその場で生成',

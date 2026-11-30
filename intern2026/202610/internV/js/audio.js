@@ -5,7 +5,7 @@
 //  効果音：銃・剣・魔法・敵・足音。敵の音は左右に振って、どこにいるか耳でわかるように
 //  iPhone で他のアプリから戻った時に音が止まる問題は、internU の audio.js と同じやり方で直す
 // ============================================================
-import { IOS, seeded } from './core.js?v=8';
+import { IOS, seeded } from './core.js?v=9';
 
 const midi = n => 440 * Math.pow(2, (n - 69) / 12);
 let ctx = null, master = null, bgmG = null, seG = null, rev = null, noiseBuf = null;
@@ -294,18 +294,51 @@ export function setIntensity(level, now) {
 // ---------- 効果音 ----------
 function se(fn, pan = 0) { if (!ctx || ctx.state !== 'running') return; const g = ctx.createGain(); g.gain.value = 1; out(g, seG, pan); fn(g, ctx.currentTime); }
 
+
+// 歪ませる曲線（数が大きいほど荒く、太く）
+const curves = {};
+function driveCurve(k) {
+  if (curves[k]) return curves[k];
+  const n = 1024, c = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; c[i] = (1 + k) * x / (1 + k * Math.abs(x)); }
+  return (curves[k] = c);
+}
+// 重い銃声
+function heavyShot(d, t, o) {
+  // ① 低音のドン（周波数を一気に落とす）
+  const sub = ctx.createOscillator(), sg = ctx.createGain();
+  sub.type = 'sine'; sub.frequency.setValueAtTime(o.sub[0], t); sub.frequency.exponentialRampToValueAtTime(o.sub[1], t + o.subDur);
+  sg.gain.setValueAtTime(0.0001, t); sg.gain.linearRampToValueAtTime(o.subVol, t + 0.004); sg.gain.exponentialRampToValueAtTime(0.0008, t + o.subDur);
+  sub.connect(sg); sg.connect(d); sub.start(t); sub.stop(t + o.subDur + 0.05);
+  // ② 歪ませた爆発音（雑音を低域へ絞りながら）
+  const nz = noiseSrc(t, o.bodyDur + 0.1), lp = ctx.createBiquadFilter(), ws = ctx.createWaveShaper(), bg = ctx.createGain();
+  lp.type = 'lowpass'; lp.frequency.setValueAtTime(o.body, t); lp.frequency.exponentialRampToValueAtTime(140, t + o.bodyDur);
+  ws.curve = driveCurve(o.drive);
+  bg.gain.setValueAtTime(0.0001, t); bg.gain.linearRampToValueAtTime(o.bodyVol, t + 0.002); bg.gain.exponentialRampToValueAtTime(0.0008, t + o.bodyDur);
+  nz.connect(lp); lp.connect(ws); ws.connect(bg); bg.connect(d);
+  // ③ 先頭の鋭い破裂音
+  const cr = noiseSrc(t, 0.04), hp = ctx.createBiquadFilter(), cg = ctx.createGain();
+  hp.type = 'highpass'; hp.frequency.value = 2500; env(cg, t, 0.0005, o.crack, 0.025);
+  cr.connect(hp); hp.connect(cg); cg.connect(d);
+  // ④ 遠くへ抜ける残響（低い雑音がゆっくり消える）
+  const tl = noiseSrc(t, o.tail + 0.2), tf = ctx.createBiquadFilter(), tg = ctx.createGain();
+  tf.type = 'lowpass'; tf.frequency.setValueAtTime(900, t); tf.frequency.exponentialRampToValueAtTime(90, t + o.tail);
+  tg.gain.setValueAtTime(0.0001, t); tg.gain.linearRampToValueAtTime(0.35, t + 0.03); tg.gain.exponentialRampToValueAtTime(0.0008, t + o.tail);
+  tl.connect(tf); tf.connect(tg); tg.connect(d);
+}
+
 const SFX = {
   // 銃：種類ごとに音の素を変える
-  shot_bow: (d, t) => { const nz = noiseSrc(t, 0.15), f = ctx.createBiquadFilter(), g = ctx.createGain(); f.type = 'bandpass'; f.frequency.setValueAtTime(3000, t); f.frequency.exponentialRampToValueAtTime(600, t + 0.12); env(g, t, 0.002, 0.5, 0.12); nz.connect(f); f.connect(g); g.connect(d);
-    const o = ctx.createOscillator(), og = ctx.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(900, t); o.frequency.exponentialRampToValueAtTime(200, t + 0.1); env(og, t, 0.002, 0.25, 0.1); o.connect(og); og.connect(d); o.start(t); o.stop(t + 0.15); },
-  shot_rifle: (d, t) => { const nz = noiseSrc(t, 0.2), f = ctx.createBiquadFilter(), g = ctx.createGain(); f.type = 'lowpass'; f.frequency.setValueAtTime(5000, t); f.frequency.exponentialRampToValueAtTime(300, t + 0.15); env(g, t, 0.001, 0.6, 0.14); nz.connect(f); f.connect(g); g.connect(d);
-    const o = ctx.createOscillator(), og = ctx.createGain(); o.type = 'square'; o.frequency.setValueAtTime(1600, t); o.frequency.exponentialRampToValueAtTime(110, t + 0.06); env(og, t, 0.001, 0.15, 0.06); o.connect(og); og.connect(d); o.start(t); o.stop(t + 0.1); },
-  shot_shotgun: (d, t) => { const nz = noiseSrc(t, 0.45), f = ctx.createBiquadFilter(), g = ctx.createGain(); f.type = 'lowpass'; f.frequency.setValueAtTime(3500, t); f.frequency.exponentialRampToValueAtTime(150, t + 0.35); env(g, t, 0.001, 0.9, 0.35); nz.connect(f); f.connect(g); g.connect(d);
-    const o = ctx.createOscillator(), og = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.25); env(og, t, 0.001, 0.7, 0.25); o.connect(og); og.connect(d); o.start(t); o.stop(t + 0.3); },
-  shot_lance: (d, t) => { const o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.setValueAtTime(2400, t); o.frequency.exponentialRampToValueAtTime(80, t + 0.35); f.type = 'bandpass'; f.frequency.value = 1800; f.Q.value = 2; env(g, t, 0.002, 0.45, 0.35); o.connect(f); f.connect(g); g.connect(d); o.start(t); o.stop(t + 0.4);
-    const nz = noiseSrc(t, 0.3), nf = ctx.createBiquadFilter(), ng = ctx.createGain(); nf.type = 'highpass'; nf.frequency.value = 3000; env(ng, t, 0.001, 0.4, 0.25); nz.connect(nf); nf.connect(ng); ng.connect(d); },
-  shot_cannon: (d, t) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(220, t); o.frequency.exponentialRampToValueAtTime(50, t + 0.4); env(g, t, 0.002, 0.8, 0.4); o.connect(g); g.connect(d); o.start(t); o.stop(t + 0.45);
-    const nz = noiseSrc(t, 0.4), f = ctx.createBiquadFilter(), ng = ctx.createGain(); f.type = 'lowpass'; f.frequency.value = 1200; env(ng, t, 0.002, 0.5, 0.3); nz.connect(f); f.connect(ng); ng.connect(d); },
+  // 銃声：重い低音のドン＋歪ませた爆発音＋先頭の鋭い破裂音＋残響。銃ごとに重さと色を変える
+  shot_bow: (d, t) => heavyShot(d, t, { sub: [140, 45], subDur: 0.28, subVol: 1.1, body: 2600, bodyDur: 0.22, bodyVol: 0.7, crack: 0.5, tail: 0.5, drive: 6 }),
+  shot_rifle: (d, t) => heavyShot(d, t, { sub: [160, 50], subDur: 0.2, subVol: 0.9, body: 4200, bodyDur: 0.16, bodyVol: 0.75, crack: 0.7, tail: 0.35, drive: 9 }),
+  shot_shotgun: (d, t) => heavyShot(d, t, { sub: [120, 30], subDur: 0.55, subVol: 1.5, body: 3000, bodyDur: 0.45, bodyVol: 1.1, crack: 0.8, tail: 1.0, drive: 14 }),
+  shot_lance: (d, t) => { heavyShot(d, t, { sub: [130, 32], subDur: 0.5, subVol: 1.3, body: 5000, bodyDur: 0.3, bodyVol: 0.8, crack: 1.0, tail: 0.8, drive: 12 });
+    const o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.setValueAtTime(2400, t); o.frequency.exponentialRampToValueAtTime(70, t + 0.4); f.type = 'bandpass'; f.frequency.value = 1600; f.Q.value = 1.5; env(g, t, 0.002, 0.35, 0.4); o.connect(f); f.connect(g); g.connect(d); o.start(t); o.stop(t + 0.45); },
+  shot_cannon: (d, t) => heavyShot(d, t, { sub: [100, 24], subDur: 0.9, subVol: 1.7, body: 1800, bodyDur: 0.6, bodyVol: 1.2, crack: 0.6, tail: 1.4, drive: 16 }),
+  // 題字の前の「ズガーン」：いちばん重く、長く響かせる
+  bigshot: (d, t) => { heavyShot(d, t, { sub: [90, 22], subDur: 1.6, subVol: 2.0, body: 3500, bodyDur: 0.9, bodyVol: 1.4, crack: 1.2, tail: 2.6, drive: 20 });
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(48, t + 0.05); o.frequency.exponentialRampToValueAtTime(26, t + 2.5); env(g, t + 0.05, 0.05, 1.0, 2.4); o.connect(g); g.connect(d); o.start(t); o.stop(t + 2.6); },
   explode: (d, t) => { const nz = noiseSrc(t, 1.0), f = ctx.createBiquadFilter(), g = ctx.createGain(); f.type = 'lowpass'; f.frequency.setValueAtTime(2000, t); f.frequency.exponentialRampToValueAtTime(100, t + 0.8); env(g, t, 0.003, 1.0, 0.8); nz.connect(f); f.connect(g); g.connect(d);
     const o = ctx.createOscillator(), og = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(90, t); o.frequency.exponentialRampToValueAtTime(30, t + 0.6); env(og, t, 0.002, 0.9, 0.6); o.connect(og); og.connect(d); o.start(t); o.stop(t + 0.7); },
   empty: (d, t) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'square'; o.frequency.value = 1800; env(g, t, 0.001, 0.12, 0.03); o.connect(g); g.connect(d); o.start(t); o.stop(t + 0.05); },
