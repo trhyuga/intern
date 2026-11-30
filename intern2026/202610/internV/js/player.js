@@ -175,12 +175,14 @@ export class Player {
     const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion);
     for (const e of G.enemies) {
       if (!e.alive || e.state === 'spawn') continue;
-      const s = e.sphere(e.isBoss ? 'body' : 'body');
-      const dx = s.x - cam.position.x, dy = s.y - cam.position.y, dz = s.z - cam.position.z, d = Math.hypot(dx, dy, dz);
-      if (d > 45) continue;
-      const cos = (dx * fwd.x + dy * fwd.y + dz * fwd.z) / d;
-      const ang = Math.acos(clamp(cos, -1, 1)) - Math.atan(s.r / d);
-      if (ang < bestA && e.canSee) { bestA = ang; best = { e, s, d, dx, dy, dz }; }
+      for (const part of ['head', 'body']) {
+        const s = e.sphere(part);
+        const dx = s.x - cam.position.x, dy = s.y - cam.position.y, dz = s.z - cam.position.z, d = Math.hypot(dx, dy, dz);
+        if (d > 45) continue;
+        const cos = (dx * fwd.x + dy * fwd.y + dz * fwd.z) / d;
+        const ang = Math.acos(clamp(cos, -1, 1)) - Math.atan(s.r / d);
+        if (ang < bestA && e.canSee) { bestA = ang; best = { e, s, d, dx, dy, dz }; }
+      }
     }
     if (!best) return;
     // 自動で撃つ
