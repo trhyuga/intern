@@ -4,12 +4,12 @@
 //  ・手元の銃は別の場面（vmScene）に描いて、壁にめり込まないようにする
 //  ・当たり判定は光線と球（頭・胴）。頭なら会心
 // ============================================================
-import { THREE, G, rand, clamp, emit } from './core.js';
-import { WEAPONS, PARTS, S, buildOf, partById, weaponLevelMul, has } from './progress.js';
-import * as FX from './fx.js';
-import { sfx } from './audio.js';
-import { tex } from './textures.js';
-import { I, consume } from './input.js';
+import { THREE, G, rand, clamp, emit } from './core.js?v=2';
+import { WEAPONS, PARTS, S, buildOf, partById, weaponLevelMul, has } from './progress.js?v=2';
+import * as FX from './fx.js?v=2';
+import { sfx } from './audio.js?v=2';
+import { tex } from './textures.js?v=2';
+import { I, consume } from './input.js?v=2';
 
 // ---------- 性能の計算 ----------
 export function gunStats(id) {
@@ -143,7 +143,9 @@ export class Arsenal {
 
   dispose() {
     G.vmScene.remove(this.group, this.sword, this.flash);
-    this.bolts.forEach(b => G.scene.remove(b.m));
+    this.bolts.forEach(b => { G.scene.remove(b.m); b.m.geometry.dispose(); b.m.material.dispose(); });
+    // 手元の銃と剣の形と材質を捨てる（章ごとに作り直すので、ためない）
+    [this.group, this.sword, this.flash].forEach(o => o.traverse(x => { if (x.geometry) x.geometry.dispose(); if (x.material) x.material.dispose(); }));
   }
 
   swap() {

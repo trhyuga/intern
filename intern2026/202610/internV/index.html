@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Shippori+Mincho+B1:wght@600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 <div id="app">
@@ -43,6 +43,7 @@
       <div class="logo-main big">灰燼の魔導騎士</div>
       <div class="logo-sub">ASHEN ARCANUM</div>
       <div class="title-menu">
+        <button class="tbtn primary" data-ui="resumerun" id="t-resume" style="display:none">出撃を再開</button>
         <button class="tbtn primary" data-ui="start">はじめる</button>
         <button class="tbtn" data-ui="opening">オープニング</button>
         <button class="tbtn" data-ui="settings">設定</button>
@@ -128,7 +129,9 @@
       <h2>一時停止</h2>
       <button class="tbtn primary" data-ui="resume">つづける</button>
       <button class="tbtn" data-ui="pset">設定</button>
+      <button class="tbtn" data-ui="suspend">中断して終わる（次に続きから）</button>
       <button class="tbtn danger" data-ui="retreat">野営地へ撤退（魂晶は半分）</button>
+      <div class="res-note" id="pausenote"></div>
     </div>
   </section>
 
@@ -142,8 +145,14 @@
     <div class="panel wide" id="setpanel"></div>
   </section>
 
+  <!-- 描画が止まったとき・問題が起きたとき -->
+  <section id="lost" class="screen modal">
+    <div class="panel"><h2 id="lost-t">描画が止まりました</h2><div class="res-note" id="lost-m">端末のメモリが足りなくなった可能性があります。<br>最後の記録から再開できます。</div>
+      <button class="tbtn primary" data-ui="reload">再開する</button></div>
+  </section>
+
   <div id="rotate"><div>📱↻<br>スマホを横向きにしてください</div></div>
 </div>
-<script type="module" src="js/main.js?v=1"></script>
+<script type="module" src="js/main.js?v=2"></script>
 </body>
 </html>

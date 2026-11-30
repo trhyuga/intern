@@ -5,7 +5,7 @@
 //  効果音：銃・剣・魔法・敵・足音。敵の音は左右に振って、どこにいるか耳でわかるように
 //  iPhone で他のアプリから戻った時に音が止まる問題は、internU の audio.js と同じやり方で直す
 // ============================================================
-import { IOS, seeded } from './core.js';
+import { IOS, seeded } from './core.js?v=2';
 
 const midi = n => 440 * Math.pow(2, (n - 69) / 12);
 let ctx = null, master = null, bgmG = null, seG = null, rev = null, noiseBuf = null;
@@ -21,6 +21,16 @@ document.addEventListener('visibilitychange', () => {
   else { try { const p = ctx.resume(); if (p && p.catch) p.catch(() => { }); } catch (e) { } }
 });
 window.addEventListener('pagehide', () => { wasAway = true; });
+// 「戻る」でページが復元された時（bfcache）も、離れていた扱いにする
+window.addEventListener('pageshow', e => { if (e.persisted) wasAway = true; });
+
+// マナーモード（消音スイッチ）中も鳴らすか。Safari の Audio Session API（navigator.audioSession）がある時だけ効く
+let silentPlay = false;
+export function setSilentPlay(on) {
+  silentPlay = !!on;
+  try { if (navigator.audioSession) navigator.audioSession.type = silentPlay ? 'playback' : 'auto'; } catch (e) { }
+}
+export const audioSessionSupported = () => !!navigator.audioSession;
 
 function rebuild() {
   const n = songName;
@@ -41,6 +51,7 @@ export function init(gesture) {
     return;
   }
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+  setSilentPlay(silentPlay);
   ctx = new AC();
   const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5; comp.connect(ctx.destination);
   master = ctx.createGain(); master.gain.value = 0.85; master.connect(comp);

@@ -4,17 +4,17 @@
 //  ・倒れると、持ち帰った魂晶の半分が残る。経験値はすべて残る
 //  ・序章はチュートリアル（遊びながら操作を覚える）
 // ============================================================
-import { THREE, G, rand, pick, on, emit, clamp } from './core.js';
-import { Level, CELL } from './level.js';
-import { Player } from './player.js';
-import { Enemy, TYPES, updateShots, clearShots, removeEnemy } from './enemies.js';
-import * as FX from './fx.js';
-import { play, setIntensity, sfx } from './audio.js';
-import { S, save, addXP, tier, CHAPTERS } from './progress.js';
-import { CHAPTER_INTRO, BOSS_LINE, BOSS_DEFEAT, TUTORIAL } from './story.js';
-import { I, resetInput } from './input.js';
-import { tex } from './textures.js';
-import * as UI from './ui.js';
+import { THREE, G, rand, pick, on, emit, clamp } from './core.js?v=2';
+import { Level, CELL } from './level.js?v=2';
+import { Player } from './player.js?v=2';
+import { Enemy, TYPES, updateShots, clearShots, removeEnemy } from './enemies.js?v=2';
+import * as FX from './fx.js?v=2';
+import { play, setIntensity, sfx } from './audio.js?v=2';
+import { S, save, addXP, tier, CHAPTERS } from './progress.js?v=2';
+import { CHAPTER_INTRO, BOSS_LINE, BOSS_DEFEAT, TUTORIAL } from './story.js?v=2';
+import { I, resetInput } from './input.js?v=2';
+import { tex } from './textures.js?v=2';
+import * as UI from './ui.js?v=2';
 
 // 章ごとの敵の顔ぶれ（周回の段階で増える）
 const POOLS = {
@@ -35,39 +35,93 @@ export function startRun(chapterId) {
   loadChapter(chapterId, true);
 }
 
-export function loadChapter(id, fresh) {
+// cp：途中の記録から再開するときの記録
+export function loadChapter(id, fresh, cp) {
   teardown();
   const ch = CHAPTERS[id];
-  const run = G.run; run.chapter = id; run.room = null; run.waveQ = []; run.cleared = false;
+  const run = G.run; run.chapter = id; run.room = null; run.waveQ = []; run.cleared = false; run.pending = 0;
   const t = tier();
   const firstRun = S.clears === 0;
-  const opts = id === 0 ? { layout: 'tutorial' } : {
+  const opts = cp && cp.opts ? { ...cp.opts } : id === 0 ? { layout: 'tutorial' } : {
     rooms: firstRun ? 3 : 4 + (t >= 2 ? 1 : 0),
     shrine: S.clears >= 1 && !S.fragments.includes(id - 1),
     abyssGate: id === 5 && S.fragments.length >= 7,
+    seed: (Math.random() * 1e9) | 0,
   };
   const L = G.level = new Level(ch, opts);
   L.build(G.scene);
   // 最初の部屋以外の、出口側の門は閉めておく（部屋を片付けるまで先へ進めない）
   L.rooms.forEach(rm => { if (rm.type !== 'start' && rm.exit) L.setGate(rm.exit, false); });
   if (opts.abyssGate) { const ab = L.rooms.find(r => r.type === 'abyss'); if (ab && ab.entry) L.setGate(ab.entry, false); }
+  // 記録から再開：片付けた部屋の門を開けておく
+  let startAt = L.start;
+  if (cp) {
+    (cp.cleared || []).forEach(i => {
+      const rm = L.rooms[i]; if (!rm) return;
+      rm.state = 'clear';
+      if (rm.exit) L.setGate(rm.exit, true); if (rm.entry) L.setGate(rm.entry, true);
+      if (rm.gem) { rm.gem.visible = false; rm.halo.visible = false; }
+    });
+    const boss = L.rooms.find(r => r.type === 'boss'), ab = L.rooms.find(r => r.type === 'abyss');
+    if (boss && ab && boss.state === 'clear' && ab.entry) L.setGate(ab.entry, true);
+    const last = L.rooms[cp.last];
+    if (last && cp.last > 0) { const c = L.roomCenter(last); startAt = { x: c.x, z: c.z, yaw: L.start.yaw }; }
+  }
   // 敵の顔ぶれ
   run.pool = ['goblin'];
   if (id > 0) { run.pool = []; POOLS[id].slice(0, 1 + t).forEach(a => run.pool.push(...a)); if (firstRun) run.pool = POOLS[id][0].slice(0, 2 + (id >= 3 ? 1 : 0)); }
   const prev = G.player;
-  G.player = new Player(L.start);
+  G.player = new Player(startAt);
   if (prev && !fresh) { G.player.hp = Math.max(prev.hp, G.player.maxHp * 0.5); G.player.revived = prev.revived; }
+  if (cp) { G.player.hp = Math.max(1, Math.min(G.player.maxHp, cp.hp)); G.player.revived = !!cp.revived; }
   if (prev) prev.dispose();
   FX.setAmbient({ village: 'embers', city: 'embers', crypt: 'dust', forest: 'fireflies', fortress: 'embers', abyss: 'void' }[ch.theme]);
   G.mode = 'play'; G.enemyTime = 1; G.enemyTimeT = 0;
   resetInput();
   play(ch.song, 0);
   UI.showHUD(true);
-  UI.banner(ch.name, ch.sub, CHAPTER_INTRO[id] || []);
+  UI.banner(ch.name, cp ? '― 記録から再開 ―' : ch.sub, cp ? ['最後に片付けた場所から、続きを始めます。'] : (CHAPTER_INTRO[id] || []));
   UI.refreshHUD();
   if (id === 0) startTutorial();
   else UI.objective(null);
+  run.opts = opts;
+  checkpoint(cp ? cp.last : 0);
+}
+
+// ---------- 出撃の途中の記録（セーブポイント） ----------
+// 章の始まりと、部屋を片付けるたびに書く。序章は記録しない
+function checkpoint(lastRoom) {
+  const run = G.run, L = G.level, pl = G.player;
+  if (!run || !L || run.chapter === 0) { save(); return; }
+  S.checkpoint = {
+    chapter: run.chapter, opts: run.opts, last: lastRoom,
+    cleared: L.rooms.map((r, i) => r.state === 'clear' ? i : -1).filter(i => i >= 0),
+    hp: pl ? Math.ceil(pl.hp) : 100, revived: pl ? pl.revived : false,
+    run: { startChapter: run.startChapter, crystals: run.crystals, xp: run.xp, kills: run.kills, time: run.time, levelUps: run.levelUps, frags: run.frags, bossKills: run.bossKills },
+    date: Date.now(), suspended: false,
+  };
   save();
+}
+export function hasCheckpoint() { return !!(S.checkpoint && CHAPTERS[S.checkpoint.chapter]); }
+// 記録から出撃を再開する
+export function resumeRun() {
+  const cp = S.checkpoint; if (!cp) return false;
+  G.run = { chapter: cp.chapter, ...cp.run };
+  cp.suspended = false;
+  loadChapter(cp.chapter, true, cp);
+  UI.toast('記録から再開しました', 2.5);
+  return true;
+}
+// 一時停止から「中断する」：いまの記録を残して終わる（次に開いたときに再開できる）
+export function suspendRun() {
+  if (S.checkpoint) { S.checkpoint.suspended = true; save(); }
+  quitToCamp();
+}
+// 記録を捨てて野営地へ（撤退と同じく、持っていた魂晶の半分を持ち帰る）
+export function abandonCheckpoint() {
+  const cp = S.checkpoint; if (!cp) return;
+  S.crystals += Math.round((cp.run.crystals || 0) * 0.5);
+  S.checkpoint = null; save();
 }
 
 function teardown() {
@@ -204,7 +258,7 @@ function clearRoom(rm) {
   // ごほうびの回復
   const c = L.roomCenter(rm);
   dropOrb(c.x, c.z, 'hp', 25);
-  save();
+  checkpoint(L.rooms.indexOf(rm));
 }
 
 // ---------- 祠（聖印の欠片） ----------
@@ -297,7 +351,7 @@ function bossDown(e) {
     if (e.type === 'ashgod') return finishRun('true');
     if (run.chapter === 5) {
       const ab = L.rooms.find(r => r.type === 'abyss');
-      if (ab) { L.setGate(ab.entry, true); sfx('gate'); UI.toast('深淵の門が開いた。七つの聖印が輝いている'); play('ch5', 0); return; }
+      if (ab) { L.setGate(ab.entry, true); checkpoint(L.rooms.indexOf(rm)); sfx('gate'); UI.toast('深淵の門が開いた。七つの聖印が輝いている'); play('ch5', 0); return; }
       return finishRun('clear');
     }
     chapterClear();
@@ -307,6 +361,10 @@ function bossDown(e) {
 function chapterClear() {
   const run = G.run;
   S.reached = Math.max(S.reached, run.chapter + 1); S.bestChapter = Math.max(S.bestChapter, run.chapter);
+  // 次の章の始まりを記録（結果の画面で閉じても、次の章から再開できる）
+  const pl = G.player;
+  S.checkpoint = { chapter: run.chapter + 1, opts: null, last: 0, cleared: [], hp: Math.max(pl.hp, pl.maxHp * 0.5), revived: pl.revived,
+    run: { startChapter: run.startChapter, crystals: run.crystals, xp: run.xp, kills: run.kills, time: run.time, levelUps: run.levelUps, frags: run.frags, bossKills: run.bossKills }, date: Date.now(), suspended: false };
   save();
   G.mode = 'result';
   UI.chapterResult(run, () => loadChapter(run.chapter + 1, false));
@@ -315,6 +373,7 @@ function chapterClear() {
 // 出撃の終わり（kind：'clear' / 'true' / 'dead' / 'retreat'）
 export function finishRun(kind) {
   const run = G.run; if (!run) return;
+  S.checkpoint = null;
   const keep = kind === 'dead' || kind === 'retreat' ? 0.5 : 1;
   const gained = Math.round(run.crystals * keep);
   S.crystals += gained;
@@ -340,6 +399,7 @@ export function finishRun(kind) {
 
 on('dead', () => {
   if (!G.run) return;
+  S.checkpoint = null; save(); // 倒れたあとに読み込み直して、やり直せないように
   G.player.locked = true;
   sfx('boom_low');
   UI.deathFx();

@@ -1,12 +1,13 @@
 // ============================================================
 //  画面：戦闘中の表示（HUD）、野営地（出撃・武器・スキル・記録・設定）、結果
 // ============================================================
-import { THREE, G, on, emit, clamp } from './core.js';
-import { S, save, reset, WEAPONS, WEAPON_ORDER, PARTS, PART_SLOTS, SKILLS, SKILL_ORDER, TREE, CHAPTERS, xpNeed, buildOf, weaponLevelCost, canLearn, nodeCost } from './progress.js';
-import { gunStats } from './weapons.js';
-import { sfx, setVolume, getVolume } from './audio.js';
-import { requestGyro } from './input.js';
-import { LORE, campTalk, FRAGMENTS } from './story.js';
+import { THREE, G, on, emit, clamp } from './core.js?v=2';
+import { S, save, reset, SLOTS, slotData, slotInfo, saveSlot, loadSlot, deleteSlot, WEAPONS, WEAPON_ORDER, PARTS, PART_SLOTS, SKILLS, SKILL_ORDER, TREE, CHAPTERS, xpNeed, buildOf, weaponLevelCost, canLearn, nodeCost } from './progress.js?v=2';
+import { gunStats } from './weapons.js?v=2';
+import { sfx, setVolume, getVolume, setSilentPlay, audioSessionSupported } from './audio.js?v=2';
+import { setWake, wakeSupported } from './wake.js?v=2';
+import { requestGyro } from './input.js?v=2';
+import { LORE, campTalk, FRAGMENTS } from './story.js?v=2';
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -168,7 +169,7 @@ const fmtTime = t => Math.floor(t / 60) + '分' + String(Math.floor(t % 60)).pad
 let tab = 'sortie', armSel = 'bow';
 export function openCamp() {
   show('camp'); renderCampHead();
-  $$('#camp .tabs button').forEach(b => b.onclick = () => { sfx('ui'); tab = b.dataset.tab; renderCamp(); });
+  $$('#camp .tabs button').forEach(b => b.onclick = () => { sfx('ui'); tab = b.dataset.tab; renderCamp(); $('#campmain').scrollTop = 0; });
   renderCamp();
 }
 function renderCampHead() {
@@ -189,7 +190,14 @@ export function renderCamp() {
 }
 
 function sortieHTML() {
-  let h = `<h3>出撃<small>SORTIE</small></h3><div class="cards">`;
+  let h = `<h3>出撃<small>SORTIE</small></h3>`;
+  const cp = S.checkpoint;
+  if (cp && CHAPTERS[cp.chapter]) {
+    h += `<div class="card on" style="margin-bottom:10px"><div class="nm">中断した出撃があります</div>
+      <div class="ds">${esc(CHAPTERS[cp.chapter].name)}・${cp.last > 0 ? '片付けた部屋から' : '章の始まりから'}　体力 ${Math.ceil(cp.hp)} ／ 魂晶 ◆${cp.run.crystals}<br><span class="stat">${fmtDate(cp.date)} の記録</span></div>
+      <div class="row"><button class="sbtn go" data-resume>▶ 記録から再開</button><button class="sbtn" data-abandon>あきらめる（魂晶は半分）</button></div></div>`;
+  }
+  h += `<div class="cards">`;
   if (!S.tutorialDone) h += chapCard(0, true, '操作を覚える短い章。まずはここから。');
   const maxCh = Math.min(5, S.reached);
   for (let i = 1; i <= maxCh; i++) h += chapCard(i, i === S.reached && S.tutorialDone, i === 1 ? '第一章から通して遊ぶと、一回の出撃は20〜30分ほど。' : '途中の章から出撃する。');
@@ -275,8 +283,60 @@ function recordHTML() {
     const open = l.need === 'frag' ? S.fragments.length > 0 : l.need === 'true' ? S.trueClear : S.clears >= l.need;
     h += open ? `<div class="lore"><b>${esc(l.title)}</b>${esc(l.text)}</div>` : `<div class="lore" style="opacity:.4"><b>？？？</b>まだ読めない（${l.need === 'frag' ? '聖印の欠片を手に入れる' : l.need === 'true' ? '真の結末を見る' : 'クリア ' + l.need + ' 回'}）</div>`;
   });
+  h += `<h3 style="margin-top:14px">セーブデータ<small>SAVE SLOTS</small></h3>` + slotsHTML(true);
   if (S.clears >= 1) h += `<div class="row" style="margin-top:8px"><button class="sbtn" data-replay="normal">結末をもう一度見る</button>${S.trueClear ? '<button class="sbtn" data-replay="true">真の結末をもう一度見る</button>' : ''}</div>`;
   return h;
+}
+
+// ============ セーブの枠 ============
+const fmtDate = t => { if (!t) return ''; const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
+function infoText(i) {
+  if (!i) return '（空き）';
+  return `Lv ${i.level} ／ クリア ${i.clears}${i.trueClear ? '（真）' : ''} ／ 聖印 ${i.frags}/7 ／ ◆${i.crystals}${i.run ? `<br><span style="color:var(--gold)">中断中：${esc(i.run)}</span>` : ''}`;
+}
+// canSave：いまの状態を枠に保存できる（野営地から）
+export function slotsHTML(canSave) {
+  let h = `<div class="stat" style="margin-bottom:6px">いまの進み具合はいつも「自動」に保存されます。別に残しておきたいときは、枠1〜${SLOTS}に保存できます。</div>`;
+  h += `<div class="card"><div class="nm" style="font-size:13px">自動（いま遊んでいる記録）</div><div class="ds">${infoText(slotInfo(S))}</div></div>`;
+  for (let n = 1; n <= SLOTS; n++) {
+    const d = slotData(n), i = d && slotInfo(d.profile);
+    h += `<div class="card" style="margin-top:6px"><div class="nm" style="font-size:13px">枠${n}${d ? `　<span class="stat">${fmtDate(d.date)}</span>` : ''}</div><div class="ds">${infoText(i)}</div><div class="row">
+      ${canSave ? `<button class="sbtn" data-ssave="${n}">ここに保存</button>` : ''}
+      ${d ? `<button class="sbtn" data-sload="${n}">読み込む</button><button class="sbtn" data-sdel="${n}" style="border-color:var(--red)">消す</button>` : ''}</div></div>`;
+  }
+  return h;
+}
+// done：読み込んだあとに呼ぶ
+export function bindSlots(root, rerender, done) {
+  root.querySelectorAll('[data-ssave]').forEach(b => b.onclick = () => {
+    const n = +b.dataset.ssave;
+    if (slotData(n) && !confirm(`枠${n}には記録があります。上書きしますか？`)) return;
+    if (saveSlot(n)) { sfx('ok'); toastCamp(`枠${n}に保存しました`); } else { sfx('ng'); alert('保存できませんでした（端末の空き容量が足りない可能性があります）。'); }
+    rerender();
+  });
+  root.querySelectorAll('[data-sload]').forEach(b => b.onclick = () => {
+    const n = +b.dataset.sload;
+    if (!confirm(`枠${n}の記録を読み込みます。いまの「自動」の記録は、枠${n}の内容に置き換わります。よろしいですか？\n（残しておきたいときは、先に別の枠へ保存してください）`)) return;
+    if (loadSlot(n)) { sfx('levelup'); done ? done() : rerender(); } else { sfx('ng'); alert('読み込めませんでした。'); }
+  });
+  root.querySelectorAll('[data-sdel]').forEach(b => b.onclick = () => {
+    const n = +b.dataset.sdel;
+    if (!confirm(`枠${n}の記録を消します。元に戻せません。よろしいですか？`)) return;
+    deleteSlot(n); sfx('ui'); rerender();
+  });
+}
+function toastCamp(t) { const m = document.getElementById('mentor'); if (m) m.innerHTML = `<b>記録</b>${esc(t)}`; }
+
+// タイトルから開く「つづきから」
+export function openLoadModal(onLoaded, onClose) {
+  const P = $('#setpanel');
+  const render = () => {
+    P.innerHTML = `<h3>つづきから<small>LOAD</small></h3>` + slotsHTML(false) + `<button class="tbtn primary" data-cont>自動の記録で続ける</button><button class="tbtn" data-close>もどる</button>`;
+    bindSlots(P, render, () => { show('settings', false); onLoaded(); });
+    P.querySelector('[data-cont]').onclick = () => { sfx('ok'); show('settings', false); onLoaded(); };
+    P.querySelector('[data-close]').onclick = () => { sfx('ui'); show('settings', false); onClose && onClose(); };
+  };
+  render(); show('settings');
 }
 
 // ============ 設定 ============
@@ -292,6 +352,8 @@ export function settingsHTML() {
     ${rng('aimAssist', '照準の補助', 0, 1, 0.1, st.aimAssist, '敵の近くで照準が少し吸い付く（タッチ操作のとき）')}
     ${tog('autoFire', '自動射撃', '照準が敵に重なると自動で撃つ（タッチ操作のとき）')}
     ${tog('vibrate', '振動', '対応している端末のみ')}
+    ${tog('wake', '遊んでいる間、画面を消さない', wakeSupported() ? '自動でスリープしないようにします' : 'この端末・ブラウザでは使えないようです（iPhone は iOS 16.4 以降）')}
+    ${tog('silentPlay', 'マナーモード中も音を鳴らす', audioSessionSupported() ? '消音スイッチを入れていても音を出します' : 'この端末・ブラウザでは切り替えられないようです')}
     <div class="setrow"><label>画質<small>カクつくときは「軽い」に</small></label><div class="seg">${['auto', 'high', 'low'].map(q => `<button data-q="${q}" class="${st.quality === q ? 'on' : ''}">${{ auto: '自動', high: '高い', low: '軽い' }[q]}</button>`).join('')}</div></div>
     ${rng('vbgm', '音楽の音量', 0, 1, 0.05, v.bgm)}
     ${rng('vse', '効果音の音量', 0, 1, 0.05, v.se)}
@@ -306,7 +368,10 @@ export function bindSettings(root, rerender) {
       const ok = await requestGyro();
       if (!ok) { sfx('ng'); alert('ジャイロを使えませんでした。端末の設定で「モーションと画面の向き」へのアクセスを許可してください。'); return; }
     }
-    S.settings[k] = !S.settings[k]; save(); sfx('ui'); rerender();
+    S.settings[k] = !S.settings[k]; save(); sfx('ui');
+    if (k === 'wake') setWake(S.settings.wake);
+    if (k === 'silentPlay') setSilentPlay(S.settings.silentPlay);
+    rerender();
   });
   root.querySelectorAll('[data-rng]').forEach(r => r.oninput = () => {
     const k = r.dataset.rng, val = parseFloat(r.value);
@@ -324,7 +389,13 @@ export function bindSettings(root, rerender) {
 function bindCamp(M) {
   const rerender = () => renderCamp();
   const buy = (cost, fn) => { if (S.crystals < cost) { sfx('ng'); return; } S.crystals -= cost; fn(); save(); sfx('ok'); rerender(); };
-  M.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { sfx('ok'); emit('ui', 'go', +b.dataset.go); });
+  M.querySelectorAll('[data-go]').forEach(b => b.onclick = () => {
+    if (S.checkpoint && !confirm('中断した出撃があります。新しく出撃すると、中断した出撃はあきらめたことになります（魂晶は半分を持ち帰ります）。よろしいですか？')) return;
+    sfx('ok'); emit('ui', 'go', +b.dataset.go);
+  });
+  M.querySelectorAll('[data-resume]').forEach(b => b.onclick = () => { sfx('ok'); emit('ui', 'resume'); });
+  M.querySelectorAll('[data-abandon]').forEach(b => b.onclick = () => { if (!confirm('中断した出撃をあきらめますか？（持っていた魂晶の半分を持ち帰ります）')) return; emit('ui', 'abandon'); rerender(); });
+  bindSlots(M, rerender, () => { emit('ui', 'loaded'); });
   M.querySelectorAll('[data-buyw]').forEach(b => b.onclick = () => { const id = b.dataset.buyw; buy(WEAPONS[id].cost, () => { S.weapons[id] = 1; if (!S.loadout[1]) S.loadout[1] = id; armSel = id; }); });
   M.querySelectorAll('[data-upw]').forEach(b => b.onclick = () => { const id = b.dataset.upw; buy(weaponLevelCost(S.weapons[id]), () => { S.weapons[id]++; }); });
   M.querySelectorAll('[data-slot]').forEach(b => b.onclick = () => {

@@ -120,21 +120,48 @@ function fresh() {
     runs: 0, deaths: 0, kills: 0, bestChapter: 0, reached: 1,
     seenOpening: false, tutorialDone: false,
     loreSeen: [],
-    settings: { gyro: false, gyroSens: 1.0, gyroInvert: false, lookSens: 1.0, autoFire: true, aimAssist: 0.6, quality: 'auto', vibrate: true },
+    checkpoint: null,                // 出撃の途中の記録（部屋を片付けるたびに更新）
+    settings: { gyro: false, gyroSens: 1.0, gyroInvert: false, lookSens: 1.0, autoFire: true, aimAssist: 0.6, quality: 'auto', vibrate: true, wake: true, silentPlay: false },
   };
 }
 
 export let S = load();
 
+function merge(d) { const f = fresh(); return { ...f, ...d, settings: { ...f.settings, ...(d.settings || {}) } }; }
 function load() {
   try {
     const d = JSON.parse(localStorage.getItem(KEY) || 'null');
-    if (d && d.v === 1) { const f = fresh(); return { ...f, ...d, settings: { ...f.settings, ...(d.settings || {}) } }; }
+    if (d && d.v === 1) return merge(d);
   } catch (e) { }
   return fresh();
 }
-export function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }
-export function reset() { S = fresh(); save(); return S; }
+// 保存。容量が足りないなどで失敗したら false
+export function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); return true; } catch (e) { return false; } }
+export function reset() { const st = S.settings; S = fresh(); S.settings = st; save(); return S; }
+
+// ---------- 記録の枠（自動セーブとは別に、好きなときに保存できる） ----------
+export const SLOTS = 3;
+const slotKey = n => KEY + '_slot' + n;
+export function slotData(n) {
+  try { const d = JSON.parse(localStorage.getItem(slotKey(n)) || 'null'); return d && d.profile && d.profile.v === 1 ? d : null; } catch (e) { return null; }
+}
+// 枠の見出し（レベル・クリア・聖印・中断中の出撃・保存した日時）
+export function slotInfo(p) {
+  if (!p) return null;
+  const cp = p.checkpoint;
+  return { level: p.level, clears: p.clears, frags: (p.fragments || []).length, crystals: p.crystals, trueClear: !!p.trueClear,
+    run: cp ? CHAPTERS[cp.chapter].name : null };
+}
+export function saveSlot(n) {
+  try { localStorage.setItem(slotKey(n), JSON.stringify({ profile: S, date: Date.now() })); return true; } catch (e) { return false; }
+}
+// 枠から読み込む（設定はいまのものを残す）
+export function loadSlot(n) {
+  const d = slotData(n); if (!d) return false;
+  const st = S.settings; S = merge(d.profile); S.settings = st; save(); return true;
+}
+export function deleteSlot(n) { try { localStorage.removeItem(slotKey(n)); } catch (e) { } }
+
 export const has = id => !!S.tree[id];
 
 export function buildOf(w) {

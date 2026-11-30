@@ -2,19 +2,20 @@
 //  起動と全体の流れ：描画の準備、画質の自動調整、画面の移り変わり、毎フレームの処理
 //  タップ → （初回）オープニング → タイトル → 序章 or 野営地 → 出撃 → 結果 → 野営地 …
 // ============================================================
-import { THREE, G, on, emit, rand, TOUCH, IOS } from './core.js';
-import { S, save, CHAPTERS } from './progress.js';
-import * as Audio from './audio.js';
-import { initInput, consume, resetInput, requestGyro, I } from './input.js';
-import * as FX from './fx.js';
-import { tex } from './textures.js';
-import { playCinema, updateCinema, skipCinema, stopCinema, seekCinema } from './cinema.js';
-import { startRun, updateGame, quitToCamp, finishRun, loadChapter, debugWarpBoss } from './game.js';
-import * as UI from './ui.js';
+import { THREE, G, on, emit, rand, TOUCH, IOS } from './core.js?v=2';
+import { S, save, CHAPTERS } from './progress.js?v=2';
+import * as Audio from './audio.js?v=2';
+import { initWake, acquireWake } from './wake.js?v=2';
+import { initInput, consume, resetInput, requestGyro, I } from './input.js?v=2';
+import * as FX from './fx.js?v=2';
+import { tex } from './textures.js?v=2';
+import { playCinema, updateCinema, skipCinema, stopCinema, seekCinema } from './cinema.js?v=2';
+import { startRun, updateGame, quitToCamp, finishRun, loadChapter, debugWarpBoss, resumeRun, hasCheckpoint, suspendRun, abandonCheckpoint } from './game.js?v=2';
+import * as UI from './ui.js?v=2';
 
 const $ = s => document.querySelector(s);
 G.isTouch = TOUCH;
-if (G.debug) window.__G = G;
+if (G.debug) { window.__G = G; window.__save = save; import('./progress.js?v=2').then(m => { window.__P = m; }); }
 
 // ---------- 描画の準備 ----------
 const canvas = document.getElementById('cv');
@@ -144,7 +145,18 @@ function toTitle() {
   G.mode = 'title'; UI.show('title');
   $('#titlefoot').textContent = S.runs ? `Lv ${S.level} ／ クリア ${S.clears} 回 ／ 聖印 ${S.fragments.length}/7` : 'はじめての方は、まず序章で操作を覚えましょう';
   $('[data-ui=start]').textContent = S.runs ? 'つづきから' : 'はじめる';
+  $('#t-resume').style.display = hasCheckpoint() ? '' : 'none';
+  $('[data-ui=start]').classList.toggle('primary', !hasCheckpoint());
   Audio.play('title', 0);
+}
+// 前回、出撃の途中で画面が閉じられていたら、続けるか聞く（internT と同じ考え方）
+function askResume() {
+  const cp = S.checkpoint;
+  $('#resultpanel').innerHTML = `<h2>出撃の途中でした</h2><div class="res-note">前回、出撃の途中で画面が閉じられたようです。<br>${CHAPTERS[cp.chapter].name} の最後の記録から続けますか？</div>
+    <button class="tbtn primary" data-r="yes">続きから再開する</button><button class="tbtn" data-r="later">あとで（タイトルへ）</button>`;
+  UI.show('result');
+  $('#resultpanel [data-r=yes]').onclick = () => { Audio.sfx('ok'); UI.show('result', false); hideAll(); destroyCamp(); resumeRun(); };
+  $('#resultpanel [data-r=later]').onclick = () => { Audio.sfx('ui'); UI.show('result', false); S.checkpoint.suspended = true; save(); toTitle(); };
 }
 function toCamp() {
   stopCinema(); hideAll(); quitToCamp(); buildCamp();
@@ -153,6 +165,7 @@ function toCamp() {
   if (document.pointerLockElement) document.exitPointerLock();
 }
 function goRun(ch) {
+  if (hasCheckpoint()) abandonCheckpoint();
   hideAll(); destroyCamp();
   startRun(ch);
 }
@@ -171,6 +184,9 @@ on('ending', (kind, summary) => {
 on('ui', (name, arg) => {
   if (name === 'go') goRun(arg);
   if (name === 'opening') { const back = G.mode === 'title' ? toTitle : toCamp; hideAll(); destroyCamp(); playCinema('opening', back); }
+  if (name === 'resume') { hideAll(); destroyCamp(); resumeRun(); }
+  if (name === 'abandon') { abandonCheckpoint(); }
+  if (name === 'loaded') { applyQuality(); toCamp(); }
   if (name === 'replay') { hideAll(); destroyCamp(); playCinema(arg === 'true' ? 'true' : 'ending', toCamp); }
 });
 
@@ -179,7 +195,14 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-ui]'); if (!b) return;
   const a = b.dataset.ui; Audio.sfx('ui');
   if (a === 'skip') skipCinema();
-  if (a === 'start') { if (!S.tutorialDone && !S.runs) { hideAll(); destroyCamp(); startRun(0); } else toCamp(); }
+  if (a === 'start') {
+    if (!S.tutorialDone && !S.runs && !anySlot()) { hideAll(); destroyCamp(); startRun(0); }
+    else if (anySlot()) { UI.show('title', false); UI.openLoadModal(() => { applyQuality(); toCamp(); }, () => UI.show('title')); }
+    else toCamp();
+  }
+  if (a === 'resumerun') { hideAll(); destroyCamp(); resumeRun(); }
+  if (a === 'suspend') { UI.show('pause', false); G.mode = 'play'; suspendRun(); toTitle(); }
+  if (a === 'reload') { try { save(); } catch (er) { } location.reload(); }
   if (a === 'opening') emit('ui', 'opening');
   if (a === 'settings') { UI.openSettingsModal(); }
   if (a === 'resume') resume();
@@ -187,17 +210,49 @@ document.addEventListener('click', e => {
   if (a === 'retreat') { UI.show('pause', false); G.mode = 'play'; finishRun('retreat'); }
 });
 
+const anySlot = () => { for (let n = 1; n <= 3; n++) { try { if (localStorage.getItem('ashen_save_v1_slot' + n)) return true; } catch (e) { } } return false; };
 function pause() {
   if (G.mode !== 'play') return;
   G.mode = 'pause'; resetInput(); UI.show('pause');
+  const cp = S.checkpoint;
+  $('#pausenote').textContent = G.run && G.run.chapter === 0 ? '序章は記録されません' : cp ? '「中断」すると、最後に片付けた部屋から再開できます（いまの部屋の戦いはやり直し）' : '';
   if (document.pointerLockElement) document.exitPointerLock();
 }
 function resume() { UI.show('pause', false); resetInput(); G.mode = 'play'; }
-document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+// ほかのアプリへ切り替えたら：一時停止して、記録を書いておく（iOS は裏のページを閉じることがある）
+document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); save(); trimMemory(); } });
+window.addEventListener('pagehide', () => { save(); });
+
+// メモリの後始末：描画の一時的な入れ物を捨てる（必要になれば作り直される）
+function trimMemory() { try { renderer.renderLists.dispose(); } catch (e) { } }
+
+// 描画（WebGL）が端末に止められたとき：記録を書いて、再開の案内を出す
+canvas.addEventListener('webglcontextlost', e => {
+  e.preventDefault(); contextLost = true;
+  try { save(); } catch (er) { }
+  $('#lost-t').textContent = '描画が止まりました';
+  UI.show('lost');
+}, false);
+canvas.addEventListener('webglcontextrestored', () => { location.reload(); }, false);
+let contextLost = false;
+// 毎フレームの処理で問題が続いたとき
+let errCount = 0, errT = 0;
+function onFrameError(e) {
+  console.error(e);
+  errCount++;
+  if (errCount > 20 && !document.getElementById('lost').classList.contains('show')) {
+    try { save(); } catch (er) { }
+    $('#lost-t').textContent = '問題が起きました';
+    $('#lost-m').innerHTML = 'ゲームの処理で問題が起きました。<br>最後の記録から再開できます。';
+    UI.show('lost'); G.mode = 'error';
+  }
+}
 
 // ---------- 起動 ----------
 async function boot() {
   initInput(document.getElementById('hud'));
+  initWake();
+  Audio.setSilentPlay(S.settings.silentPlay);
   UI.initHUD();
   applyQuality();
   // 最初のタップ
@@ -212,6 +267,7 @@ async function boot() {
     if (G.debug && q.get('end')) { destroyCamp(); playCinema(q.get('end') === 'true' ? 'true' : 'ending', toCamp); if (q.get('seek')) seekCinema(+q.get('seek')); return; }
     if (G.debug && q.get('op')) { destroyCamp(); playCinema('opening', toTitle); seekCinema(+q.get('op')); return; }
     if (G.debug && q.get('camp')) { toCamp(); return; }
+    if (hasCheckpoint() && !S.checkpoint.suspended && S.seenOpening) { toTitle(); askResume(); return; }
     if (!S.seenOpening) { destroyCamp(); playCinema('opening', () => { S.seenOpening = true; save(); toTitle(); }); }
     else toTitle();
   };
@@ -234,21 +290,25 @@ const WHITE = new THREE.Color(0xffffff);
 function loop(now) {
   requestAnimationFrame(loop);
   let dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (contextLost || G.mode === 'error') return;
   G.realTime += dt;
-  adaptQuality(dt);
-  if (G.mode === 'play' && consume('pause')) pause();
-  if (G.mode === 'play') {
-    const pl = G.player;
-    if (pl && pl.hitStop > 0) { pl.hitStop -= dt; dt *= 0.15; }
-    G.time += dt;
-    updateGame(dt);
-    FX.updateFX(dt);
-    // 手元の灯りを場所の雰囲気に合わせる
-    if (G.level) { vmHemi.color.setHex(G.level.theme.hemi[0]).lerp(WHITE, 0.5); }
-  } else if (G.mode === 'cinema') { updateCinema(dt); FX.updateFX(dt); }
-  else if (G.mode === 'title' || G.mode === 'camp') { updateCamp(dt); FX.updateFX(dt); }
-  else if (G.mode === 'result' && campSet) { updateCamp(dt); FX.updateFX(dt); }
-  render();
+  errT += dt; if (errT > 3) { errT = 0; errCount = 0; }
+  try {
+    adaptQuality(dt);
+    if (G.mode === 'play' && consume('pause')) pause();
+    if (G.mode === 'play') {
+      const pl = G.player;
+      if (pl && pl.hitStop > 0) { pl.hitStop -= dt; dt *= 0.15; }
+      G.time += dt;
+      updateGame(dt);
+      FX.updateFX(dt);
+      // 手元の灯りを場所の雰囲気に合わせる
+      if (G.level) { vmHemi.color.setHex(G.level.theme.hemi[0]).lerp(WHITE, 0.5); }
+    } else if (G.mode === 'cinema') { updateCinema(dt); FX.updateFX(dt); }
+    else if (G.mode === 'title' || G.mode === 'camp') { updateCamp(dt); FX.updateFX(dt); }
+    else if (G.mode === 'result' && campSet) { updateCamp(dt); FX.updateFX(dt); }
+  } catch (e) { onFrameError(e); }
+  try { render(); } catch (e) { onFrameError(e); }
 }
 
 function render() {
