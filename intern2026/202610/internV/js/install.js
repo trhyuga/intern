@@ -7,8 +7,8 @@
 //  ・LINE の中のブラウザ：openExternalBrowser=1 を付けて開き直し、外のブラウザへ移す
 //  ・PC はホーム画面がないので、そのまま遊べる。?debug=1 / ?browser=1 でも案内を飛ばせる
 // ============================================================
-import { isStandalone } from './fullscreen.js?v=4';
-import { S, exportCode } from './progress.js?v=4';
+import { isStandalone } from './fullscreen.js?v=5';
+import { S, exportCode } from './progress.js?v=5';
 
 const UA = navigator.userAgent;
 const IOS = /iP(hone|od)/.test(UA);
@@ -45,7 +45,10 @@ export function showInstall() {
 
 const step = (n, html, pic = '') => `<div class="istep"><div class="inum">${n}</div><div class="itext">${html}</div>${pic}</div>`;
 // 小さな絵（CSS で描く）
-const picBar = `<div class="ipic bar"><span class="url">intern-xi-lilac…</span><span class="dots">…</span></div>`;
+// 共有のアイコン（四角から上向きの矢印）
+const SHARE = `<svg class="ishare" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 10H6a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
+// Safari の下のツールバー（‹ › 共有 本 タブ）
+const picTool = `<div class="ipic tool"><span>‹</span><span>›</span><span class="sh">${SHARE}</span><span>📖</span><span>⧉</span></div>`;
 const picMenu = `<div class="ipic menu"><span>ブックマークを追加</span><span class="hl">⬆︎ 共有</span><span>タブを閉じる</span></div>`;
 const picShare = `<div class="ipic menu"><span>コピー</span><span class="hl">⊞ ホーム画面に追加</span><span>ブックマーク</span></div>`;
 const picAdd = `<div class="ipic addbar"><span>キャンセル</span><b>ホーム画面に追加</b><span class="hl">追加</span></div>`;
@@ -70,20 +73,19 @@ function render(installed) {
       h += step(3, '<b>「追加」</b>（または「インストール」）をタップ');
     }
   } else if (IOS && IOS_OTHER) {
-    h += step(1, 'アドレスバーの <b>共有ボタン</b>（四角から矢印が出ている形）をタップ');
+    h += step(1, `アドレスバーの <b>共有ボタン</b> ${SHARE} をタップ`);
     h += step(2, '<b>「ホーム画面に追加」</b>を選ぶ（見当たらなければ、下へスクロール）', picShare);
     h += step(3, '<b>「追加」</b>をタップ', picAdd);
   } else if (IPAD) {
-    h += step(1, '画面上の <b>共有ボタン</b>（四角から矢印。見当たらなければ「…」の中）をタップ');
+    h += step(1, `画面上の <b>共有ボタン</b> ${SHARE} をタップ（見当たらなければ「…」の中）`);
     h += step(2, '<b>「ホーム画面に追加」</b>を選ぶ', picShare);
     h += step(3, '<b>「追加」</b>をタップ', picAdd);
   } else {
-    // iPhone の Safari（iOS 26 の初期の表示）
-    h += step(1, '画面の下、URL 欄の右にある <b>「…」</b>をタップ', picBar);
-    h += step(2, '<b>「共有」</b>をタップ', picMenu);
-    h += step(3, '下へスクロールして <b>「ホーム画面に追加」</b>', picShare);
-    h += step(4, '<b>「追加」</b>をタップ（「Web アプリとして開く」はオンのまま）', picAdd);
-    h += `<div class="inote">画面の下に共有ボタン（四角から矢印）が直接ある場合は、それをタップして ③ へ。</div>`;
+    // iPhone の Safari：下のツールバーの共有ボタンから（「…」だけの表示は補足で案内）
+    h += step(1, `画面の下の <b>共有ボタン</b> ${SHARE} をタップ`, picTool);
+    h += step(2, '下へスクロールして <b>「ホーム画面に追加」</b>をタップ', picShare);
+    h += step(3, '<b>「追加」</b>をタップ', picAdd);
+    h += `<div class="inote">共有ボタンが見当たらない（URL 欄が下にあり、右に「…」がある）ときは、<b>「…」→「共有」</b>とタップして ② へ。</div>`;
   }
   if (!installed) h += `<div class="ifin">追加したら、ホーム画面の <b>灰燼の魔導騎士</b> のアイコンから開いてください。<br>横向きにして遊びます。</div>`;
   // ブラウザに記録があれば、アプリへ移せるようにする（アプリとブラウザでは記録が別々）

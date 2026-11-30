@@ -345,3 +345,13 @@ body.gate #rotate { display: none !important; }
 @keyframes bob { 50% { transform: translateY(8px); } }
 
 .panel h3 { color: var(--crimson); margin: 2px 0 8px; } .panel h3 small { color: var(--royal); font-family: var(--latin); font-size: 11px; margin-left: 8px; }
+
+/* iPhone の Safari の下のツールバー（共有ボタンを光らせる） */
+.ins-wrap { padding-bottom: calc(140px + var(--sb)); }
+.ishare { display: inline-block; vertical-align: -4px; color: #0a62d8; }
+.ipic.tool { display: flex; align-items: center; justify-content: space-around; padding: 8px 6px; background: #e9e9ee; font-size: 18px; color: #6a6a72; border-radius: 22px; }
+.ipic.tool span { width: 40px; height: 36px; display: flex; align-items: center; justify-content: center; }
+.ipic.tool .sh { border-radius: 50%; background: #fff; color: #0a62d8; box-shadow: 0 0 0 3px rgba(212,32,48,0.75); animation: pulse2 1.2s infinite; }
+.ipic.tool .sh .ishare { width: 22px; height: 22px; vertical-align: 0; }
+#install-arrow { left: 50%; right: auto; transform: translateX(-50%); animation: bob2 1s ease-in-out infinite; }
+@keyframes bob2 { 50% { transform: translate(-50%, 8px); } }
