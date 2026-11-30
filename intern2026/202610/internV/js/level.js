@@ -4,25 +4,26 @@
 //  ・当たり判定はマス目で行う（軽い）
 //  ・敵の道案内は、プレイヤーのいるマスからの距離の地図（幅優先探索）で行う
 // ============================================================
-import { THREE, G, seeded } from './core.js?v=9';
-import { tex } from './textures.js?v=9';
-import { createSky } from './sky.js?v=9';
+import { THREE, G, seeded } from './core.js?v=10';
+import { tex } from './textures.js?v=10';
+import { createSky } from './sky.js?v=10';
 
 export const CELL = 4;
 
 // 章ごとの見た目（明るい中世ヨーロッパ。終章だけ紫の薄明かり）
 // sky：空の色と太陽・雲、sun：太陽の光、hemi：空と地面からの照り返し、torchI：松明の灯りの強さ
 const THEMES = {
-  village:  { sky: { top: 0x3f86d8, horizon: 0xd6ecfa, bottom: 0x8aa070, sun: 0xfff0c8, sunDir: [-0.5, 0.55, -0.6], clouds: 0.55 }, fog: 0xc8e0f0, fogD: [30, 150],
-              hemi: [0xdfefff, 0x8a7a50, 1.15], sun: [0xfff2d8, 2.6], wall: 'house', wallTex: 'timber', floor: 'dirtLight', wallH: [5, 7], torch: 0xffa040, torchI: 0.25, banners: true, ambient: 'pollen', exposure: 1.05 },
-  city:     { sky: { top: 0x3a80d4, horizon: 0xdcecf6, bottom: 0x9a9080, sun: 0xfff0c8, sunDir: [0.4, 0.6, -0.5], clouds: 0.5 }, fog: 0xcfe2ef, fogD: [30, 150],
-              hemi: [0xe2f0ff, 0x8a7a60, 1.15], sun: [0xfff2d8, 2.6], wall: 'house', wallTex: 'timber', floor: 'cobbleLight', wallH: [6, 11], torch: 0xffa040, torchI: 0.25, banners: true, market: true, ambient: 'pollen', exposure: 1.05 },
-  crypt:    { sky: null, fog: 0x8a7860, fogD: [16, 70],
-              hemi: [0xfff0d8, 0x8a7458, 1.25], sun: [0xffe6c0, 0.9], wall: 'block', wallTex: 'limestone', floor: 'marble', wallH: [6, 6], ceiling: 6, ceilTex: 'limestone', torch: 0xffc070, torchI: 1.2, torchMore: true, stained: true, candles: true, ambient: 'motes', exposure: 1.15 },
-  forest:   { sky: { top: 0x4a90da, horizon: 0xe2f2e6, bottom: 0x5a7a40, sun: 0xfff4d0, sunDir: [0.3, 0.7, 0.4], clouds: 0.35 }, fog: 0xcfe6d6, fogD: [22, 110],
-              hemi: [0xe8f6e0, 0x5a6a30, 1.1], sun: [0xfff0c8, 2.4], wall: 'trees', wallTex: 'bark', floor: 'grassBright', wallH: [8, 14], torch: 0xc0ffb0, torchI: 0.2, rays: true, ambient: 'leaves', exposure: 1.05 },
-  fortress: { sky: { top: 0x3c5ca8, horizon: 0xffb878, bottom: 0x8a6a50, sun: 0xffc080, sunDir: [-0.7, 0.18, -0.6], clouds: 0.6, cloudColor: 0xffd8b0 }, fog: 0xf0c8a0, fogD: [26, 130],
-              hemi: [0xffe0c0, 0x705040, 1.05], sun: [0xffb070, 2.4], wall: 'fort', wallTex: 'stoneGrey', floor: 'cobbleLight', wallH: [9, 12], torch: 0xff8a3a, torchI: 0.6, banners: true, bannerKinds: ['bannerRed'], ambient: 'embers', exposure: 1.05 },
+  // 暁：低い朝日の金色、藍がかった空、くすんだかすみ。牧歌的にしすぎず、厳しい冒険の世界の明るさ
+  village:  { sky: { top: 0x2c3c5e, horizon: 0xe3a070, bottom: 0x4a4436, sun: 0xffc080, sunDir: [-0.8, 0.14, -0.55], clouds: 0.7, cloudColor: 0xd8b49a }, fog: 0xb8a08a, fogD: [26, 135],
+              hemi: [0xbcc4d8, 0x4a4032, 0.95], sun: [0xffc48a, 2.7], wall: 'house', wallTex: 'timber', floor: 'dirtLight', wallH: [5, 7], torch: 0xffa040, torchI: 0.45, banners: true, ambient: 'motes', exposure: 1.0 },
+  city:     { sky: { top: 0x28385a, horizon: 0xeaa874, bottom: 0x4c4438, sun: 0xffc488, sunDir: [0.75, 0.16, -0.6], clouds: 0.7, cloudColor: 0xdcb8a0 }, fog: 0xbaa48e, fogD: [26, 140],
+              hemi: [0xbcc6da, 0x4c4234, 0.95], sun: [0xffc890, 2.7], wall: 'house', wallTex: 'timber', floor: 'cobbleLight', wallH: [6, 11], torch: 0xffa040, torchI: 0.45, banners: true, market: true, ambient: 'motes', exposure: 1.0 },
+  crypt:    { sky: null, fog: 0x5e5244, fogD: [14, 62],
+              hemi: [0xe8d8c0, 0x5a4a38, 1.05], sun: [0xffd8a8, 0.7], wall: 'block', wallTex: 'limestone', floor: 'marble', wallH: [6, 6], ceiling: 6, ceilTex: 'limestone', torch: 0xffb060, torchI: 1.4, torchMore: true, stained: true, candles: true, ambient: 'motes', exposure: 1.05 },
+  forest:   { sky: { top: 0x33486a, horizon: 0xd8b88c, bottom: 0x3a4430, sun: 0xffd09a, sunDir: [0.5, 0.2, 0.6], clouds: 0.55, cloudColor: 0xd0c0a8 }, fog: 0xa8a890, fogD: [14, 95],
+              hemi: [0xc4ccc8, 0x3e4430, 0.95], sun: [0xffd0a0, 2.4], wall: 'trees', wallTex: 'bark', floor: 'grassBright', wallH: [8, 14], torch: 0xffc080, torchI: 0.3, rays: true, ambient: 'leaves', exposure: 1.0 },
+  fortress: { sky: { top: 0x242c4e, horizon: 0xf08a58, bottom: 0x4a3830, sun: 0xffa060, sunDir: [-0.7, 0.1, -0.6], clouds: 0.75, cloudColor: 0xd89a80 }, fog: 0xc0907a, fogD: [24, 125],
+              hemi: [0xd0b8b0, 0x4a3428, 0.95], sun: [0xffa468, 2.6], wall: 'fort', wallTex: 'stoneGrey', floor: 'cobbleLight', wallH: [9, 12], torch: 0xff8a3a, torchI: 0.7, banners: true, bannerKinds: ['bannerRed'], ambient: 'embers', exposure: 1.0 },
   abyss:    { sky: { top: 0x1a1040, horizon: 0xb060a0, bottom: 0x301030, sun: 0xffa0e0, sunDir: [0.2, 0.08, -1], clouds: 0.3, cloudColor: 0x8a5ab0, stars: 1, aurora: 1 }, fog: 0x6a4a80, fogD: [20, 110],
               hemi: [0xc8b0ff, 0x402050, 1.0], sun: [0xe0a0ff, 1.4], wall: 'void', wallTex: 'brickDark', floor: 'cobbleDark', wallH: [7, 16], torch: 0xc06aff, torchI: 1.0, ambient: 'void', exposure: 1.1 },
 };
@@ -261,7 +262,7 @@ export class Level {
       const trunkG = new THREE.CylinderGeometry(0.35, 0.6, 1, 7); trunkG.translate(0, 0.5, 0);
       const leafG = new THREE.ConeGeometry(2.6, 1, 8); leafG.translate(0, 0.5, 0);
       const trunk = new THREE.InstancedMesh(trunkG, new THREE.MeshLambertMaterial({ map: tex('bark', 1, 3) }), n);
-      const leaf = new THREE.InstancedMesh(leafG, new THREE.MeshLambertMaterial({ color: 0x4a8a3a, flatShading: true }), n * 2);
+      const leaf = new THREE.InstancedMesh(leafG, new THREE.MeshLambertMaterial({ color: 0x3e6232, flatShading: true }), n * 2);
       trunk.castShadow = true; leaf.castShadow = true;
       let k = 0, kl = 0;
       cells.forEach(([i, j]) => {
@@ -276,7 +277,7 @@ export class Level {
       trunk.count = k; leaf.count = kl; g.add(trunk, leaf);
       // 木の間から先が見えないように、暗い下草の壁
       const hedgeG = new THREE.BoxGeometry(CELL, 2.2, CELL); hedgeG.translate(0, 1.1, 0);
-      const hedge = new THREE.InstancedMesh(hedgeG, new THREE.MeshLambertMaterial({ color: 0x6a9a50, map: tex('grassBright', 1, 1) }), cells.length);
+      const hedge = new THREE.InstancedMesh(hedgeG, new THREE.MeshLambertMaterial({ color: 0x5a7648, map: tex('grassBright', 1, 1) }), cells.length);
       cells.forEach(([i, j], n2) => { m4.makeTranslation((i + 0.5) * CELL, 0, (j + 0.5) * CELL); hedge.setMatrixAt(n2, m4); });
       g.add(hedge);
       return;

@@ -3,13 +3,13 @@
 //  ・王都の町並み・城・空の裂け目・魔王の影・灰・朝日を、その場で組み立てる
 //  ・字幕は場面に合わせて出し、BGM も合わせて流す
 // ============================================================
-import { THREE, G, rand, lerp, clamp, seeded } from './core.js?v=9';
-import { tex } from './textures.js?v=9';
-import { createSky } from './sky.js?v=9';
-import * as FX from './fx.js?v=9';
-import { play, sfx, setIntensity, stop as stopMusic } from './audio.js?v=9';
-import { showcaseModel } from './enemies.js?v=9';
-import { OPENING, ENDING, TRUE_ENDING, CREDITS } from './story.js?v=9';
+import { THREE, G, rand, lerp, clamp, seeded } from './core.js?v=10';
+import { tex } from './textures.js?v=10';
+import { createSky } from './sky.js?v=10';
+import * as FX from './fx.js?v=10';
+import { play, sfx, setIntensity, stop as stopMusic } from './audio.js?v=10';
+import { showcaseModel } from './enemies.js?v=10';
+import { OPENING, ENDING, TRUE_ENDING, CREDITS } from './story.js?v=10';
 
 let C = null; // 再生中の演出
 
@@ -63,15 +63,15 @@ function buildCity(group, ruined) {
 function setupScene(kind) {
   const scene = G.scene;
   const g = new THREE.Group();
-  const hemi = new THREE.HemisphereLight(0xe8f0ff, 0x6a5a40, 1.2); g.add(hemi);
-  const sun = new THREE.DirectionalLight(0xfff0d8, 2.4); sun.position.set(-60, 50, -100); g.add(sun);
+  const hemi = new THREE.HemisphereLight(0xc4ccdc, 0x4a4032, 1.0); g.add(hemi);
+  const sun = new THREE.DirectionalLight(0xffc890, 2.6); sun.position.set(-60, 30, -100); g.add(sun);
   const ruined = kind !== 'opening';
   const city = buildCity(g, ruined);
   scene.add(g);
-  scene.fog = new THREE.Fog(0xe6f0f8, 80, 560);
-  scene.background = new THREE.Color(0xe6f0f8);
+  scene.fog = new THREE.Fog(0xc8a890, 80, 560);
+  scene.background = new THREE.Color(0xc8a890);
   G.renderer.toneMappingExposure = 1.05;
-  const sky = createSky({ top: 0x3f86d8, horizon: 0xe6f0f8, sun: 0xfff0c8, sunDir: [-0.5, 0.35, -0.8], clouds: 0.55 });
+  const sky = createSky({ top: 0x2c3c5e, horizon: 0xe3a878, sun: 0xffc890, sunDir: [-0.5, 0.18, -0.8], clouds: 0.65, cloudColor: 0xd8b8a0 });
   g.add(sky.mesh);
   // 空の裂け目（深淵の門）
   const rift = new THREE.Group();
@@ -202,13 +202,13 @@ function opening(t, dt, S, cam) {
   if (t < 7) {
     // 晴れた昼の王都を上空から
     const k = ease(t / 7);
-    skyLerp(0xcfe2f4, 0xf0e2c8, k, 0x2f74d0, 0x4a80cc); S.hemi.intensity = 1.2; S.sun.intensity = 2.4;
+    skyLerp(0xe3a878, 0xeab47e, k, 0x2c3c5e, 0x34486e); S.hemi.intensity = 1.0; S.sun.intensity = 2.6;
     look(cam, lerp(-90, -40, k), lerp(70, 50, k), lerp(120, 90, k), 0, 15, -40);
     if (!C.bell) { C.bell = 1; sfx('heartbeat', 0, 0.3); }
   } else if (t < 12) {
     // 空が裂ける
     const k = (t - 7) / 5;
-    skyLerp(0xf2e8d4, 0x9a5a78, k, 0x4a80cc, 0x2a1448);
+    skyLerp(0xeab47e, 0x9a5a78, k, 0x34486e, 0x2a1448);
     S.sky.u.clouds.value = 0.55 + k * 0.3; S.sky.u.cloudColor.value.set(0xffffff).lerp(col2.set(0x6a4a70), k);
     S.hemi.intensity = lerp(1.2, 0.75, k); S.sun.intensity = lerp(2.4, 0.8, k);
     S.rg.material.opacity = k; S.rgl.material.opacity = k * 0.8; S.rc.material.opacity = k;
@@ -282,9 +282,9 @@ function ending(t, dt, S, cam) {
     if (C.flowers && t > 18) C.flowers.count = Math.min(C.flowerMax, Math.floor((t - 18) * 110));
   } else {
     // かすんだ晴れ空（遠くにまだ黒い影）
-    skyLerp(0xeae2d2, 0xf2ead8, k, 0x7aa0c8, 0x6a9ad8);
-    S.hemi.color.set(0xf0ecf0); S.hemi.intensity = 1.15; S.sun.intensity = 2.0;
-    if (!C.amb) { C.amb = 1; FX.setAmbient('pollen'); S.sky.u.clouds.value = 0.75; }
+    skyLerp(0xd8b494, 0xe8c4a0, k, 0x3a4c72, 0x46628e);
+    S.hemi.color.set(0xd8d4dc); S.hemi.intensity = 1.0; S.sun.intensity = 2.2;
+    if (!C.amb) { C.amb = 1; FX.setAmbient('motes'); S.sky.u.clouds.value = 0.75; }
     
   }
   // 丘の上から王都を見渡し、ゆっくり回る

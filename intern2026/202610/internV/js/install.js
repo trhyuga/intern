@@ -7,8 +7,8 @@
 //  ・LINE の中のブラウザ：openExternalBrowser=1 を付けて開き直し、外のブラウザへ移す
 //  ・PC はホーム画面がないので、そのまま遊べる。?debug=1 / ?browser=1 でも案内を飛ばせる
 // ============================================================
-import { isStandalone } from './fullscreen.js?v=9';
-import { S, exportCode } from './progress.js?v=9';
+import { isStandalone } from './fullscreen.js?v=10';
+import { S, exportCode } from './progress.js?v=10';
 
 const UA = navigator.userAgent;
 const IOS = /iP(hone|od)/.test(UA);
@@ -57,7 +57,7 @@ function render(installed) {
   const box = document.getElementById('install-steps'); if (!box) return;
   let h = '';
   if (installed) {
-    h = `<div class="idone">ホーム画面に追加しました。<br>ホーム画面の「暁のルーンブレイド」から開いてください。</div>`;
+    h = `<div class="idone">ホーム画面に追加しました。<br>ホーム画面の「ルーンブレイド」から開いてください。</div>`;
   } else if (LINE || INAPP) {
     h += `<div class="ilead">いまはアプリの中のブラウザで開いています。<br>まず Safari（Android は Chrome）で開いてください。</div>`;
     h += step(1, '画面の右上（または右下）のメニュー <b>…</b> をタップ');
@@ -87,7 +87,7 @@ function render(installed) {
     h += step(3, '<b>「追加」</b>をタップ', picAdd);
     h += `<div class="inote">共有ボタンが見当たらない（URL 欄が下にあり、右に「…」がある）ときは、<b>「…」→「共有」</b>とタップして ② へ。</div>`;
   }
-  if (!installed) h += `<div class="ifin">追加したら、ホーム画面の <b>暁のルーンブレイド</b> のアイコンから開いてください。<br>横向きにして遊びます。</div>`;
+  if (!installed) h += `<div class="ifin">追加したら、ホーム画面の <b>ルーンブレイド</b> のアイコンから開いてください。<br>横向きにして遊びます。</div>`;
   // ブラウザに記録があれば、アプリへ移せるようにする（アプリとブラウザでは記録が別々）
   if (S.runs > 0 || S.level > 1) h += `<button class="ibtn sub" data-ins="export">ここまでの記録をコピーしておく</button><div class="inote">アプリを開いたら、設定の「記録を読み込む」に貼り付けると続きから遊べます。</div>`;
   box.innerHTML = h;

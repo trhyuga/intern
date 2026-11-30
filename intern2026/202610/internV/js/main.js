@@ -2,23 +2,23 @@
 //  起動と全体の流れ：描画の準備、画質の自動調整、画面の移り変わり、毎フレームの処理
 //  タップ → （初回）オープニング → タイトル → 序章 or 野営地 → 出撃 → 結果 → 野営地 …
 // ============================================================
-import { THREE, G, on, emit, rand, TOUCH, IOS } from './core.js?v=9';
-import { S, save, CHAPTERS } from './progress.js?v=9';
-import * as Audio from './audio.js?v=9';
-import { initWake, acquireWake } from './wake.js?v=9';
-import { initFullscreen, needsHomeScreen } from './fullscreen.js?v=9';
-import { shouldGate, showInstall } from './install.js?v=9';
-import { initInput, consume, resetInput, requestGyro, I } from './input.js?v=9';
-import * as FX from './fx.js?v=9';
-import { tex } from './textures.js?v=9';
-import { createSky } from './sky.js?v=9';
-import { playCinema, updateCinema, skipCinema, stopCinema, seekCinema } from './cinema.js?v=9';
-import { startRun, updateGame, quitToCamp, finishRun, loadChapter, debugWarpBoss, resumeRun, hasCheckpoint, suspendRun, abandonCheckpoint } from './game.js?v=9';
-import * as UI from './ui.js?v=9';
+import { THREE, G, on, emit, rand, TOUCH, IOS } from './core.js?v=10';
+import { S, save, CHAPTERS } from './progress.js?v=10';
+import * as Audio from './audio.js?v=10';
+import { initWake, acquireWake } from './wake.js?v=10';
+import { initFullscreen, needsHomeScreen } from './fullscreen.js?v=10';
+import { shouldGate, showInstall } from './install.js?v=10';
+import { initInput, consume, resetInput, requestGyro, I } from './input.js?v=10';
+import * as FX from './fx.js?v=10';
+import { tex } from './textures.js?v=10';
+import { createSky } from './sky.js?v=10';
+import { playCinema, updateCinema, skipCinema, stopCinema, seekCinema } from './cinema.js?v=10';
+import { startRun, updateGame, quitToCamp, finishRun, loadChapter, debugWarpBoss, resumeRun, hasCheckpoint, suspendRun, abandonCheckpoint } from './game.js?v=10';
+import * as UI from './ui.js?v=10';
 
 const $ = s => document.querySelector(s);
 G.isTouch = TOUCH;
-if (G.debug) { window.__G = G; window.__save = save; import('./progress.js?v=9').then(m => { window.__P = m; }); }
+if (G.debug) { window.__G = G; window.__save = save; import('./progress.js?v=10').then(m => { window.__P = m; }); }
 
 // ---------- 描画の準備 ----------
 const canvas = document.getElementById('cv');
@@ -89,13 +89,13 @@ function buildCamp() {
   const g = new THREE.Group();
   const title = G.mode === 'title' || G.mode === 'boot';
   // 昼下がりの空（タイトルは夕暮れの金色）
-  const sky = createSky(title ? { top: 0x4a7cc8, horizon: 0xffd8a0, bottom: 0x7a8a50, sun: 0xffd090, sunDir: [-0.8, 0.22, -0.5], clouds: 0.55, cloudColor: 0xfff0d8 }
-    : { top: 0x3f86d8, horizon: 0xd8ecf8, bottom: 0x7a9a50, sun: 0xfff0c8, sunDir: [-0.6, 0.5, -0.6], clouds: 0.55 });
+  const sky = createSky(title ? { top: 0x26324e, horizon: 0xf0a868, bottom: 0x4a4030, sun: 0xffc080, sunDir: [-0.8, 0.1, -0.5], clouds: 0.7, cloudColor: 0xe0a888 }
+    : { top: 0x2c3c5e, horizon: 0xe3a878, bottom: 0x4a4436, sun: 0xffc890, sunDir: [-0.6, 0.2, -0.6], clouds: 0.65, cloudColor: 0xd8b8a0 });
   g.add(sky.mesh);
-  G.scene.background = new THREE.Color(title ? 0xf0d0a0 : 0xd0e4f2); G.scene.fog = new THREE.Fog(title ? 0xf0d0a0 : 0xd0e4f2, 25, 140);
+  G.scene.background = new THREE.Color(title ? 0xd0a080 : 0xc0a690); G.scene.fog = new THREE.Fog(title ? 0xd0a080 : 0xc0a690, 25, 140);
   renderer.toneMappingExposure = 1.05;
-  g.add(new THREE.HemisphereLight(0xe8f2ff, 0x7a6a40, 1.15));
-  const sunL = new THREE.DirectionalLight(title ? 0xffc890 : 0xfff2d8, 2.4); sunL.position.set(-30, title ? 14 : 30, -20); g.add(sunL);
+  g.add(new THREE.HemisphereLight(0xbcc6da, 0x4a4032, 1.0));
+  const sunL = new THREE.DirectionalLight(title ? 0xffb878 : 0xffc890, 2.6); sunL.position.set(-30, title ? 10 : 16, -20); g.add(sunL);
   const gg = new THREE.PlaneGeometry(240, 240); gg.rotateX(-Math.PI / 2);
   g.add(new THREE.Mesh(gg, new THREE.MeshLambertMaterial({ map: tex('grassBright', 50, 50) })));
   // 焚き火（昼なので小さめ）
@@ -145,12 +145,12 @@ function buildCamp() {
   castle.position.set(-10, 0, -95); castle.scale.setScalar(1.2); g.add(castle);
   // 木々（明るい緑）
   const tg = new THREE.ConeGeometry(1.6, 5, 7); tg.translate(0, 2.5, 0);
-  const trees = new THREE.InstancedMesh(tg, new THREE.MeshLambertMaterial({ color: 0x4a8a3a, flatShading: true }), 90);
+  const trees = new THREE.InstancedMesh(tg, new THREE.MeshLambertMaterial({ color: 0x3e6232, flatShading: true }), 90);
   const m4 = new THREE.Matrix4(); for (let k = 0; k < 90; k++) { const a = rand(0, 6.28), d = rand(12, 45); if (Math.abs(Math.sin(a) * d + 60) < 30 && Math.cos(a) * d < 0) continue; m4.makeScale(1, rand(0.8, 1.8), 1); m4.setPosition(Math.cos(a) * d, 0, Math.sin(a) * d); trees.setMatrixAt(k, m4); }
   g.add(trees);
   G.scene.add(g);
   campSet = { g, flames, fire, glow, sky, t: 0, title };
-  FX.setAmbient('pollen');
+  FX.setAmbient('motes');
 }
 function destroyCamp() {
   if (!campSet) return;

@@ -5,7 +5,7 @@
 //  効果音：銃・剣・魔法・敵・足音。敵の音は左右に振って、どこにいるか耳でわかるように
 //  iPhone で他のアプリから戻った時に音が止まる問題は、internU の audio.js と同じやり方で直す
 // ============================================================
-import { IOS, seeded } from './core.js?v=9';
+import { IOS, seeded } from './core.js?v=10';
 
 const midi = n => 440 * Math.pow(2, (n - 69) / 12);
 let ctx = null, master = null, bgmG = null, seG = null, rev = null, noiseBuf = null;
@@ -171,25 +171,47 @@ function bell(d, t, n, v = 0.04) {
 // ---------- 曲の定義 ----------
 // scale：音階（半音の差）、prog：小節ごとの和音（音階の度数、0始まり）
 const MINOR = [0, 2, 3, 5, 7, 8, 10], HARM = [0, 2, 3, 5, 7, 8, 11], DORIAN = [0, 2, 3, 5, 7, 9, 10], MAJOR = [0, 2, 4, 5, 7, 9, 11], PHRYG = [0, 1, 3, 5, 7, 8, 10];
+const MIXO = [0, 2, 4, 5, 7, 9, 10];
+// 勇敢な冒険の曲：長調・ミクソリディア、終盤はヒロイックな短調（i–♭VI–♭VII）。style 'hero' はファンファーレの旋律と行進の太鼓
 const SONGS = {
-  title:   { bpm: 72,  root: 50, scale: HARM,  prog: [0, 5, 3, 4, 0, 5, 6, 4], style: 'epic',   seed: 3 },
-  camp:    { bpm: 84,  root: 55, scale: DORIAN, prog: [0, 3, 0, 4, 5, 3, 0, 4], style: 'calm',   seed: 8 },
-  tutorial:{ bpm: 96,  root: 52, scale: MINOR, prog: [0, 5, 6, 4],            style: 'drive',  seed: 12 },
-  ch1:     { bpm: 128, root: 50, scale: HARM,  prog: [0, 5, 3, 4, 0, 5, 6, 4], style: 'drive',  seed: 21 },
-  ch2:     { bpm: 112, root: 49, scale: PHRYG, prog: [0, 1, 0, 6, 0, 1, 5, 4], style: 'dark',   seed: 33 },
-  ch3:     { bpm: 120, root: 52, scale: DORIAN, prog: [0, 6, 5, 6, 0, 3, 4, 4], style: 'drive', seed: 44 },
-  ch4:     { bpm: 136, root: 47, scale: HARM,  prog: [0, 0, 5, 4, 0, 3, 1, 4], style: 'drive',  seed: 55 },
-  ch5:     { bpm: 140, root: 45, scale: PHRYG, prog: [0, 1, 5, 4, 0, 1, 6, 4], style: 'dark',   seed: 66 },
-  boss:    { bpm: 150, root: 50, scale: HARM,  prog: [0, 0, 5, 5, 3, 3, 4, 4], style: 'boss',   seed: 77 },
-  final:   { bpm: 156, root: 45, scale: HARM,  prog: [0, 5, 1, 4, 0, 5, 6, 4], style: 'boss',   seed: 88 },
-  ending:  { bpm: 76,  root: 55, scale: MAJOR, prog: [0, 4, 5, 3, 0, 4, 3, 4], style: 'epic',   seed: 99 },
-  trueend: { bpm: 70,  root: 57, scale: MAJOR, prog: [0, 5, 3, 4, 0, 2, 3, 4], style: 'epic',   seed: 111 },
-  gameover:{ bpm: 60,  root: 48, scale: MINOR, prog: [0, 5, 3, 4],            style: 'calm',   seed: 5 },
+  title:   { bpm: 84,  root: 50, scale: MAJOR, prog: [0, 4, 5, 3, 0, 4, 3, 4], style: 'hero', seed: 3 },
+  camp:    { bpm: 92,  root: 55, scale: MIXO,  prog: [0, 6, 3, 0, 0, 6, 3, 4], style: 'calm', seed: 8 },
+  tutorial:{ bpm: 112, root: 52, scale: MAJOR, prog: [0, 3, 4, 0, 5, 3, 4, 4], style: 'hero', seed: 12 },
+  ch1:     { bpm: 132, root: 50, scale: MAJOR, prog: [0, 4, 5, 3, 0, 4, 3, 4], style: 'hero', seed: 21 },
+  ch2:     { bpm: 120, root: 50, scale: MINOR, prog: [0, 5, 2, 6, 0, 5, 6, 6], style: 'hero', seed: 33 },
+  ch3:     { bpm: 126, root: 52, scale: MIXO,  prog: [0, 6, 3, 0, 0, 6, 3, 4], style: 'hero', seed: 44 },
+  ch4:     { bpm: 138, root: 47, scale: MINOR, prog: [0, 5, 6, 0, 3, 5, 6, 6], style: 'hero', seed: 55 },
+  ch5:     { bpm: 140, root: 45, scale: MINOR, prog: [0, 5, 2, 6, 0, 5, 6, 6], style: 'hero', seed: 66 },
+  boss:    { bpm: 150, root: 50, scale: MINOR, prog: [0, 5, 6, 0, 0, 5, 6, 6], style: 'hero', seed: 77 },
+  final:   { bpm: 156, root: 45, scale: MINOR, prog: [0, 5, 2, 6, 3, 5, 6, 6], style: 'hero', seed: 88 },
+  ending:  { bpm: 76,  root: 55, scale: MAJOR, prog: [0, 4, 5, 3, 0, 4, 3, 4], style: 'epic', seed: 99 },
+  trueend: { bpm: 70,  root: 57, scale: MAJOR, prog: [0, 5, 3, 4, 0, 2, 3, 4], style: 'epic', seed: 111 },
+  gameover:{ bpm: 64,  root: 48, scale: MINOR, prog: [0, 5, 3, 6],            style: 'calm', seed: 5 },
 };
+// ファンファーレの型（1小節8つの8分音符。数＝和音の根音からの音階の段、null＝前の音をのばす）
+const FANFARES = [
+  [0, null, 2, 4, 7, null, null, 4],     // 駆け上がる（ド・ミ・ソ・ド）
+  [4, null, 4, 5, 4, null, 2, null],     // 呼びかけ
+  [7, null, 6, 4, 5, null, 4, null],     // 高みから降りる
+  [0, 2, 4, null, 4, null, 2, 0],        // 歩み
+  [4, null, null, 2, 4, null, 7, null],  // 跳ぶ
+];
 
 // 旋律は曲ごとに乱数の種で一度だけ作り、何度鳴らしても同じ旋律になるようにする
 function compose(def) {
   const r = seeded(def.seed);
+  if (def.style === 'hero') {
+    const order = [0, 1, 0, 2, 0, 1, 3, 4].map(k => (k + Math.floor(r() * 2) * (k === 1 ? 3 : 0)) % FANFARES.length);
+    const mel = [], len = [];
+    for (let b2 = 0; b2 < def.prog.length; b2++) {
+      const row = b2 === def.prog.length - 1 ? [0, null, null, null, 4, null, null, null] : FANFARES[order[b2 % order.length]].slice();
+      mel.push(row);
+      // 音の長さ（次の音まで）
+      const L = row.map((v, i) => { if (v === null) return 0; let n = 1; while (i + n < 8 && row[i + n] === null) n++; return n; });
+      len.push(L);
+    }
+    return { ...def, mel, len, beat: 60 / def.bpm };
+  }
   const mel = [];
   const bars = def.prog.length;
   // 2小節で1つの動機を作り、繰り返しながら少し変える
@@ -219,6 +241,7 @@ function tick(t) {
   const L0 = layerG[0], L1 = layerG[1], L2 = layerG[2];
   const on1 = layerTarget[1] > 0.01, on2 = layerTarget[2] > 0.01;
   const style = s.style;
+  if (style === 'hero') { tickHero(t, s, st, bar, cyc, c, six, L0, L1, L2, on1, on2); return; }
   // 層0：和音・アルペジオ・旋律
   if (st === 0) {
     if (style === 'calm') pad(L0, t, chord(s, c, 0), s.beat * 4, 0.03, 900);
@@ -259,6 +282,38 @@ function tick(t) {
     if (st === 0 || st === 6 || st === 10) timpani(L2, t, deg(s, 0, -2), 0.25);
     if (st >= 12) snare(L2, t, 0.05 + (st - 12) * 0.02);
     if (st % 2 === 0) { const m = s.mel[(bar + 1) % s.prog.length][st / 2]; if (m !== null) lead(L2, t, deg(s, c + m, 1), s.beat * 0.4, 0.03); }
+  }
+}
+
+// 勇敢な冒険の曲
+function tickHero(t, s, st, bar, cyc, c, six, L0, L1, L2, on1, on2) {
+  const e = st / 2; // 8分音符の位置
+  // 層0：明るい弦の和音、低音（1拍目と3拍目に根音と5度）、ハープの分散和音、ホルンのファンファーレ、軽い行進の太鼓
+  if (st === 0) pad(L0, t, chord(s, c, -1), s.beat * 4, 0.03, 1700);
+  if (st === 0) bass(L0, t, deg(s, c, -2), s.beat * 1.8, 0.1);
+  if (st === 8) bass(L0, t, deg(s, c + 4, -2), s.beat * 1.8, 0.08);
+  if (st % 2 === 0) harp(L0, t, chord(s, c, 1)[[0, 1, 2, 1, 0, 1, 2, 1][e]] + (e === 3 || e === 7 ? 12 : 0), 0.022, 0.35);
+  if (st % 2 === 0) {
+    const m = s.mel[bar][e];
+    if (m !== null) brass(L0, t, deg(s, c + m, 0), s.beat * 0.5 * s.len[bar][e] * 0.92, on1 ? 0.04 : 0.034, -0.1);
+  }
+  if (st === 4 || st === 12) snare(L0, t, 0.035);
+  if (st === 0 && bar % 4 === 0) timpani(L0, t, deg(s, 0, -2), 0.16);
+  // 層1：戦い（駆ける弦の刻み「タタタン」、太鼓、ホルンに3度上の重ね、小節頭のシンバル）
+  if (on1) {
+    if (st % 4 !== 1) strings(L1, t, deg(s, c, -1) + (st % 8 >= 4 ? 7 : 0), six * 0.9, 0.032, 0.25);
+    if (st === 0 || st === 8) taiko(L1, t, st === 0 ? 0.38 : 0.26);
+    if (st === 4 || st === 12) snare(L1, t, 0.13);
+    if (bar % 4 === 3 && st >= 12) snare(L1, t, 0.06 + (st - 12) * 0.03);
+    if (st % 2 === 1) hat(L1, t, 0.02);
+    if (st === 0 && bar % 2 === 0) { const nz = noiseSrc(t, 1.2), f = ctx.createBiquadFilter(), g = ctx.createGain(); f.type = 'highpass'; f.frequency.value = 5000; env(g, t, 0.003, 0.07, 1.0); nz.connect(f); f.connect(g); g.connect(L1); }
+    if (st % 2 === 0) { const m = s.mel[bar][e]; if (m !== null) brass(L1, t, deg(s, c + m + 2, 0), s.beat * 0.5 * s.len[bar][e] * 0.92, 0.026, 0.2); }
+  }
+  // 層2：決戦（合唱、ティンパニの連打、1オクターブ上の旋律）
+  if (on2) {
+    if (st === 0) choir(L2, t, chord(s, c, 0), s.beat * 4, 0.03);
+    if (st === 0 || st === 6 || st === 10 || st === 14) timpani(L2, t, deg(s, c, -2), 0.24);
+    if (st % 2 === 0) { const m = s.mel[bar][e]; if (m !== null) lead(L2, t, deg(s, c + m, 1), s.beat * 0.5 * s.len[bar][e] * 0.9, 0.026); }
   }
 }
 

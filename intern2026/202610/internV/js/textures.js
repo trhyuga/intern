@@ -1,7 +1,7 @@
 // ============================================================
 //  絵（テクスチャ）をその場で描いて作る。画像ファイルは使わない
 // ============================================================
-import { THREE, seeded } from './core.js?v=9';
+import { THREE, seeded } from './core.js?v=10';
 
 const cache = {};
 
@@ -206,11 +206,11 @@ function groundBright(base, seed, kind) {
   const S = 256, [c, x] = canvas(S, S), r = seeded(seed);
   x.fillStyle = base; x.fillRect(0, 0, S, S);
   for (let k = 0; k < 1600; k++) {
-    if (kind === 'grass') x.fillStyle = `rgba(${70 + r() * 70},${120 + r() * 70},${30 + r() * 40},0.65)`;
+    if (kind === 'grass') x.fillStyle = `rgba(${70 + r() * 50},${95 + r() * 50},${35 + r() * 30},0.65)`;
     else x.fillStyle = `rgba(${140 + r() * 50},${115 + r() * 40},${80 + r() * 30},0.5)`;
     x.fillRect(r() * S, r() * S, 1 + r() * 2, 2 + r() * 5);
   }
-  if (kind === 'grass') for (let k = 0; k < 40; k++) { x.fillStyle = ['#ffffff', '#ffe060', '#ff90b0', '#b0a0ff'][Math.floor(r() * 4)]; x.beginPath(); x.arc(r() * S, r() * S, 1.5 + r() * 1.5, 0, 7); x.fill(); }
+  if (kind === 'grass') for (let k = 0; k < 12; k++) { x.fillStyle = ['#ffffff', '#ffe060', '#ff90b0', '#b0a0ff'][Math.floor(r() * 4)]; x.beginPath(); x.arc(r() * S, r() * S, 1.5 + r() * 1.5, 0, 7); x.fill(); }
   noise(x, S, S, 22, r);
   return c;
 }
@@ -272,15 +272,15 @@ const MAKERS = {
   smoke: () => smoke(),
   rune: () => rune(),
   flame: () => flame(),
-  timber: () => timber(51),
-  timber2: () => timber(52, '#f2e2c2', '#5a3820'),
+  timber: () => timber(51, '#d8cdb6', '#3a2616'),
+  timber2: () => timber(52, '#cfc2a8', '#43301c'),
   tiles: () => tiles(61),
   marble: () => marble(71),
-  limestone: () => bricks('#d6c9a8', '#8a7c60', 72, 6, 3),
-  stoneGrey: () => bricks('#b4aea2', '#5e5a52', 73, 7, 4),
-  cobbleLight: () => cobble('#c4b89c', 74),
-  grassBright: () => groundBright('#6a9a3a', 75, 'grass'),
-  dirtLight: () => groundBright('#b49a70', 76, 'dirt'),
+  limestone: () => bricks('#bdb196', '#6e6450', 72, 6, 3),
+  stoneGrey: () => bricks('#9a968e', '#4a4844', 73, 7, 4),
+  cobbleLight: () => cobble('#a49a86', 74),
+  grassBright: () => groundBright('#5a6e36', 75, 'grass'),
+  dirtLight: () => groundBright('#8e7a5e', 76, 'dirt'),
   bannerRed: () => banner('#a81e2a', '#f0c850'),
   bannerBlue: () => banner('#244a9a', '#f0c850'),
   bannerGreen: () => banner('#2a6a3a', '#f0e0a0'),
