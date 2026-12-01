@@ -553,3 +553,9 @@ body.gate #rotate { display: none !important; }
 .vow.on { background: linear-gradient(180deg, #ffe8c0, #f0a070); border-color: #b02840; box-shadow: 0 0 12px rgba(200,60,60,0.5); }
 .vow.on::after { content: '誓約中'; position: absolute; right: 8px; top: 6px; font-size: 10px; color: #fff; background: #b02840; padding: 1px 6px; border-radius: 8px; }
 .vow .vi { font-size: 20px; color: #8a2a38; } .vow .vn { font-size: 14px; font-weight: bold; } .vow .vd { font-size: 11px; line-height: 1.4; } .vow .vr { font-size: 11px; color: #2a4a8a; font-weight: bold; }
+
+/* 遊び方のまとめ */
+.howto { margin: 6px 0 10px; border: 1px solid rgba(201,162,74,0.7); border-radius: 8px; background: rgba(255,248,226,0.55); padding: 6px 10px; }
+.howto summary { cursor: pointer; font-weight: bold; color: var(--crimson, #a0302a); letter-spacing: 0.1em; }
+.howto p { margin: 6px 0; font-size: 12px; line-height: 1.65; color: #3a2a18; }
+.howto b { color: #2a4a8a; }

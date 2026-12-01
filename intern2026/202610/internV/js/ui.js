@@ -1,16 +1,16 @@
 // ============================================================
 //  画面：戦闘中の表示（HUD）、野営地（出撃・武器・スキル・記録・設定）、結果
 // ============================================================
-import { THREE, G, on, emit, clamp } from './core.js?v=22';
-import { S, save, reset, exportCode, importCode, SLOTS, slotData, slotInfo, saveSlot, loadSlot, deleteSlot, WEAPONS, WEAPON_ORDER, PARTS, PART_SLOTS, SKILLS, SKILL_ORDER, TREE, CHAPTERS, xpNeed, buildOf, weaponLevelCost, canLearn, nodeCost } from './progress.js?v=22';
-import { gunStats } from './weapons.js?v=22';
-import { sfx, setVolume, getVolume, setSilentPlay, audioSessionSupported } from './audio.js?v=22';
-import { setWake, wakeSupported } from './wake.js?v=22';
-import { canFullscreen, needsHomeScreen, isStandalone, enterFullscreen } from './fullscreen.js?v=22';
-import { requestGyro } from './input.js?v=22';
-import { LORE, campTalk, FRAGMENTS } from './story.js?v=22';
-import { boonList, BOONS, VOWS, VOW_ORDER } from './boons.js?v=22';
-import { RANKS, HUNTS, DRILLS, ALLIES, ALLY_ORDER, PROF_NEED, DRILL_DAILY, MEDAL, guild, rankIndex, met, profLv, drillsLeftToday, bountyName } from './guild.js?v=22';
+import { THREE, G, on, emit, clamp } from './core.js?v=23';
+import { S, save, reset, exportCode, importCode, SLOTS, slotData, slotInfo, saveSlot, loadSlot, deleteSlot, WEAPONS, WEAPON_ORDER, PARTS, PART_SLOTS, SKILLS, SKILL_ORDER, TREE, CHAPTERS, xpNeed, buildOf, weaponLevelCost, canLearn, nodeCost } from './progress.js?v=23';
+import { gunStats } from './weapons.js?v=23';
+import { sfx, setVolume, getVolume, setSilentPlay, audioSessionSupported } from './audio.js?v=23';
+import { setWake, wakeSupported } from './wake.js?v=23';
+import { canFullscreen, needsHomeScreen, isStandalone, enterFullscreen } from './fullscreen.js?v=23';
+import { requestGyro } from './input.js?v=23';
+import { LORE, campTalk, FRAGMENTS } from './story.js?v=23';
+import { boonList, BOONS, VOWS, VOW_ORDER } from './boons.js?v=23';
+import { RANKS, HUNTS, DRILLS, ALLIES, ALLY_ORDER, PROF_NEED, DRILL_DAILY, MEDAL, guild, rankIndex, met, profLv, drillsLeftToday, bountyName } from './guild.js?v=23';
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -148,6 +148,7 @@ export function chapterResult(run, next) {
   const ch = CHAPTERS[run.chapter];
   $('#resultpanel').innerHTML = `<h2>${esc(ch.name)} 突破</h2>
     <div class="res-grid"><span>撃破</span><b>${run.kills}</b><span>最大チェイン</span><b>${run.chainMax || 0}</b><span>魂晶（この出撃）</span><b>◆ ${run.crystals}</b><span>経過</span><b>${fmtTime(run.time)}</b><span>騎士のレベル</span><b>${S.level}</b></div>
+    ${boonList().length ? `<div class="res-note">祝福：${boonList().map(b => `${b.icon}${esc(b.name)}${b.n > 1 ? '×' + b.n : ''}`).join('　')}</div>` : ''}
     <div class="res-note">体力が少し回復して、次の章へ進みます。</div>
     <button class="tbtn primary" data-r="next">次の章へ</button>`;
   show('result');
@@ -160,6 +161,7 @@ export function runResult(sum) {
     <div class="res-grid"><span>到達</span><b>${esc(CHAPTERS[run.chapter].name)}</b><span>撃破</span><b>${run.kills}</b><span>最大チェイン</span><b>${run.chainMax || 0}</b>
     <span>持ち帰った魂晶</span><b>◆ ${gained}${kind === 'dead' || kind === 'retreat' ? '（半分）' : ''}</b><span>得た経験値</span><b>${run.xp}</b>
     <span>上がったレベル</span><b>${run.levelUps}</b><span>経過</span><b>${fmtTime(run.time)}</b></div>
+    ${boonList().length ? `<div class="res-note">祝福：${boonList().map(b => `${b.icon}${esc(b.name)}${b.n > 1 ? '×' + b.n : ''}`).join('　')}</div>` : ''}
     ${newFrags.length ? `<div class="res-note">聖印の欠片を手に入れた（${S.fragments.length}/7）</div>` : ''}
     <div class="res-note">${kind === 'dead' ? '魂晶で銃を鍛え、スキルを覚えて、もう一度挑もう。' : ''}</div>
     <button class="tbtn primary" data-r="camp">野営地へ</button>`;
@@ -359,6 +361,14 @@ export function settingsHTML() {
   const tog = (k, label, note) => `<div class="setrow"><label>${label}${note ? `<small>${note}</small>` : ''}</label><button class="tog ${st[k] ? 'on' : ''}" data-tog="${k}"></button></div>`;
   const rng = (k, label, min, max, step, val, note) => `<div class="setrow"><label>${label}${note ? `<small>${note}</small>` : ''}</label><input type="range" min="${min}" max="${max}" step="${step}" value="${val}" data-rng="${k}"></div>`;
   return `<h3>設定<small>SETTINGS</small></h3>
+    <details class="howto"><summary>遊び方のまとめ</summary>
+      <p><b>基本</b>　${G.isTouch ? '左を動かして歩き、右をなぞって見回す。「撃つ」で射撃、「覗く」で狙いやすく、「剣」で近くの敵を斬る。動きながら「回避」で素早く避け、止まって押すと跳ぶ。' : 'WASD で歩き、マウスで見回す（まず画面をクリックして固定）。左クリックで撃ち、右クリックで覗く。F で剣、Space で回避、Q / E で魔道具、Esc で一時停止。'}頭を狙うと会心の一撃。魔物が赤く光ったら攻撃の合図です。</p>
+      <p><b>必殺「ルーンブレイド」</b>　敵を倒すとルーンゲージが貯まり、満ちたら${G.isTouch ? '青い「ルーン」ボタン' : ' C キー'}で前方を一気に斬り払う。敵の弾も消え、少しのあいだ無敵。</p>
+      <p><b>ルーンの祝福</b>　部屋を片付けるたびに3つから1つ選ぶ、その出撃だけの強化。同じものを重ねるほど強くなる。</p>
+      <p><b>チェイン</b>　4秒以内に次を倒すと連鎖。続くほど魂晶が増え、節目で体力が少し戻る。</p>
+      <p><b>冒険者ギルド</b>　野営地の「ギルド」で、狩場（気軽に鍛える）・訓練場（腕を磨く）・依頼・仲間を使える。ランクが上がると新しい場所が開く。</p>
+      <p><b>挑戦の誓約</b>　一度クリアしたら、出撃前に危険な条件を選べる。そのぶん魂晶と経験値が増える。</p>
+    </details>
     ${tog('gyro', 'ジャイロで狙う', 'スマホを傾けて照準を微調整（iPhone では許可を求めます）')}
     ${rng('gyroSens', 'ジャイロの感度', 0.3, 2.5, 0.1, st.gyroSens)}
     ${tog('gyroInvert', 'ジャイロの向きを反転', '動きが逆に感じるときに')}

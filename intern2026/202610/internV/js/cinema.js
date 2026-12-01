@@ -3,13 +3,13 @@
 //  ・王都の町並み・城・空の裂け目・魔王の影・灰・朝日を、その場で組み立てる
 //  ・字幕は場面に合わせて出し、BGM も合わせて流す
 // ============================================================
-import { THREE, G, rand, lerp, clamp, seeded } from './core.js?v=22';
-import { tex } from './textures.js?v=22';
-import { createSky } from './sky.js?v=22';
-import * as FX from './fx.js?v=22';
-import { play, sfx, setIntensity, stop as stopMusic } from './audio.js?v=22';
-import { showcaseModel } from './enemies.js?v=22';
-import { OPENING, ENDING, TRUE_ENDING, CREDITS } from './story.js?v=22';
+import { THREE, G, rand, lerp, clamp, seeded } from './core.js?v=23';
+import { tex } from './textures.js?v=23';
+import { createSky } from './sky.js?v=23';
+import * as FX from './fx.js?v=23';
+import { play, sfx, setIntensity, stop as stopMusic } from './audio.js?v=23';
+import { showcaseModel } from './enemies.js?v=23';
+import { OPENING, ENDING, TRUE_ENDING, CREDITS } from './story.js?v=23';
 
 let C = null; // 再生中の演出
 
@@ -303,6 +303,7 @@ function ending(t, dt, S, cam) {
   const lastLine = C.lines[C.lines.length - 1].t;
   if (t > lastLine + 6 && !C.credOn) {
     C.credOn = 1; C.cap.classList.remove('on');
-    C.credits.innerHTML = CREDITS.map(l => `<div>${l || '&nbsp;'}</div>`).join(''); C.credits.classList.add('on');
+    // 字幕が消えきってから、クレジットを流す（重ならないように）
+    const cc = C; setTimeout(() => { if (C !== cc) return; cc.credits.innerHTML = CREDITS.map(l => `<div>${l || '&nbsp;'}</div>`).join(''); cc.credits.classList.add('on'); }, 1300);
   }
 }

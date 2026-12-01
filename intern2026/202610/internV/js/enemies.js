@@ -5,11 +5,11 @@
 //  ・飛行型は高く飛び、急降下してくる
 //  ・ボスは技の組み合わせで戦い、体力が半分を切ると技が増える
 // ============================================================
-import { THREE, G, rand, randi, pick, clamp, angDiff, emit } from './core.js?v=22';
-import * as FX from './fx.js?v=22';
-import { sfx } from './audio.js?v=22';
-import { tex } from './textures.js?v=22';
-import { roundBox, addRim, glowSprite, wingGeo } from './shapes.js?v=22';
+import { THREE, G, rand, randi, pick, clamp, angDiff, emit } from './core.js?v=23';
+import * as FX from './fx.js?v=23';
+import { sfx } from './audio.js?v=23';
+import { tex } from './textures.js?v=23';
+import { roundBox, addRim, glowSprite, wingGeo } from './shapes.js?v=23';
 
 // ---------- 種類 ----------
 // body/head：当たりの球（y：高さ、r：半径、f：前へのずれ）
@@ -64,7 +64,7 @@ function buildModel(type) {
   // 翼：縁のえぐれた膜。sx=-1 で左右を裏返す（根元が体の側に来る）
   const wing = (w, h, c, x, y, parent, sx) => { const m = mesh(wingGeo(w, h), lam(c, { side: THREE.DoubleSide }), x, y, 0, parent); m.scale.x = sx; return m; };
   // 目：光る玉と、まわりににじむ光
-  const eyes = (head, y, z, sp, r = 0.05) => { for (const sx of [-sp, sp]) { mesh(gSph(r, 6), eye, sx, y, z, head); const gl = glowSprite(T.eye, r * 7); gl.position.set(sx, y, z + r); head.add(gl); } };
+  const eyes = (head, y, z, sp, r = 0.05) => { for (const sx of [-sp, sp]) mesh(gSph(r, 6), eye, sx, y, z, head); const gl = glowSprite(T.eye, (sp * 2 + r * 2) * 2.2); gl.position.set(0, y, z + r); head.add(gl); }; // 光のにじみは両目の間に1つ（描画を減らす）
   const limbs = (sx, sy, armLen, legLen, armW = 0.14, legW = 0.18, hipY = legLen) => {
     P.armL = pivot(body, -sx, sy, 0); mesh(gBox(armW, armLen, armW), skin, 0, -armLen / 2, 0, P.armL);
     P.armR = pivot(body, sx, sy, 0); mesh(gBox(armW, armLen, armW), skin, 0, -armLen / 2, 0, P.armR);
@@ -293,8 +293,36 @@ function buildModel(type) {
   // 地面の影（丸い暗がり）
   const sh = new THREE.Mesh(shadowGeo, shadowMat); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.02; const sr = T.rad * 1.6; sh.scale.set(sr, sr, 1); root.add(sh); P.shadow = sh;
   if (T.scale) body.scale.setScalar(T.scale);
+  mergeStatic(root, P);
   P.mats = mats; P.skin = skin;
   return P;
+}
+// 同じ親・同じ材質の部品を1つの形にまとめる（描画の回数を減らす）。動かす部品（P の中で名前のついたもの）は、そのまま残す
+function mergeStatic(root, P) {
+  const keep = new Set();
+  const add = v => { if (!v) return; if (Array.isArray(v)) v.forEach(add); else if (v.isObject3D) keep.add(v); };
+  for (const k in P) add(P[k]);
+  const groups = []; root.traverse(n => { if (n.isGroup) groups.push(n); });
+  for (const g of groups) {
+    const by = new Map();
+    for (const c of g.children) if (c.isMesh && !keep.has(c) && c.geometry.index && !Array.isArray(c.material) && c.visible) { (by.get(c.material) || by.set(c.material, []).get(c.material)).push(c); }
+    for (const [mat, list] of by) {
+      if (list.length < 2) continue;
+      const pos = [], nor = [], uv = [], idx = []; let off = 0;
+      for (const m of list) {
+        m.updateMatrix(); const ge = m.geometry.clone(); ge.applyMatrix4(m.matrix);
+        pos.push(...ge.attributes.position.array); nor.push(...ge.attributes.normal.array); uv.push(...ge.attributes.uv.array);
+        for (const i of ge.index.array) idx.push(i + off);
+        off += ge.attributes.position.count; ge.dispose();
+        g.remove(m);
+      }
+      const mg = new THREE.BufferGeometry();
+      mg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); mg.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); mg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      mg.setIndex(off < 65535 ? new THREE.Uint16BufferAttribute(idx, 1) : new THREE.Uint32BufferAttribute(idx, 1));
+      mg.userData.own = true;
+      g.add(new THREE.Mesh(mg, mat));
+    }
+  }
 }
 const shadowGeo = new THREE.CircleGeometry(1, 16);
 const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.45, depthWrite: false });
@@ -870,7 +898,7 @@ export function clearShots() {
 
 export function removeEnemy(e) {
   G.scene.remove(e.mesh);
-  e.mesh.traverse(o => { if (o.material && o.material !== shadowMat && !o.material.userData.shared) o.material.dispose(); });
+  e.mesh.traverse(o => { if (o.material && o.material !== shadowMat && !o.material.userData.shared) o.material.dispose(); if (o.geometry && o.geometry.userData.own) o.geometry.dispose(); });
 }
 
 // ボスの見た目だけ（演出用）

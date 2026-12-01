@@ -4,20 +4,20 @@
 //  ・倒れると、持ち帰った魂晶の半分が残る。経験値はすべて残る
 //  ・序章はチュートリアル（遊びながら操作を覚える）
 // ============================================================
-import { THREE, G, rand, pick, on, emit, clamp } from './core.js?v=22';
-import { Level, CELL } from './level.js?v=22';
-import { Player } from './player.js?v=22';
-import { Enemy, TYPES, updateShots, clearShots, removeEnemy, showcaseModel } from './enemies.js?v=22';
-import * as FX from './fx.js?v=22';
-import { play, setIntensity, sfx } from './audio.js?v=22';
-import { S, save, addXP, tier, CHAPTERS } from './progress.js?v=22';
-import { CHAPTER_INTRO, BOSS_LINE, BOSS_DEFEAT, TUTORIAL } from './story.js?v=22';
-import { I, resetInput } from './input.js?v=22';
-import { tex } from './textures.js?v=22';
-import * as UI from './ui.js?v=22';
-import { HUNTS, HUNT_RATE, DRILLS, ALLIES, guild, addPts, meet, met, metList, rankIndex, countKill, bountyName, recordDrill } from './guild.js?v=22';
-import { summon, updateAllies, dismissRoomAllies, clearAllies } from './allies.js?v=22';
-import { BOONS, bn, rollChoices, vow, vowReward } from './boons.js?v=22';
+import { THREE, G, rand, pick, on, emit, clamp } from './core.js?v=23';
+import { Level, CELL } from './level.js?v=23';
+import { Player } from './player.js?v=23';
+import { Enemy, TYPES, updateShots, clearShots, removeEnemy, showcaseModel } from './enemies.js?v=23';
+import * as FX from './fx.js?v=23';
+import { play, setIntensity, sfx } from './audio.js?v=23';
+import { S, save, addXP, tier, CHAPTERS } from './progress.js?v=23';
+import { CHAPTER_INTRO, BOSS_LINE, BOSS_DEFEAT, TUTORIAL } from './story.js?v=23';
+import { I, resetInput } from './input.js?v=23';
+import { tex } from './textures.js?v=23';
+import * as UI from './ui.js?v=23';
+import { HUNTS, HUNT_RATE, DRILLS, ALLIES, guild, addPts, meet, met, metList, rankIndex, countKill, bountyName, recordDrill } from './guild.js?v=23';
+import { summon, updateAllies, dismissRoomAllies, clearAllies } from './allies.js?v=23';
+import { BOONS, bn, rollChoices, vow, vowReward } from './boons.js?v=23';
 
 // 章ごとの敵の顔ぶれ（周回の段階で増える）
 const POOLS = {
@@ -53,6 +53,7 @@ export function startRun(chapterId) {
 
 // cp：途中の記録から再開するときの記録
 export function loadChapter(id, fresh, cp) {
+  if (!CHAPTERS[id]) return; // 存在しない章は読み込まない（古い結果画面のボタンなどから呼ばれても壊れないように）
   teardown();
   const ch = CHAPTERS[id];
   const run = G.run; run.chapter = id; run.room = null; run.waveQ = []; run.cleared = false; run.pending = 0;
