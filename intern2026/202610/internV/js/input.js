@@ -4,8 +4,8 @@
 //  ・右側をなぞると視点が回る。射撃ボタンを押したままなぞっても視点が回る
 //  ・ジャイロ（端末の傾き）で狙いを微調整できる（設定で ON）
 // ============================================================
-import { G } from './core.js?v=11';
-import { S } from './progress.js?v=11';
+import { G } from './core.js?v=12';
+import { S } from './progress.js?v=12';
 
 export const I = {
   mx: 0, my: 0,            // 移動（-1〜1）
@@ -54,6 +54,8 @@ export function initInput(hud) {
   window.addEventListener('keydown', e => { if (e.repeat) return; keys.add(e.code); keyAct(e.code, true); });
   window.addEventListener('keyup', e => { keys.delete(e.code); keyAct(e.code, false); });
   window.addEventListener('blur', () => resetInput());
+  // マウスの固定が外れたら（Esc はブラウザがここで使ってしまう）、一時停止にする
+  document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && G.mode === 'play') I.pressed.add('pause'); });
 
   window.addEventListener('devicemotion', onMotion);
 }
@@ -65,14 +67,16 @@ function keyAct(code, down) {
   if (down && map[code]) I.pressed.add(map[code]);
   if (code === 'KeyX' && down) I.ads = !I.ads;
 }
+let keyMove = false; // 前のフレームにキーで歩いていたか（離したら止めるため）
 export function pollKeys() {
-  if (!keys.size) return false;
   let x = 0, y = 0;
   if (keys.has('KeyW') || keys.has('ArrowUp')) y += 1;
   if (keys.has('KeyS') || keys.has('ArrowDown')) y -= 1;
   if (keys.has('KeyA') || keys.has('ArrowLeft')) x -= 1;
   if (keys.has('KeyD') || keys.has('ArrowRight')) x += 1;
-  if (x || y) { const l = Math.hypot(x, y); I.mx = x / l; I.my = y / l; return true; }
+  if (x || y) { const l = Math.hypot(x, y); I.mx = x / l; I.my = y / l; keyMove = true; return true; }
+  // 移動キーをすべて離したら止まる（タッチのスティックの値は消さない）
+  if (keyMove) { I.mx = 0; I.my = 0; keyMove = false; }
   return false;
 }
 
