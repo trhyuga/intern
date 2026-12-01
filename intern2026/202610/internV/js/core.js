@@ -17,6 +17,7 @@ export const G = {
   level: null,
   player: null,
   enemies: [],
+  allies: [],   // 仲間（allies.js）
   run: null,         // 出撃中の情報
   debug: /[?&]debug=1/.test(location.search),
 };

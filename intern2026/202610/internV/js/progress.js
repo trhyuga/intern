@@ -94,7 +94,7 @@ export const TREE = {
 // ---------- 章 ----------
 export const CHAPTERS = [
   { id: 0, name: '序章　燃える村', sub: 'PROLOGUE', theme: 'village', song: 'tutorial' },
-  { id: 1, name: '第一章　灰の城下町', sub: 'CHAPTER I — THE ASHEN CITY', theme: 'city', song: 'ch1', boss: 'golem' },
+  { id: 1, name: '第一章　落ちた城下町', sub: 'CHAPTER I — THE FALLEN CITY', theme: 'city', song: 'ch1', boss: 'golem' },
   { id: 2, name: '第二章　嘆きの墓所', sub: 'CHAPTER II — CATACOMBS OF LAMENT', theme: 'crypt', song: 'ch2', boss: 'lich' },
   { id: 3, name: '第三章　黒き森', sub: 'CHAPTER III — THE BLACK FOREST', theme: 'forest', song: 'ch3', boss: 'beast' },
   { id: 4, name: '第四章　魔族の城塞', sub: 'CHAPTER IV — FORTRESS OF THE FIENDS', theme: 'fortress', song: 'ch4', boss: 'general' },

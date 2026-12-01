@@ -1,14 +1,15 @@
 // ============================================================
 //  画面：戦闘中の表示（HUD）、野営地（出撃・武器・スキル・記録・設定）、結果
 // ============================================================
-import { THREE, G, on, emit, clamp } from './core.js?v=14';
-import { S, save, reset, exportCode, importCode, SLOTS, slotData, slotInfo, saveSlot, loadSlot, deleteSlot, WEAPONS, WEAPON_ORDER, PARTS, PART_SLOTS, SKILLS, SKILL_ORDER, TREE, CHAPTERS, xpNeed, buildOf, weaponLevelCost, canLearn, nodeCost } from './progress.js?v=14';
-import { gunStats } from './weapons.js?v=14';
-import { sfx, setVolume, getVolume, setSilentPlay, audioSessionSupported } from './audio.js?v=14';
-import { setWake, wakeSupported } from './wake.js?v=14';
-import { canFullscreen, needsHomeScreen, isStandalone, enterFullscreen } from './fullscreen.js?v=14';
-import { requestGyro } from './input.js?v=14';
-import { LORE, campTalk, FRAGMENTS } from './story.js?v=14';
+import { THREE, G, on, emit, clamp } from './core.js?v=15';
+import { S, save, reset, exportCode, importCode, SLOTS, slotData, slotInfo, saveSlot, loadSlot, deleteSlot, WEAPONS, WEAPON_ORDER, PARTS, PART_SLOTS, SKILLS, SKILL_ORDER, TREE, CHAPTERS, xpNeed, buildOf, weaponLevelCost, canLearn, nodeCost } from './progress.js?v=15';
+import { gunStats } from './weapons.js?v=15';
+import { sfx, setVolume, getVolume, setSilentPlay, audioSessionSupported } from './audio.js?v=15';
+import { setWake, wakeSupported } from './wake.js?v=15';
+import { canFullscreen, needsHomeScreen, isStandalone, enterFullscreen } from './fullscreen.js?v=15';
+import { requestGyro } from './input.js?v=15';
+import { LORE, campTalk, FRAGMENTS } from './story.js?v=15';
+import { RANKS, HUNTS, DRILLS, ALLIES, ALLY_ORDER, PROF_NEED, DRILL_DAILY, MEDAL, guild, rankIndex, met, profLv, drillsLeftToday, bountyName } from './guild.js?v=15';
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -177,6 +178,7 @@ function renderCampHead() {
   $('#c-lv').textContent = S.level; $('#c-xp').style.width = (S.xp / xpNeed(S.level) * 100) + '%'; $('#c-cr').textContent = S.crystals;
   const talk = campTalk(S); $('#mentor').innerHTML = `<b>老技師オルド</b>${esc(talk[Math.floor(Date.now() / 9000) % Math.min(talk.length, 3)])}`;
   const skillBtn = $('#camp .tabs [data-tab=skill]'); skillBtn.innerHTML = 'スキル' + (S.sp > 0 ? '<span class="dot"></span>' : '');
+  const gBtn = $('#camp .tabs [data-tab=guild]'); if (gBtn) gBtn.innerHTML = 'ギルド' + (guild().news.length ? '<span class="dot"></span>' : '');
 }
 export function renderCamp() {
   $$('#camp .tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
@@ -184,6 +186,7 @@ export function renderCamp() {
   const M = $('#campmain');
   if (tab === 'sortie') M.innerHTML = sortieHTML();
   if (tab === 'arms') M.innerHTML = armsHTML();
+  if (tab === 'guild') M.innerHTML = guildHTML();
   if (tab === 'skill') M.innerHTML = skillHTML();
   if (tab === 'record') M.innerHTML = recordHTML();
   if (tab === 'config') M.innerHTML = settingsHTML();
@@ -439,7 +442,104 @@ function bindCamp(M) {
   });
   M.querySelectorAll('[data-replay]').forEach(b => b.onclick = () => emit('ui', 'replay', b.dataset.replay));
   bindSettings(M, rerender);
+  M.querySelectorAll('[data-hunt]').forEach(b => b.onclick = () => { sfx('ok'); emit('ui', 'hunt', b.dataset.hunt); });
+  M.querySelectorAll('[data-drill]').forEach(b => b.onclick = () => { sfx('ok'); emit('ui', 'drill', b.dataset.drill); });
+  M.querySelectorAll('[data-partner]').forEach(b => b.onclick = () => { const g = guild(), id = b.dataset.partner; g.partner = g.partner === id ? null : id; save(); sfx('ui'); rerender(); });
 }
+
+// ============ 冒険者ギルド ============
+function guildHTML() {
+  const g = guild(), ri = rankIndex(), R = RANKS[ri], N = RANKS[ri + 1];
+  let h = `<h3>冒険者ギルド<small>ADVENTURERS' GUILD</small></h3>`;
+  // お知らせ（昇格・新しい仲間）
+  if (g.news.length) { h += `<div class="gnews">${g.news.map(n => `<div>◆ ${esc(n)}</div>`).join('')}</div>`; g.news = []; save(); setTimeout(renderCampHead, 0); }
+  // ランク
+  const k = N ? (g.pts - R.need) / (N.need - R.need) : 1;
+  h += `<div class="grank"><div class="gbadge r${R.id}"><b>${R.id}</b></div><div class="ginfo">
+    <div class="nm">ランク ${R.id}　${esc(R.name)}</div>
+    <div class="gbar"><i style="width:${clamp(k, 0, 1) * 100}%"></i></div>
+    <div class="stat">ギルドの点（GP） <b>${g.pts}</b>${N ? `　／　次のランク ${N.id} まで <b>${N.need - g.pts}</b>` : '　／　最高のランク'}</div>
+    <div class="ds">${esc(R.perk)}${N ? `<br><span class="stat">次：${esc(N.perk)}</span>` : ''}</div></div></div>
+    <div class="stat" style="margin:4px 0 2px">GP は、章のボス・狩場の踏破・訓練のメダル・依頼で貯まる。</div>`;
+  // 依頼の掲示板
+  h += `<h3 style="margin-top:14px">依頼の掲示板<small>BOUNTIES</small></h3><div class="cards">`;
+  g.bounties.forEach(b => {
+    h += `<div class="card"><div class="nm" style="font-size:13px">${esc(bountyName(b))}</div>
+      <div class="gbar sm"><i style="width:${b.got / b.need * 100}%"></i></div>
+      <div class="ds">${b.got} / ${b.need} 体　報酬 ◆${b.cr}・GP +${b.pts}</div></div>`;
+  });
+  h += `</div><div class="stat" style="margin-top:4px">本筋の章でも狩場でも、倒せば数えられる。達成すると、すぐに報酬が入る（これまでの達成 ${g.bountyDone} 件）。</div>`;
+  // 狩場
+  h += `<h3 style="margin-top:14px">狩場<small>HUNTING GROUNDS</small></h3><div class="stat">本筋とは別に、気軽に鍛える場所。魂晶と経験値は本筋の6〜8割だが、自分で退けば全部持ち帰れる。</div><div class="cards" style="margin-top:6px">`;
+  HUNTS.forEach(H => {
+    const open = ri >= H.rank, rec = g.hunts[H.id];
+    h += `<div class="card ${open ? '' : 'lock'}"><div class="nm">${esc(H.name)} <span class="stat">${H.lv}</span></div><div class="sub">${H.sub}</div>
+      <div class="ds">${esc(H.desc)}</div>
+      <div class="stat">ヌシ：${esc(H.nushiName)}　踏破 GP +${H.pts}${rec ? `（踏破 ${rec.clears} 回）` : '（初回は2倍）'}</div>
+      <div class="row">${open ? `<button class="sbtn go" data-hunt="${H.id}">▶ 狩りに出る</button>` : `<span class="stat">ランク ${RANKS[H.rank].id} から</span>`}</div></div>`;
+  });
+  h += `</div>`;
+  // 訓練場
+  const left = drillsLeftToday();
+  h += `<h3 style="margin-top:14px">訓練場<small>TRAINING YARD</small></h3><div class="stat">メダルを取るとGP。熟練の段が上がると、少しだけ強くなる（各5段まで）。熟練が伸びるのは1日 ${DRILL_DAILY} 回まで（今日は残り <b>${left}</b> 回）。</div><div class="cards" style="margin-top:6px">`;
+  DRILLS.forEach(D => {
+    const rec = g.drills[D.id] || { best: 0, prof: 0, medal: 0 }, lv = profLv(D.id);
+    const nx = PROF_NEED[lv + 1];
+    h += `<div class="card"><div class="nm">${esc(D.name)} <span class="medal m${rec.medal}">${rec.medal ? MEDAL[rec.medal] : ''}</span></div><div class="sub">${D.sub}</div>
+      <div class="ds">${esc(D.desc)}</div>
+      <div class="stat">最高 <b>${rec.best}</b> ${D.unit}　メダル 銅${D.medals[0]}・銀${D.medals[1]}・金${D.medals[2]}</div>
+      <div class="stat">${esc(D.prof)}　<b>${lv}</b> / 5 段</div>
+      <div class="gbar sm"><i style="width:${nx ? (rec.prof - PROF_NEED[lv]) / (nx - PROF_NEED[lv]) * 100 : 100}%"></i></div>
+      <div class="row"><button class="sbtn go" data-drill="${D.id}">▶ 挑戦</button></div></div>`;
+  });
+  h += `</div>`;
+  // 仲間
+  const canPick = ri >= 3;
+  h += `<h3 style="margin-top:14px">仲間<small>COMPANIONS</small></h3><div class="stat">仲間は呼べば来るとは限らない。危ないときに駆けつけたり、ふらりと加勢に来たりする。${canPick ? '狩場には、出会った仲間を一人指名して連れて行ける。' : 'ランク C になると、狩場に仲間を指名できる。'}</div><div class="cards" style="margin-top:6px">`;
+  ALLY_ORDER.forEach(id => {
+    const A = ALLIES[id], m = met(id), rec = g.allies[id];
+    if (!m) { h += `<div class="card lock"><div class="nm">？？？</div><div class="ds">${esc(A.how)}</div></div>`; return; }
+    h += `<div class="card ${g.partner === id ? 'on' : ''}"><div class="nm"><span class="adot" style="background:${A.color}"></span>${esc(A.name)}</div><div class="sub">${A.sub}</div>
+      <div class="ds">${esc(A.desc)}</div><div class="stat">ともに倒した魔物 ${rec.assists} 体</div>
+      ${canPick ? `<div class="row"><button class="sbtn" data-partner="${id}">${g.partner === id ? '✓ 狩場に指名中' : '狩場に指名する'}</button></div>` : ''}</div>`;
+  });
+  h += `</div>`;
+  return h;
+}
+
+// 狩場の結果
+export function huntResult(sum) {
+  const { kind, run, gained, pts, first, metSaint, H } = sum;
+  showHUD(false);
+  const title = kind === 'clear' ? `${H.name} 踏破` : kind === 'dead' ? '力尽きた' : '狩りを切り上げた';
+  $('#resultpanel').innerHTML = `<h2>${esc(title)}</h2>
+    <div class="res-grid"><span>撃破</span><b>${run.kills}</b><span>持ち帰った魂晶</span><b>◆ ${gained}${kind === 'dead' ? '（半分）' : ''}</b>
+    <span>得た経験値</span><b>${run.xp}</b>${pts ? `<span>ギルドの点</span><b>GP +${pts}${first ? '（初回）' : ''}</b>` : ''}<span>経過</span><b>${fmtTime(run.time)}</b></div>
+    ${metSaint ? `<div class="res-note">聖女ミリアを守り抜いた。<br>${esc(ALLIES.milia.hello)}<br>冒険者ギルドの仲間になった。</div>` : ''}
+    ${H.id === 'crypt' && !met('milia') ? `<div class="res-note">${kind === 'clear' ? '聖女は倒れてしまった……。' : '聖女は、まだ地下墓に取り残されている。'}もう一度、地下墓へ向かおう。</div>` : ''}
+    <button class="tbtn primary" data-r="camp">野営地へ</button>`;
+  show('result');
+  $('#resultpanel [data-r=camp]').onclick = () => { sfx('ok'); show('result', false); emit('toCamp'); };
+}
+// 訓練の結果
+export function drillResult(r, retry) {
+  const D = r.D;
+  $('#resultpanel').innerHTML = `<h2>${esc(D.name)}　${r.score} ${D.unit}</h2>
+    <div class="res-big medal m${r.medal}">${r.medal ? MEDAL[r.medal] + 'メダル' : 'メダルなし'}${r.best ? '　<small>自己ベスト！</small>' : ''}</div>
+    <div class="res-grid"><span>熟練点</span><b>${r.profGain ? '+' + r.profGain : '今日はもう伸びない'}</b><span>熟練の段</span><b>${r.lv} / 5${r.lvUp ? '　段が上がった！' : ''}</b>
+    ${r.pts ? `<span>ギルドの点</span><b>GP +${r.pts}</b>` : ''}<span>今日の残り</span><b>${drillsLeftToday()} 回</b></div>
+    <div class="res-note">${esc(D.prof)}</div>
+    <div class="row" style="justify-content:center;gap:10px"><button class="tbtn" data-r="retry">もう一度</button><button class="tbtn primary" data-r="camp">野営地へ</button></div>`;
+  show('result');
+  $('#resultpanel [data-r=camp]').onclick = () => { sfx('ok'); show('result', false); emit('toCamp'); };
+  $('#resultpanel [data-r=retry]').onclick = () => { sfx('ok'); show('result', false); retry(); };
+}
+
+// 戦闘中の仲間の体力
+on('allies', () => {
+  const box = document.getElementById('allies'); if (!box) return;
+  box.innerHTML = G.allies.filter(a => a.alive).map(a => `<div class="ally"><span class="adot" style="background:${a.D.color}"></span><span class="an">${esc(a.D.name)}</span><span class="abar"><i style="width:${clamp(a.hp / a.maxHp, 0, 1) * 100}%"></i></span></div>`).join('');
+});
 
 // 一時停止やタイトルから開く設定
 export function openSettingsModal(back) {

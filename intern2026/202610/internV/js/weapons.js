@@ -4,12 +4,13 @@
 //  ・手元の銃は別の場面（vmScene）に描いて、壁にめり込まないようにする
 //  ・当たり判定は光線と球（頭・胴）。頭なら会心
 // ============================================================
-import { THREE, G, rand, clamp, emit } from './core.js?v=14';
-import { WEAPONS, PARTS, S, buildOf, partById, weaponLevelMul, has } from './progress.js?v=14';
-import * as FX from './fx.js?v=14';
-import { sfx } from './audio.js?v=14';
-import { tex } from './textures.js?v=14';
-import { I, consume } from './input.js?v=14';
+import { THREE, G, rand, clamp, emit } from './core.js?v=15';
+import { WEAPONS, PARTS, S, buildOf, partById, weaponLevelMul, has } from './progress.js?v=15';
+import { profBonus } from './guild.js?v=15';
+import * as FX from './fx.js?v=15';
+import { sfx } from './audio.js?v=15';
+import { tex } from './textures.js?v=15';
+import { I, consume } from './input.js?v=15';
 
 // ---------- 性能の計算 ----------
 export function gunStats(id) {
@@ -18,14 +19,14 @@ export function gunStats(id) {
   const treeRecoil = has('g3') ? 0.8 : 1;
   return {
     id, name: W.name, color: W.color, sfx: W.sfx, auto: W.auto, pellets: W.pellets, range: W.range,
-    dmg: W.dmg * weaponLevelMul(lv) * br.dmg,
+    dmg: W.dmg * weaponLevelMul(lv) * br.dmg * profBonus().gun,
     rate: W.rate * br.rate,
     mag: Math.round(W.mag * mg.magMul),
     reload: W.reload * (has('g1') ? 0.75 : 1),
     spread: W.spread * gr.spread * treeRecoil,
     recoil: W.recoil * gr.recoil * treeRecoil,
     zoom: sc.zoom, adsSpeed: sc.adsSpeed,
-    crit: 1.8 + (sc.critBonus || 0) + (en.crit || 0) + (has('g2') ? 0.25 : 0),
+    crit: 1.8 + (sc.critBonus || 0) + (en.crit || 0) + (has('g2') ? 0.25 : 0) + profBonus().crit,
     elem: mg.elem, lifesteal: en.lifesteal || 0, burst: !!en.burst,
     pierce: !!W.pierce, chain: !!W.chain, proj: !!W.proj, splash: W.splash || 0,
     scope: b.scope, lv,
@@ -335,7 +336,7 @@ export class Arsenal {
     if (!this.swordHitDone && k > 0.3) {
       this.swordHitDone = true;
       const reach = has('s4') ? 3.6 : 2.9, fx = -Math.sin(pl.yaw), fz = -Math.cos(pl.yaw);
-      let dmg = 55 * (has('s1') ? 1.3 : 1) * (1 + (S.level - 1) * 0.03);
+      let dmg = 55 * (has('s1') ? 1.3 : 1) * (1 + (S.level - 1) * 0.03) * profBonus().blade;
       if (has('s3') && pl.dashAge < 0.6) dmg *= 2;
       let hitAny = false;
       for (const e of G.enemies) {

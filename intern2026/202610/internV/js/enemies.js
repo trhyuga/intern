@@ -5,10 +5,10 @@
 //  ・飛行型は高く飛び、急降下してくる
 //  ・ボスは技の組み合わせで戦い、体力が半分を切ると技が増える
 // ============================================================
-import { THREE, G, rand, randi, pick, clamp, angDiff, emit } from './core.js?v=14';
-import * as FX from './fx.js?v=14';
-import { sfx } from './audio.js?v=14';
-import { tex } from './textures.js?v=14';
+import { THREE, G, rand, randi, pick, clamp, angDiff, emit } from './core.js?v=15';
+import * as FX from './fx.js?v=15';
+import { sfx } from './audio.js?v=15';
+import { tex } from './textures.js?v=15';
 
 // ---------- 種類 ----------
 // body/head：当たりの球（y：高さ、r：半径、f：前へのずれ）
@@ -27,7 +27,7 @@ export const TYPES = {
   beast:    { name: '黒き魔獣ガルム', boss: true, hp: 3200, speed: 6.5, rad: 1.6, ai: 'boss', dmg: 28, reach: 4, xp: 300, cr: 110, body: { y: 2.0, r: 1.6 }, head: { y: 2.6, r: 0.8, f: 2.6 }, color: 0x1a1a22, eye: 0xff3020, shot: 0xff5a20 },
   general:  { name: '魔族将軍ザルガス', boss: true, hp: 3600, speed: 5.0, rad: 1.0, ai: 'boss', dmg: 26, reach: 4, xp: 360, cr: 130, body: { y: 2.0, r: 1.0 }, head: { y: 3.5, r: 0.45 }, color: 0x301820, eye: 0xff3030, shot: 0xff3a3a },
   king:     { name: '魔王ヴァルゴス', boss: true, hp: 5200, speed: 3.6, rad: 1.8, ai: 'boss', dmg: 30, reach: 5, xp: 600, cr: 220, body: { y: 3.0, r: 1.8 }, head: { y: 5.4, r: 0.7 }, color: 0x1a0a20, eye: 0xff2060, shot: 0xd040ff },
-  ashgod:   { name: '灰の神ネフ＝アシュ', boss: true, hp: 7800, speed: 2.5, rad: 2.4, ai: 'boss', dmg: 34, reach: 6, xp: 1200, cr: 400, fly: 2.5, body: { y: 4.5, r: 2.4 }, head: { y: 7.5, r: 1.0 }, color: 0xb8b0a0, eye: 0xffe8a0, shot: 0xfff0c0 },
+  ashgod:   { name: '邪神ゼルヴァーン', boss: true, hp: 7800, speed: 2.5, rad: 2.4, ai: 'boss', dmg: 34, reach: 6, xp: 1200, cr: 400, fly: 2.5, body: { y: 4.5, r: 2.4 }, head: { y: 7.5, r: 1.0 }, color: 0xb8b0a0, eye: 0xffe8a0, shot: 0xfff0c0 },
 };
 
 // ---------- 形を作る道具 ----------
@@ -377,7 +377,8 @@ export class Enemy {
   }
 
   update(dt) {
-    const T = this.T, P = this.P, pl = G.player;
+    // 狙う相手：ふだんはプレイヤー。仲間がいれば、近くて目を引く仲間を狙うこともある（allies.js が決める）
+    const T = this.T, P = this.P, pl = this.focus && this.focus.alive && !this.isBoss ? this.focus : G.player;
     this.t += dt; this.anim += dt;
     if (this.dead) {
       this.deathT += dt;
@@ -756,6 +757,12 @@ export function updateShots(dt) {
     else if (!dead) {
       const dx = pl.pos.x - s.x, dz = pl.pos.z - s.z, dy = (pl.pos.y - 0.6) - s.y;
       if (dx * dx + dz * dz < (s.r + 0.45) ** 2 && Math.abs(dy) < 1.1) { pl.hurt(s.dmg, s.x - s.vx, s.z - s.vz); dead = true; }
+    }
+    // 仲間に当たる
+    if (!dead) for (const a of G.allies) {
+      if (!a.alive) continue;
+      const dx = a.pos.x - s.x, dz = a.pos.z - s.z, dy = 1.0 - s.y;
+      if (dx * dx + dz * dz < (s.r + 0.5) ** 2 && Math.abs(dy) < 1.1) { a.hurt(s.dmg, s.x, s.z); dead = true; break; }
     }
     if (dead) {
       if (s.splash) { FX.explosion(s.x, Math.max(0.3, s.y), s.z, 0xcc9966, s.splash); sfx('explode', 0, 0.7); if (Math.hypot(pl.pos.x - s.x, pl.pos.z - s.z) < s.splash) pl.hurt(s.dmg * 0.6, s.x, s.z); }

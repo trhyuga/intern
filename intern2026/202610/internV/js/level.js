@@ -4,9 +4,9 @@
 //  ・当たり判定はマス目で行う（軽い）
 //  ・敵の道案内は、プレイヤーのいるマスからの距離の地図（幅優先探索）で行う
 // ============================================================
-import { THREE, G, seeded } from './core.js?v=14';
-import { tex } from './textures.js?v=14';
-import { createSky } from './sky.js?v=14';
+import { THREE, G, seeded } from './core.js?v=15';
+import { tex } from './textures.js?v=15';
+import { createSky } from './sky.js?v=15';
 
 export const CELL = 4;
 
@@ -41,6 +41,8 @@ export class Level {
     this.dist = new Int16Array(this.W * this.H);
     this.flowCell = -1;
     if (opts.layout === 'tutorial') this.layoutTutorial();
+    else if (opts.layout === 'hunt') this.layoutHunt();
+    else if (opts.layout === 'drill') this.layoutDrill();
     else this.layout(opts.rooms || 4, !!opts.shrine, !!opts.abyssGate);
   }
 
@@ -202,6 +204,26 @@ export class Level {
     this.rooms = rooms;
     this.start = { ...this.center(5, 29.5), yaw: -Math.PI / 2 };
     this.start.z = 30 * CELL;
+  }
+
+  // 狩場：入口の小部屋と、柱の立つ広い狩り場
+  layoutHunt() {
+    const rooms = [
+      { x0: 4, y0: 28, x1: 6, y1: 30 },
+      { x0: 11, y0: 23, x1: 21, y1: 35 },
+    ];
+    rooms.forEach((rm, k) => { rm.type = k ? 'combat' : 'start'; rm.index = k; rm.state = k ? 'idle' : 'clear'; this.carve(rm.x0, rm.y0, rm.x1, rm.y1); });
+    this.connect(rooms[0], rooms[1]);
+    this.pillars(rooms[1]);
+    this.rooms = rooms;
+    this.start = { ...this.center(5, 29), yaw: -Math.PI / 2 };
+  }
+  // 訓練場：細長い射撃場（壁ぎわから東を向いて立つ）
+  layoutDrill() {
+    const rm = { x0: 4, y0: 25, x1: 18, y1: 33, type: 'train', index: 0, state: 'clear' };
+    this.carve(rm.x0, rm.y0, rm.x1, rm.y1);
+    this.rooms = [rm];
+    this.start = { ...this.center(5, 29), yaw: -Math.PI / 2 };
   }
 
   // ---------- 見た目を組み立てる ----------

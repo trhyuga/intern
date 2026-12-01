@@ -2,23 +2,23 @@
 //  起動と全体の流れ：描画の準備、画質の自動調整、画面の移り変わり、毎フレームの処理
 //  タップ → （初回）オープニング → タイトル → 序章 or 野営地 → 出撃 → 結果 → 野営地 …
 // ============================================================
-import { THREE, G, on, emit, rand, TOUCH, IOS } from './core.js?v=14';
-import { S, save, CHAPTERS } from './progress.js?v=14';
-import * as Audio from './audio.js?v=14';
-import { initWake, acquireWake } from './wake.js?v=14';
-import { initFullscreen, needsHomeScreen } from './fullscreen.js?v=14';
-import { shouldGate, showInstall } from './install.js?v=14';
-import { initInput, consume, resetInput, requestGyro, I } from './input.js?v=14';
-import * as FX from './fx.js?v=14';
-import { tex } from './textures.js?v=14';
-import { createSky } from './sky.js?v=14';
-import { playCinema, updateCinema, skipCinema, stopCinema, seekCinema } from './cinema.js?v=14';
-import { startRun, updateGame, quitToCamp, finishRun, loadChapter, debugWarpBoss, resumeRun, hasCheckpoint, suspendRun, abandonCheckpoint } from './game.js?v=14';
-import * as UI from './ui.js?v=14';
+import { THREE, G, on, emit, rand, TOUCH, IOS } from './core.js?v=15';
+import { S, save, CHAPTERS } from './progress.js?v=15';
+import * as Audio from './audio.js?v=15';
+import { initWake, acquireWake } from './wake.js?v=15';
+import { initFullscreen, needsHomeScreen } from './fullscreen.js?v=15';
+import { shouldGate, showInstall } from './install.js?v=15';
+import { initInput, consume, resetInput, requestGyro, I } from './input.js?v=15';
+import * as FX from './fx.js?v=15';
+import { tex } from './textures.js?v=15';
+import { createSky } from './sky.js?v=15';
+import { playCinema, updateCinema, skipCinema, stopCinema, seekCinema } from './cinema.js?v=15';
+import { startRun, updateGame, quitToCamp, finishRun, loadChapter, debugWarpBoss, resumeRun, hasCheckpoint, suspendRun, abandonCheckpoint, startHunt, startDrill } from './game.js?v=15';
+import * as UI from './ui.js?v=15';
 
 const $ = s => document.querySelector(s);
 G.isTouch = TOUCH;
-if (G.debug) { window.__G = G; window.__save = save; import('./progress.js?v=14').then(m => { window.__P = m; }); }
+if (G.debug) { window.__G = G; window.__save = save; import('./progress.js?v=15').then(m => { window.__P = m; }); }
 
 // ---------- 描画の準備 ----------
 const canvas = document.getElementById('cv');
@@ -219,7 +219,7 @@ function goRun(ch) {
 on('toCamp', toCamp);
 on('tutorialDone', () => {
   hideAll(); UI.showHUD(false);
-  $('#resultpanel').innerHTML = `<h2>序章 完了</h2><div class="res-note">操作はひととおり覚えた。<br>野営地で装備を整え、「第一章 灰の城下町」へ出撃しよう。<br>倒れても、経験と魂晶の半分は持ち帰れる。何度でも挑め。</div><button class="tbtn primary" data-r="camp">野営地へ</button>`;
+  $('#resultpanel').innerHTML = `<h2>序章 完了</h2><div class="res-note">操作はひととおり覚えた。<br>野営地で装備を整え、「第一章 落ちた城下町」へ出撃しよう。<br>倒れても、経験と魂晶の半分は持ち帰れる。何度でも挑め。</div><button class="tbtn primary" data-r="camp">野営地へ</button>`;
   G.mode = 'result'; UI.show('result');
   $('#resultpanel [data-r=camp]').onclick = () => { Audio.sfx('ok'); UI.show('result', false); toCamp(); };
 });
@@ -229,6 +229,9 @@ on('ending', (kind, summary) => {
 });
 on('ui', (name, arg) => {
   if (name === 'go') goRun(arg);
+  // 冒険者ギルド：狩場と訓練場（本筋の中断した記録は、そのまま残す）
+  if (name === 'hunt') { hideAll(); destroyCamp(); startHunt(arg); }
+  if (name === 'drill') { hideAll(); destroyCamp(); startDrill(arg); }
   if (name === 'opening') { const back = G.mode === 'title' ? toTitle : toCamp; hideAll(); destroyCamp(); playCinema('opening', back); }
   if (name === 'resume') { hideAll(); destroyCamp(); resumeRun(); }
   if (name === 'abandon') { abandonCheckpoint(); }
@@ -247,7 +250,11 @@ document.addEventListener('click', e => {
     else toCamp();
   }
   if (a === 'resumerun') { hideAll(); destroyCamp(); resumeRun(); }
-  if (a === 'suspend') { UI.show('pause', false); G.mode = 'play'; suspendRun(); toTitle(); }
+  if (a === 'suspend') {
+    UI.show('pause', false); G.mode = 'play';
+    if (G.run && G.run.mode !== 'main') { finishRun('retreat'); return; } // 狩場・訓練場は記録を残さず切り上げる
+    suspendRun(); toTitle();
+  }
   if (a === 'homeguide') UI.show('homeguide');
   if (a === 'homeclose') { UI.show('homeguide', false); S.settings.homeGuideSeen = true; save(); }
   if (a === 'reload') { try { save(); } catch (er) { } location.reload(); }
@@ -263,7 +270,7 @@ function pause() {
   if (G.mode !== 'play') return;
   G.mode = 'pause'; resetInput(); UI.show('pause');
   const cp = S.checkpoint;
-  $('#pausenote').textContent = G.run && G.run.chapter === 0 ? '序章は記録されません' : cp ? '「中断」すると、最後に片付けた部屋から再開できます（いまの部屋の戦いはやり直し）' : '';
+  $('#pausenote').textContent = G.run && G.run.mode === 'hunt' ? '狩場は途中の記録を残しません。「中断」か「撤退」で、魂晶を全部持ち帰って切り上げます' : G.run && G.run.mode === 'drill' ? '訓練をやめて野営地へ戻ります（記録は残りません）' : G.run && G.run.chapter === 0 ? '序章は記録されません' : cp ? '「中断」すると、最後に片付けた部屋から再開できます（いまの部屋の戦いはやり直し）' : '';
   if (document.pointerLockElement) document.exitPointerLock();
 }
 function resume() { UI.show('pause', false); resetInput(); G.mode = 'play'; }

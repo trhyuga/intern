@@ -1,12 +1,12 @@
 // ============================================================
 //  主人公：一人称の視点、移動・跳躍・回避、体力、魔道具、照準の補助
 // ============================================================
-import { THREE, G, clamp, angDiff, emit, rand } from './core.js?v=14';
-import { I, consume, pollKeys } from './input.js?v=14';
-import { S, SKILLS, has } from './progress.js?v=14';
-import { Arsenal } from './weapons.js?v=14';
-import * as FX from './fx.js?v=14';
-import { sfx } from './audio.js?v=14';
+import { THREE, G, clamp, angDiff, emit, rand } from './core.js?v=15';
+import { I, consume, pollKeys } from './input.js?v=15';
+import { S, SKILLS, has } from './progress.js?v=15';
+import { Arsenal } from './weapons.js?v=15';
+import * as FX from './fx.js?v=15';
+import { sfx } from './audio.js?v=15';
 
 const EYE = 1.6, GRAV = 20, RAD = 0.42;
 
@@ -186,6 +186,7 @@ export class Player {
     }
     if (!best) return;
     // 自動で撃つ
+    if (G.noAssist) return; // 訓練場では補助なし（腕だけで狙う）
     if (st.autoFire && bestA <= 0.0) this.autoFiring = true;
     // 吸い付く（指を動かしているときや撃っているときに、ほんの少し）
     if (st.aimAssist > 0 && (this.moving || I.fire || this.autoFiring || Math.abs(this.lookVelX) > 0.01)) {
