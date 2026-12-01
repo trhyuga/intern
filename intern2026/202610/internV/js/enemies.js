@@ -5,11 +5,11 @@
 //  ・飛行型は高く飛び、急降下してくる
 //  ・ボスは技の組み合わせで戦い、体力が半分を切ると技が増える
 // ============================================================
-import { THREE, G, rand, randi, pick, clamp, angDiff, emit } from './core.js?v=33';
-import * as FX from './fx.js?v=33';
-import { sfx } from './audio.js?v=33';
-import { tex } from './textures.js?v=33';
-import { roundBox, addRim, glowSprite, wingGeo } from './shapes.js?v=33';
+import { THREE, G, rand, randi, pick, clamp, angDiff, emit } from './core.js?v=34';
+import * as FX from './fx.js?v=34';
+import { sfx } from './audio.js?v=34';
+import { tex } from './textures.js?v=34';
+import { roundBox, addRim, glowSprite, wingGeo } from './shapes.js?v=34';
 
 // ---------- 種類 ----------
 // body/head：当たりの球（y：高さ、r：半径、f：前へのずれ）
@@ -442,13 +442,14 @@ export class Enemy {
   bossHeadReact(d, o) {
     const hg = this.hg, L = this.headTier;
     if (o.head) {
-      const raw = o.base !== undefined ? o.base * (1 + (o.mult - 1) * 0.5) : d * 0.75;
       // 散弾杖のように、1回の発砲で何粒も頭に当たっても、1回として数える
       const newShot = o.shot === undefined || o.shot !== hg.lastShot; hg.lastShot = o.shot;
       if (newShot) hg.streak = (hg.streakT > 0 ? hg.streak : 0) + 1;
-      hg.streakT = 2.0;
-      d = raw * Math.max(0.75, 1 - (hg.streak - 1) * 0.04);
-      d = Math.min(d, this.maxHp * 0.025); // 一発で削れる量に上限
+      hg.streakT = 2.0; // 2秒あけると、また「最初の1発」に戻る
+      // 最初の1発は、会心の倍率を満額で通す。続けて当てるほど、倍率の上乗せ分が減っていく（4発目以降は3割まで。胴撃ちよりは常に強い）
+      const portion = Math.max(0.3, 1 - (hg.streak - 1) * 0.25);
+      d = o.base !== undefined ? o.base * (1 + (o.mult - 1) * portion) : d * (0.7 + 0.3 * portion);
+      d = Math.min(d, Math.max(this.maxHp * (hg.streak <= 1 ? 0.05 : 0.025), o.base || 0)); // 一発で削れる量の上限（最初の1発は大きく通す）。ただし胴撃ちより弱くはしない
       if (hg.exposeT > 0) { d *= 1.5; o.exposed = true; }
       if (hg.guardT > 0 || hg.hardT > 0) { d *= hg.hardT > 0 ? 0.08 : 0.25; o.guarded = true; this.headSay('頭を守っている！ 胴を狙え', 3.5); }
       else {
