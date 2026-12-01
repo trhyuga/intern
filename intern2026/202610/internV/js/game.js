@@ -4,20 +4,20 @@
 //  ・倒れると、持ち帰った魂晶の半分が残る。経験値はすべて残る
 //  ・序章はチュートリアル（遊びながら操作を覚える）
 // ============================================================
-import { THREE, G, rand, pick, on, emit, clamp } from './core.js?v=28';
-import { Level, CELL } from './level.js?v=28';
-import { Player } from './player.js?v=28';
-import { Enemy, TYPES, updateShots, clearShots, removeEnemy, showcaseModel } from './enemies.js?v=28';
-import * as FX from './fx.js?v=28';
-import { play, setIntensity, sfx } from './audio.js?v=28';
-import { S, save, addXP, tier, CHAPTERS } from './progress.js?v=28';
-import { CHAPTER_INTRO, BOSS_LINE, BOSS_DEFEAT, TUTORIAL } from './story.js?v=28';
-import { I, resetInput } from './input.js?v=28';
-import { tex } from './textures.js?v=28';
-import * as UI from './ui.js?v=28';
-import { HUNTS, HUNT_RATE, DRILLS, ALLIES, guild, addPts, meet, met, metList, rankIndex, countKill, bountyName, recordDrill } from './guild.js?v=28';
-import { summon, updateAllies, dismissRoomAllies, clearAllies } from './allies.js?v=28';
-import { BOONS, bn, rollChoices, vow, vowReward } from './boons.js?v=28';
+import { THREE, G, rand, pick, on, emit, clamp } from './core.js?v=29';
+import { Level, CELL } from './level.js?v=29';
+import { Player } from './player.js?v=29';
+import { Enemy, TYPES, updateShots, clearShots, removeEnemy, showcaseModel } from './enemies.js?v=29';
+import * as FX from './fx.js?v=29';
+import { play, setIntensity, sfx } from './audio.js?v=29';
+import { S, save, addXP, tier, CHAPTERS } from './progress.js?v=29';
+import { CHAPTER_INTRO, BOSS_LINE, BOSS_DEFEAT, TUTORIAL } from './story.js?v=29';
+import { I, resetInput } from './input.js?v=29';
+import { tex } from './textures.js?v=29';
+import * as UI from './ui.js?v=29';
+import { HUNTS, HUNT_RATE, DRILLS, ALLIES, guild, addPts, meet, met, metList, rankIndex, countKill, bountyName, recordDrill } from './guild.js?v=29';
+import { summon, updateAllies, dismissRoomAllies, clearAllies } from './allies.js?v=29';
+import { BOONS, bn, rollChoices, vow, vowReward } from './boons.js?v=29';
 
 // 章ごとの敵の顔ぶれ（周回の段階で増える）
 const POOLS = {
@@ -54,10 +54,11 @@ export function startRun(chapterId) {
 
 // cp：途中の記録から再開するときの記録
 export function loadChapter(id, fresh, cp) {
-  if (!CHAPTERS[id]) { emit('toCamp'); return; } // 存在しない章は読み込まず、野営地へ戻る（古い結果画面のボタンなどから呼ばれても固まらないように）
+  if (!G.run || !CHAPTERS[id]) { emit('toCamp'); return; } // 存在しない章は読み込まず、野営地へ戻る（古い結果画面のボタンなどから呼ばれても固まらないように）
   teardown(); G.slowT = 0;
   const ch = CHAPTERS[id];
   const run = G.run; run.chapter = id; run.room = null; run.waveQ = []; run.cleared = false; run.pending = 0;
+  run.rune = run.rune || 0; emit('rune');
   run.boons = run.boons || {}; run.vows = run.vows || {}; run.boonPending = cp ? (run.boonPending > 0 ? run.boonPending : 0) : 0; run.boonT = run.boonPending > 0 ? 3.5 : 0; run.chain = 0; UI.chain(0, 0);
   // 章のボスを倒して次の章へ進んだら、始めに祝福をひとつ選べる
   if (!fresh && !cp && id > 1 && run.mode === 'main') { run.boonPending = 1; run.boonT = 3.5; }
@@ -232,7 +233,7 @@ function rooms(dt) {
 const insideBy = (rm, p, m) => p.x > rm.x0 * CELL + m && p.x < (rm.x1 + 1) * CELL - m && p.z > rm.y0 * CELL + m && p.z < (rm.y1 + 1) * CELL - m;
 
 function difficulty() {
-  if (G.run.diff) { const t = tier(), wv = G.run.endless ? Math.max(0, (G.run.wave || 1) - 1) : 0; return { hpMul: G.run.diff.hpMul * (1 + t * 0.1) * (1 + wv * 0.08), dmgMul: G.run.diff.dmgMul * (1 + t * 0.06) * (1 + wv * 0.04), eliteChance: Math.min(0.5, 0.04 + t * 0.03 + wv * 0.02) }; }
+  if (G.run.diff) { const t = tier(), w0 = G.run.endless ? Math.max(0, (G.run.wave || 1) - 1) : 0, wv = w0 <= 24 ? w0 : 24 + (w0 - 24) * 0.5; return { hpMul: G.run.diff.hpMul * (1 + t * 0.1) * (1 + wv * 0.08), dmgMul: G.run.diff.dmgMul * (1 + t * 0.06) * (1 + wv * 0.04), eliteChance: Math.min(0.5, 0.04 + t * 0.03 + wv * 0.02) }; }
   const ch = G.run.chapter, t = tier();
   return { hpMul: 1 + (ch - 1) * 0.2 + t * 0.18, dmgMul: (1 + (ch - 1) * 0.12 + t * 0.12) * (vow('fury') ? 1.2 : 1), speedMul: vow('fury') ? 1.2 : 1, eliteChance: t >= 1 ? 0.06 + t * 0.06 + ch * 0.01 : 0 };
 }
@@ -371,7 +372,7 @@ on('kill', (e, o) => {
   if (o && o.selfdestruct) return; // 爆弾小鬼の自爆は、倒したことにしない（避けただけで報酬が出ないように）
   run.kills++; S.kills++;
   const t = tier(), hr = run.mode === 'hunt' ? HUNT_RATE : { cr: 1, xp: 1 };
-  const cr = Math.round(e.T.cr * (1 + t * 0.25) * (e.elite ? 2.5 : 1) * hr.cr * (1 + bn('gold') * 0.2) * vowReward());
+  const cr = Math.round(e.T.cr * (1 + t * 0.25) * (e.elite ? 2.5 : 1) * hr.cr * (run.endless ? 1 / (1 + Math.max(0, (run.wave || 1) - 20) * 0.05) : 1) * (1 + bn('gold') * 0.2) * vowReward());
   const xp = Math.round(e.T.xp * (1 + t * 0.2) * (e.elite ? 2 : 1) * hr.xp * (1 + bn('xp') * 0.15) * vowReward());
   const ulting = !!(G.player && G.player.ulting);
   if (bn('leech') && G.player && !G.player.dead && !ulting) G.player.heal(2 * bn('leech'));
@@ -663,7 +664,7 @@ function enterField(place, opts, song) {
   const prev = G.player;
   G.player = new Player(L.start);
   if (prev) prev.dispose();
-  UI.chain(0, 0); G.slowT = 0;
+  UI.chain(0, 0); G.slowT = 0; emit('rune');
   FX.setAmbient(L.theme.ambient);
   G.mode = 'play'; G.enemyTime = 1; G.enemyTimeT = 0;
   resetInput();
@@ -735,20 +736,21 @@ function huntEnd(kind) {
   const run = G.run; if (!run || run.over) return;
   run.over = true;
   // 倒れたら魂晶は半分。自分で退いたら全部持ち帰れる（狩場は本筋より実入りが少ないぶん）。闘技場は、倒れるまで戦うのが普通なので、全部持ち帰れる
-  const gained = Math.round(run.crystals * (kind === 'dead' && !run.endless ? 0.5 : 1));
+  const gained = Math.round(run.crystals * (kind === 'dead' ? (run.endless ? 0.8 : 0.5) : 1));
   S.crystals += gained; if (kind === 'dead') S.deaths++;
   let pts = 0, best = false, prevBest = 0;
+  const reached = run.endless ? Math.max(0, (run.wave || 0) - (run.arenaRest ? 0 : 1)) : 0; // 突破した波（いま戦っている波は数えない）
   if (run.endless) {
     const g = guild(), rec = g.hunts[run.hunt] || (g.hunts[run.hunt] = { clears: 0, best: 0 });
     prevBest = rec.wave || 0; rec.clears++;
-    if (run.wave > prevBest) { pts = (run.wave - prevBest) * 4; rec.wave = run.wave; best = true; }
+    if (reached > prevBest) { pts = (reached - prevBest) * 4; rec.wave = reached; best = true; }
   }
   save();
   if (pts) gp(pts);
   UI.objective(null); UI.bossBar(null);
   G.mode = 'result'; UI.showHUD(false);
   play('gameover', 0);
-  UI.huntResult({ kind, run, gained, pts, best, prevBest, H: run.huntDef });
+  UI.huntResult({ kind, run, gained, pts, best, prevBest, reached, H: run.huntDef });
 }
 
 // ---------- 危ないときに駆けつける ----------

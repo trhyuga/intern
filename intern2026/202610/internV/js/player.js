@@ -1,14 +1,14 @@
 // ============================================================
 //  主人公：一人称の視点、移動・跳躍・回避、体力、魔道具、照準の補助
 // ============================================================
-import { THREE, G, clamp, angDiff, emit, rand } from './core.js?v=28';
-import { I, consume, pollKeys } from './input.js?v=28';
-import { S, SKILLS, has } from './progress.js?v=28';
-import { Arsenal } from './weapons.js?v=28';
-import * as FX from './fx.js?v=28';
-import { sfx } from './audio.js?v=28';
-import { bn, vow } from './boons.js?v=28';
-import { clearShots } from './enemies.js?v=28';
+import { THREE, G, clamp, angDiff, emit, rand } from './core.js?v=29';
+import { I, consume, pollKeys } from './input.js?v=29';
+import { S, SKILLS, has } from './progress.js?v=29';
+import { Arsenal } from './weapons.js?v=29';
+import * as FX from './fx.js?v=29';
+import { sfx } from './audio.js?v=29';
+import { bn, vow } from './boons.js?v=29';
+import { clearShots } from './enemies.js?v=29';
 
 const EYE = 1.6, GRAV = 20, RAD = 0.42;
 
@@ -81,6 +81,7 @@ export class Player {
     const p = this.pos, fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw);
     const dmg = 170 + S.level * 8;
     let hit = 0; this.ulting = true; // 必殺の撃破ではゲージ・回復・待ち時間短縮を与えない（連発の防止）
+    try {
     for (const e of G.enemies) {
       if (!e.alive || e.isTarget || e.state === 'spawn') continue;
       const dx = e.x - p.x, dz = e.z - p.z, d = Math.hypot(dx, dz) - e.rad;
@@ -90,7 +91,7 @@ export class Player {
       FX.impact(s.x, s.y, s.z, 0x80e8ff, 16); emit('dmgNum', new THREE.Vector3(s.x, s.y + 0.4, s.z), dd, true, e);
       if (e.damage(dd, { crit: true, ignoreShield: true, stun: 1.4, kx: fx * 6, kz: fz * 6, fromX: p.x, fromZ: p.z })) this.arsenal.onKill(e, null);
     }
-    this.ulting = false;
+    } finally { this.ulting = false; }
     clearShots();
     this.heal(this.maxHp * 0.1);
     G.shake = 0.9; this.hitStop = 0.12; this.fovKick = 16; emit('cutin', 'ルーンブレイド', 'RUNEBLADE');

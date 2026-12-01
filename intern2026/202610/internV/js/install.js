@@ -7,8 +7,8 @@
 //  ・LINE の中のブラウザ：openExternalBrowser=1 を付けて開き直し、外のブラウザへ移す
 //  ・PC はホーム画面がないので、そのまま遊べる。?debug=1 / ?browser=1 でも案内を飛ばせる
 // ============================================================
-import { isStandalone } from './fullscreen.js?v=28';
-import { S, exportCode } from './progress.js?v=28';
+import { isStandalone } from './fullscreen.js?v=29';
+import { S, exportCode } from './progress.js?v=29';
 
 const UA = navigator.userAgent;
 const IOS = /iP(hone|od)/.test(UA);

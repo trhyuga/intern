@@ -5,11 +5,11 @@
 //  ・飛行型は高く飛び、急降下してくる
 //  ・ボスは技の組み合わせで戦い、体力が半分を切ると技が増える
 // ============================================================
-import { THREE, G, rand, randi, pick, clamp, angDiff, emit } from './core.js?v=28';
-import * as FX from './fx.js?v=28';
-import { sfx } from './audio.js?v=28';
-import { tex } from './textures.js?v=28';
-import { roundBox, addRim, glowSprite, wingGeo } from './shapes.js?v=28';
+import { THREE, G, rand, randi, pick, clamp, angDiff, emit } from './core.js?v=29';
+import * as FX from './fx.js?v=29';
+import { sfx } from './audio.js?v=29';
+import { tex } from './textures.js?v=29';
+import { roundBox, addRim, glowSprite, wingGeo } from './shapes.js?v=29';
 
 // ---------- 種類 ----------
 // body/head：当たりの球（y：高さ、r：半径、f：前へのずれ）
@@ -442,11 +442,15 @@ export class Enemy {
       const bx = this.x, bz = this.z, R = 3.6, dmg = this.T.dmg * 1.3 * this.dmgMul;
       FX.ring(bx, bz, R, 0xff6020, 0.85, 44); FX.ring(bx, bz, R * 0.5, 0xffa040, 0.85, 24); sfx('windup', this.pan(), 0.7);
       // 一時停止などをはさんでも、遊んでいる最中に爆発する（古い出撃への予約は捨てる）
-      const run0 = G.run, boom = (n = 0) => {
-        if (!G.run || G.run !== run0) return;
-        if (G.mode !== 'play') { if (n < 300) setTimeout(() => boom(n + 1), 300); return; }
+      const run0 = G.run, explode = () => {
+        if (!G.run || G.run !== run0 || G.mode !== 'play') return;
         FX.explosion(bx, 0.8, bz, 0xff7a30, R * 0.8); sfx('explode', 0, 0.7); G.shake = Math.max(G.shake || 0, 0.3);
         const pl = G.player; if (pl && !pl.dead && Math.hypot(pl.pos.x - bx, pl.pos.z - bz) < R && pl.feet < 0.7) pl.hurt(dmg, bx, bz);
+      }, boom = (n = 0) => {
+        if (!G.run || G.run !== run0) return;
+        if (G.mode !== 'play') { if (n < 300) setTimeout(() => boom(n + 1), 300); return; }
+        // 一時停止をはさんだときは、再開してから魔法陣をもう一度出し、すこし待ってから爆発する（前触れなしに爆発しないように）
+        if (n > 0) { FX.ring(bx, bz, R, 0xff6020, 0.45, 44); setTimeout(explode, 450); } else explode();
       };
       setTimeout(boom, 850);
     }

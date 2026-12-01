@@ -4,15 +4,15 @@
 //  ・手元の銃は別の場面（vmScene）に描いて、壁にめり込まないようにする
 //  ・当たり判定は光線と球（頭・胴）。頭なら会心
 // ============================================================
-import { THREE, G, rand, clamp, emit } from './core.js?v=28';
-import { WEAPONS, PARTS, S, buildOf, partById, weaponLevelMul, has } from './progress.js?v=28';
-import { profBonus } from './guild.js?v=28';
-import { roundBox } from './shapes.js?v=28';
-import { bn } from './boons.js?v=28';
-import * as FX from './fx.js?v=28';
-import { sfx } from './audio.js?v=28';
-import { tex } from './textures.js?v=28';
-import { I, consume } from './input.js?v=28';
+import { THREE, G, rand, clamp, emit } from './core.js?v=29';
+import { WEAPONS, PARTS, S, buildOf, partById, weaponLevelMul, has } from './progress.js?v=29';
+import { profBonus } from './guild.js?v=29';
+import { roundBox } from './shapes.js?v=29';
+import { bn } from './boons.js?v=29';
+import * as FX from './fx.js?v=29';
+import { sfx } from './audio.js?v=29';
+import { tex } from './textures.js?v=29';
+import { I, consume } from './input.js?v=29';
 
 // ---------- 性能の計算 ----------
 export function gunStats(id) {
@@ -86,7 +86,7 @@ function buildGun(id, st) {
       bx(g, 0.1, 0.11, 0.3, wood, 0, -0.01, -0.02);
       for (const sx of [-0.04, 0.04]) { cy(g, 0.036, 0.036, 0.5, metal, sx, 0.015, -0.4, 18); cy(g, 0.062, 0.04, 0.1, brass, sx, 0.015, -0.7, 18); }
       for (const z of [-0.3, -0.5]) cy(g, 0.075, 0.075, 0.025, brass, 0, 0.015, z, 18);
-      bx(g, 0.1, 0.02, 0.3, dark, 0, 0.065, -0.4);                              // 銃身の上の帯
+      bx(g, 0.1, 0.02, 0.3, dark, 0, 0.052, -0.4);                              // 銃身の上の帯
       bx(g, 0.08, 0.14, 0.25, wood, 0, -0.06, 0.2);
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.008, 8, 20), brass); ring.position.set(0, 0.14, -0.22); ring.rotation.x = Math.PI / 2; g.add(ring);
       bx(g, 0.012, 0.07, 0.012, brass, 0, 0.095, -0.22);                        // 魔石の支え
@@ -101,7 +101,7 @@ function buildGun(id, st) {
       rune = bx(g, 0.03, 0.03, 0.62, glow, 0, 0.025, -0.48);                    // 雷の芯
       const tip = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.2, 14), metal); tip.rotation.x = -Math.PI / 2; tip.position.set(0, 0.025, -0.88); g.add(tip);   // 槍先
       bx(g, 0.07, 0.13, 0.22, wood, 0, -0.05, 0.3);
-      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 10), glow); ball.position.set(0, 0.08, 0.1); g.add(ball);   // 後ろの雷の玉
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 10), glow); ball.position.set(0, 0.14, 0.12); g.add(ball);   // 後ろの雷の玉
       muzzle = -0.95; break;
     }
     case 'cannon': {
