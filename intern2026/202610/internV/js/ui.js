@@ -1,16 +1,16 @@
 // ============================================================
 //  画面：戦闘中の表示（HUD）、野営地（出撃・武器・スキル・記録・設定）、結果
 // ============================================================
-import { THREE, G, on, emit, clamp } from './core.js?v=30';
-import { S, save, reset, exportCode, importCode, SLOTS, slotData, slotInfo, saveSlot, loadSlot, deleteSlot, WEAPONS, WEAPON_ORDER, PARTS, PART_SLOTS, SKILLS, SKILL_ORDER, TREE, CHAPTERS, xpNeed, buildOf, weaponLevelCost, canLearn, nodeCost } from './progress.js?v=30';
-import { gunStats } from './weapons.js?v=30';
-import { sfx, setVolume, getVolume, setSilentPlay, audioSessionSupported } from './audio.js?v=30';
-import { setWake, wakeSupported } from './wake.js?v=30';
-import { canFullscreen, needsHomeScreen, isStandalone, enterFullscreen } from './fullscreen.js?v=30';
-import { requestGyro } from './input.js?v=30';
-import { LORE, campTalk, FRAGMENTS } from './story.js?v=30';
-import { boonList, BOONS, VOWS, VOW_ORDER } from './boons.js?v=30';
-import { RANKS, HUNTS, DRILLS, ALLIES, ALLY_ORDER, PROF_NEED, DRILL_DAILY, MEDAL, guild, rankIndex, met, profLv, drillsLeftToday, bountyName } from './guild.js?v=30';
+import { THREE, G, on, emit, clamp } from './core.js?v=31';
+import { S, save, reset, exportCode, importCode, SLOTS, slotData, slotInfo, saveSlot, loadSlot, deleteSlot, WEAPONS, WEAPON_ORDER, PARTS, PART_SLOTS, SKILLS, SKILL_ORDER, TREE, CHAPTERS, xpNeed, buildOf, weaponLevelCost, canLearn, nodeCost } from './progress.js?v=31';
+import { gunStats } from './weapons.js?v=31';
+import { sfx, setVolume, getVolume, setSilentPlay, audioSessionSupported } from './audio.js?v=31';
+import { setWake, wakeSupported } from './wake.js?v=31';
+import { canFullscreen, needsHomeScreen, isStandalone, enterFullscreen } from './fullscreen.js?v=31';
+import { requestGyro } from './input.js?v=31';
+import { LORE, campTalk, FRAGMENTS } from './story.js?v=31';
+import { boonList, BOONS, VOWS, VOW_ORDER } from './boons.js?v=31';
+import { RANKS, HUNTS, DRILLS, ALLIES, ALLY_ORDER, PROF_NEED, DRILL_DAILY, MEDAL, guild, rankIndex, met, profLv, drillsLeftToday, bountyName } from './guild.js?v=31';
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -560,6 +560,9 @@ export function drillResult(r, retry) {
 // ルーンゲージ（必殺ボタンのふち）
 on('rune', () => {
   const r = (G.run && G.run.rune) || 0;
+  // 序章（操作の練習）と訓練場では、必殺は使わないので隠す
+  const hide = !!(G.run && (G.run.mode === 'drill' || (G.run.mode === 'main' && G.run.chapter === 0)));
+  document.querySelectorAll('#runegauge, #hud .btn.ult').forEach(el => { el.style.visibility = hide ? 'hidden' : ''; });
   const g = document.getElementById('runegauge');
   if (g) { g.querySelector('i').style.width = r + '%'; g.classList.toggle('ready', r >= 100); }
   const b = document.querySelector('#hud .btn.ult'); if (!b) return;

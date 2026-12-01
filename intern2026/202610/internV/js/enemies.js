@@ -5,11 +5,11 @@
 //  ・飛行型は高く飛び、急降下してくる
 //  ・ボスは技の組み合わせで戦い、体力が半分を切ると技が増える
 // ============================================================
-import { THREE, G, rand, randi, pick, clamp, angDiff, emit } from './core.js?v=30';
-import * as FX from './fx.js?v=30';
-import { sfx } from './audio.js?v=30';
-import { tex } from './textures.js?v=30';
-import { roundBox, addRim, glowSprite, wingGeo } from './shapes.js?v=30';
+import { THREE, G, rand, randi, pick, clamp, angDiff, emit } from './core.js?v=31';
+import * as FX from './fx.js?v=31';
+import { sfx } from './audio.js?v=31';
+import { tex } from './textures.js?v=31';
+import { roundBox, addRim, glowSprite, wingGeo } from './shapes.js?v=31';
 
 // ---------- 種類 ----------
 // body/head：当たりの球（y：高さ、r：半径、f：前へのずれ）

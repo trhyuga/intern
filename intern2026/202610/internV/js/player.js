@@ -1,14 +1,14 @@
 // ============================================================
 //  主人公：一人称の視点、移動・跳躍・回避、体力、魔道具、照準の補助
 // ============================================================
-import { THREE, G, clamp, angDiff, emit, rand } from './core.js?v=30';
-import { I, consume, pollKeys } from './input.js?v=30';
-import { S, SKILLS, has } from './progress.js?v=30';
-import { Arsenal } from './weapons.js?v=30';
-import * as FX from './fx.js?v=30';
-import { sfx } from './audio.js?v=30';
-import { bn, vow } from './boons.js?v=30';
-import { clearShots } from './enemies.js?v=30';
+import { THREE, G, clamp, angDiff, emit, rand } from './core.js?v=31';
+import { I, consume, pollKeys } from './input.js?v=31';
+import { S, SKILLS, has } from './progress.js?v=31';
+import { Arsenal } from './weapons.js?v=31';
+import * as FX from './fx.js?v=31';
+import { sfx } from './audio.js?v=31';
+import { bn, vow } from './boons.js?v=31';
+import { clearShots } from './enemies.js?v=31';
 
 const EYE = 1.6, GRAV = 20, RAD = 0.42;
 
@@ -75,6 +75,7 @@ export class Player {
   // 必殺「ルーンブレイド」：ゲージが満ちたら放てる。前方の敵をまとめて斬り、弾を消し、少しのあいだ無敵
   useUlt() {
     const run = G.run; if (!run || this.dead || this.locked || G.mode !== 'play') return;
+    if (run.mode === 'drill' || (run.mode === 'main' && run.chapter === 0)) return; // 序章・訓練場では使えない
     if ((run.rune || 0) < 100) { sfx('ng'); emit('toast', 'ルーンゲージが足りない（敵を倒すと貯まる）'); return; }
     run.rune = 0; emit('rune');
     this.inv = Math.max(this.inv, 1.1);
