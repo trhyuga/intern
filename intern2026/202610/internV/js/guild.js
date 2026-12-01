@@ -5,15 +5,15 @@
 //  ・訓練場：的当てと剣の稽古。熟練の段は少しずつしか上がらず、上限も小さい（1日に熟練が伸びる回数にも限り）
 //  ・仲間：出会い方はそれぞれ（危ないときに駆けつける・ランクで登録される・狩場の出来事）
 // ============================================================
-import { S, save } from './progress.js?v=23';
-import { TYPES } from './enemies.js?v=23';
+import { S, save } from './progress.js?v=24';
+import { TYPES } from './enemies.js?v=24';
 
 export const RANKS = [
   { id: 'F', name: '見習い',   need: 0,    perk: '狩場「風見の草原」・訓練場が使える' },
   { id: 'E', name: '駆け出し', need: 40,   perk: '狩場「狼の森」が開く' },
   { id: 'D', name: '一人前',   need: 120,  perk: '狩場「古の地下墓」が開く。狙撃手がギルドに登録する' },
   { id: 'C', name: '熟練',     need: 260,  perk: '狩場「焼けた砦跡」が開く。出会った仲間を狩場に指名できる' },
-  { id: 'B', name: '精鋭',     need: 460,  perk: '依頼の報酬が1.5倍になる' },
+  { id: 'B', name: '精鋭',     need: 460,  perk: '依頼の報酬が1.5倍になる。狩場「終わらぬ闘技場」が開く' },
   { id: 'A', name: '英雄',     need: 750,  perk: '仲間が駆けつけやすくなる' },
   { id: 'S', name: '伝説',     need: 1150, perk: '王国に名を刻む、最高の冒険者' },
 ];
@@ -29,6 +29,10 @@ export const HUNTS = [
   { id: 'ruins', name: '焼けた砦跡', sub: 'BURNT BASTION', theme: 'fortress', song: 'ch4', rank: 3, lv: 'Lv10〜', pool: ['knight', 'gargoyle', 'priest', 'ogre', 'bomber'], nushi: 'ogre', nushiName: '砦跡の鬼将オーガ',
     diff: { hpMul: 1.85, dmgMul: 1.3 }, waves: 6, pts: 30, desc: '魔族の残党が巣くう砦跡。腕に覚えのある者だけが行け。' },
 ];
+// 終わらぬ闘技場（ランクB）：倒れるまで波が続く。到達した波の数が記録になる
+HUNTS.push({ id: 'arena', name: '終わらぬ闘技場', sub: 'ENDLESS ARENA', theme: 'fortress', song: 'ch4', rank: 4, lv: 'Lv12〜', endless: true,
+  pool: ['goblin', 'wolf', 'skeleton', 'imp', 'bomber', 'gargoyle', 'knight', 'priest', 'ogre'], nushi: 'ogre', nushiName: '闘技場の覇者',
+  diff: { hpMul: 1.5, dmgMul: 1.15 }, waves: 0, pts: 0, desc: '倒れるまで、波が続く。波を重ねるほど魔物は強くなる。3波ごとに祝福を選べ、5波ごとに「覇者」が現れる。到達した波の数が記録（自己ベストを超えるとGP）になる。' });
 // 狩場で得られる魂晶と経験値の割合（本筋より少なめ）
 export const HUNT_RATE = { cr: 0.6, xp: 0.8 };
 

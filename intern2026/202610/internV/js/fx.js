@@ -2,8 +2,8 @@
 //  演出：粒子（火花・魔力・灰・爆発）、弾道の光、閃光
 //  粒子はすべて1つの Points にまとめて、1回の描画で済ませる（スマホで軽く）
 // ============================================================
-import { THREE, G, rand } from './core.js?v=23';
-import { tex } from './textures.js?v=23';
+import { THREE, G, rand } from './core.js?v=24';
+import { tex } from './textures.js?v=24';
 
 const MAX = 1800;
 let points, geo, pos, col, size, alpha, P = [], head = 0;

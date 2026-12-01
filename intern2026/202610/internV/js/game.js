@@ -4,20 +4,20 @@
 //  ・倒れると、持ち帰った魂晶の半分が残る。経験値はすべて残る
 //  ・序章はチュートリアル（遊びながら操作を覚える）
 // ============================================================
-import { THREE, G, rand, pick, on, emit, clamp } from './core.js?v=23';
-import { Level, CELL } from './level.js?v=23';
-import { Player } from './player.js?v=23';
-import { Enemy, TYPES, updateShots, clearShots, removeEnemy, showcaseModel } from './enemies.js?v=23';
-import * as FX from './fx.js?v=23';
-import { play, setIntensity, sfx } from './audio.js?v=23';
-import { S, save, addXP, tier, CHAPTERS } from './progress.js?v=23';
-import { CHAPTER_INTRO, BOSS_LINE, BOSS_DEFEAT, TUTORIAL } from './story.js?v=23';
-import { I, resetInput } from './input.js?v=23';
-import { tex } from './textures.js?v=23';
-import * as UI from './ui.js?v=23';
-import { HUNTS, HUNT_RATE, DRILLS, ALLIES, guild, addPts, meet, met, metList, rankIndex, countKill, bountyName, recordDrill } from './guild.js?v=23';
-import { summon, updateAllies, dismissRoomAllies, clearAllies } from './allies.js?v=23';
-import { BOONS, bn, rollChoices, vow, vowReward } from './boons.js?v=23';
+import { THREE, G, rand, pick, on, emit, clamp } from './core.js?v=24';
+import { Level, CELL } from './level.js?v=24';
+import { Player } from './player.js?v=24';
+import { Enemy, TYPES, updateShots, clearShots, removeEnemy, showcaseModel } from './enemies.js?v=24';
+import * as FX from './fx.js?v=24';
+import { play, setIntensity, sfx } from './audio.js?v=24';
+import { S, save, addXP, tier, CHAPTERS } from './progress.js?v=24';
+import { CHAPTER_INTRO, BOSS_LINE, BOSS_DEFEAT, TUTORIAL } from './story.js?v=24';
+import { I, resetInput } from './input.js?v=24';
+import { tex } from './textures.js?v=24';
+import * as UI from './ui.js?v=24';
+import { HUNTS, HUNT_RATE, DRILLS, ALLIES, guild, addPts, meet, met, metList, rankIndex, countKill, bountyName, recordDrill } from './guild.js?v=24';
+import { summon, updateAllies, dismissRoomAllies, clearAllies } from './allies.js?v=24';
+import { BOONS, bn, rollChoices, vow, vowReward } from './boons.js?v=24';
 
 // 章ごとの敵の顔ぶれ（周回の段階で増える）
 const POOLS = {
@@ -214,7 +214,11 @@ function rooms(dt) {
     run.waveT -= dt;
     // 前の波が湧き出しきってから、次の波（湧き出す途中は「0体」に見えるので、続けて呼ばないように）
     if (run.waveQ.length && (alive <= run.room.nextAt && !run.pending || run.waveT <= 0)) spawnWave(run.room);
-    if (!run.waveQ.length && alive === 0 && !run.pending) clearRoom(run.room);
+    if (!run.waveQ.length && alive === 0 && !run.pending) {
+      if (run.endless) { if (!run.arenaRest) { run.arenaRest = true; run.arenaT = 3.4; arenaCleared(); } }
+      else clearRoom(run.room);
+    }
+    if (run.endless && run.arenaRest) { run.arenaT -= dt; if (run.arenaT <= 0 && !(run.boonPending > 0)) arenaWave(); }
   }
   // 次へ進む道しるべ
   if (tut && TUTORIAL[tut.i] && TUTORIAL[tut.i].id !== 'fight') UI.compass(null);
@@ -227,7 +231,7 @@ function rooms(dt) {
 const insideBy = (rm, p, m) => p.x > rm.x0 * CELL + m && p.x < (rm.x1 + 1) * CELL - m && p.z > rm.y0 * CELL + m && p.z < (rm.y1 + 1) * CELL - m;
 
 function difficulty() {
-  if (G.run.diff) { const t = tier(); return { hpMul: G.run.diff.hpMul * (1 + t * 0.1), dmgMul: G.run.diff.dmgMul * (1 + t * 0.06), eliteChance: 0.04 + t * 0.03 }; }
+  if (G.run.diff) { const t = tier(), wv = G.run.endless ? Math.max(0, (G.run.wave || 1) - 1) : 0; return { hpMul: G.run.diff.hpMul * (1 + t * 0.1) * (1 + wv * 0.08), dmgMul: G.run.diff.dmgMul * (1 + t * 0.06) * (1 + wv * 0.04), eliteChance: Math.min(0.5, 0.04 + t * 0.03 + wv * 0.02) }; }
   const ch = G.run.chapter, t = tier();
   return { hpMul: 1 + (ch - 1) * 0.2 + t * 0.18, dmgMul: (1 + (ch - 1) * 0.12 + t * 0.12) * (vow('fury') ? 1.2 : 1), eliteChance: t >= 1 ? 0.06 + t * 0.06 + ch * 0.01 : 0 };
 }
@@ -246,6 +250,7 @@ function activate(rm) {
     const free = metList().filter(id => !G.allies.some(a => a.id === id && a.alive));
     if (free.length && Math.random() < (rankIndex() >= 5 ? 0.22 : 0.14)) summon(pick(free), 'room');
   }
+  if (run.mode === 'hunt' && run.endless) { rm.nextAt = 1; setIntensity(2); arenaWave(); return; }
   if (run.mode === 'hunt') {
     const H = run.huntDef, hi = HUNTS.indexOf(H);
     for (let w = 0; w < H.waves; w++) { const wave = []; for (let k = 0; k < 3 + w + hi; k++) wave.push(pick(H.pool)); run.waveQ.push(wave); }
@@ -668,7 +673,7 @@ function enterField(place, opts, song) {
 // ---------- 狩場 ----------
 export function startHunt(id) {
   const H = HUNTS.find(h => h.id === id); if (!H) return;
-  G.run = { mode: 'hunt', rune: 0, hunt: id, huntDef: H, chapter: 1 + HUNTS.indexOf(H), diff: H.diff, crystals: 0, xp: 0, kills: 0, time: 0, levelUps: 0, frags: [], bossKills: [], waveQ: [], pending: 0 };
+  G.run = { mode: 'hunt', rune: 0, endless: !!H.endless, wave: 0, boons: {}, vows: {}, hunt: id, huntDef: H, chapter: 1 + HUNTS.indexOf(H), diff: H.diff, crystals: 0, xp: 0, kills: 0, time: 0, levelUps: 0, frags: [], bossKills: [], waveQ: [], pending: 0 };
   enterField({ theme: H.theme }, { layout: 'hunt', seed: (Math.random() * 1e9) | 0 }, H.song);
   G.run.pool = H.pool;
   UI.banner(H.name, H.sub, [H.desc]);
@@ -687,6 +692,27 @@ function whenPlaying(run, fn, allowOver, tries = 0) {
   if (G.mode === 'play') return fn();
   if (tries < 400) setTimeout(() => whenPlaying(run, fn, allowOver, tries + 1), 300);
 }
+// ---------- 終わらぬ闘技場 ----------
+function arenaWave() {
+  const run = G.run, H = run.huntDef; if (!run || !run.room) return;
+  run.wave = (run.wave || 0) + 1; run.arenaRest = false;
+  const w = run.wave, n = Math.min(16, 3 + Math.ceil(w * 1.1));
+  const pool = H.pool.slice(0, Math.min(H.pool.length, 4 + Math.floor(w / 2)));
+  const wave = []; for (let k = 0; k < n; k++) wave.push(pick(pool));
+  const heavy = wave.filter(x => x === 'ogre').length; if (heavy > 2) for (let k = 0, h = 0; k < wave.length; k++) if (wave[k] === 'ogre' && ++h > 2) wave[k] = 'goblin';
+  if (w % 5 === 0) wave.push({ type: pick(['ogre', 'knight']), nushi: true });
+  run.waveQ = [wave]; run.pending = 0;
+  UI.objective(`第 ${w} 波`, true); UI.toast(w % 5 === 0 ? `第 ${w} 波　覇者が現れた！` : `第 ${w} 波`, 2.2);
+  sfx(w % 5 === 0 ? 'boom_low' : 'gate');
+  spawnWave(run.room);
+}
+function arenaCleared() {
+  const run = G.run, pl = G.player;
+  UI.toast(`第 ${run.wave} 波　突破`, 2.2); sfx('ok');
+  if (pl && !pl.dead) { pl.heal(pl.maxHp * 0.18); const c = G.level.roomCenter(run.room); dropOrb(c.x, c.z, 'hp', 20); }
+  if (run.wave % 3 === 0) { run.boonPending = (run.boonPending > 0 ? run.boonPending : 0) + 1; run.boonT = 0.8; }
+}
+
 function huntClear() {
   const run = G.run; if (!run || run.over || (G.player && G.player.dead)) return;
   run.over = true;
@@ -705,13 +731,21 @@ function huntClear() {
 function huntEnd(kind) {
   const run = G.run; if (!run || run.over) return;
   run.over = true;
-  // 倒れたら魂晶は半分。自分で退いたら全部持ち帰れる（狩場は本筋より実入りが少ないぶん）
-  const gained = Math.round(run.crystals * (kind === 'dead' ? 0.5 : 1));
+  // 倒れたら魂晶は半分。自分で退いたら全部持ち帰れる（狩場は本筋より実入りが少ないぶん）。闘技場は、倒れるまで戦うのが普通なので、全部持ち帰れる
+  const gained = Math.round(run.crystals * (kind === 'dead' && !run.endless ? 0.5 : 1));
   S.crystals += gained; if (kind === 'dead') S.deaths++;
+  let pts = 0, best = false, prevBest = 0;
+  if (run.endless) {
+    const g = guild(), rec = g.hunts[run.hunt] || (g.hunts[run.hunt] = { clears: 0, best: 0 });
+    prevBest = rec.wave || 0; rec.clears++;
+    if (run.wave > prevBest) { pts = (run.wave - prevBest) * 4; rec.wave = run.wave; best = true; }
+  }
   save();
+  if (pts) gp(pts);
+  UI.objective(null); UI.bossBar(null);
   G.mode = 'result'; UI.showHUD(false);
   play('gameover', 0);
-  UI.huntResult({ kind, run, gained, pts: 0, H: run.huntDef });
+  UI.huntResult({ kind, run, gained, pts, best, prevBest, H: run.huntDef });
 }
 
 // ---------- 危ないときに駆けつける ----------
@@ -798,7 +832,7 @@ function drillEnd() {
 function boonStep(dt) {
   const run = G.run; if (!run || !(run.boonPending > 0) || G.mode !== 'play') return;
   run.boonT -= dt;
-  const busy = run.room && run.room.state === 'active';
+  const busy = run.room && run.room.state === 'active' && !run.arenaRest;
   if (run.boonT <= 0 && !busy && !G.player.dead) openBoon();
 }
 function openBoon() {

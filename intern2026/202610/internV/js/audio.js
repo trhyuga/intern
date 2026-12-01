@@ -5,7 +5,7 @@
 //  効果音：銃・剣・魔法・敵・足音。敵の音は左右に振って、どこにいるか耳でわかるように
 //  iPhone で他のアプリから戻った時に音が止まる問題は、internU の audio.js と同じやり方で直す
 // ============================================================
-import { IOS, seeded } from './core.js?v=23';
+import { IOS, seeded } from './core.js?v=24';
 
 const midi = n => 440 * Math.pow(2, (n - 69) / 12);
 let ctx = null, master = null, bgmG = null, seG = null, rev = null, noiseBuf = null;

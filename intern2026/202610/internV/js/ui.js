@@ -1,16 +1,16 @@
 // ============================================================
 //  画面：戦闘中の表示（HUD）、野営地（出撃・武器・スキル・記録・設定）、結果
 // ============================================================
-import { THREE, G, on, emit, clamp } from './core.js?v=23';
-import { S, save, reset, exportCode, importCode, SLOTS, slotData, slotInfo, saveSlot, loadSlot, deleteSlot, WEAPONS, WEAPON_ORDER, PARTS, PART_SLOTS, SKILLS, SKILL_ORDER, TREE, CHAPTERS, xpNeed, buildOf, weaponLevelCost, canLearn, nodeCost } from './progress.js?v=23';
-import { gunStats } from './weapons.js?v=23';
-import { sfx, setVolume, getVolume, setSilentPlay, audioSessionSupported } from './audio.js?v=23';
-import { setWake, wakeSupported } from './wake.js?v=23';
-import { canFullscreen, needsHomeScreen, isStandalone, enterFullscreen } from './fullscreen.js?v=23';
-import { requestGyro } from './input.js?v=23';
-import { LORE, campTalk, FRAGMENTS } from './story.js?v=23';
-import { boonList, BOONS, VOWS, VOW_ORDER } from './boons.js?v=23';
-import { RANKS, HUNTS, DRILLS, ALLIES, ALLY_ORDER, PROF_NEED, DRILL_DAILY, MEDAL, guild, rankIndex, met, profLv, drillsLeftToday, bountyName } from './guild.js?v=23';
+import { THREE, G, on, emit, clamp } from './core.js?v=24';
+import { S, save, reset, exportCode, importCode, SLOTS, slotData, slotInfo, saveSlot, loadSlot, deleteSlot, WEAPONS, WEAPON_ORDER, PARTS, PART_SLOTS, SKILLS, SKILL_ORDER, TREE, CHAPTERS, xpNeed, buildOf, weaponLevelCost, canLearn, nodeCost } from './progress.js?v=24';
+import { gunStats } from './weapons.js?v=24';
+import { sfx, setVolume, getVolume, setSilentPlay, audioSessionSupported } from './audio.js?v=24';
+import { setWake, wakeSupported } from './wake.js?v=24';
+import { canFullscreen, needsHomeScreen, isStandalone, enterFullscreen } from './fullscreen.js?v=24';
+import { requestGyro } from './input.js?v=24';
+import { LORE, campTalk, FRAGMENTS } from './story.js?v=24';
+import { boonList, BOONS, VOWS, VOW_ORDER } from './boons.js?v=24';
+import { RANKS, HUNTS, DRILLS, ALLIES, ALLY_ORDER, PROF_NEED, DRILL_DAILY, MEDAL, guild, rankIndex, met, profLv, drillsLeftToday, bountyName } from './guild.js?v=24';
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -496,8 +496,8 @@ function guildHTML() {
     const open = ri >= H.rank, rec = g.hunts[H.id];
     h += `<div class="card ${open ? '' : 'lock'}"><div class="nm">${esc(H.name)} <span class="stat">${H.lv}</span></div><div class="sub">${H.sub}</div>
       <div class="ds">${esc(H.desc)}</div>
-      <div class="stat">ヌシ：${esc(H.nushiName)}　踏破 GP +${H.pts}${rec ? `（踏破 ${rec.clears} 回）` : '（初回は2倍）'}</div>
-      <div class="row">${open ? `<button class="sbtn go" data-hunt="${H.id}">▶ 狩りに出る</button>` : `<span class="stat">ランク ${RANKS[H.rank].id} から</span>`}</div></div>`;
+      <div class="stat">${H.endless ? `自己ベスト：${rec && rec.wave ? '第 ' + rec.wave + ' 波' : 'まだ記録なし'}　自己ベストを超えた波ごとに GP +4` : `ヌシ：${esc(H.nushiName)}　踏破 GP +${H.pts}${rec ? `（踏破 ${rec.clears} 回）` : '（初回は2倍）'}`}</div>
+      <div class="row">${open ? `<button class="sbtn go" data-hunt="${H.id}">${H.endless ? '▶ 闘技場に挑む' : '▶ 狩りに出る'}</button>` : `<span class="stat">ランク ${RANKS[H.rank].id} から</span>`}</div></div>`;
   });
   h += `</div>`;
   // 訓練場
@@ -530,12 +530,12 @@ function guildHTML() {
 
 // 狩場の結果
 export function huntResult(sum) {
-  const { kind, run, gained, pts, first, metSaint, H } = sum;
+  const { kind, run, gained, pts, first, metSaint, H, best, prevBest } = sum;
   showHUD(false);
-  const title = kind === 'clear' ? `${H.name} 踏破` : kind === 'dead' ? '力尽きた' : '狩りを切り上げた';
+  const title = H.endless ? `${H.name}　第 ${run.wave} 波` : kind === 'clear' ? `${H.name} 踏破` : kind === 'dead' ? '力尽きた' : '狩りを切り上げた';
   $('#resultpanel').innerHTML = `<h2>${esc(title)}</h2>
     <div class="res-grid"><span>撃破</span><b>${run.kills}</b><span>持ち帰った魂晶</span><b>◆ ${gained}${kind === 'dead' ? '（半分）' : ''}</b>
-    <span>得た経験値</span><b>${run.xp}</b>${pts ? `<span>ギルドの点</span><b>GP +${pts}${first ? '（初回）' : ''}</b>` : ''}<span>経過</span><b>${fmtTime(run.time)}</b></div>
+    <span>得た経験値</span><b>${run.xp}</b>${H.endless ? `<span>自己ベスト</span><b>第 ${Math.max(run.wave, prevBest || 0)} 波${best ? '　更新！' : ''}</b><span>最大チェイン</span><b>${run.chainMax || 0}</b>` : ''}${pts ? `<span>ギルドの点</span><b>GP +${pts}${first ? '（初回）' : ''}</b>` : ''}<span>経過</span><b>${fmtTime(run.time)}</b></div>
     ${metSaint ? `<div class="res-note">聖女ミリアを守り抜いた。<br>${esc(ALLIES.milia.hello)}<br>冒険者ギルドの仲間になった。</div>` : ''}
     ${H.id === 'crypt' && !met('milia') ? `<div class="res-note">${kind === 'clear' ? '聖女は倒れてしまった……。' : '聖女は、まだ地下墓に取り残されている。'}もう一度、地下墓へ向かおう。</div>` : ''}
     <button class="tbtn primary" data-r="camp">野営地へ</button>`;
