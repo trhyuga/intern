@@ -4,8 +4,8 @@
 //  ・右側をなぞると視点が回る。射撃ボタンを押したままなぞっても視点が回る
 //  ・ジャイロ（端末の傾き）で狙いを微調整できる（設定で ON）
 // ============================================================
-import { G } from './core.js?v=12';
-import { S } from './progress.js?v=12';
+import { G } from './core.js?v=13';
+import { S } from './progress.js?v=13';
 
 export const I = {
   mx: 0, my: 0,            // 移動（-1〜1）
@@ -36,14 +36,19 @@ export function initInput(hud) {
 
   // PC：マウス
   const cv = G.renderer.domElement;
-  hud.addEventListener('mousedown', e => {
+  // マウスを固定している間は、クリックはすべて固定した先（描画の画面）に届き、HUD には来ない。
+  // そのため window で受けて、固定中なら場所に関係なく撃つ・覗く
+  window.addEventListener('mousedown', e => {
     if (G.mode !== 'play') return;
-    const act = e.target.closest('[data-act]');
-    if (act) return; // ボタンはクリックで処理
-    if (document.pointerLockElement !== cv && cv.requestPointerLock) { try { cv.requestPointerLock(); } catch (er) { } return; }
-    if (e.button === 0) I.fire = true;
-    if (e.button === 2) I.ads = !I.ads;
+    if (document.pointerLockElement === cv) {
+      if (e.button === 0) I.fire = true;
+      if (e.button === 2) I.ads = !I.ads;
+      return;
+    }
+    if (!hud.contains(e.target) || e.target.closest('[data-act]')) return; // ボタンはクリックで処理
+    if (cv.requestPointerLock) { try { const r = cv.requestPointerLock(); if (r && r.catch) r.catch(() => { }); } catch (er) { } }
   });
+  window.addEventListener('contextmenu', e => { if (G.mode === 'play') e.preventDefault(); });
   window.addEventListener('mouseup', e => { if (e.button === 0) I.fire = false; });
   hud.addEventListener('contextmenu', e => e.preventDefault());
   window.addEventListener('mousemove', e => {
