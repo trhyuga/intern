@@ -4,8 +4,8 @@
 //  ・同じ祝福は重ねられる（段が上がるほど強い）。出撃が終われば消えるので、毎回違う戦い方ができる
 //  ・途中の記録（セーブ）にも入るので、再開しても消えない
 // ============================================================
-import { G } from './core.js?v=25';
-import { has } from './progress.js?v=25';
+import { G } from './core.js?v=26';
+import { has } from './progress.js?v=26';
 
 // max：重ねられる上限、w：選択肢に出やすさ、from：出てくる章（1〜）
 export const BOONS = {

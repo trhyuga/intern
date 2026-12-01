@@ -4,15 +4,15 @@
 //  ・手元の銃は別の場面（vmScene）に描いて、壁にめり込まないようにする
 //  ・当たり判定は光線と球（頭・胴）。頭なら会心
 // ============================================================
-import { THREE, G, rand, clamp, emit } from './core.js?v=25';
-import { WEAPONS, PARTS, S, buildOf, partById, weaponLevelMul, has } from './progress.js?v=25';
-import { profBonus } from './guild.js?v=25';
-import { roundBox } from './shapes.js?v=25';
-import { bn } from './boons.js?v=25';
-import * as FX from './fx.js?v=25';
-import { sfx } from './audio.js?v=25';
-import { tex } from './textures.js?v=25';
-import { I, consume } from './input.js?v=25';
+import { THREE, G, rand, clamp, emit } from './core.js?v=26';
+import { WEAPONS, PARTS, S, buildOf, partById, weaponLevelMul, has } from './progress.js?v=26';
+import { profBonus } from './guild.js?v=26';
+import { roundBox } from './shapes.js?v=26';
+import { bn } from './boons.js?v=26';
+import * as FX from './fx.js?v=26';
+import { sfx } from './audio.js?v=26';
+import { tex } from './textures.js?v=26';
+import { I, consume } from './input.js?v=26';
 
 // ---------- 性能の計算 ----------
 export function gunStats(id) {
@@ -46,7 +46,7 @@ const M = {
   glow: c => new THREE.MeshBasicMaterial({ color: c }),
 };
 function bx(g, w, h, d, m, x, y, z) { const o = new THREE.Mesh(roundBox(w, h, d, 0.3, 3), m); o.position.set(x, y, z); g.add(o); return o; }
-function cy(g, r1, r2, l, m, x, y, z, seg = 10) { const o = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, l, seg), m); o.rotation.x = Math.PI / 2; o.position.set(x, y, z); g.add(o); return o; }
+function cy(g, r1, r2, l, m, x, y, z, seg = 16) { const o = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, l, seg), m); o.rotation.x = Math.PI / 2; o.position.set(x, y, z); g.add(o); return o; }
 
 const VM_SCALE = 0.6;
 // 銃の前（-z）が銃口
@@ -67,35 +67,55 @@ function buildGun(id, st) {
       muzzle = -0.45; break;
     }
     case 'rifle': {
+      // 魔導小銃：暗い機関部、真鍮の輪をはめた銃身、背に光る刻印、下に光る魔石の弾倉
       bx(g, 0.08, 0.1, 0.55, dark, 0, 0, -0.1);
-      cy(g, 0.025, 0.025, 0.4, metal, 0, 0.02, -0.55);
+      bx(g, 0.012, 0.012, 0.42, glow, 0, 0.056, -0.08);                       // 背の光る刻印
+      cy(g, 0.027, 0.027, 0.42, metal, 0, 0.02, -0.56, 18);                   // 銃身
+      cy(g, 0.042, 0.042, 0.22, dark, 0, 0.02, -0.4, 18);                     // 銃身の覆い
+      for (let k = 0; k < 3; k++) cy(g, 0.048, 0.048, 0.025, brass, 0, 0.02, -0.3 - k * 0.1, 18);
+      cy(g, 0.034, 0.03, 0.05, brass, 0, 0.02, -0.78, 18);                    // 銃口の飾り
+      bx(g, 0.012, 0.03, 0.012, metal, 0, 0.06, -0.74);                       // 照星
       bx(g, 0.07, 0.14, 0.28, wood, 0, -0.04, 0.3);
-      for (let k = 0; k < 3; k++) cy(g, 0.045, 0.045, 0.03, brass, 0, 0.02, -0.3 - k * 0.12);
-      rune = bx(g, 0.05, 0.18, 0.08, glow, 0, -0.13, -0.08); rune.rotation.x = -0.25;
-      muzzle = -0.76; break;
+      bx(g, 0.075, 0.15, 0.02, brass, 0, -0.04, 0.45);                        // 床尾の飾り板
+      rune = new THREE.Mesh(new THREE.OctahedronGeometry(0.07), glow); rune.scale.set(0.8, 1.5, 0.8); rune.position.set(0, -0.14, -0.08); rune.rotation.x = -0.25; g.add(rune);
+      bx(g, 0.09, 0.03, 0.13, brass, 0, -0.07, -0.08);                         // 魔石をおさえる枠
+      muzzle = -0.8; break;
     }
     case 'shotgun': {
-      cy(g, 0.07, 0.05, 0.5, wood, 0, 0, -0.15);
-      cy(g, 0.09, 0.06, 0.12, brass, 0, 0, -0.45);
-      cy(g, 0.12, 0.09, 0.06, brass, 0, 0, -0.52);
+      // 散弾杖：二連の太い銃身と、先の広がった真鍮の口、杖の頭に浮かぶ魔石
+      bx(g, 0.1, 0.11, 0.3, wood, 0, -0.01, -0.02);
+      for (const sx of [-0.04, 0.04]) { cy(g, 0.036, 0.036, 0.5, metal, sx, 0.015, -0.4, 18); cy(g, 0.062, 0.04, 0.1, brass, sx, 0.015, -0.7, 18); }
+      for (const z of [-0.3, -0.5]) cy(g, 0.075, 0.075, 0.025, brass, 0, 0.015, z, 18);
+      bx(g, 0.1, 0.02, 0.3, dark, 0, 0.065, -0.4);                              // 銃身の上の帯
       bx(g, 0.08, 0.14, 0.25, wood, 0, -0.06, 0.2);
-      rune = new THREE.Mesh(new THREE.OctahedronGeometry(0.06), glow); rune.position.set(0, 0.1, -0.2); g.add(rune);
-      muzzle = -0.56; break;
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.008, 8, 20), brass); ring.position.set(0, 0.14, -0.22); ring.rotation.x = Math.PI / 2; g.add(ring);
+      bx(g, 0.012, 0.07, 0.012, brass, 0, 0.095, -0.22);                        // 魔石の支え
+      rune = new THREE.Mesh(new THREE.OctahedronGeometry(0.055), glow); rune.position.set(0, 0.14, -0.22); g.add(rune);
+      muzzle = -0.76; break;
     }
     case 'lance': {
+      // 雷槍銃：細長い機関部、二本の導体の間に走る雷の芯、銀の槍先、巻いた真鍮のコイル
       bx(g, 0.08, 0.1, 0.5, dark, 0, 0, 0);
-      const p1 = bx(g, 0.025, 0.025, 0.55, metal, -0.045, 0.02, -0.45), p2 = bx(g, 0.025, 0.025, 0.55, metal, 0.045, 0.02, -0.45);
-      for (let k = 0; k < 4; k++) cy(g, 0.07, 0.07, 0.02, brass, 0, 0.02, -0.25 - k * 0.1);
-      rune = bx(g, 0.03, 0.03, 0.5, glow, 0, 0.02, -0.45);
+      bx(g, 0.026, 0.026, 0.6, metal, -0.05, 0.025, -0.48); bx(g, 0.026, 0.026, 0.6, metal, 0.05, 0.025, -0.48);
+      for (let k = 0; k < 5; k++) cy(g, 0.075, 0.075, 0.018, brass, 0, 0.025, -0.22 - k * 0.095, 18);
+      rune = bx(g, 0.03, 0.03, 0.62, glow, 0, 0.025, -0.48);                    // 雷の芯
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.2, 14), metal); tip.rotation.x = -Math.PI / 2; tip.position.set(0, 0.025, -0.88); g.add(tip);   // 槍先
       bx(g, 0.07, 0.13, 0.22, wood, 0, -0.05, 0.3);
-      muzzle = -0.75; break;
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 10), glow); ball.position.set(0, 0.08, 0.1); g.add(ball);   // 後ろの雷の玉
+      muzzle = -0.95; break;
     }
     case 'cannon': {
-      cy(g, 0.11, 0.13, 0.6, brass, 0, 0.02, -0.25, 12);
-      cy(g, 0.14, 0.14, 0.05, dark, 0, 0.02, -0.55, 12);
+      // 聖火砲：幅広の真鍮の砲身、金と黒の帯、広がった砲口、上にのった太陽の魔石
+      cy(g, 0.11, 0.13, 0.6, brass, 0, 0.02, -0.25, 24);
+      for (const z of [-0.05, -0.25, -0.45]) cy(g, 0.125, 0.125, 0.03, dark, 0, 0.02, z, 24);
+      cy(g, 0.16, 0.13, 0.08, brass, 0, 0.02, -0.58, 24);                       // 砲口の広がり
+      cy(g, 0.15, 0.15, 0.012, dark, 0, 0.02, -0.62, 24);
+      for (const z of [-0.15, -0.35]) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.128, 0.01, 8, 28), glow); r.position.set(0, 0.02, z); g.add(r); }   // 聖なる火の輪
       bx(g, 0.1, 0.16, 0.3, wood, 0, -0.08, 0.15);
-      rune = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), glow); rune.position.set(0, 0.15, -0.1); g.add(rune);
-      muzzle = -0.6; break;
+      bx(g, 0.04, 0.05, 0.1, brass, 0, 0.14, -0.1);                             // 魔石の台
+      rune = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 12), glow); rune.position.set(0, 0.19, -0.1); g.add(rune);
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.006, 8, 24), brass); halo.position.set(0, 0.19, -0.1); halo.rotation.y = Math.PI / 2; g.add(halo);
+      muzzle = -0.66; break;
     }
   }
   // 照準器
@@ -104,10 +124,11 @@ function buildGun(id, st) {
   // 手
   bx(g, 0.09, 0.09, 0.12, M.glove(), 0, -0.1, 0.18);
   bx(g, 0.09, 0.08, 0.1, M.glove(), 0, -0.07, -0.3);
-  g.scale.setScalar(VM_SCALE);
-  g.userData.muzzle = new THREE.Vector3(0, 0.02, muzzle).multiplyScalar(VM_SCALE);
+  const vs = VM_SCALE * (id === 'cannon' ? 0.8 : 1); // 聖火砲は大きいので、すこし小さく見せる
+  g.scale.setScalar(vs);
+  g.userData.muzzle = new THREE.Vector3(0, 0.02, muzzle).multiplyScalar(vs);
   g.userData.rune = rune;
-  g.userData.sightY = (st.scope === 'scope2' ? 0.12 : st.scope === 'scope1' ? 0.13 : 0.07) * VM_SCALE;
+  g.userData.sightY = (st.scope === 'scope2' ? 0.12 : st.scope === 'scope1' ? 0.13 : 0.07) * vs;
   return g;
 }
 
