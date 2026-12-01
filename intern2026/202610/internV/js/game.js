@@ -4,20 +4,20 @@
 //  ・倒れると、持ち帰った魂晶の半分が残る。経験値はすべて残る
 //  ・序章はチュートリアル（遊びながら操作を覚える）
 // ============================================================
-import { THREE, G, rand, pick, on, emit, clamp } from './core.js?v=27';
-import { Level, CELL } from './level.js?v=27';
-import { Player } from './player.js?v=27';
-import { Enemy, TYPES, updateShots, clearShots, removeEnemy, showcaseModel } from './enemies.js?v=27';
-import * as FX from './fx.js?v=27';
-import { play, setIntensity, sfx } from './audio.js?v=27';
-import { S, save, addXP, tier, CHAPTERS } from './progress.js?v=27';
-import { CHAPTER_INTRO, BOSS_LINE, BOSS_DEFEAT, TUTORIAL } from './story.js?v=27';
-import { I, resetInput } from './input.js?v=27';
-import { tex } from './textures.js?v=27';
-import * as UI from './ui.js?v=27';
-import { HUNTS, HUNT_RATE, DRILLS, ALLIES, guild, addPts, meet, met, metList, rankIndex, countKill, bountyName, recordDrill } from './guild.js?v=27';
-import { summon, updateAllies, dismissRoomAllies, clearAllies } from './allies.js?v=27';
-import { BOONS, bn, rollChoices, vow, vowReward } from './boons.js?v=27';
+import { THREE, G, rand, pick, on, emit, clamp } from './core.js?v=28';
+import { Level, CELL } from './level.js?v=28';
+import { Player } from './player.js?v=28';
+import { Enemy, TYPES, updateShots, clearShots, removeEnemy, showcaseModel } from './enemies.js?v=28';
+import * as FX from './fx.js?v=28';
+import { play, setIntensity, sfx } from './audio.js?v=28';
+import { S, save, addXP, tier, CHAPTERS } from './progress.js?v=28';
+import { CHAPTER_INTRO, BOSS_LINE, BOSS_DEFEAT, TUTORIAL } from './story.js?v=28';
+import { I, resetInput } from './input.js?v=28';
+import { tex } from './textures.js?v=28';
+import * as UI from './ui.js?v=28';
+import { HUNTS, HUNT_RATE, DRILLS, ALLIES, guild, addPts, meet, met, metList, rankIndex, countKill, bountyName, recordDrill } from './guild.js?v=28';
+import { summon, updateAllies, dismissRoomAllies, clearAllies } from './allies.js?v=28';
+import { BOONS, bn, rollChoices, vow, vowReward } from './boons.js?v=28';
 
 // 章ごとの敵の顔ぶれ（周回の段階で増える）
 const POOLS = {

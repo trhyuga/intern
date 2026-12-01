@@ -2,23 +2,23 @@
 //  起動と全体の流れ：描画の準備、画質の自動調整、画面の移り変わり、毎フレームの処理
 //  タップ → （初回）オープニング → タイトル → 序章 or 野営地 → 出撃 → 結果 → 野営地 …
 // ============================================================
-import { THREE, G, on, emit, rand, TOUCH, IOS } from './core.js?v=27';
-import { S, save, CHAPTERS } from './progress.js?v=27';
-import * as Audio from './audio.js?v=27';
-import { initWake, acquireWake } from './wake.js?v=27';
-import { initFullscreen, needsHomeScreen } from './fullscreen.js?v=27';
-import { shouldGate, showInstall } from './install.js?v=27';
-import { initInput, consume, resetInput, requestGyro, I } from './input.js?v=27';
-import * as FX from './fx.js?v=27';
-import { tex } from './textures.js?v=27';
-import { createSky } from './sky.js?v=27';
-import { playCinema, updateCinema, skipCinema, stopCinema, seekCinema } from './cinema.js?v=27';
-import { startRun, updateGame, quitToCamp, finishRun, loadChapter, debugWarpBoss, resumeRun, hasCheckpoint, suspendRun, abandonCheckpoint, startHunt, startDrill } from './game.js?v=27';
-import * as UI from './ui.js?v=27';
+import { THREE, G, on, emit, rand, TOUCH, IOS } from './core.js?v=28';
+import { S, save, CHAPTERS } from './progress.js?v=28';
+import * as Audio from './audio.js?v=28';
+import { initWake, acquireWake } from './wake.js?v=28';
+import { initFullscreen, needsHomeScreen } from './fullscreen.js?v=28';
+import { shouldGate, showInstall } from './install.js?v=28';
+import { initInput, consume, resetInput, requestGyro, I } from './input.js?v=28';
+import * as FX from './fx.js?v=28';
+import { tex } from './textures.js?v=28';
+import { createSky } from './sky.js?v=28';
+import { playCinema, updateCinema, skipCinema, stopCinema, seekCinema } from './cinema.js?v=28';
+import { startRun, updateGame, quitToCamp, finishRun, loadChapter, debugWarpBoss, resumeRun, hasCheckpoint, suspendRun, abandonCheckpoint, startHunt, startDrill } from './game.js?v=28';
+import * as UI from './ui.js?v=28';
 
 const $ = s => document.querySelector(s);
 G.isTouch = TOUCH;
-if (G.debug) { window.__G = G; window.__save = save; import('./progress.js?v=27').then(m => { window.__P = m; }); }
+if (G.debug) { window.__G = G; window.__save = save; import('./progress.js?v=28').then(m => { window.__P = m; }); }
 
 // ---------- 描画の準備 ----------
 const canvas = document.getElementById('cv');
@@ -166,7 +166,12 @@ function updateCamp(dt) {
   c.sky.update(G.camera, c.t);
   if (Math.random() < dt * 25) FX.spawn(rand(-0.2, 0.2), 0.6, rand(-0.2, 0.2), rand(-0.3, 0.3), rand(1.2, 2.4), rand(-0.3, 0.3), Math.random() < 0.7 ? 0xff8a30 : 0xffd080, rand(0.05, 0.1), rand(1.2, 2.2));
   const cam = G.camera;
-  if (G.mode === 'title') { const a = c.t * 0.05 + 2.4; cam.position.set(Math.cos(a) * 6.5, 2.0, Math.sin(a) * 6.5); cam.lookAt(0, 1.0, 0); }
+  if (G.mode === 'title') {
+    // 少し引いて高い位置から、焚き火と天幕が画面の右側（メニューの反対側）に入るように、ゆっくり回る
+    const a = c.t * 0.035 + 2.4, R = 10.5; cam.position.set(Math.cos(a) * R, 3.1, Math.sin(a) * R);
+    const fx = -Math.cos(a), fz = -Math.sin(a), rx = -fz, rz = fx; // 前と右（水平）
+    cam.lookAt(-rx * 3.6, 1.4, -rz * 3.6);
+  }
   else { const a = Math.sin(c.t * 0.08) * 0.12; cam.position.set(-3.2 + a, 2.0, 5.2); cam.lookAt(-0.9 + a, 0.9, 0); }
   if (cam.fov !== 55) { cam.fov = 55; cam.updateProjectionMatrix(); }
 }
