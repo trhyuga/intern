@@ -4,9 +4,9 @@
 //  ・当たり判定はマス目で行う（軽い）
 //  ・敵の道案内は、プレイヤーのいるマスからの距離の地図（幅優先探索）で行う
 // ============================================================
-import { THREE, G, seeded } from './core.js?v=10';
-import { tex } from './textures.js?v=10';
-import { createSky } from './sky.js?v=10';
+import { THREE, G, seeded } from './core.js?v=11';
+import { tex } from './textures.js?v=11';
+import { createSky } from './sky.js?v=11';
 
 export const CELL = 4;
 
@@ -215,7 +215,8 @@ export class Level {
     // 太陽（画質「高い」のときは影を落とす。影の範囲はプレイヤーについて動く）
     const sd = th.sky ? th.sky.sunDir : [-0.4, 0.8, -0.3];
     const sun = new THREE.DirectionalLight(th.sun[0], th.sun[1]);
-    this.sunOff = new THREE.Vector3(...sd).normalize().multiplyScalar(60);
+    // 空の朝日は低いが、光は少し高くから当てる（影が伸びすぎて床が暗くならないように）
+    this.sunOff = new THREE.Vector3(...sd).normalize(); this.sunOff.y = Math.max(this.sunOff.y, 0.45); this.sunOff.normalize().multiplyScalar(60);
     sun.position.copy(this.sunOff); g.add(sun); g.add(sun.target);
     if (G.shadows && !th.ceiling) {
       sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);

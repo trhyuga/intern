@@ -3,13 +3,13 @@
 //  ・王都の町並み・城・空の裂け目・魔王の影・灰・朝日を、その場で組み立てる
 //  ・字幕は場面に合わせて出し、BGM も合わせて流す
 // ============================================================
-import { THREE, G, rand, lerp, clamp, seeded } from './core.js?v=10';
-import { tex } from './textures.js?v=10';
-import { createSky } from './sky.js?v=10';
-import * as FX from './fx.js?v=10';
-import { play, sfx, setIntensity, stop as stopMusic } from './audio.js?v=10';
-import { showcaseModel } from './enemies.js?v=10';
-import { OPENING, ENDING, TRUE_ENDING, CREDITS } from './story.js?v=10';
+import { THREE, G, rand, lerp, clamp, seeded } from './core.js?v=11';
+import { tex } from './textures.js?v=11';
+import { createSky } from './sky.js?v=11';
+import * as FX from './fx.js?v=11';
+import { play, sfx, setIntensity, stop as stopMusic } from './audio.js?v=11';
+import { showcaseModel } from './enemies.js?v=11';
+import { OPENING, ENDING, TRUE_ENDING, CREDITS } from './story.js?v=11';
 
 let C = null; // 再生中の演出
 
@@ -209,8 +209,8 @@ function opening(t, dt, S, cam) {
     // 空が裂ける
     const k = (t - 7) / 5;
     skyLerp(0xeab47e, 0x9a5a78, k, 0x34486e, 0x2a1448);
-    S.sky.u.clouds.value = 0.55 + k * 0.3; S.sky.u.cloudColor.value.set(0xffffff).lerp(col2.set(0x6a4a70), k);
-    S.hemi.intensity = lerp(1.2, 0.75, k); S.sun.intensity = lerp(2.4, 0.8, k);
+    S.sky.u.clouds.value = 0.65 + k * 0.2; S.sky.u.cloudColor.value.set(0xd8b8a0).lerp(col2.set(0x6a4a70), k);
+    S.hemi.intensity = lerp(1.0, 0.75, k); S.sun.intensity = lerp(2.6, 0.8, k);
     S.rg.material.opacity = k; S.rgl.material.opacity = k * 0.8; S.rc.material.opacity = k;
     S.rift.scale.setScalar(0.2 + ease(k) * 0.8); S.rg.rotation.z += dt * 0.5;
     look(cam, -20 + Math.sin(t * 13) * k * 0.3, 30, 90, 0, 80, -160);
