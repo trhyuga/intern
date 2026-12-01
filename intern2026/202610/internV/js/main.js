@@ -2,23 +2,24 @@
 //  起動と全体の流れ：描画の準備、画質の自動調整、画面の移り変わり、毎フレームの処理
 //  タップ → （初回）オープニング → タイトル → 序章 or 野営地 → 出撃 → 結果 → 野営地 …
 // ============================================================
-import { THREE, G, on, emit, rand, TOUCH, IOS } from './core.js?v=29';
-import { S, save, CHAPTERS } from './progress.js?v=29';
-import * as Audio from './audio.js?v=29';
-import { initWake, acquireWake } from './wake.js?v=29';
-import { initFullscreen, needsHomeScreen } from './fullscreen.js?v=29';
-import { shouldGate, showInstall } from './install.js?v=29';
-import { initInput, consume, resetInput, requestGyro, I } from './input.js?v=29';
-import * as FX from './fx.js?v=29';
-import { tex } from './textures.js?v=29';
-import { createSky } from './sky.js?v=29';
-import { playCinema, updateCinema, skipCinema, stopCinema, seekCinema } from './cinema.js?v=29';
-import { startRun, updateGame, quitToCamp, finishRun, loadChapter, debugWarpBoss, resumeRun, hasCheckpoint, suspendRun, abandonCheckpoint, startHunt, startDrill } from './game.js?v=29';
-import * as UI from './ui.js?v=29';
+import { THREE, G, on, emit, rand, TOUCH, IOS } from './core.js?v=30';
+import { S, save, CHAPTERS } from './progress.js?v=30';
+import * as Audio from './audio.js?v=30';
+import { initWake, acquireWake } from './wake.js?v=30';
+import { initFullscreen, needsHomeScreen } from './fullscreen.js?v=30';
+import { shouldGate, showInstall } from './install.js?v=30';
+import { initInput, consume, resetInput, requestGyro, I } from './input.js?v=30';
+import * as FX from './fx.js?v=30';
+import { tex } from './textures.js?v=30';
+import { pineGeo } from './shapes.js?v=30';
+import { createSky } from './sky.js?v=30';
+import { playCinema, updateCinema, skipCinema, stopCinema, seekCinema } from './cinema.js?v=30';
+import { startRun, updateGame, quitToCamp, finishRun, loadChapter, debugWarpBoss, resumeRun, hasCheckpoint, suspendRun, abandonCheckpoint, startHunt, startDrill } from './game.js?v=30';
+import * as UI from './ui.js?v=30';
 
 const $ = s => document.querySelector(s);
 G.isTouch = TOUCH;
-if (G.debug) { window.__G = G; window.__save = save; import('./progress.js?v=29').then(m => { window.__P = m; }); }
+if (G.debug) { window.__G = G; window.__save = save; import('./progress.js?v=30').then(m => { window.__P = m; }); }
 
 // ---------- 描画の準備 ----------
 const canvas = document.getElementById('cv');
@@ -144,8 +145,8 @@ function buildCamp() {
   const hill = new THREE.Mesh(new THREE.SphereGeometry(40, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ map: tex('grassBright', 10, 10) })); hill.scale.set(1.4, 0.3, 1); castle.add(hill);
   castle.position.set(-10, 0, -95); castle.scale.setScalar(1.2); g.add(castle);
   // 木々（明るい緑）
-  const tg = new THREE.ConeGeometry(1.6, 5, 16, 3); tg.translate(0, 2.5, 0);
-  const trees = new THREE.InstancedMesh(tg, new THREE.MeshLambertMaterial({ color: 0x3e6232 }), 90);
+  const tg = pineGeo(1.7, 5.5);
+  const trees = new THREE.InstancedMesh(tg, new THREE.MeshLambertMaterial({ color: 0x4a7a3c, vertexColors: true }), 90);
   const m4 = new THREE.Matrix4(); for (let k = 0; k < 90; k++) { const a = rand(0, 6.28), d = rand(12, 45); if (Math.abs(Math.sin(a) * d + 60) < 30 && Math.cos(a) * d < 0) continue; m4.makeScale(1, rand(0.8, 1.8), 1); m4.setPosition(Math.cos(a) * d, 0, Math.sin(a) * d); trees.setMatrixAt(k, m4); }
   g.add(trees);
   G.scene.add(g);

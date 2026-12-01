@@ -2,7 +2,7 @@
 //  形と質感の部品：角の丸い箱・縁が光る質感・目の光
 //  四角い箱を重ねただけに見えないよう、角を丸め、なめらかに陰をつけ、輪郭を光らせる
 // ============================================================
-import { THREE } from './core.js?v=29';
+import { THREE } from './core.js?v=30';
 
 const cache = {};
 const clampF = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -90,4 +90,26 @@ export function glowSprite(color, size) {
   m.userData.shared = true;
   const s = new THREE.Sprite(m); s.scale.set(size, size, 1); s.renderOrder = 2;
   return s;
+}
+
+// 針葉樹：段になった円すいを1つの形にまとめる（ただの円すいに見えないように）。下の段ほど暗く、上ほど明るい頂点色つき
+let pineCache = null;
+export function pineGeo(R = 1.7, H = 5.5) {
+  const key = R + ',' + H; if (pineCache && pineCache.key === key) return pineCache.g;
+  const layers = [[1, 0.0, 0.48], [0.78, 0.26, 0.72], [0.56, 0.52, 0.92], [0.34, 0.74, 1.0]];
+  const pos = [], nor = [], col = [], idx = []; let off = 0;
+  layers.forEach(([rf, b0, b1], li) => {
+    const ge = new THREE.ConeGeometry(R * rf, H * (b1 - b0), 16, 1); ge.translate(0, H * (b0 + b1) / 2, 0);
+    const p = ge.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      pos.push(p.getX(i), p.getY(i), p.getZ(i)); nor.push(ge.attributes.normal.getX(i), ge.attributes.normal.getY(i), ge.attributes.normal.getZ(i));
+      const k = 0.62 + li * 0.1 + ((p.getY(i) / H - b0) / (b1 - b0)) * 0.16; col.push(k, k, k);
+    }
+    for (const i of ge.index.array) idx.push(i + off);
+    off += p.count; ge.dispose();
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx); g.userData.shared = true;
+  pineCache = { key, g }; return g;
 }

@@ -5,7 +5,7 @@
 //  ・アプリを切り替えるとロックは外れるので、戻ってきた時と画面に触れた時に取り直す
 //  ・設定で切り替えられる（S.settings.wake）
 // ============================================================
-import { S } from './progress.js?v=29';
+import { S } from './progress.js?v=30';
 
 let lock = null, pending = false;
 export const wakeSupported = () => 'wakeLock' in navigator;
