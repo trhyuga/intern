@@ -4,20 +4,20 @@
 //  ・倒れると、持ち帰った魂晶の半分が残る。経験値はすべて残る
 //  ・序章はチュートリアル（遊びながら操作を覚える）
 // ============================================================
-import { THREE, G, rand, pick, on, emit, clamp } from './core.js?v=31';
-import { Level, CELL } from './level.js?v=31';
-import { Player } from './player.js?v=31';
-import { Enemy, TYPES, updateShots, clearShots, removeEnemy, showcaseModel } from './enemies.js?v=31';
-import * as FX from './fx.js?v=31';
-import { play, setIntensity, sfx } from './audio.js?v=31';
-import { S, save, addXP, tier, CHAPTERS } from './progress.js?v=31';
-import { CHAPTER_INTRO, BOSS_LINE, BOSS_DEFEAT, TUTORIAL } from './story.js?v=31';
-import { I, resetInput } from './input.js?v=31';
-import { tex } from './textures.js?v=31';
-import * as UI from './ui.js?v=31';
-import { HUNTS, HUNT_RATE, DRILLS, ALLIES, guild, addPts, meet, met, metList, rankIndex, countKill, bountyName, recordDrill } from './guild.js?v=31';
-import { summon, updateAllies, dismissRoomAllies, clearAllies } from './allies.js?v=31';
-import { BOONS, bn, rollChoices, vow, vowReward } from './boons.js?v=31';
+import { THREE, G, rand, pick, on, emit, clamp } from './core.js?v=32';
+import { Level, CELL } from './level.js?v=32';
+import { Player } from './player.js?v=32';
+import { Enemy, TYPES, updateShots, clearShots, removeEnemy, showcaseModel } from './enemies.js?v=32';
+import * as FX from './fx.js?v=32';
+import { play, setIntensity, sfx } from './audio.js?v=32';
+import { S, save, addXP, tier, CHAPTERS } from './progress.js?v=32';
+import { CHAPTER_INTRO, BOSS_LINE, BOSS_DEFEAT, TUTORIAL } from './story.js?v=32';
+import { I, resetInput } from './input.js?v=32';
+import { tex } from './textures.js?v=32';
+import * as UI from './ui.js?v=32';
+import { HUNTS, HUNT_RATE, DRILLS, ALLIES, guild, addPts, meet, met, metList, rankIndex, countKill, bountyName, recordDrill, addBond, bondTier, LINES } from './guild.js?v=32';
+import { summon, updateAllies, dismissRoomAllies, clearAllies, callAllies } from './allies.js?v=32';
+import { BOONS, bn, rollChoices, vow, vowReward } from './boons.js?v=32';
 
 // 章ごとの敵の顔ぶれ（周回の段階で増える）
 const POOLS = {
@@ -247,16 +247,13 @@ function activate(rm) {
   const ch = run.chapter, t = tier(), first = S.clears === 0;
   const nWaves = first ? 2 : 2 + (ch >= 3 ? 1 : 0) + (t >= 2 ? 1 : 0);
   run.waveQ = [];
-  // 仲間が、たまにふらりと加勢に来る（出会った仲間だけ）
-  if (run.chapter > 0 || run.mode === 'hunt') {
-    const free = metList().filter(id => !G.allies.some(a => a.id === id && a.alive));
-    if (free.length && Math.random() < (rankIndex() >= 5 ? 0.22 : 0.14)) summon(pick(free), 'room');
-  }
-  if (run.mode === 'hunt' && run.endless) { rm.nextAt = 1; setIntensity(2); arenaWave(); return; }
+  // 仲間が、ふらりと加勢に来る（出会った仲間だけ。絆が深いほど来やすい。魔物が多い部屋・ボス戦は特に）
+  if (run.mode === 'hunt' && run.endless) { callAllies('wave'); rm.nextAt = 1; setIntensity(2); arenaWave(); return; }
   if (run.mode === 'hunt') {
     const H = run.huntDef, hi = HUNTS.indexOf(H);
     for (let w = 0; w < H.waves; w++) { const wave = []; for (let k = 0; k < 3 + w + hi; k++) wave.push(pick(H.pool)); run.waveQ.push(wave); }
     run.waveQ.push([{ type: H.nushi, nushi: true }]);
+    callAllies('wave');
     rm.nextAt = 1; setIntensity(1); spawnWave(rm);
     return;
   }
@@ -268,6 +265,8 @@ function activate(rm) {
     const heavy = wave.filter(x => x === 'ogre').length; if (heavy > 1) for (let k = 0, h = 0; k < wave.length; k++) if (wave[k] === 'ogre' && ++h > 1) wave[k] = run.pool[0];
     run.waveQ.push(wave);
   }
+  // 魔物の総数が多いときは、絆のある仲間が助けに来やすい
+  if (run.chapter > 0) callAllies(run.waveQ.reduce((a, w) => a + w.length, 0) >= 22 ? 'big' : 'wave');
   rm.nextAt = 1;
   setIntensity(1);
   spawnWave(rm);
@@ -354,8 +353,11 @@ function activateBoss(rm, forceType) {
   const dx = c.x - pl.pos.x, dz = c.z - pl.pos.z, d = Math.hypot(dx, dz) || 1;
   const bx = c.x + dx / d * 6, bz = c.z + dz / d * 6;
   const t = tier();
-  const boss = new Enemy(type, bx, bz, { hpMul: 1 + t * 0.25, dmgMul: 1 + t * 0.12 });
+  // 頭対策の段階：周回するほど増える。終盤のボス（将軍・魔王・邪神）は一段上
+  const headTier = Math.min(4, t + (type === 'general' || type === 'king' || type === 'ashgod' ? 1 : 0));
+  const boss = new Enemy(type, bx, bz, { hpMul: 1 + t * 0.25, dmgMul: 1 + t * 0.12, headTier });
   G.enemies.push(boss); run.boss = boss;
+  callAllies('boss'); // ボス戦では、絆のある仲間が駆けつけてくれる
   play(type === 'king' || type === 'ashgod' ? 'final' : 'boss', 2);
   sfx('boom_low'); G.shake = 0.6;
   const line = BOSS_LINE[type];
@@ -426,6 +428,8 @@ function bossDown(e) {
   G.slowT = 1.8; G.slowK = 0.22; // 決着の瞬間は、時間をゆっくりにして見せる
   run.bossKills.push(e.type);
   gp(12 + 6 * run.chapter);
+  // 一緒にボスを倒した仲間とは、絆が一気に深まる
+  G.allies.forEach(a => { if (a.alive) { const up = addBond(a.id, 3); if (up) { a.tier = bondTier(a.id); a.roomsLeft++; } a.say(up ? LINES[a.id].up[a.tier] : pick(LINES[a.id].win)); } });
   UI.bossIntro(e.T.name, BOSS_DEFEAT[e.type], true);
   setIntensity(0);
   // 残りの手下は消える
@@ -706,6 +710,7 @@ function arenaWave() {
   const heavy = wave.filter(x => x === 'ogre').length; if (heavy > 2) for (let k = 0, h = 0; k < wave.length; k++) if (wave[k] === 'ogre' && ++h > 2) wave[k] = 'goblin';
   if (w % 5 === 0) wave.push({ type: pick(['ogre', 'knight']), nushi: true });
   run.waveQ = [wave]; run.pending = 0;
+  if (w % 5 === 0) callAllies('boss'); else if (n >= 12) callAllies('big');
   UI.objective(`第 ${w} 波`, true); UI.toast(w % 5 === 0 ? `第 ${w} 波　覇者が現れた！` : `第 ${w} 波`, 2.2);
   sfx(w % 5 === 0 ? 'boom_low' : 'gate');
   spawnWave(run.room);

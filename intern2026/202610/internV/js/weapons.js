@@ -4,15 +4,15 @@
 //  ・手元の銃は別の場面（vmScene）に描いて、壁にめり込まないようにする
 //  ・当たり判定は光線と球（頭・胴）。頭なら会心
 // ============================================================
-import { THREE, G, rand, clamp, emit } from './core.js?v=31';
-import { WEAPONS, PARTS, S, buildOf, partById, weaponLevelMul, has } from './progress.js?v=31';
-import { profBonus } from './guild.js?v=31';
-import { roundBox } from './shapes.js?v=31';
-import { bn } from './boons.js?v=31';
-import * as FX from './fx.js?v=31';
-import { sfx } from './audio.js?v=31';
-import { tex } from './textures.js?v=31';
-import { I, consume } from './input.js?v=31';
+import { THREE, G, rand, clamp, emit } from './core.js?v=32';
+import { WEAPONS, PARTS, S, buildOf, partById, weaponLevelMul, has } from './progress.js?v=32';
+import { profBonus } from './guild.js?v=32';
+import { roundBox } from './shapes.js?v=32';
+import { bn } from './boons.js?v=32';
+import * as FX from './fx.js?v=32';
+import { sfx } from './audio.js?v=32';
+import { tex } from './textures.js?v=32';
+import { I, consume } from './input.js?v=32';
 
 // ---------- 性能の計算 ----------
 export function gunStats(id) {
@@ -220,9 +220,12 @@ export class Arsenal {
     g.ammo--; this.cool = 1 / (st.rate * (pl.hasteT > 0 ? 1.25 : 1));
     sfx(st.sfx, 0, 0.8);
     // 反動
-    this.kick = Math.min(1.5, this.kick + st.recoil * 0.25);
-    pl.pitchKick += st.recoil * 0.012 * (1 - this.ads * 0.4);
-    pl.yawKick += rand(-1, 1) * st.recoil * 0.004;
+    // 銃口が跳ね上がる。連射するほど積み重なって上へ流れるので、じゃじゃ馬な銃（散弾杖・雷槍銃・聖火砲）は、一発ずつ照準を戻す必要がある。
+    // 握り・反動の制御・覗き込みで抑えられる
+    this.kick = Math.min(2.6, this.kick + st.recoil * 0.45);
+    pl.pitchKick += st.recoil * 0.03 * (1 - this.ads * 0.35);
+    pl.yawKick += rand(-1, 1) * st.recoil * 0.011;
+    if (st.recoil >= 2.4) { G.shake = Math.max(G.shake || 0, Math.min(0.5, st.recoil * 0.09)); if (S.settings.vibrate && navigator.vibrate) try { navigator.vibrate(st.recoil >= 3.6 ? 22 : 12); } catch (e) { } }
     this.flashT = 0.05; this.flash.material.color.setHex(st.color);
     const cam = G.camera;
     const origin = cam.position;
@@ -289,10 +292,12 @@ export class Arsenal {
   applyHit(e, dmg, head, point, st, dir) {
     const crit = head;
     const d = dmg * (crit ? st.crit : 1);
-    const killed = e.damage(d, { crit, elem: st.elem, fromX: G.player.pos.x, fromZ: G.player.pos.z, kx: dir.x * 1.5, kz: dir.z * 1.5, weapon: st.id });
-    FX.impact(point.x, point.y, point.z, crit ? 0xffff60 : e.T.eye, crit ? 12 : 7);
-    emit('dmgNum', point, d, crit, e);
-    sfx(crit ? 'crit' : 'hit', 0, 0.7);
+    const o = { crit, base: dmg, mult: st.crit, elem: st.elem, fromX: G.player.pos.x, fromZ: G.player.pos.z, kx: dir.x * 1.5, kz: dir.z * 1.5, weapon: st.id };
+    const killed = e.damage(d, o);
+    // ボスが頭を守っているとき（o.guarded）は、はじかれた音と火花にして、胴を狙うよう気づかせる
+    FX.impact(point.x, point.y, point.z, o.guarded ? 0xc8e8ff : crit ? 0xffff60 : e.T.eye, o.guarded ? 14 : crit ? 12 : 7);
+    emit('dmgNum', point, o.dealt !== undefined ? o.dealt : d, crit && !o.guarded, e);
+    sfx(o.guarded ? 'parry' : crit ? 'crit' : 'hit', 0, 0.7);
     if (killed) this.onKill(e, st);
   }
 
@@ -399,14 +404,14 @@ export class Arsenal {
     this.swayX = (this.swayX || 0) * 0.85 + pl.lookVelX * 0.02; this.swayY = (this.swayY || 0) * 0.85 + pl.lookVelY * 0.02;
     px += bx - clamp(this.swayX, -0.04, 0.04) * (1 - this.ads * 0.7);
     py += by + breath + clamp(this.swayY, -0.03, 0.03) * (1 - this.ads * 0.7);
-    pz += this.kick * 0.06;
+    pz += this.kick * 0.1;
     // 装填・持ち替え・剣の間は下げる
     let low = 0;
     if (this.reloading > 0) { const k = this.reloading / g.st.reload; low = Math.sin(Math.min(1, (1 - k)) * Math.PI) * 0.18; }
     if (this.swapT > 0) low = Math.max(low, this.swapT / 0.35 * 0.3);
     if (this.swordT > 0) low = Math.max(low, 0.25);
     m.position.set(px + low * 0.3, py - low, pz);
-    m.rotation.set(this.kick * 0.18 + low * 1.2 + 0.04 * (1 - this.ads), low * 0.3 + 0.07 * (1 - this.ads), low * 0.4);
+    m.rotation.set(this.kick * 0.3 + low * 1.2 + 0.04 * (1 - this.ads), low * 0.3 + 0.07 * (1 - this.ads), low * 0.4);
     if (m.userData.rune) { const r = m.userData.rune; const k = 0.7 + Math.sin(t * 4) * 0.3; r.material.color.setHex(g.st.color).multiplyScalar(this.reloading > 0 ? 0.3 : k); }
     // 銃口の光
     if (this.flashT > 0) {

@@ -2,8 +2,8 @@
 //  演出：粒子（火花・魔力・灰・爆発）、弾道の光、閃光
 //  粒子はすべて1つの Points にまとめて、1回の描画で済ませる（スマホで軽く）
 // ============================================================
-import { THREE, G, rand } from './core.js?v=31';
-import { tex } from './textures.js?v=31';
+import { THREE, G, rand } from './core.js?v=32';
+import { tex } from './textures.js?v=32';
 
 const MAX = 1800;
 let points, geo, pos, col, size, alpha, P = [], head = 0;
@@ -12,7 +12,9 @@ const LMAX = 80;
 let flashLight, flashT = 0;
 let ambient = null; // 舞う灰・蛍
 
+let sceneRef = null;
 export function initFX(scene) {
+  sceneRef = scene;
   geo = new THREE.BufferGeometry();
   pos = new Float32Array(MAX * 3); col = new Float32Array(MAX * 3); size = new Float32Array(MAX); alpha = new Float32Array(MAX);
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
@@ -114,6 +116,7 @@ export function setAmbient(kind) { ambient = kind; }
 
 let ambT = 0;
 export function updateFX(dt) {
+  updateM3(dt);
   const cam = G.camera;
   if (ambient && cam) {
     ambT -= dt;
@@ -160,7 +163,50 @@ export function updateFX(dt) {
   else flashLight.intensity = 0;
 }
 
+// ---------- 光の柱・結界のドーム（存在感のある演出。聖女の癒しと結界、魔道具に使う） ----------
+const M3 = [];
+export function pillar(x, z, color, h = 7, life = 1.3, R = 0.9, op = 0.6) {
+  if (!sceneRef) return;
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(R, R * 1.3, h, 22, 1, true), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  m.position.set(x, h / 2, z); m.scale.y = 0.1; sceneRef.add(m);
+  M3.push({ kind: 'pillar', m, t: 0, life, h, op });
+  // 足もとの魔法陣と、のぼる光の粒
+  ring(x, z, R * 1.4, color, life * 0.7, 36); ring(x, z, R * 2.4, color, life * 0.8, 44);
+  for (let k = 0; k < 24; k++) { const a = Math.random() * 6.28, r = Math.random() * R; spawn(x + Math.cos(a) * r, 0.2, z + Math.sin(a) * r, 0, 2.2 + Math.random() * 3, 0, color, 0.22, 1.0 + Math.random() * 0.8); }
+  flash(x, 1.4, z, color, 6, 0.25);
+}
+export function dome(follow, R, color, life) {
+  if (!sceneRef) return;
+  const g = new THREE.Group();
+  const shell = new THREE.Mesh(new THREE.SphereGeometry(R, 28, 18), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  const mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(R * 1.005, 2), new THREE.MeshBasicMaterial({ color, wireframe: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  g.add(shell, mesh); sceneRef.add(g);
+  M3.push({ kind: 'dome', g, shell, mesh, follow, t: 0, life, R });
+  ring(follow.pos.x, follow.pos.z, R, color, 0.7, 40);
+}
+function updateM3(dt) {
+  for (let k = M3.length - 1; k >= 0; k--) {
+    const e = M3[k]; e.t += dt; const u = e.t / e.life;
+    if (u >= 1) { disposeM3(e); M3.splice(k, 1); continue; }
+    if (e.kind === 'pillar') {
+      e.m.scale.y = Math.min(1, 0.1 + e.t * 5); e.m.rotation.y += dt * 2.4;
+      e.m.material.opacity = e.op * Math.pow(1 - u, 1.3) * Math.min(1, e.t / 0.08);
+    } else {
+      const f = e.follow; if (!f || !f.pos) { e.t = e.life; continue; }
+      e.g.position.set(f.pos.x, Math.max(0.2, f.pos.y - 0.7), f.pos.z);
+      const a = Math.min(1, e.t / 0.2) * (u > 0.8 ? (1 - u) / 0.2 : 1), pulse = 0.85 + Math.sin(e.t * 9) * 0.15;
+      e.shell.material.opacity = 0.2 * a * pulse; e.mesh.material.opacity = 0.55 * a * pulse; e.g.rotation.y += dt * 0.8;
+    }
+  }
+}
+function disposeM3(e) {
+  const o = e.m || e.g; sceneRef && sceneRef.remove(o);
+  o.traverse && o.traverse(c => { if (c.geometry) c.geometry.dispose(); if (c.material) c.material.dispose(); });
+  if (e.m) { e.m.geometry.dispose(); e.m.material.dispose(); }
+}
+
 export function clearFX() {
+  while (M3.length) disposeM3(M3.pop());
   for (let k = 0; k < MAX; k++) { P[k].life = 0; alpha[k] = 0; }
   for (let k = 0; k < LMAX; k++) L[k].life = 0;
   lcol.fill(0); ambient = null;

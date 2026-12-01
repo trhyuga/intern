@@ -5,12 +5,12 @@
 //  ・聖女：プレイヤーのそばで祈り、傷を癒す。自分では戦えず、魔物に狙われやすい
 //  魔物は、プレイヤーと仲間のうち、近くて目を引く相手を狙う（focus）。仲間は倒れても、その出撃から退くだけ
 // ============================================================
-import { THREE, G, rand, emit } from './core.js?v=31';
-import * as FX from './fx.js?v=31';
-import { sfx } from './audio.js?v=31';
-import { ALLIES, guild } from './guild.js?v=31';
-import { S, save } from './progress.js?v=31';
-import { roundBox, addRim } from './shapes.js?v=31';
+import { THREE, G, rand, pick, emit } from './core.js?v=32';
+import * as FX from './fx.js?v=32';
+import { sfx } from './audio.js?v=32';
+import { ALLIES, guild, metList, rankIndex, bondTier, addBond, STAY_ROOMS, LINES } from './guild.js?v=32';
+import { S, save } from './progress.js?v=32';
+import { roundBox, addRim } from './shapes.js?v=32';
 
 // ---------- 見た目（箱と円柱で組んだ人の形） ----------
 function buildModel(id) {
@@ -44,6 +44,7 @@ function buildModel(id) {
     const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.6, 6), mat(0xd0a050)); staff.position.set(0, -0.3, 0.1); arm.add(staff);
     const orb = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), new THREE.MeshBasicMaterial({ color: 0xa0ffc0 })); orb.position.set(0, 0.52, 0.1); arm.add(orb);
   }
+  if (id === 'milia') { const halo = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.025, 8, 28), new THREE.MeshBasicMaterial({ color: 0xffe9a0 })); halo.position.y = 2.12; halo.rotation.x = Math.PI / 2; g.add(halo); }
   const cape = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 1.0), new THREE.MeshLambertMaterial({ color: new THREE.Color(D.color).multiplyScalar(0.7), side: THREE.DoubleSide })); cape.position.set(0, 1.05, -0.24); g.add(cape);
   // 足もとの光の輪（味方の印）
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.55, 24), new THREE.MeshBasicMaterial({ color: 0x80e0ff, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; g.add(ring);
@@ -57,6 +58,8 @@ export class Ally {
   constructor(id, x, z, stay) {
     const D = ALLIES[id];
     this.id = id; this.D = D; this.role = D.role; this.stay = stay;
+    this.tier = bondTier(id); this.roomsLeft = stay === 'run' ? 99 : STAY_ROOMS[this.tier];   // 絆が深いほど、長く一緒にいる
+    this.sayT = rand(8, 16); this.lowT = 0; this.healT = 0; this.barT = 8; this.castT = 0;
     this.maxHp = this.hp = Math.round(D.hp * (1 + (S.level - 1) * 0.04));
     this.pos = { x, y: 1.6, z }; this.feet = 0; this.yaw = 0;
     this.alive = true; this.gone = false; this.t = 0; this.cd = rand(1, 2); this.walk = 0; this.flash = 0; this.leaveT = 0;
@@ -64,6 +67,7 @@ export class Ally {
     this.M.root.position.set(x, 0, z);
     FX.ring(x, z, 1.2, 0x80e0ff, 0.6, 30); FX.burst(x, 1, z, 0xffffff, 20, 5, 0.4, 0.6);
   }
+  say(text) { if (text) emit('allySay', this.D.name, this.D.color, text); }
   hurt(d, sx, sz) {
     if (!this.alive || G.mode !== 'play') return;
     if (G.debugGod) d *= 0.2;
@@ -103,8 +107,13 @@ export class Ally {
       if (this.leaveT <= 0) { this.gone = true; G.scene.remove(M.root); }
       return;
     }
-    this.t += dt; this.cd -= dt;
+    this.t += dt; this.cd -= dt; this.sayT -= dt; this.lowT -= dt; this.barT -= dt; if (this.castT > 0) this.castT -= dt;
     if (this.flash > 0) this.flash -= dt;
+    // 戦いの最中のひとこと（絆が深いほど、よく話す）／プレイヤーが危ないとき
+    if (this.tier >= 1 && G.enemies.some(e => e.alive && !e.isTarget)) {
+      if (this.lowT <= 0 && pl.hp < pl.maxHp * 0.35) { this.lowT = 24; this.say(pick(LINES[this.id].low)); }
+      else if (this.sayT <= 0) { this.sayT = rand(26, 44) - this.tier * 4; const L = LINES[this.id].idle[this.tier]; if (L.length) this.say(pick(L)); }
+    }
     const dpl = Math.hypot(pl.pos.x - this.pos.x, pl.pos.z - this.pos.z);
     // 離れすぎたら、プレイヤーの後ろへ駆けつける
     if (dpl > 34) { const bx = pl.pos.x + Math.sin(pl.yaw) * 3, bz = pl.pos.z + Math.cos(pl.yaw) * 3; if (!L.blocked(bx, bz)) { this.pos.x = bx; this.pos.z = bz; } }
@@ -196,26 +205,44 @@ export class Ally {
     } else this.M.arm.rotation.x = -0.4;
     return mv;
   }
-  // 聖女：そばで祈り、傷を癒す
+  // 聖女：そばで祈り、傷を癒す。絆が深いほど、よく効き、よく唱える。絆が「顔なじみ」以上なら、結界も張ってくれる
   saint(dt, dpl) {
-    const pl = G.player;
+    const pl = G.player, tr = this.tier;
     let mv = 0;
     if (dpl > 3.2) mv = this.stepTo(pl.pos.x, pl.pos.z, 5.8, dt, 2.6);
     else this.yaw = Math.atan2(pl.pos.x - this.pos.x, pl.pos.z - this.pos.z);
-    this.M.arm.rotation.x = -0.9 + Math.sin(this.t * 2) * 0.1;
+    this.M.arm.rotation.x = this.castT > 0 ? -2.3 : -0.9 + Math.sin(this.t * 2) * 0.1;
+    // 結界：危ないとき、または魔物に囲まれそうなときに、プレイヤーを守る光のドームを張る
+    if (tr >= 1 && this.barT <= 0 && this.castT <= 0) {
+      const near = G.enemies.filter(e => e.alive && !e.isTarget && e.state !== 'spawn' && Math.hypot(e.x - pl.pos.x, e.z - pl.pos.z) < 9).length;
+      if (pl.shieldT <= 0 && (pl.hp < pl.maxHp * 0.6 || near >= 3)) {
+        this.barT = [99, 22, 17, 13][tr]; this.castT = 0.8;
+        pl.castDome(4.5 + tr * 0.5, 0xffe9a0);
+        FX.pillar(pl.pos.x, pl.pos.z, 0xffe9a0, 7, 1.4, 1.5, 0.16); // カメラが柱の内側に入るので、薄めにする
+        FX.flash(this.pos.x, 1.8, this.pos.z, 0xfff0c0, 12, 0.3);
+        sfx('skill_shield', 0, 0.8); sfx('heal', 0, 0.4); emit('healfx');
+        this.say(pick(['「光よ、この人を守って！」', '「結界を張ります！」', '「大丈夫、私の光の中にいて！」']));
+      }
+    }
     if (this.cd <= 0) {
       this.cd = 1;
       // いちばん傷ついている味方（プレイヤー・仲間・自分）を癒す
       const cands = [{ o: pl, r: pl.hp / pl.maxHp, p: pl.pos }];
       G.allies.forEach(a => { if (a.alive) cands.push({ o: a, r: a.hp / a.maxHp, p: a.pos }); });
-      const c = cands.filter(c => c.r < 0.9 && Math.hypot(c.p.x - this.pos.x, c.p.z - this.pos.z) < 12).sort((a, b) => a.r - b.r)[0];
+      const c = cands.filter(c => c.r < 0.92 && Math.hypot(c.p.x - this.pos.x, c.p.z - this.pos.z) < 12).sort((a, b) => a.r - b.r)[0];
       if (c) {
-        this.cd = 5.5;
-        const amt = c.o.maxHp * 0.1 + 6;
-        c.o.heal(amt);
-        FX.ring(c.p.x, c.p.z, 1.4, 0x80ffa0, 0.7, 30); FX.burst(c.p.x, 1.2, c.p.z, 0x80ffa0, 16, 3, 0.3, 0.8);
-        sfx('heal', 0, 0.5);
-        if (c.o === pl) emit('toast', `${this.D.name}の祈り：HP +${Math.round(amt)}`);
+        this.cd = [5.5, 4.8, 4.0, 3.4][tr]; this.castT = 0.7;
+        const amt = c.o.maxHp * [0.10, 0.14, 0.18, 0.22][tr] + 6;
+        const before = c.o.hp; c.o.heal(amt); const real = Math.round(c.o.hp - before);
+        // 目立つ癒しの演出：光の柱・広がる輪・のぼる光の粒・光の玉、数字、画面のふち
+        const gold = tr >= 2;
+        FX.pillar(c.p.x, c.p.z, gold ? 0xfff0b0 : 0x90ffb0, 6.5, 1.3, c.o === pl ? 1.4 : 0.9, c.o === pl ? 0.14 : 0.5);
+        FX.ring(c.p.x, c.p.z, 2.2, gold ? 0xffe08a : 0x80ffa0, 0.9, 44);
+        FX.burst(c.p.x, 1.2, c.p.z, 0x80ffa0, 30, 3.5, 0.32, 1.0, { up: 2.5 }); FX.burst(c.p.x, 1.6, c.p.z, 0xffffff, 14, 2.5, 0.25, 1.0, { up: 3 });
+        FX.flash(this.pos.x, 1.8, this.pos.z, 0xb8ffc8, 10, 0.25);
+        sfx('heal', 0, 0.95); sfx('skill_shield', 0, 0.25);
+        if (c.o === pl) { emit('healNum', new THREE.Vector3(pl.pos.x, pl.pos.y + 0.2, pl.pos.z), real); emit('healfx'); }
+        else emit('healNum', new THREE.Vector3(c.p.x, 2.2, c.p.z), real);
       }
     }
     return mv;
@@ -262,5 +289,26 @@ export function updateAllies(dt) {
   }
 }
 let focusT = 0;
-export function dismissRoomAllies() { G.allies.forEach(a => { if (a.stay === 'room') a.leave(); }); }
+// 部屋を片付けたとき：一緒に戦った絆が深まり、残る部屋数がなくなったら去る（去るときのひとこと）
+export function dismissRoomAllies() {
+  G.allies.forEach(a => {
+    if (a.stay !== 'room' || !a.alive) return;
+    const up = addBond(a.id, 1);
+    a.roomsLeft--;
+    if (up) { a.tier = bondTier(a.id); a.roomsLeft++; }
+    if (a.roomsLeft <= 0) { a.say(pick(LINES[a.id].leave[a.tier])); a.leave(); }
+    else if (up) a.say(LINES[a.id].up[a.tier]);
+  });
+}
+// 助けに来る：絆が深いほど、ボス戦や魔物の多い部屋に来やすい。kind＝'boss' / 'big'（魔物の多い部屋）/ 'wave'（ふつう）
+export function callAllies(kind) {
+  const pl = G.player; if (!pl || pl.dead) return;
+  let came = 0;
+  for (const id of metList()) {
+    if (came >= 2 || G.allies.some(a => a.id === id && a.alive)) continue;
+    const tr = bondTier(id), rk = rankIndex() >= 5 ? 1.4 : 1;
+    const p = (kind === 'boss' ? [0.12, 0.35, 0.65, 0.9][tr] : kind === 'big' ? [0.05, 0.3, 0.55, 0.8][tr] : [0.10, 0.14, 0.18, 0.22][tr]) * rk;
+    if (Math.random() < p) { const al = summon(id, 'room', true); if (al) { came++; if (tr >= 1 || kind === 'boss') al.say(pick(LINES[id][kind === 'boss' ? 'boss' : 'call'])); else emit('toast', `${ALLIES[id].name}が加勢に来た`); } }
+  }
+}
 export function clearAllies() { G.allies.forEach(a => a.dispose()); G.allies = []; G.enemies.forEach(e => e.focus = null); emit('allies'); }

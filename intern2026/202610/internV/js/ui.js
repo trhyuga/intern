@@ -1,16 +1,16 @@
 // ============================================================
 //  画面：戦闘中の表示（HUD）、野営地（出撃・武器・スキル・記録・設定）、結果
 // ============================================================
-import { THREE, G, on, emit, clamp } from './core.js?v=31';
-import { S, save, reset, exportCode, importCode, SLOTS, slotData, slotInfo, saveSlot, loadSlot, deleteSlot, WEAPONS, WEAPON_ORDER, PARTS, PART_SLOTS, SKILLS, SKILL_ORDER, TREE, CHAPTERS, xpNeed, buildOf, weaponLevelCost, canLearn, nodeCost } from './progress.js?v=31';
-import { gunStats } from './weapons.js?v=31';
-import { sfx, setVolume, getVolume, setSilentPlay, audioSessionSupported } from './audio.js?v=31';
-import { setWake, wakeSupported } from './wake.js?v=31';
-import { canFullscreen, needsHomeScreen, isStandalone, enterFullscreen } from './fullscreen.js?v=31';
-import { requestGyro } from './input.js?v=31';
-import { LORE, campTalk, FRAGMENTS } from './story.js?v=31';
-import { boonList, BOONS, VOWS, VOW_ORDER } from './boons.js?v=31';
-import { RANKS, HUNTS, DRILLS, ALLIES, ALLY_ORDER, PROF_NEED, DRILL_DAILY, MEDAL, guild, rankIndex, met, profLv, drillsLeftToday, bountyName } from './guild.js?v=31';
+import { THREE, G, on, emit, clamp } from './core.js?v=32';
+import { S, save, reset, exportCode, importCode, SLOTS, slotData, slotInfo, saveSlot, loadSlot, deleteSlot, WEAPONS, WEAPON_ORDER, PARTS, PART_SLOTS, SKILLS, SKILL_ORDER, TREE, CHAPTERS, xpNeed, buildOf, weaponLevelCost, canLearn, nodeCost } from './progress.js?v=32';
+import { gunStats } from './weapons.js?v=32';
+import { sfx, setVolume, getVolume, setSilentPlay, audioSessionSupported } from './audio.js?v=32';
+import { setWake, wakeSupported } from './wake.js?v=32';
+import { canFullscreen, needsHomeScreen, isStandalone, enterFullscreen } from './fullscreen.js?v=32';
+import { requestGyro } from './input.js?v=32';
+import { LORE, campTalk, FRAGMENTS } from './story.js?v=32';
+import { boonList, BOONS, VOWS, VOW_ORDER } from './boons.js?v=32';
+import { RANKS, HUNTS, DRILLS, ALLIES, ALLY_ORDER, PROF_NEED, DRILL_DAILY, MEDAL, guild, rankIndex, met, profLv, drillsLeftToday, bountyName, BOND_NAMES, bondTier } from './guild.js?v=32';
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -522,7 +522,7 @@ function guildHTML() {
     const A = ALLIES[id], m = met(id), rec = g.allies[id];
     if (!m) { h += `<div class="card lock"><div class="nm">？？？</div><div class="ds">${esc(A.how)}</div></div>`; return; }
     h += `<div class="card ${g.partner === id ? 'on' : ''}"><div class="nm"><span class="adot" style="background:${A.color}"></span>${esc(A.name)}</div><div class="sub">${A.sub}</div>
-      <div class="ds">${esc(A.desc)}</div><div class="stat">ともに倒した魔物 ${rec.assists} 体</div>
+      <div class="ds">${esc(A.desc)}</div><div class="stat">ともに倒した魔物 ${rec.assists} 体　／　親しさ <b>${BOND_NAMES[bondTier(id)]}</b></div>
       ${canPick ? `<div class="row"><button class="sbtn" data-partner="${id}">${g.partner === id ? '✓ 狩場に指名中' : '狩場に指名する'}</button></div>` : ''}</div>`;
   });
   h += `</div>`;
@@ -619,6 +619,22 @@ export function pauseBoons() {
   const vw = G.run && G.run.vows ? VOW_ORDER.filter(id => G.run.vows[id]) : [];
   el.innerHTML = (vw.length ? `<div class="pbtitle">挑戦の誓約</div>` + vw.map(id => `<div class="pbrow"><span class="bicon">${VOWS[id].icon}</span><b>${esc(VOWS[id].name)}</b>　<span>${esc(VOWS[id].desc)}</span></div>`).join('') : '') + (l.length ? `<div class="pbtitle">いま効いている祝福</div>` + l.map(b => `<div class="pbrow"><span class="bicon">${b.icon}</span><b>${esc(b.name)}</b>${b.n > 1 ? ` ×${b.n}` : ''}　<span>${esc(b.desc(b.n))}</span></div>`).join('') : '');
 }
+
+// 仲間のひとこと／癒しの数字と画面のふち
+let sayT = 0;
+on('allySay', (name, color, text) => {
+  const el = document.getElementById('allysay'); if (!el) return;
+  el.innerHTML = `<span class="adot" style="background:${color}"></span><b>${esc(name)}</b>${esc(text)}`;
+  el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+  clearTimeout(sayT); sayT = setTimeout(() => el.classList.remove('on'), 3800);
+});
+on('healNum', (p, amt) => {
+  if (amt < 1) return;
+  const d = dnPool[dnHead]; dnHead = (dnHead + 1) % dnPool.length;
+  d.p = p.clone(); d.life = 1.1; d.ox = (Math.random() - 0.5) * 20;
+  d.el.textContent = '+' + Math.round(amt); d.el.className = 'dn heal';
+});
+on('healfx', () => { const el = document.querySelector('#hud .healflash'); if (!el) return; el.style.transition = 'none'; el.style.opacity = 0.6; void el.offsetWidth; el.style.transition = 'opacity 1.1s'; el.style.opacity = 0; });
 
 // 戦闘中の仲間の体力
 let alliesQ = false;

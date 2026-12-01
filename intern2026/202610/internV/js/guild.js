@@ -5,8 +5,8 @@
 //  ・訓練場：的当てと剣の稽古。熟練の段は少しずつしか上がらず、上限も小さい（1日に熟練が伸びる回数にも限り）
 //  ・仲間：出会い方はそれぞれ（危ないときに駆けつける・ランクで登録される・狩場の出来事）
 // ============================================================
-import { S, save } from './progress.js?v=31';
-import { TYPES } from './enemies.js?v=31';
+import { S, save } from './progress.js?v=32';
+import { TYPES } from './enemies.js?v=32';
 
 export const RANKS = [
   { id: 'F', name: '見習い',   need: 0,    perk: '狩場「風見の草原」・訓練場が使える' },
@@ -81,7 +81,7 @@ export function guild() {
   for (const k in f) if (g[k] === undefined) g[k] = f[k];
   if (!g.bounties.length) refillBounties();
   // ランク D 以上なのに狙撃手がまだ登録していなければ、ここで登録する
-  if (!(g.allies.rine && g.allies.rine.met) && rankIndex(g.pts) >= 2) { g.allies.rine = { met: true, assists: 0 }; g.news.push(`${ALLIES.rine.name}が仲間になった。${ALLIES.rine.hello}`); save(); }
+  if (!(g.allies.rine && g.allies.rine.met) && rankIndex(g.pts) >= 2) { g.allies.rine = { met: true, assists: 0, bond: 0 }; g.news.push(`${ALLIES.rine.name}が仲間になった。${ALLIES.rine.hello}`); save(); }
   return g;
 }
 export const rankIndex = (pts = guild().pts) => { let i = 0; RANKS.forEach((r, k) => { if (pts >= r.need) i = k; }); return i; };
@@ -109,7 +109,7 @@ export function addPts(n) {
 export function meet(id) {
   const g = guild();
   if (met(id)) return false;
-  g.allies[id] = { met: true, assists: 0 };
+  g.allies[id] = { met: true, assists: 0, bond: 0 };
   g.news.push(`${ALLIES[id].name}が仲間になった。${ALLIES[id].hello}`);
   save();
   return true;
@@ -175,3 +175,38 @@ export function recordDrill(id, score) {
   const up = pts ? addPts(pts) : (save(), null);
   return { score, best, medal, profGain, lvUp: profLv(id) > lvBefore, lv: profLv(id), pts, up };
 }
+
+// ---------- 仲間との絆（内部の数値。一緒に戦うほど増える） ----------
+// 絆が深まると、一緒にいる部屋の数が増え、セリフが増え、ボス戦や魔物の多い部屋で助けに来やすくなる。聖女は癒しが強くなる
+export const BOND_NAMES = ['顔見知り', '顔なじみ', '信頼', '戦友'];
+export const STAY_ROOMS = [1, 2, 3, 4];
+export const bondOf = id => (guild().allies[id] && guild().allies[id].bond) || 0;
+export const bondTier = id => { const b = bondOf(id); return b >= 15 ? 3 : b >= 8 ? 2 : b >= 3 ? 1 : 0; };
+// 絆を足す。段が上がったら true
+export function addBond(id, n) {
+  const a = guild().allies[id]; if (!a) return false;
+  const before = bondTier(id); a.bond = (a.bond || 0) + n; save();
+  return bondTier(id) > before;
+}
+// セリフ：idle＝戦いの最中のひとこと（段ごと）、leave＝去るとき（段ごと）、up＝絆が深まったとき（段ごと）、
+// low＝プレイヤーが危ないとき、boss＝ボス戦、call＝助けに来たとき、win＝ボスを倒したあと
+export const LINES = {
+  garde: {
+    idle: [[], ['「まだまだ余裕だな」', '「背中は預けたぜ」'], ['「あんたとなら、どこまでも行けそうだ」', '「次は俺が前に出る。下がってな」'], ['「相棒、派手にいこうぜ！」', '「いい腕だ。惚れ直したぜ」']],
+    leave: [['「じゃあな。危なくなったら、また来てやる」'], ['「また呼べよ。すぐ行くぜ」'], ['「先に行ってろ。すぐ追いつく」'], ['「次も一緒だ。くたばるなよ、相棒」']],
+    up: [null, '「……悪くねえ。あんたとは、気が合いそうだ」', '「あんたの背中なら、安心して預けられる」', '「もう他人じゃねえ。戦友だ」'],
+    low: ['「しっかりしろ！ まだ倒れるな！」', '「下がれ、俺が受ける！」'], boss: ['「でけえ獲物だな。腕が鳴る」', '「正面は俺がやる。あんたは隙を狙え」'], call: ['「待たせたな！」', '「手が足りねえんだろ？ 加勢するぜ」'], win: ['「やったな！ 最高の戦いだった」'],
+  },
+  rine: {
+    idle: [[], ['「……右」', '「……見えてる」'], ['「あなたの背中、悪くない」', '「……次、あそこ」'], ['「……行こう」', '「あなたとなら、外さない」']],
+    leave: [['「……撤退する」'], ['「……またね」'], ['「……生きて。また会おう」'], ['「……あなたの勝ちを、信じてる」']],
+    up: [null, '「……少しだけ、信じてもいい」', '「……あなたの撃ち方、わかってきた」', '「……私の弾は、あなたのために」'],
+    low: ['「……危ない。下がって」', '「……援護する」'], boss: ['「……頭を狙う。合わせて」', '「……あれは大きい。でも、的は的」'], call: ['「……来た。援護する」', '「……撃つ」'], win: ['「……見事」'],
+  },
+  milia: {
+    idle: [[], ['「お怪我はありませんか？」', '「私が癒します。無理はしないで」'], ['「あなたは、私が守ります」', '「どうか、ご無事で」'], ['「あなたの光になれて、うれしい」', '「みんなで、帰りましょう！」']],
+    leave: [['「ご無事で！」'], ['「またお呼びくださいね」'], ['「お祈りしています。必ず戻ってください」'], ['「あなたの帰る場所は、私が守ります」']],
+    up: [null, '「少しだけ、お役に立てているでしょうか」', '「あなたのためなら、もっと癒せる気がします」', '「あなたと一緒なら、怖くありません」'],
+    low: ['「大変！ いま癒します！」', '「しっかり！ 光よ、この人に！」'], boss: ['「あの魔物……どうか、お気をつけて」', '「大丈夫、私がついています！」'], call: ['「お手伝いします！」', '「お怪我をなさる前に、駆けつけました！」'], win: ['「やりました！ 本当に、おめでとうございます！」'],
+  },
+};

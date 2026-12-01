@@ -1,14 +1,14 @@
 // ============================================================
 //  主人公：一人称の視点、移動・跳躍・回避、体力、魔道具、照準の補助
 // ============================================================
-import { THREE, G, clamp, angDiff, emit, rand } from './core.js?v=31';
-import { I, consume, pollKeys } from './input.js?v=31';
-import { S, SKILLS, has } from './progress.js?v=31';
-import { Arsenal } from './weapons.js?v=31';
-import * as FX from './fx.js?v=31';
-import { sfx } from './audio.js?v=31';
-import { bn, vow } from './boons.js?v=31';
-import { clearShots } from './enemies.js?v=31';
+import { THREE, G, clamp, angDiff, emit, rand } from './core.js?v=32';
+import { I, consume, pollKeys } from './input.js?v=32';
+import { S, SKILLS, has } from './progress.js?v=32';
+import { Arsenal } from './weapons.js?v=32';
+import * as FX from './fx.js?v=32';
+import { sfx } from './audio.js?v=32';
+import { bn, vow } from './boons.js?v=32';
+import { clearShots } from './enemies.js?v=32';
 
 const EYE = 1.6, GRAV = 20, RAD = 0.42;
 
@@ -61,6 +61,9 @@ export class Player {
     }
   }
 
+  // 結界のドーム（守りの魔道具や、聖女の結界）。ダメージを減らし、弾を弾く
+  castDome(dur, color) { this.shieldT = Math.max(this.shieldT, dur); FX.dome(this, 1.7, color, dur); }
+
   // 敵の弾を弾けたら true
   deflect(s) {
     const dx = s.x - this.pos.x, dz = s.z - this.pos.z, d = Math.hypot(dx, dz);
@@ -110,8 +113,8 @@ export class Player {
     this.skillCDs[i] = SKILLS[id].cd * cdMul;
     const p = this.pos;
     switch (id) {
-      case 'heal': this.heal(this.maxHp * 0.4 * pow); sfx('heal'); FX.burst(p.x, 0.5, p.z, 0x80ffa0, 40, 3, 0.4, 1.0, { up: 2 }); break;
-      case 'shield': this.shieldT = 5 * pow; sfx('skill_shield'); FX.ring(p.x, p.z, 1.6, 0x80d0ff, 1.0, 40, 1); break;
+      case 'heal': this.heal(this.maxHp * 0.4 * pow); sfx('heal'); FX.burst(p.x, 0.5, p.z, 0x80ffa0, 40, 3, 0.4, 1.0, { up: 2 }); FX.pillar(p.x, p.z, 0x80ffa0, 6, 1.2, 1.4, 0.14); emit('healfx'); break;
+      case 'shield': this.shieldT = 5 * pow; sfx('skill_shield'); this.castDome(5 * pow, 0x80d0ff); break;
       case 'flash': {
         sfx('skill_flash'); emit('flash');
         const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw);
@@ -149,7 +152,7 @@ export class Player {
 
     // 反動は加えたぶんだけ、ゆっくり戻す
     const kp = this.pitchKick * Math.min(1, dt * 18); this.pitch = clamp(this.pitch + kp, -1.35, 1.35); this.pitchKick -= kp; this.kickApplied += kp;
-    const back = this.kickApplied * Math.min(1, dt * 5); this.pitch -= back; this.kickApplied -= back;
+    const back = this.kickApplied * Math.min(1, dt * 3.4); this.pitch -= back; this.kickApplied -= back;
     const ky = this.yawKick * Math.min(1, dt * 18); this.yaw += ky; this.yawKick -= ky;
 
     // 移動

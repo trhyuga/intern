@@ -5,11 +5,11 @@
 //  ・飛行型は高く飛び、急降下してくる
 //  ・ボスは技の組み合わせで戦い、体力が半分を切ると技が増える
 // ============================================================
-import { THREE, G, rand, randi, pick, clamp, angDiff, emit } from './core.js?v=31';
-import * as FX from './fx.js?v=31';
-import { sfx } from './audio.js?v=31';
-import { tex } from './textures.js?v=31';
-import { roundBox, addRim, glowSprite, wingGeo } from './shapes.js?v=31';
+import { THREE, G, rand, randi, pick, clamp, angDiff, emit } from './core.js?v=32';
+import * as FX from './fx.js?v=32';
+import { sfx } from './audio.js?v=32';
+import { tex } from './textures.js?v=32';
+import { roundBox, addRim, glowSprite, wingGeo } from './shapes.js?v=32';
 
 // ---------- 種類 ----------
 // body/head：当たりの球（y：高さ、r：半径、f：前へのずれ）
@@ -377,6 +377,9 @@ export class Enemy {
     this.strafe = Math.random() < 0.5 ? 1 : -1;
     this.stepT = rand(0, 0.4);
     this.isBoss = !!T.boss; this.dodgeCD = 0; this.guard = 0;
+    // ボスの頭対策：周回の段階（headTier 0〜4）が上がるほど、頭を撃たれたときの対応が増える
+    this.headTier = this.isBoss ? Math.min(4, opt.headTier || 0) : 0;
+    this.hg = this.isBoss ? { heat: 0, heatT: 0, streak: 0, streakT: 0, guardT: 0, hardT: 0, exposeT: 0, cd: 5, sideCD: 0, said: 0, fx: null } : null;
     this.phase = 1; this.queue = []; this.patT = 2.5; this.minions = 0;
     this.scale = (opt.scale || 1) * (this.elite ? 1.22 : 1);
     this.mesh.scale.setScalar(this.scale);
@@ -410,6 +413,7 @@ export class Enemy {
   damage(dmg, o = {}) {
     if (!this.alive || this.state === 'spawn' && this.t < 0.3) return false;
     let d = dmg;
+    if (this.hg) d = this.bossHeadReact(d, o);
     // 盾（正面から撃たれると軽くなる）
     if ((this.T.shield || this.elite === 'shield') && !o.ignoreShield && o.fromX !== undefined) {
       const ax = o.fromX - this.x, az = o.fromZ - this.z;
@@ -417,6 +421,7 @@ export class Enemy {
       if (front && !o.crit) { d *= 1 - (this.T.shield || 0.5); o.blocked = true; }
     }
     if (this.guard > 0) { d *= 0.35; o.blocked = true; }
+    o.dealt = d;
     this.hp -= d; this.flashT = 0.08;
     if (o.elem === 'fire') { this.burn = 3; }
     if (o.elem === 'ice') { this.slow = Math.max(this.slow, 2.5); }
@@ -428,6 +433,97 @@ export class Enemy {
     if (this.hp <= 0) { this.die(o); return true; }
     if (this.isBoss && this.phase === 1 && this.hp < this.maxHp * 0.5) this.enterPhase2();
     return false;
+  }
+
+  // ---------- ボスの頭対策 ----------
+  // 頭への一撃：ボスには倍率を半分にし、続けて当てるほど効きにくくする（頭ばかりで一瞬で倒されないように）。
+  // 撃たれ続けると、頭を守る・硬くする・飛ぶ魔物を割り込ませる。守っている間は、動きと攻めが鈍り、胴が脆くなる。
+  // 守りが解けたあとの数秒は、頭が割れて大きく通る（プレイヤーへのごほうび）
+  bossHeadReact(d, o) {
+    const hg = this.hg, L = this.headTier;
+    if (o.crit) {
+      const raw = o.base !== undefined ? o.base * (1 + (o.mult - 1) * 0.5) : d * 0.75;
+      hg.streak = (hg.streakT > 0 ? hg.streak : 0) + 1; hg.streakT = 2.0;
+      d = raw * Math.max(0.75, 1 - (hg.streak - 1) * 0.04);
+      d = Math.min(d, this.maxHp * 0.025); // 一発で削れる量に上限
+      if (hg.exposeT > 0) { d *= 1.5; o.exposed = true; }
+      if (hg.guardT > 0 || hg.hardT > 0) { d *= hg.hardT > 0 ? 0.08 : 0.25; o.guarded = true; this.headSay('頭を守っている！ 胴を狙え', 3.5); }
+      else {
+        hg.heat++; hg.heatT = 3.5;
+        const need = [4, 3, 3, 3, 2][L];
+        if (hg.cd <= 0 && hg.heat >= need && hg.exposeT <= 0) this.startHeadGuard();
+        else if (hg.sideCD <= 0 && Math.random() < [0.6, 0.5, 0.4, 0.3, 0.25][L]) this.bossSidestep();
+      }
+    } else if (hg.guardT > 0 || hg.hardT > 0) { d *= 1.3; o.exposedBody = true; }
+    return d;
+  }
+  headSay(t, gap) { const hg = this.hg; if (hg.said <= 0) { hg.said = gap; emit('toast', t); } }
+  bossSidestep() {
+    const p = G.player, hg = this.hg; hg.sideCD = 7;
+    const a = Math.atan2(p.pos.x - this.x, p.pos.z - this.z) + (Math.random() < 0.5 ? 1 : -1) * Math.PI / 2;
+    this.vx += Math.sin(a) * 24; this.vz += Math.cos(a) * 24;
+    FX.burst(this.x, 1.5, this.z, 0xff6060, 14, 4, 0.4, 0.4); sfx('swing', this.pan(), 0.6);
+  }
+  startHeadGuard() {
+    const hg = this.hg, L = this.headTier; hg.heat = 0;
+    if (L >= 3 && Math.random() < 0.7) { hg.hardT = 5; this.headSay('頭が硬化した！ 胴を狙え', 0.1); }
+    else { hg.guardT = [2.2, 3.0, 3.4, 3.6, 4.0][L]; this.headSay('頭を守っている！ 胴を狙え', 0.1); }
+    sfx('shieldhit', this.pan(), 0.9);
+    if (L >= 2) this.interposeFlyers(L >= 3 ? 2 : 1);
+  }
+  endHeadGuard() {
+    const hg = this.hg, L = this.headTier;
+    hg.cd = [16, 13, 11, 9.5, 8][L]; hg.exposeT = 3.5;
+    this.stun = Math.max(this.stun, 0.7);
+    emit('toast', '頭が割れた！ 今だ！'); sfx('crit', this.pan(), 0.9);
+    const s = this.sphere('head'); FX.burst(s.x, s.y, s.z, 0xffd060, 30, 6, 0.4, 0.6); FX.ring(this.x, this.z, 2.5, 0xffd060, 0.6, 36);
+  }
+  tickHeadGuard(dt) {
+    const hg = this.hg;
+    hg.said -= dt; hg.cd -= dt; hg.sideCD -= dt; hg.streakT -= dt; hg.heatT -= dt; if (hg.heatT <= 0) hg.heat = 0;
+    const was = hg.guardT > 0 || hg.hardT > 0;
+    if (hg.guardT > 0) hg.guardT -= dt; if (hg.hardT > 0) hg.hardT -= dt; if (hg.exposeT > 0) hg.exposeT -= dt;
+    if (was && hg.guardT <= 0 && hg.hardT <= 0) this.endHeadGuard();
+    // 頭のまわりの光：守り＝青、硬化＝白い大きな輪、割れた＝金
+    const on = hg.guardT > 0 || hg.hardT > 0 || hg.exposeT > 0;
+    if (on && !hg.fx && this.P.head) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex('glow'), color: 0x9ad8ff, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.9 }));
+      sp.renderOrder = 3; this.P.head.add(sp); hg.fx = sp;
+    }
+    if (hg.fx) {
+      hg.fx.visible = on;
+      if (on) {
+        const r = Math.max(2.4, this.T.head.r * 7) * (hg.hardT > 0 ? 1.4 : 1) * (1 + Math.sin(this.anim * 14) * 0.06);
+        hg.fx.scale.set(r, r, 1);
+        hg.fx.material.color.setHex(hg.exposeT > 0 && hg.guardT <= 0 && hg.hardT <= 0 ? 0xffd060 : hg.hardT > 0 ? 0xe8f0ff : 0x9ad8ff);
+      }
+    }
+  }
+  // 飛ぶ魔物を、プレイヤーとボスの頭を結ぶ線の上に割り込ませる
+  interposeFlyers(n) {
+    for (let k = 0; k < n; k++) {
+      const type = k === 0 && Math.random() < 0.5 ? 'gargoyle' : 'imp';
+      const a = rand(0, 6.28), e = new Enemy(type, this.x + Math.cos(a) * 3, this.z + Math.sin(a) * 3, { hpMul: 1.3, dmgMul: this.dmgMul * 0.8, noMerge: true });
+      e.interpose = this; e.interposeT = (this.hg.hardT > 0 ? 5 : this.hg.guardT) + 1.0; e.interOff = (k - (n - 1) / 2) * 1.6;
+      G.enemies.push(e);
+    }
+    emit('toast', '飛ぶ魔物が割り込んできた！');
+  }
+  updateInterpose(dt) {
+    const b = this.interpose, pl = G.player, h = b.sphere('head');
+    const dx = pl.pos.x - h.x, dz = pl.pos.z - h.z, d = Math.hypot(dx, dz) || 1;
+    const k = Math.min(d * 0.45, 3.4) / d;
+    const side = this.interOff || 0;
+    const tx = h.x + dx * k + (-dz / d) * side, tz = h.z + dz * k + (dx / d) * side;
+    const ty = Math.max(1.3, h.y + (pl.pos.y - h.y) * k);
+    const a = Math.min(1, dt * 6);
+    this.x += (tx - this.x) * a; this.z += (tz - this.z) * a; this.y += (ty - this.y) * a;
+    const pos = { x: this.x, z: this.z }; G.level.collide(pos, this.rad); this.x = pos.x; this.z = pos.z;
+    this.yaw = Math.atan2(pl.pos.x - this.x, pl.pos.z - this.z);
+    if (this.state === 'spawn') this.state = 'chase';
+    this.mesh.position.set(this.x, this.y, this.z); this.mesh.rotation.y = this.yaw;
+    const P = this.P; if (P.shadow) P.shadow.position.y = -this.y + 0.03;
+    if (P.wingL) { const f = Math.sin(this.anim * 12) * 0.6; P.wingL.rotation.y = f; P.wingR.rotation.y = -f; }
   }
 
   die(o) {
@@ -503,10 +599,12 @@ export class Enemy {
     if (this.dodgeCD > 0) this.dodgeCD -= dt;
     if (this.guard > 0) this.guard -= dt;
     let tsc = G.enemyTime || 1;
+    if (this.hg) { this.tickHeadGuard(dt); if (this.hg.guardT > 0 || this.hg.hardT > 0) tsc *= 0.6; } // 頭を守っている間は、動きも攻めも鈍る
     if (this.slow > 0) { this.slow -= dt; tsc *= 0.5; }
     if (this.stun > 0) { this.stun -= dt; tsc = 0; if (Math.random() < dt * 10) FX.spawn(this.x, this.y + (T.head.y + 0.4) * this.scale, this.z, rand(-1, 1), 0.5, rand(-1, 1), 0xffff80, 0.25, 0.4); }
     const edt = dt * tsc;
 
+    if (this.interpose && this.interposeT > 0 && this.interpose.alive && !this.isBoss) { this.interposeT -= dt; this.updateInterpose(dt); return true; }
     const dx = pl.pos.x - this.x, dz = pl.pos.z - this.z, dist = Math.hypot(dx, dz);
     const toYaw = Math.atan2(dx, dz);
     this.losT -= dt;
