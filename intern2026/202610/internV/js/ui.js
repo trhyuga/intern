@@ -1,16 +1,16 @@
 // ============================================================
 //  画面：戦闘中の表示（HUD）、野営地（出撃・武器・スキル・記録・設定）、結果
 // ============================================================
-import { THREE, G, on, emit, clamp } from './core.js?v=18';
-import { S, save, reset, exportCode, importCode, SLOTS, slotData, slotInfo, saveSlot, loadSlot, deleteSlot, WEAPONS, WEAPON_ORDER, PARTS, PART_SLOTS, SKILLS, SKILL_ORDER, TREE, CHAPTERS, xpNeed, buildOf, weaponLevelCost, canLearn, nodeCost } from './progress.js?v=18';
-import { gunStats } from './weapons.js?v=18';
-import { sfx, setVolume, getVolume, setSilentPlay, audioSessionSupported } from './audio.js?v=18';
-import { setWake, wakeSupported } from './wake.js?v=18';
-import { canFullscreen, needsHomeScreen, isStandalone, enterFullscreen } from './fullscreen.js?v=18';
-import { requestGyro } from './input.js?v=18';
-import { LORE, campTalk, FRAGMENTS } from './story.js?v=18';
-import { boonList, BOONS } from './boons.js?v=18';
-import { RANKS, HUNTS, DRILLS, ALLIES, ALLY_ORDER, PROF_NEED, DRILL_DAILY, MEDAL, guild, rankIndex, met, profLv, drillsLeftToday, bountyName } from './guild.js?v=18';
+import { THREE, G, on, emit, clamp } from './core.js?v=19';
+import { S, save, reset, exportCode, importCode, SLOTS, slotData, slotInfo, saveSlot, loadSlot, deleteSlot, WEAPONS, WEAPON_ORDER, PARTS, PART_SLOTS, SKILLS, SKILL_ORDER, TREE, CHAPTERS, xpNeed, buildOf, weaponLevelCost, canLearn, nodeCost } from './progress.js?v=19';
+import { gunStats } from './weapons.js?v=19';
+import { sfx, setVolume, getVolume, setSilentPlay, audioSessionSupported } from './audio.js?v=19';
+import { setWake, wakeSupported } from './wake.js?v=19';
+import { canFullscreen, needsHomeScreen, isStandalone, enterFullscreen } from './fullscreen.js?v=19';
+import { requestGyro } from './input.js?v=19';
+import { LORE, campTalk, FRAGMENTS } from './story.js?v=19';
+import { boonList, BOONS } from './boons.js?v=19';
+import { RANKS, HUNTS, DRILLS, ALLIES, ALLY_ORDER, PROF_NEED, DRILL_DAILY, MEDAL, guild, rankIndex, met, profLv, drillsLeftToday, bountyName } from './guild.js?v=19';
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -23,7 +23,7 @@ const H = {};
 export function initHUD() {
   ['hpfill', 'hpghost', 'hptext', 'h-lv', 'h-xp', 'h-cr', 'h-time', 'ammo', 'mag', 'wname', 'swaphint', 'compass', 'obj', 'bossbar', 'banner', 'toast', 'bossintro', 'levelup', 'dmgnums', 'dirs'].forEach(id => H[id] = document.getElementById(id));
   H.cross = $('#hud .cross'); H.hitm = $('#hud .hitm'); H.hurt = $('#hud .hurtflash'); H.vig = $('#hud .vignette'); H.white = $('#hud .flashwhite'); H.slow = $('#hud .timeslow'); H.scope = $('#hud .scopefx');
-  H.sk = [$('#hud .sk1'), $('#hud .sk2')]; H.adsBtn = $('#hud .btn.ads'); H.hpbar = $('#hud .hpbar');
+  H.sk = [$('#hud .sk1'), $('#hud .sk2')]; emit('rune'); H.adsBtn = $('#hud .btn.ads'); H.hpbar = $('#hud .hpbar');
   if (!G.isTouch) document.getElementById('hud').classList.add('notouch');
   // ダメージの向き（8方向）
   for (let k = 0; k < 8; k++) { const i = document.createElement('i'); i.style.transform = `rotate(${k * 45}deg)`; H.dirs.appendChild(i); }
@@ -147,7 +147,7 @@ export function chapterResult(run, next) {
   showHUD(false);
   const ch = CHAPTERS[run.chapter];
   $('#resultpanel').innerHTML = `<h2>${esc(ch.name)} 突破</h2>
-    <div class="res-grid"><span>撃破</span><b>${run.kills}</b><span>魂晶（この出撃）</span><b>◆ ${run.crystals}</b><span>経過</span><b>${fmtTime(run.time)}</b><span>騎士のレベル</span><b>${S.level}</b></div>
+    <div class="res-grid"><span>撃破</span><b>${run.kills}</b><span>最大チェイン</span><b>${run.chainMax || 0}</b><span>魂晶（この出撃）</span><b>◆ ${run.crystals}</b><span>経過</span><b>${fmtTime(run.time)}</b><span>騎士のレベル</span><b>${S.level}</b></div>
     <div class="res-note">体力が少し回復して、次の章へ進みます。</div>
     <button class="tbtn primary" data-r="next">次の章へ</button>`;
   show('result');
@@ -157,7 +157,7 @@ export function runResult(sum) {
   const { kind, run, gained, newFrags } = sum;
   const title = kind === 'dead' ? '力尽きた' : kind === 'retreat' ? '撤退' : '帰還';
   $('#resultpanel').innerHTML = `<h2>${title}</h2>
-    <div class="res-grid"><span>到達</span><b>${esc(CHAPTERS[run.chapter].name)}</b><span>撃破</span><b>${run.kills}</b>
+    <div class="res-grid"><span>到達</span><b>${esc(CHAPTERS[run.chapter].name)}</b><span>撃破</span><b>${run.kills}</b><span>最大チェイン</span><b>${run.chainMax || 0}</b>
     <span>持ち帰った魂晶</span><b>◆ ${gained}${kind === 'dead' || kind === 'retreat' ? '（半分）' : ''}</b><span>得た経験値</span><b>${run.xp}</b>
     <span>上がったレベル</span><b>${run.levelUps}</b><span>経過</span><b>${fmtTime(run.time)}</b></div>
     ${newFrags.length ? `<div class="res-note">聖印の欠片を手に入れた（${S.fragments.length}/7）</div>` : ''}
@@ -177,7 +177,7 @@ export function openCamp() {
 }
 function renderCampHead() {
   $('#c-lv').textContent = S.level; $('#c-xp').style.width = (S.xp / xpNeed(S.level) * 100) + '%'; $('#c-cr').textContent = S.crystals;
-  const talk = campTalk(S); $('#mentor').innerHTML = `<b>老技師オルド</b>${esc(talk[Math.floor(Date.now() / 9000) % Math.min(talk.length, 3)])}`;
+  const talk = campTalk(S); $('#mentor').innerHTML = `<b>老技師オルド</b>${esc(talk[Math.floor(Date.now() / 9000) % Math.min(talk.length, 5)])}`;
   const skillBtn = $('#camp .tabs [data-tab=skill]'); skillBtn.innerHTML = 'スキル' + (S.sp > 0 ? '<span class="dot"></span>' : '');
   const gBtn = $('#camp .tabs [data-tab=guild]'); if (gBtn) gBtn.innerHTML = 'ギルド' + (guild().news.length ? '<span class="dot"></span>' : '');
 }
@@ -534,6 +534,29 @@ export function drillResult(r, retry) {
   show('result');
   $('#resultpanel [data-r=camp]').onclick = () => { sfx('ok'); show('result', false); emit('toCamp'); };
   $('#resultpanel [data-r=retry]').onclick = () => { sfx('ok'); show('result', false); retry(); };
+}
+
+// ルーンゲージ（必殺ボタンのふち）
+on('rune', () => {
+  const b = document.querySelector('#hud .btn.ult'); if (!b) return;
+  const r = (G.run && G.run.rune) || 0;
+  b.style.setProperty('--p', r + '%'); b.classList.toggle('ready', r >= 100);
+});
+
+// 連続撃破（チェイン）の表示
+let chainEl = null;
+function chainRefs() { if (!chainEl) chainEl = { box: document.getElementById('chain'), n: document.getElementById('chain-n'), l: document.getElementById('chain-l'), bar: document.getElementById('chain-bar') }; return chainEl; }
+export function chain(n, t) {
+  const c = chainRefs(); if (!c.box) return;
+  if (n < 2) { c.box.classList.remove('on'); return; }
+  c.n.textContent = n; c.box.classList.add('on');
+  c.box.classList.remove('hit'); void c.box.offsetWidth; c.box.classList.add('hit');
+  c.box.dataset.tier = n >= 30 ? 4 : n >= 20 ? 3 : n >= 10 ? 2 : n >= 5 ? 1 : 0;
+}
+export function chainTick(k) { const c = chainRefs(); if (c.bar) c.bar.style.width = clamp(k, 0, 1) * 100 + '%'; }
+export function chainMilestone(label) {
+  const c = chainRefs(); if (!c.l) return;
+  c.l.textContent = label; c.l.classList.remove('on'); void c.l.offsetWidth; c.l.classList.add('on');
 }
 
 // ルーンの祝福を選ぶ（3つの中から1つ。キーボードは 1・2・3）

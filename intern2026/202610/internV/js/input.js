@@ -4,8 +4,8 @@
 //  ・右側をなぞると視点が回る。射撃ボタンを押したままなぞっても視点が回る
 //  ・ジャイロ（端末の傾き）で狙いを微調整できる（設定で ON）
 // ============================================================
-import { G } from './core.js?v=18';
-import { S } from './progress.js?v=18';
+import { G } from './core.js?v=19';
+import { S } from './progress.js?v=19';
 
 export const I = {
   mx: 0, my: 0,            // 移動（-1〜1）
@@ -68,7 +68,7 @@ export function initInput(hud) {
 const keys = new Set();
 function keyAct(code, down) {
   if (G.mode !== 'play') { if (down && code === 'Escape') I.pressed.add('pause'); return; }
-  const map = { KeyR: 'reload', Space: 'jump', KeyF: 'sword', KeyV: 'sword', KeyQ: 'skill1', KeyE: 'skill2', Digit1: 'swap', Digit2: 'swap', Tab: 'swap', Escape: 'pause', KeyP: 'pause' };
+  const map = { KeyR: 'reload', Space: 'jump', KeyF: 'sword', KeyV: 'sword', KeyQ: 'skill1', KeyE: 'skill2', KeyC: 'ult', KeyZ: 'ult', Digit1: 'swap', Digit2: 'swap', Tab: 'swap', Escape: 'pause', KeyP: 'pause' };
   if (down && map[code]) I.pressed.add(map[code]);
   if (code === 'KeyX' && down) I.ads = !I.ads;
 }

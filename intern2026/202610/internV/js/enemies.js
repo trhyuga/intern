@@ -5,11 +5,11 @@
 //  ・飛行型は高く飛び、急降下してくる
 //  ・ボスは技の組み合わせで戦い、体力が半分を切ると技が増える
 // ============================================================
-import { THREE, G, rand, randi, pick, clamp, angDiff, emit } from './core.js?v=18';
-import * as FX from './fx.js?v=18';
-import { sfx } from './audio.js?v=18';
-import { tex } from './textures.js?v=18';
-import { roundBox, addRim, glowSprite, wingGeo } from './shapes.js?v=18';
+import { THREE, G, rand, randi, pick, clamp, angDiff, emit } from './core.js?v=19';
+import * as FX from './fx.js?v=19';
+import { sfx } from './audio.js?v=19';
+import { tex } from './textures.js?v=19';
+import { roundBox, addRim, glowSprite, wingGeo } from './shapes.js?v=19';
 
 // ---------- 種類 ----------
 // body/head：当たりの球（y：高さ、r：半径、f：前へのずれ）
@@ -329,7 +329,7 @@ export class Enemy {
   }
 
   decorateElite() {
-    const col = { shield: 0x60c0ff, split: 0x80ff80, phantom: 0xd0d0ff, swift: 0xffd040 }[this.elite];
+    const col = { shield: 0x60c0ff, split: 0x80ff80, phantom: 0xd0d0ff, swift: 0xffd040, volatile: 0xff7020, rage: 0xff3040 }[this.elite];
     this.maxHp = this.hp = Math.round(this.hp * 2.4);
     const aura = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex('glow'), color: col, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.55 }));
     aura.scale.set(3, 3, 1); aura.position.y = this.T.body.y; this.mesh.add(aura); this.aura = aura;
@@ -375,6 +375,16 @@ export class Enemy {
     sfx('kill', 0, this.isBoss ? 1.5 : 0.8);
     if (this.isBoss) { FX.explosion(s.x, s.y, s.z, this.T.eye, 8); sfx('explode'); }
     emit('kill', this, o);
+    // 爆裂：倒すと足もとに魔法陣が出て、すこし遅れて爆発する（離れるか、回避で避けられる）
+    if (this.elite === 'volatile') {
+      const bx = this.x, bz = this.z, R = 3.6, dmg = this.T.dmg * 1.3 * this.dmgMul;
+      FX.ring(bx, bz, R, 0xff6020, 0.85, 44); FX.ring(bx, bz, R * 0.5, 0xffa040, 0.85, 24); sfx('windup', this.pan(), 0.7);
+      setTimeout(() => {
+        if (!G.run || G.mode !== 'play') return;
+        FX.explosion(bx, 0.8, bz, 0xff7a30, R * 0.8); sfx('explode', 0, 0.7); G.shake = Math.max(G.shake || 0, 0.3);
+        const pl = G.player; if (pl && !pl.dead && Math.hypot(pl.pos.x - bx, pl.pos.z - bz) < R && pl.feet < 0.7) pl.hurt(dmg, bx, bz);
+      }, 850);
+    }
     if (this.elite === 'split') {
       for (let k = 0; k < 2; k++) emit('spawnMinion', 'goblin', this.x + rand(-1, 1), this.z + rand(-1, 1), { scale: 0.8, hpMul: 0.6 });
     }
@@ -419,6 +429,8 @@ export class Enemy {
       if (this.burnT <= 0) { this.burnT = 0.5; this.hp -= 4; this.flashT = 0.04; if (this.hp <= 0) { this.die({ elem: 'fire' }); return true; } }
       if (Math.random() < dt * 20) FX.spawn(this.x + rand(-0.3, 0.3), this.y + rand(0.5, 1.5) * this.scale, this.z + rand(-0.3, 0.3), 0, 2, 0, 0xff6a20, 0.3, 0.4);
     }
+    // 激昂：体力が半分を切ると、赤く光って速くなる
+    if (this.elite === 'rage' && !this.enraged && this.hp < this.maxHp * 0.5) { this.enraged = true; this.speed *= 1.55; this.flashT = 0.3; if (this.aura) { this.aura.material.color.set(0xff2020); this.aura.material.opacity = 0.9; this.aura.scale.set(4, 4, 1); } sfx('growl', this.pan(), 0.8); FX.burst(this.x, 1.2, this.z, 0xff4030, 24, 5, 0.3, 0.6); }
     if (this.dodgeCD > 0) this.dodgeCD -= dt;
     if (this.guard > 0) this.guard -= dt;
     let tsc = G.enemyTime || 1;

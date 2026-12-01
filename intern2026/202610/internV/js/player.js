@@ -1,13 +1,14 @@
 // ============================================================
 //  主人公：一人称の視点、移動・跳躍・回避、体力、魔道具、照準の補助
 // ============================================================
-import { THREE, G, clamp, angDiff, emit, rand } from './core.js?v=18';
-import { I, consume, pollKeys } from './input.js?v=18';
-import { S, SKILLS, has } from './progress.js?v=18';
-import { Arsenal } from './weapons.js?v=18';
-import * as FX from './fx.js?v=18';
-import { sfx } from './audio.js?v=18';
-import { bn } from './boons.js?v=18';
+import { THREE, G, clamp, angDiff, emit, rand } from './core.js?v=19';
+import { I, consume, pollKeys } from './input.js?v=19';
+import { S, SKILLS, has } from './progress.js?v=19';
+import { Arsenal } from './weapons.js?v=19';
+import * as FX from './fx.js?v=19';
+import { sfx } from './audio.js?v=19';
+import { bn } from './boons.js?v=19';
+import { clearShots } from './enemies.js?v=19';
 
 const EYE = 1.6, GRAV = 20, RAD = 0.42;
 
@@ -32,7 +33,7 @@ export class Player {
   }
   get feet() { return this.pos.y - EYE; }
 
-  dispose() { this.arsenal.dispose(); }
+  dispose() { this.arsenal.dispose(); clearUltFx(); }
 
   heal(n) { this.hp = Math.min(this.maxHp, this.hp + n); emit('hp'); }
 
@@ -69,6 +70,35 @@ export class Player {
       if ((dx * fx + dz * fz) / (d || 1) > 0.2) { FX.burst(s.x, s.y, s.z, 0xffffff, 14, 6, 0.3, 0.3); sfx('parry'); emit('toast', '弾き返した！'); return true; }
     }
     return false;
+  }
+
+  // 必殺「ルーンブレイド」：ゲージが満ちたら放てる。前方の敵をまとめて斬り、弾を消し、少しのあいだ無敵
+  useUlt() {
+    const run = G.run; if (!run || this.dead || this.locked || G.mode !== 'play') return;
+    if ((run.rune || 0) < 100) { sfx('ng'); emit('toast', 'ルーンゲージが足りない（敵を倒すと貯まる）'); return; }
+    run.rune = 0; emit('rune');
+    this.inv = Math.max(this.inv, 1.1);
+    const p = this.pos, fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw);
+    const dmg = 170 + S.level * 8;
+    let hit = 0;
+    for (const e of G.enemies) {
+      if (!e.alive || e.isTarget || e.state === 'spawn') continue;
+      const dx = e.x - p.x, dz = e.z - p.z, d = Math.hypot(dx, dz) - e.rad;
+      if (d > 24 || (dx * fx + dz * fz) / (Math.hypot(dx, dz) || 1) < 0.72 || !G.level.los(p.x, p.z, e.x, e.z)) continue;
+      hit++;
+      const s = e.sphere('body'), dd = e.isBoss ? dmg * 1.6 : dmg;
+      FX.impact(s.x, s.y, s.z, 0x80e8ff, 16); emit('dmgNum', new THREE.Vector3(s.x, s.y + 0.4, s.z), dd, true, e);
+      if (e.damage(dd, { crit: true, ignoreShield: true, stun: 1.4, kx: fx * 6, kz: fz * 6, fromX: p.x, fromZ: p.z })) this.arsenal.onKill(e, null);
+    }
+    clearShots();
+    this.heal(this.maxHp * 0.1);
+    G.shake = 0.9; this.hitStop = 0.12;
+    sfx('skill_flash'); sfx('boom_low'); sfx('thunder', 0, 0.6); sfx('slash', 0, 1);
+    FX.flash(p.x + fx * 3, 1.6, p.z + fz * 3, 0x90e8ff, 30, 0.25);
+    spawnUltSlash(this, 0, -0.55); spawnUltSlash(this, 0.14, 0.5); spawnUltSlash(this, 0.28, -0.05, 1.25);
+    for (let i = 0; i < 12; i++) FX.burst(p.x + fx * (2 + i * 1.9), 1.2 + Math.sin(i) * 0.4, p.z + fz * (2 + i * 1.9), 0x9ae8ff, 10, 5, 0.3, 0.6);
+    emit('toast', hit ? `ルーンブレイド！ ${hit}体を斬り伏せた` : 'ルーンブレイド！');
+    this.arsenal.swordCD = 0; this.arsenal.swing(this);
   }
 
   useSkill(i) {
@@ -146,6 +176,8 @@ export class Player {
         sfx('dash');
       } else if (this.onGround) { this.vel.y = 7.2; this.onGround = false; sfx('jump'); }
     }
+    if (consume('ult')) this.useUlt();
+    updateUltFx(dt);
     if (consume('skill1')) this.useSkill(0);
     if (consume('skill2')) this.useSkill(1);
 
@@ -211,3 +243,31 @@ export class Player {
     if (Math.abs(cam.fov - fov) > 0.05) { cam.fov = fov; cam.updateProjectionMatrix(); }
   }
 }
+
+
+// ---------- 必殺の斬撃の見た目（三日月形の光が前へ広がる） ----------
+const ultFx = [];
+let slashGeo = null;
+function spawnUltSlash(pl, delay, tilt, big = 1) {
+  if (!slashGeo) { slashGeo = new THREE.RingGeometry(0.82, 1, 48, 1, 0.5, 2.1); slashGeo.userData.shared = true; }
+  const m = new THREE.Mesh(slashGeo, new THREE.MeshBasicMaterial({ color: 0xa8f0ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  const g = new THREE.Group(); g.add(m); m.rotation.z = tilt - 0.35; g.visible = false;
+  G.scene.add(g);
+  ultFx.push({ g, m, t: -delay, x: pl.pos.x, z: pl.pos.z, yaw: pl.yaw, big });
+}
+function updateUltFx(dt) {
+  for (let k = ultFx.length - 1; k >= 0; k--) {
+    const f = ultFx[k]; f.t += dt;
+    if (f.t < 0) continue;
+    const u = f.t / 0.5;
+    if (u >= 1) { G.scene.remove(f.g); f.m.material.dispose(); ultFx.splice(k, 1); continue; }
+    f.g.visible = true;
+    const e = 1 - (1 - u) * (1 - u);
+    const s = (1.5 + e * 9) * f.big, fwd = 1.5 + e * 11;
+    f.g.position.set(f.x - Math.sin(f.yaw) * fwd, 1.4, f.z - Math.cos(f.yaw) * fwd);
+    f.g.rotation.y = f.yaw + Math.PI;
+    f.g.scale.set(s * 1.6, s, 1);
+    f.m.material.opacity = (u < 0.15 ? u / 0.15 : 1 - (u - 0.15) / 0.85) * 0.95;
+  }
+}
+function clearUltFx() { ultFx.forEach(f => { G.scene.remove(f.g); f.m.material.dispose(); }); ultFx.length = 0; }

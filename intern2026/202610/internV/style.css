@@ -513,3 +513,28 @@ body.gate #rotate { display: none !important; }
   #pauseboons { max-height: 26vh; }
   .panel h2 { font-size: 17px; }
 }
+
+/* 連続撃破（チェイン） */
+.chain { position: absolute; right: calc(16px + var(--sr)); top: calc(58px + var(--st)); text-align: right; pointer-events: none; opacity: 0; transition: opacity 0.25s; }
+.chain.on { opacity: 1; }
+.chain .cn { display: flex; align-items: baseline; justify-content: flex-end; gap: 6px; text-shadow: 0 0 10px rgba(255,170,60,0.8), 0 2px 4px #000; }
+.chain .cn b { font-family: var(--latin); font-size: 38px; line-height: 1; color: #fff3cf; -webkit-text-stroke: 1px rgba(60,30,10,0.8); }
+.chain .cn span { font-family: var(--latin); font-size: 12px; letter-spacing: 0.3em; color: #ffd66a; }
+.chain.hit .cn b { animation: chainpop 0.22s ease-out; }
+.chain[data-tier="1"] .cn b { color: #ffe08a; } .chain[data-tier="2"] .cn b { color: #ffb050; text-shadow: 0 0 14px #f80; }
+.chain[data-tier="3"] .cn b { color: #ff7a50; text-shadow: 0 0 16px #f40; } .chain[data-tier="4"] .cn b { color: #ff5aa0; text-shadow: 0 0 20px #f0a, 0 0 6px #fff; }
+.chain .cbar { width: 90px; height: 3px; margin: 4px 0 0 auto; background: rgba(0,0,0,0.5); border-radius: 2px; overflow: hidden; }
+.chain .cbar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #c9a24a, #fff3cf); }
+.chain .cl { font-size: 18px; letter-spacing: 0.3em; color: #fff; font-weight: bold; text-shadow: 0 0 12px #fa0, 0 2px 4px #000; opacity: 0; height: 0; }
+.chain .cl.on { animation: chainlabel 1.4s ease-out both; }
+@keyframes chainpop { 0% { transform: scale(1.6); } 100% { transform: scale(1); } }
+@keyframes chainlabel { 0% { opacity: 0; transform: translateX(20px); height: 22px; } 15% { opacity: 1; transform: none; height: 22px; } 80% { opacity: 1; height: 22px; } 100% { opacity: 0; height: 22px; } }
+
+/* 必殺「ルーンブレイド」のボタン */
+.btn.ult { width: 58px; height: 58px; right: calc(268px + var(--sr)); bottom: calc(96px + var(--sb)); border-color: rgba(120,220,255,0.8); }
+.btn.ult em { font-style: normal; font-size: 22px; position: relative; z-index: 1; text-shadow: 0 0 6px #000; }
+.btn.ult span { position: absolute; bottom: -16px; font-size: 9px; white-space: nowrap; z-index: 1; }
+.btn.ult .cd { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(rgba(110,220,255,0.6) var(--p, 0%), rgba(0,0,0,0.55) 0); }
+.btn.ult.ready { box-shadow: 0 0 16px rgba(120,230,255,0.95), 0 0 34px rgba(120,230,255,0.5); animation: ultready 1s ease-in-out infinite; }
+.btn.ult.ready .cd { background: radial-gradient(circle, rgba(160,240,255,0.7), rgba(80,170,255,0.45)); }
+@keyframes ultready { 50% { transform: scale(1.1); } }

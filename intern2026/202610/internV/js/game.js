@@ -4,20 +4,20 @@
 //  ・倒れると、持ち帰った魂晶の半分が残る。経験値はすべて残る
 //  ・序章はチュートリアル（遊びながら操作を覚える）
 // ============================================================
-import { THREE, G, rand, pick, on, emit, clamp } from './core.js?v=18';
-import { Level, CELL } from './level.js?v=18';
-import { Player } from './player.js?v=18';
-import { Enemy, TYPES, updateShots, clearShots, removeEnemy } from './enemies.js?v=18';
-import * as FX from './fx.js?v=18';
-import { play, setIntensity, sfx } from './audio.js?v=18';
-import { S, save, addXP, tier, CHAPTERS } from './progress.js?v=18';
-import { CHAPTER_INTRO, BOSS_LINE, BOSS_DEFEAT, TUTORIAL } from './story.js?v=18';
-import { I, resetInput } from './input.js?v=18';
-import { tex } from './textures.js?v=18';
-import * as UI from './ui.js?v=18';
-import { HUNTS, HUNT_RATE, DRILLS, ALLIES, guild, addPts, meet, met, metList, rankIndex, countKill, bountyName, recordDrill } from './guild.js?v=18';
-import { summon, updateAllies, dismissRoomAllies, clearAllies } from './allies.js?v=18';
-import { BOONS, bn, rollChoices } from './boons.js?v=18';
+import { THREE, G, rand, pick, on, emit, clamp } from './core.js?v=19';
+import { Level, CELL } from './level.js?v=19';
+import { Player } from './player.js?v=19';
+import { Enemy, TYPES, updateShots, clearShots, removeEnemy } from './enemies.js?v=19';
+import * as FX from './fx.js?v=19';
+import { play, setIntensity, sfx } from './audio.js?v=19';
+import { S, save, addXP, tier, CHAPTERS } from './progress.js?v=19';
+import { CHAPTER_INTRO, BOSS_LINE, BOSS_DEFEAT, TUTORIAL } from './story.js?v=19';
+import { I, resetInput } from './input.js?v=19';
+import { tex } from './textures.js?v=19';
+import * as UI from './ui.js?v=19';
+import { HUNTS, HUNT_RATE, DRILLS, ALLIES, guild, addPts, meet, met, metList, rankIndex, countKill, bountyName, recordDrill } from './guild.js?v=19';
+import { summon, updateAllies, dismissRoomAllies, clearAllies } from './allies.js?v=19';
+import { BOONS, bn, rollChoices } from './boons.js?v=19';
 
 // 章ごとの敵の顔ぶれ（周回の段階で増える）
 const POOLS = {
@@ -27,14 +27,14 @@ const POOLS = {
   4: [['knight', 'skeleton', 'imp', 'gargoyle'], ['ogre'], ['priest'], ['wolf']],
   5: [['knight', 'gargoyle', 'priest', 'imp'], ['ogre'], ['wolf', 'skeleton'], []],
 };
-const ELITES = ['shield', 'split', 'phantom', 'swift'];
+const ELITES = ['shield', 'split', 'phantom', 'swift', 'volatile', 'rage'];
 
 const drops = [];
 
 // ---------- 出撃 ----------
 export function startRun(chapterId) {
   S.runs++; save();
-  G.run = { mode: 'main', chapter: chapterId, startChapter: chapterId, crystals: 0, xp: 0, kills: 0, time: 0, levelUps: 0, frags: [], bossKills: [], boons: {} };
+  G.run = { mode: 'main', rune: 0, chapter: chapterId, startChapter: chapterId, crystals: 0, xp: 0, kills: 0, time: 0, levelUps: 0, frags: [], bossKills: [], boons: {} };
   loadChapter(chapterId, true);
 }
 
@@ -43,7 +43,7 @@ export function loadChapter(id, fresh, cp) {
   teardown();
   const ch = CHAPTERS[id];
   const run = G.run; run.chapter = id; run.room = null; run.waveQ = []; run.cleared = false; run.pending = 0;
-  run.boons = run.boons || {}; run.boonPending = 0; run.boonT = 0;
+  run.boons = run.boons || {}; run.boonPending = 0; run.boonT = 0; run.chain = 0; UI.chain(0, 0);
   // 章のボスを倒して次の章へ進んだら、始めに祝福をひとつ選べる
   if (!fresh && !cp && id > 1 && run.mode === 'main') { run.boonPending = 1; run.boonT = 3.5; }
   const t = tier();
@@ -156,6 +156,7 @@ export function updateGame(dt) {
   // 時の砂時計
   if (G.enemyTimeT > 0) { G.enemyTimeT -= dt; G.enemyTime = 0.35; if (G.enemyTimeT <= 0) { G.enemyTime = 1; emit('timeslow', false); } }
   pl.update(dt);
+  if (run.chain > 0) { run.chainT -= dt; UI.chainTick(run.chainT / 4.2); if (run.chainT <= 0) { run.chain = 0; UI.chain(0, 0); } }
   L.updateFlow(pl.pos.x, pl.pos.z);
   updateAllies(dt);
   rescueCheck();
@@ -351,6 +352,21 @@ on('kill', (e, o) => {
   const cr = Math.round(e.T.cr * (1 + t * 0.25) * (e.elite ? 2.5 : 1) * hr.cr * (1 + bn('gold') * 0.2));
   const xp = Math.round(e.T.xp * (1 + t * 0.2) * (e.elite ? 2 : 1) * hr.xp * (1 + bn('xp') * 0.15));
   if (bn('leech') && G.player && !G.player.dead) G.player.heal(2 * bn('leech'));
+  // 連続撃破（チェイン）：4秒以内に次を倒すと続く。続くほど魂晶に上乗せがつき、節目で体力が少し戻る
+  // ルーンゲージ：倒すと貯まる（精鋭・大型ほど多い）。満ちたら必殺「ルーンブレイド」を放てる
+  if (G.player && !G.player.dead && !e.isBoss && run.mode !== 'drill') {
+    const was = run.rune || 0; run.rune = Math.min(100, was + (e.elite ? 14 : e.T.heavy ? 9 : 5)); emit('rune');
+    if (was < 100 && run.rune >= 100) { UI.toast(G.isTouch ? 'ルーンゲージが満ちた！ 「ルーン」ボタンで必殺' : 'ルーンゲージが満ちた！ C キーで必殺', 3); sfx('levelup', 0, 0.6); }
+  }
+  if (G.player && !G.player.dead && run.mode !== 'drill') {
+    run.chain = (run.chain || 0) + 1; run.chainT = 4.2; run.chainMax = Math.max(run.chainMax || 0, run.chain);
+    const bonus = Math.min(6, Math.floor(run.chain / 5));
+    if (bonus) { run.crystals += bonus; run.chainBonus = (run.chainBonus || 0) + bonus; }
+    const MS = { 5: '連撃', 10: '猛攻', 15: '無双', 20: '覇王', 30: '伝説', 40: '神域' };
+    if (MS[run.chain]) { UI.chainMilestone(MS[run.chain]); G.player.heal(G.player.maxHp * 0.06); sfx('levelup', 0, 0.5); }
+    UI.chain(run.chain, run.chainT);
+    if (e.T.heavy && !e.isBoss) G.player.hitStop = Math.max(G.player.hitStop, 0.09);
+  }
   if (e.nushi) UI.bossBar(null);
   // 依頼の掲示板
   countKill(e.type).forEach(b => { UI.toast(`依頼達成：${bountyName(b)}（◆${b.cr}・GP +${b.pts}）`, 3); gp(b.pts); });
@@ -383,6 +399,7 @@ on('spawnMinion', (type, x, z, opt) => {
 function bossDown(e) {
   const run = G.run, L = G.level;
   run.boss = null; UI.bossBar(null);
+  G.slowT = 1.8; G.slowK = 0.22; // 決着の瞬間は、時間をゆっくりにして見せる
   run.bossKills.push(e.type);
   gp(12 + 6 * run.chapter);
   UI.bossIntro(e.T.name, BOSS_DEFEAT[e.type], true);
@@ -622,6 +639,7 @@ function enterField(place, opts, song) {
   const prev = G.player;
   G.player = new Player(L.start);
   if (prev) prev.dispose();
+  UI.chain(0, 0); G.slowT = 0;
   FX.setAmbient(L.theme.ambient);
   G.mode = 'play'; G.enemyTime = 1; G.enemyTimeT = 0;
   resetInput();
@@ -634,7 +652,7 @@ function enterField(place, opts, song) {
 // ---------- 狩場 ----------
 export function startHunt(id) {
   const H = HUNTS.find(h => h.id === id); if (!H) return;
-  G.run = { mode: 'hunt', hunt: id, huntDef: H, chapter: 1 + HUNTS.indexOf(H), diff: H.diff, crystals: 0, xp: 0, kills: 0, time: 0, levelUps: 0, frags: [], bossKills: [], waveQ: [], pending: 0 };
+  G.run = { mode: 'hunt', rune: 0, hunt: id, huntDef: H, chapter: 1 + HUNTS.indexOf(H), diff: H.diff, crystals: 0, xp: 0, kills: 0, time: 0, levelUps: 0, frags: [], bossKills: [], waveQ: [], pending: 0 };
   enterField({ theme: H.theme }, { layout: 'hunt', seed: (Math.random() * 1e9) | 0 }, H.song);
   G.run.pool = H.pool;
   UI.banner(H.name, H.sub, [H.desc]);

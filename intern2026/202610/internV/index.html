@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Cinzel+Decorative:wght@700&family=Shippori+Mincho+B1:wght@600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=18">
+<link rel="stylesheet" href="style.css?v=19">
 </head>
 <body>
 <div id="app">
@@ -116,6 +116,8 @@
       <button class="pausebtn" data-act="pause">Ⅱ</button>
     </div>
 
+    <div class="chain" id="chain"><div class="cn"><b id="chain-n">0</b><span>CHAIN</span></div><div class="cl" id="chain-l"></div><div class="cbar"><i id="chain-bar"></i></div></div>
+
     <div class="ammo" data-act="swap">
       <div class="wname" id="wname">魔導連弩</div>
       <div class="acount"><b id="ammo">12</b>/<span id="mag">12</span></div>
@@ -127,6 +129,7 @@
       <button class="btn ads" data-act="ads"><span>覗く</span></button>
       <button class="btn sword" data-act="sword"><span>剣</span></button>
       <button class="btn dash" data-act="jump"><span>回避</span></button>
+      <button class="btn ult" data-act="ult"><em>⚔</em><span>ルーン</span><i class="cd"></i></button>
       <button class="btn reload" data-act="reload"><span>装填</span></button>
       <button class="btn sk sk1" data-act="skill1"><em></em><span></span><i class="cd"></i></button>
       <button class="btn sk sk2" data-act="skill2"><em></em><span></span><i class="cd"></i></button>
@@ -189,6 +192,6 @@
 
   <div id="rotate"><div>📱↻<br>スマホを横向きにしてください</div></div>
 </div>
-<script type="module" src="js/main.js?v=18"></script>
+<script type="module" src="js/main.js?v=19"></script>
 </body>
 </html>

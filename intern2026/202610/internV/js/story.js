@@ -78,6 +78,8 @@ export function campTalk(S) {
   if (S.fragments.length >= 7 && !S.trueClear) lines.push('七つの聖印が揃った。魔王の玉座の奥、深淵の門へ向かえ。そこが、闇の根だ。');
   if (S.trueClear) lines.push('お前のおかげで、空が青い。……たまには、ここへ顔を見せに来い。');
   if (S.tutorialDone && S.runs >= 1 && !(S.guild && S.guild.pts)) lines.push('腕を磨きたいなら、冒険者ギルドへ行け。狩場と訓練場がある。依頼をこなせば、ランクも上がる。');
+  if (S.tutorialDone && S.runs >= 1) lines.push('敵を倒すと、ルーンゲージが貯まる。満ちたら必殺「ルーンブレイド」だ。前方を一気に斬り払え。');
+  if (S.tutorialDone && S.runs >= 1) lines.push('部屋を片付けると、ルーンの祝福を選べる。出撃のあいだだけの力だが、重ねるほど強くなるぞ。');
   lines.push('照準は、敵の頭を狙え。会心の一撃は、何倍も重い。');
   lines.push('敵が光ったら、攻撃の合図だ。横へ回避すれば、傷を受けない。');
   lines.push('衝撃波は、跳んで越えろ。');
