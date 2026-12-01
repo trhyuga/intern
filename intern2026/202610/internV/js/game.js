@@ -4,20 +4,20 @@
 //  ・倒れると、持ち帰った魂晶の半分が残る。経験値はすべて残る
 //  ・序章はチュートリアル（遊びながら操作を覚える）
 // ============================================================
-import { THREE, G, rand, pick, on, emit, clamp } from './core.js?v=21';
-import { Level, CELL } from './level.js?v=21';
-import { Player } from './player.js?v=21';
-import { Enemy, TYPES, updateShots, clearShots, removeEnemy, showcaseModel } from './enemies.js?v=21';
-import * as FX from './fx.js?v=21';
-import { play, setIntensity, sfx } from './audio.js?v=21';
-import { S, save, addXP, tier, CHAPTERS } from './progress.js?v=21';
-import { CHAPTER_INTRO, BOSS_LINE, BOSS_DEFEAT, TUTORIAL } from './story.js?v=21';
-import { I, resetInput } from './input.js?v=21';
-import { tex } from './textures.js?v=21';
-import * as UI from './ui.js?v=21';
-import { HUNTS, HUNT_RATE, DRILLS, ALLIES, guild, addPts, meet, met, metList, rankIndex, countKill, bountyName, recordDrill } from './guild.js?v=21';
-import { summon, updateAllies, dismissRoomAllies, clearAllies } from './allies.js?v=21';
-import { BOONS, bn, rollChoices, vow, vowReward } from './boons.js?v=21';
+import { THREE, G, rand, pick, on, emit, clamp } from './core.js?v=22';
+import { Level, CELL } from './level.js?v=22';
+import { Player } from './player.js?v=22';
+import { Enemy, TYPES, updateShots, clearShots, removeEnemy, showcaseModel } from './enemies.js?v=22';
+import * as FX from './fx.js?v=22';
+import { play, setIntensity, sfx } from './audio.js?v=22';
+import { S, save, addXP, tier, CHAPTERS } from './progress.js?v=22';
+import { CHAPTER_INTRO, BOSS_LINE, BOSS_DEFEAT, TUTORIAL } from './story.js?v=22';
+import { I, resetInput } from './input.js?v=22';
+import { tex } from './textures.js?v=22';
+import * as UI from './ui.js?v=22';
+import { HUNTS, HUNT_RATE, DRILLS, ALLIES, guild, addPts, meet, met, metList, rankIndex, countKill, bountyName, recordDrill } from './guild.js?v=22';
+import { summon, updateAllies, dismissRoomAllies, clearAllies } from './allies.js?v=22';
+import { BOONS, bn, rollChoices, vow, vowReward } from './boons.js?v=22';
 
 // 章ごとの敵の顔ぶれ（周回の段階で増える）
 const POOLS = {
@@ -795,7 +795,7 @@ function drillEnd() {
 //  ルーンの祝福（出撃のあいだだけ効く強化）
 // ============================================================
 function boonStep(dt) {
-  const run = G.run; if (!run || !run.boonPending || G.mode !== 'play') return;
+  const run = G.run; if (!run || !(run.boonPending > 0) || G.mode !== 'play') return;
   run.boonT -= dt;
   const busy = run.room && run.room.state === 'active';
   if (run.boonT <= 0 && !busy && !G.player.dead) openBoon();

@@ -5,11 +5,11 @@
 //  ・飛行型は高く飛び、急降下してくる
 //  ・ボスは技の組み合わせで戦い、体力が半分を切ると技が増える
 // ============================================================
-import { THREE, G, rand, randi, pick, clamp, angDiff, emit } from './core.js?v=21';
-import * as FX from './fx.js?v=21';
-import { sfx } from './audio.js?v=21';
-import { tex } from './textures.js?v=21';
-import { roundBox, addRim, glowSprite, wingGeo } from './shapes.js?v=21';
+import { THREE, G, rand, randi, pick, clamp, angDiff, emit } from './core.js?v=22';
+import * as FX from './fx.js?v=22';
+import { sfx } from './audio.js?v=22';
+import { tex } from './textures.js?v=22';
+import { roundBox, addRim, glowSprite, wingGeo } from './shapes.js?v=22';
 
 // ---------- 種類 ----------
 // body/head：当たりの球（y：高さ、r：半径、f：前へのずれ）
@@ -29,7 +29,7 @@ export const TYPES = {
   beast:    { name: '黒き魔獣ガルム', boss: true, hp: 3200, speed: 6.5, rad: 1.6, ai: 'boss', dmg: 28, reach: 4, xp: 300, cr: 110, body: { y: 2.0, r: 1.6 }, head: { y: 2.6, r: 0.8, f: 2.6 }, color: 0x1a1a22, eye: 0xff3020, shot: 0xff5a20 },
   general:  { name: '魔族将軍ザルガス', boss: true, hp: 3600, speed: 5.0, rad: 1.0, ai: 'boss', dmg: 26, reach: 4, xp: 360, cr: 130, body: { y: 2.0, r: 1.0 }, head: { y: 3.5, r: 0.45 }, color: 0x301820, eye: 0xff3030, shot: 0xff3a3a },
   king:     { name: '魔王ヴァルゴス', boss: true, hp: 5200, speed: 3.6, rad: 1.8, ai: 'boss', dmg: 30, reach: 5, xp: 600, cr: 220, body: { y: 3.0, r: 1.8 }, head: { y: 5.4, r: 0.7 }, color: 0x1a0a20, eye: 0xff2060, shot: 0xd040ff },
-  ashgod:   { name: '邪神ゼルヴァーン', boss: true, hp: 7800, speed: 2.5, rad: 2.4, ai: 'boss', dmg: 34, reach: 6, xp: 1200, cr: 400, fly: 2.5, body: { y: 4.5, r: 2.4 }, head: { y: 7.5, r: 1.0 }, color: 0xb8b0a0, eye: 0xffe8a0, shot: 0xfff0c0 },
+  ashgod:   { name: '邪神ゼルヴァーン', boss: true, hp: 7800, speed: 2.5, rad: 2.4, ai: 'boss', dmg: 34, reach: 6, xp: 1200, cr: 400, fly: 2.5, body: { y: 4.5, r: 2.4 }, head: { y: 7.5, r: 1.0 }, color: 0x2a2040, eye: 0xffe8a0, shot: 0xfff0c0 },
 };
 
 // ---------- 形を作る道具 ----------
@@ -45,19 +45,19 @@ function mesh(geo, mat, x = 0, y = 0, z = 0, parent) { const m = new THREE.Mesh(
 function pivot(parent, x, y, z) { const p = new THREE.Group(); p.position.set(x, y, z); parent.add(p); return p; }
 // 暗い場所でも形が見えるよう、少しだけ自ら光らせる
 // 縁は目の色でうっすら光らせる（rimColor は buildModel が敵ごとに決める）
-let rimColor = 0xffffff;
+let rimColor = 0xffffff, rimK = 0.55;
 const lam = (c, extra = {}) => {
   // 鎧（金属の模様）は光沢を出す。ほかは柔らかい質感
   const metal = extra.map && extra.map === tex('metal');
   const m = metal ? new THREE.MeshPhongMaterial({ color: c, shininess: 70, specular: 0x8a8a9a, ...extra }) : new THREE.MeshLambertMaterial({ color: c, ...extra });
   if (!extra.emissive) { m.emissive = new THREE.Color(c).multiplyScalar(0.1); } m.userData.base = m.emissive.getHex();
-  return addRim(m, rimColor, 0.55);
+  return addRim(m, rimColor, rimK);
 };
 const glowM = c => new THREE.MeshBasicMaterial({ color: c });
 
 function buildModel(type) {
   const T = TYPES[type];
-  rimColor = new THREE.Color(T.eye).lerp(new THREE.Color(0xffffff), 0.35).getHex();
+  rimColor = new THREE.Color(T.eye).lerp(new THREE.Color(0xffffff), 0.35).getHex(); rimK = type === 'ashgod' ? 0.22 : 0.55;
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   const P = { root, body }; const skin = lam(T.color); const eye = glowM(T.eye);
   const mats = [skin];
@@ -261,15 +261,29 @@ function buildModel(type) {
       break;
     }
     case 'ashgod': {
-      const ash = lam(0xb8b0a0, { emissive: 0x2a2418 }); mats.push(ash);
-      mesh(gCone(2.2, 6, 10), ash, 0, 3.0, 0, body);
-      mesh(gSph(1.6, 12), ash, 0, 5.8, 0, body).scale.set(1.2, 1, 0.8);
-      P.core = mesh(gSph(0.7, 10), glowM(0xffe8a0), 0, 5.9, 1.2, body);
-      const h = P.head = pivot(body, 0, 7.6, 0); mesh(gSph(0.9, 10), ash, 0, 0, 0, h); mesh(gBox(1.2, 0.12, 0.1), glowM(0xffe8a0), 0, 0.1, 0.85, h);
-      P.halo = mesh(new THREE.TorusGeometry(2.2, 0.12, 6, 40), glowM(0xfff0c0), 0, 8.2, -0.6, body);
-      P.armL = pivot(body, -2.2, 6.4, 0); mesh(gBox(0.6, 4.0, 0.6), ash, 0, -2.0, 0, P.armL);
-      P.armR = pivot(body, 2.2, 6.4, 0); mesh(gBox(0.6, 4.0, 0.6), ash, 0, -2.0, 0, P.armR);
-      P.orbs = []; for (let k = 0; k < 6; k++) P.orbs.push(mesh(gSph(0.4, 8), glowM(0xfff0c0), 0, 4, 0, root));
+      // 邪神：夜空のように暗い外套、金の角と光輪、広げた翼、胸の光る核
+      const ash = lam(0x2a2040, { emissive: 0x1c1038, side: THREE.DoubleSide }); mats.push(ash);
+      const trim = lam(0xd8b860, { emissive: 0x4a3a10 }); mats.push(trim);
+      const cloak = new THREE.MeshBasicMaterial({ color: 0x150d2c, side: THREE.DoubleSide }); // 裾の外套は光を受けない暗い色
+      // 外套の裾は筒のまま下を開けておく（下から見上げても、白い底が見えないように）
+      mesh(new THREE.ConeGeometry(2.2, 6, 22, 1, true), ash, 0, 3.0, 0, body);
+      mesh(new THREE.ConeGeometry(2.9, 3.2, 22, 1, true), cloak, 0, 1.6, 0, body);
+      for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; const sp = mesh(gCone(0.35, 1.8, 10), ash, Math.cos(a) * 2.6, 0.7, Math.sin(a) * 2.6, body); sp.rotation.set(Math.sin(a) * 0.45, 0, -Math.cos(a) * 0.45); }
+      mesh(gSph(1.6, 22), ash, 0, 5.8, 0, body).scale.set(1.2, 1, 0.8);
+      P.core = mesh(gSph(0.7, 16), glowM(0xffe8a0), 0, 5.9, 1.2, body);
+      mesh(new THREE.TorusGeometry(1.0, 0.07, 8, 36), trim, 0, 5.9, 1.15, body);
+      const h = P.head = pivot(body, 0, 7.6, 0); mesh(gSph(0.9, 22), ash, 0, 0, 0, h);
+      for (const [yy, ww] of [[0.28, 0.46], [0.08, 0.6], [-0.12, 0.46]]) mesh(gBox(ww, 0.08, 0.06), glowM(0xffe8a0), 0, yy, 0.86, h);
+      for (const sx of [-1, 1]) { const hn = mesh(gCone(0.17, 2.0, 10), trim, sx * 0.55, 0.95, 0, h); hn.rotation.z = -sx * 0.55; }
+      P.halo = mesh(new THREE.TorusGeometry(2.4, 0.1, 8, 56), glowM(0xfff0c0), 0, 8.1, -0.7, body);
+      for (const sx of [-1, 1]) {
+        const arm = sx < 0 ? (P.armL = pivot(body, -2.2, 6.4, 0)) : (P.armR = pivot(body, 2.2, 6.4, 0));
+        mesh(gBox(0.7, 4.0, 0.7), ash, 0, -2.0, 0, arm);
+        for (let k = 0; k < 3; k++) mesh(gCone(0.13, 1.0, 8), trim, (k - 1) * 0.24, -4.3, 0.1, arm).rotation.x = Math.PI;
+      }
+      P.wingL = pivot(body, -1.4, 6.6, -0.7); wing(6.2, 4.6, 0x1c1236, -3.1, 0.4, P.wingL, 1);
+      P.wingR = pivot(body, 1.4, 6.6, -0.7); wing(6.2, 4.6, 0x1c1236, 3.1, 0.4, P.wingR, -1);
+      P.orbs = []; for (let k = 0; k < 6; k++) P.orbs.push(mesh(gSph(0.4, 12), glowM(0xfff0c0), 0, 4, 0, root));
       P.float = true;
       break;
     }

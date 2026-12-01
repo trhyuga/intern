@@ -2,7 +2,7 @@
 //  空：シェーダーで描く大きな球（青空のグラデーション・太陽と光の輪・流れる雲・星・オーロラ）
 //  章・野営地・演出で使い回す。カメラについて動くので、どこまで行っても空は遠くにある
 // ============================================================
-import { THREE } from './core.js?v=21';
+import { THREE } from './core.js?v=22';
 
 const vert = `varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = modelViewMatrix * vec4(position,1.0); gl_Position = projectionMatrix * p; gl_Position.z = gl_Position.w; }`;
 const frag = `

@@ -1,14 +1,14 @@
 // ============================================================
 //  主人公：一人称の視点、移動・跳躍・回避、体力、魔道具、照準の補助
 // ============================================================
-import { THREE, G, clamp, angDiff, emit, rand } from './core.js?v=21';
-import { I, consume, pollKeys } from './input.js?v=21';
-import { S, SKILLS, has } from './progress.js?v=21';
-import { Arsenal } from './weapons.js?v=21';
-import * as FX from './fx.js?v=21';
-import { sfx } from './audio.js?v=21';
-import { bn, vow } from './boons.js?v=21';
-import { clearShots } from './enemies.js?v=21';
+import { THREE, G, clamp, angDiff, emit, rand } from './core.js?v=22';
+import { I, consume, pollKeys } from './input.js?v=22';
+import { S, SKILLS, has } from './progress.js?v=22';
+import { Arsenal } from './weapons.js?v=22';
+import * as FX from './fx.js?v=22';
+import { sfx } from './audio.js?v=22';
+import { bn, vow } from './boons.js?v=22';
+import { clearShots } from './enemies.js?v=22';
 
 const EYE = 1.6, GRAV = 20, RAD = 0.42;
 
