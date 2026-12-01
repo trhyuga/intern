@@ -5,12 +5,12 @@
 //  ・聖女：プレイヤーのそばで祈り、傷を癒す。自分では戦えず、魔物に狙われやすい
 //  魔物は、プレイヤーと仲間のうち、近くて目を引く相手を狙う（focus）。仲間は倒れても、その出撃から退くだけ
 // ============================================================
-import { THREE, G, rand, emit } from './core.js?v=26';
-import * as FX from './fx.js?v=26';
-import { sfx } from './audio.js?v=26';
-import { ALLIES, guild } from './guild.js?v=26';
-import { S, save } from './progress.js?v=26';
-import { roundBox, addRim } from './shapes.js?v=26';
+import { THREE, G, rand, emit } from './core.js?v=27';
+import * as FX from './fx.js?v=27';
+import { sfx } from './audio.js?v=27';
+import { ALLIES, guild } from './guild.js?v=27';
+import { S, save } from './progress.js?v=27';
+import { roundBox, addRim } from './shapes.js?v=27';
 
 // ---------- 見た目（箱と円柱で組んだ人の形） ----------
 function buildModel(id) {

@@ -3,13 +3,13 @@
 //  ・王都の町並み・城・空の裂け目・魔王の影・灰・朝日を、その場で組み立てる
 //  ・字幕は場面に合わせて出し、BGM も合わせて流す
 // ============================================================
-import { THREE, G, rand, lerp, clamp, seeded } from './core.js?v=26';
-import { tex } from './textures.js?v=26';
-import { createSky } from './sky.js?v=26';
-import * as FX from './fx.js?v=26';
-import { play, sfx, setIntensity, stop as stopMusic } from './audio.js?v=26';
-import { showcaseModel } from './enemies.js?v=26';
-import { OPENING, ENDING, TRUE_ENDING, CREDITS } from './story.js?v=26';
+import { THREE, G, rand, lerp, clamp, seeded } from './core.js?v=27';
+import { tex } from './textures.js?v=27';
+import { createSky } from './sky.js?v=27';
+import * as FX from './fx.js?v=27';
+import { play, sfx, setIntensity, stop as stopMusic } from './audio.js?v=27';
+import { showcaseModel } from './enemies.js?v=27';
+import { OPENING, ENDING, TRUE_ENDING, CREDITS } from './story.js?v=27';
 
 let C = null; // 再生中の演出
 
@@ -26,6 +26,7 @@ function buildCity(group, ruined) {
   const winG = new THREE.PlaneGeometry(0.5, 0.6);
   const wins = new THREE.InstancedMesh(winG, new THREE.MeshLambertMaterial({ map: tex('window') }), N * 2);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
+  const ROOF = [0xffffff, 0xe8c8b8, 0xc89a80, 0x9aa8c0, 0xb86a58, 0x8a8a98].map(c => new THREE.Color(c)), WALL = [0xffffff, 0xf0e0c8, 0xd8d0c0, 0xe8d0b0].map(c => new THREE.Color(c));
   let n = 0, w = 0;
   const homes = [];
   for (let k = 0; k < N * 3 && n < N; k++) {
@@ -36,7 +37,7 @@ function buildCity(group, ruined) {
     const wd = 3 + r() * 3, h = 3 + r() * 6 * (1 - d / 160), dp = 3 + r() * 3;
     q.setFromAxisAngle(Y, Math.round(r() * 4) * Math.PI / 2 + (r() - 0.5) * 0.2);
     const hh = ruined && r() < 0.5 ? h * 0.4 : h;
-    m4.compose(p.set(x, 0, z), q, s.set(wd, hh, dp)); houses.setMatrixAt(n, m4);
+    m4.compose(p.set(x, 0, z), q, s.set(wd, hh, dp)); houses.setMatrixAt(n, m4); houses.setColorAt(n, WALL[Math.floor(r() * WALL.length)]); roofs.setColorAt(n, ROOF[Math.floor(r() * ROOF.length)]);
     if (!(ruined && hh < h)) { m4.compose(p.set(x, hh, z), q, s.set(wd * 1.15, 1.5 + r() * 2, dp * 1.15)); roofs.setMatrixAt(n, m4); }
     else { m4.compose(p.set(0, -50, 0), q, s.set(0.01, 0.01, 0.01)); roofs.setMatrixAt(n, m4); }
     if (!ruined && w < N * 2 && r() < 0.8) { const fr = new THREE.Vector3(0, 0, dp / 2 + 0.02).applyQuaternion(q); m4.compose(p.set(x + fr.x, 1 + r() * (hh - 1.5), z + fr.z), q, s.set(1, 1, 1)); wins.setMatrixAt(w++, m4); }
@@ -55,8 +56,13 @@ function buildCity(group, ruined) {
     if (!(ruined && i % 2)) { const cn = new THREE.Mesh(new THREE.ConeGeometry(i === 4 ? 6.5 : 5.5, 12, 12), roofM); cn.position.set(x, h + 6, z); group.add(cn); }
   });
   // 地面
-  const gg = new THREE.PlaneGeometry(600, 600); gg.rotateX(-Math.PI / 2);
-  const ground = new THREE.Mesh(gg, new THREE.MeshLambertMaterial({ map: tex(ruined ? 'dirtLight' : 'cobbleLight', 80, 80), color: 0xffffff })); group.add(ground);
+  // 地面：霧の向こうまで届く広さ（端が見えないように）。遠くが格子模様にならないよう土の色にして、城へ向かう大通りだけ石畳にする
+  const gg = new THREE.PlaneGeometry(3000, 3000); gg.rotateX(-Math.PI / 2);
+  const ground = new THREE.Mesh(gg, new THREE.MeshLambertMaterial({ map: tex('dirtLight', 300, 300), color: ruined ? 0xffffff : 0xe8dcc8 })); group.add(ground);
+  if (!ruined) {
+    const rg = new THREE.PlaneGeometry(8, 220); rg.rotateX(-Math.PI / 2);
+    const road = new THREE.Mesh(rg, new THREE.MeshLambertMaterial({ map: tex('cobbleLight', 2, 55) })); road.position.set(0, 0.03, 90); group.add(road);
+  }
   return { homes, wins };
 }
 
