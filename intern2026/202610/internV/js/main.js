@@ -2,23 +2,23 @@
 //  起動と全体の流れ：描画の準備、画質の自動調整、画面の移り変わり、毎フレームの処理
 //  タップ → （初回）オープニング → タイトル → 序章 or 野営地 → 出撃 → 結果 → 野営地 …
 // ============================================================
-import { THREE, G, on, emit, rand, TOUCH, IOS } from './core.js?v=19';
-import { S, save, CHAPTERS } from './progress.js?v=19';
-import * as Audio from './audio.js?v=19';
-import { initWake, acquireWake } from './wake.js?v=19';
-import { initFullscreen, needsHomeScreen } from './fullscreen.js?v=19';
-import { shouldGate, showInstall } from './install.js?v=19';
-import { initInput, consume, resetInput, requestGyro, I } from './input.js?v=19';
-import * as FX from './fx.js?v=19';
-import { tex } from './textures.js?v=19';
-import { createSky } from './sky.js?v=19';
-import { playCinema, updateCinema, skipCinema, stopCinema, seekCinema } from './cinema.js?v=19';
-import { startRun, updateGame, quitToCamp, finishRun, loadChapter, debugWarpBoss, resumeRun, hasCheckpoint, suspendRun, abandonCheckpoint, startHunt, startDrill } from './game.js?v=19';
-import * as UI from './ui.js?v=19';
+import { THREE, G, on, emit, rand, TOUCH, IOS } from './core.js?v=20';
+import { S, save, CHAPTERS } from './progress.js?v=20';
+import * as Audio from './audio.js?v=20';
+import { initWake, acquireWake } from './wake.js?v=20';
+import { initFullscreen, needsHomeScreen } from './fullscreen.js?v=20';
+import { shouldGate, showInstall } from './install.js?v=20';
+import { initInput, consume, resetInput, requestGyro, I } from './input.js?v=20';
+import * as FX from './fx.js?v=20';
+import { tex } from './textures.js?v=20';
+import { createSky } from './sky.js?v=20';
+import { playCinema, updateCinema, skipCinema, stopCinema, seekCinema } from './cinema.js?v=20';
+import { startRun, updateGame, quitToCamp, finishRun, loadChapter, debugWarpBoss, resumeRun, hasCheckpoint, suspendRun, abandonCheckpoint, startHunt, startDrill } from './game.js?v=20';
+import * as UI from './ui.js?v=20';
 
 const $ = s => document.querySelector(s);
 G.isTouch = TOUCH;
-if (G.debug) { window.__G = G; window.__save = save; import('./progress.js?v=19').then(m => { window.__P = m; }); }
+if (G.debug) { window.__G = G; window.__save = save; import('./progress.js?v=20').then(m => { window.__P = m; }); }
 
 // ---------- 描画の準備 ----------
 const canvas = document.getElementById('cv');

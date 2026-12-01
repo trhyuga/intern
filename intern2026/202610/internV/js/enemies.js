@@ -5,11 +5,11 @@
 //  ・飛行型は高く飛び、急降下してくる
 //  ・ボスは技の組み合わせで戦い、体力が半分を切ると技が増える
 // ============================================================
-import { THREE, G, rand, randi, pick, clamp, angDiff, emit } from './core.js?v=19';
-import * as FX from './fx.js?v=19';
-import { sfx } from './audio.js?v=19';
-import { tex } from './textures.js?v=19';
-import { roundBox, addRim, glowSprite, wingGeo } from './shapes.js?v=19';
+import { THREE, G, rand, randi, pick, clamp, angDiff, emit } from './core.js?v=20';
+import * as FX from './fx.js?v=20';
+import { sfx } from './audio.js?v=20';
+import { tex } from './textures.js?v=20';
+import { roundBox, addRim, glowSprite, wingGeo } from './shapes.js?v=20';
 
 // ---------- 種類 ----------
 // body/head：当たりの球（y：高さ、r：半径、f：前へのずれ）
@@ -21,6 +21,7 @@ export const TYPES = {
   gargoyle: { name: 'ガーゴイル', hp: 80, speed: 5.2, rad: 0.6, ai: 'flyer', dmg: 14, reach: 2.0, wind: 0.6, cd: 2.0, xp: 12, cr: 4, fly: 3.6, body: { y: 0.8, r: 0.6 }, head: { y: 1.5, r: 0.3 }, color: 0x6a6a74, eye: 0xff4040 },
   ogre:     { name: 'オーガ', hp: 320, speed: 2.3, rad: 1.0, ai: 'brute', dmg: 26, reach: 4.2, wind: 0.9, cd: 2.6, xp: 30, cr: 10, body: { y: 1.5, r: 1.0 }, head: { y: 2.7, r: 0.45 }, color: 0x7a6a48, eye: 0xff8030, heavy: true },
   knight:   { name: '魔族騎士', hp: 170, speed: 4.2, rad: 0.55, ai: 'duelist', dmg: 18, reach: 2.3, wind: 0.5, cd: 1.3, xp: 22, cr: 7, body: { y: 1.1, r: 0.55 }, head: { y: 1.9, r: 0.28 }, color: 0x2a2030, eye: 0xff2a2a },
+  bomber:   { name: '爆弾小鬼', hp: 26, speed: 6.4, rad: 0.42, ai: 'bomber', dmg: 24, reach: 2.6, wind: 0.75, cd: 99, xp: 9, cr: 3, body: { y: 0.7, r: 0.42 }, head: { y: 1.15, r: 0.27 }, color: 0x8a3a2a, eye: 0xffe040 },
   priest:   { name: '呪術司祭', hp: 120, speed: 3.0, rad: 0.5, ai: 'caster', dmg: 11, reach: 20, wind: 0.8, cd: 3.0, xp: 20, cr: 7, body: { y: 0.9, r: 0.5 }, head: { y: 1.7, r: 0.26 }, color: 0x3a1a4a, eye: 0xd060ff, shot: 0xb050ff },
   // ボス
   golem:    { name: '城門の巨像', boss: true, hp: 2400, speed: 2.0, rad: 2.0, ai: 'boss', dmg: 30, reach: 6, xp: 220, cr: 80, body: { y: 3.2, r: 2.0 }, head: { y: 4.0, r: 0.8, f: 1.3 }, color: 0x6e6a60, eye: 0xffa040, shot: 0xffa040, scale: 1 },
@@ -80,6 +81,19 @@ function buildModel(type) {
       eyes(h, 0.1, 0.24, 0.1);
       limbs(0.36, 1.1, 0.55, 0.55);
       const dag = mesh(gBox(0.05, 0.5, 0.1), lam(0x9a9aa0), 0, -0.6, 0.15, P.armR); dag.rotation.x = 1.2;
+      break;
+    }
+    case 'bomber': {
+      // 丸い体に大きな頭、背中に火のついた爆弾をしょった小鬼
+      const bd = mesh(gSph(0.38, 12), skin, 0, 0.62, 0, body); bd.scale.set(1.05, 0.95, 0.95);
+      const h = P.head = pivot(body, 0, 1.12, 0); mesh(gSph(0.28, 12), skin, 0, 0, 0, h);
+      mesh(gCone(0.06, 0.22, 8), lam(0x201010), -0.14, 0.26, 0, h).rotation.z = 0.35; mesh(gCone(0.06, 0.22, 8), lam(0x201010), 0.14, 0.26, 0, h).rotation.z = -0.35;
+      eyes(h, 0.04, 0.23, 0.1, 0.06);
+      mesh(gBox(0.22, 0.05, 0.05), glowM(0xffffff), 0, -0.14, 0.26, h);
+      limbs(0.34, 0.85, 0.4, 0.4, 0.12, 0.14, 0.4);
+      const bomb = P.bomb = mesh(gSph(0.3, 14), lam(0x24242c, { emissive: 0x201008 }), 0, 0.85, -0.36, body);
+      mesh(gCyl(0.03, 0.03, 0.22, 8), lam(0x5a4028), 0, 0.3, 0, bomb);
+      P.core = mesh(gSph(0.07, 8), glowM(0xffa030), 0, 0.44, 0, bomb);
       break;
     }
     case 'skeleton': {
@@ -273,12 +287,17 @@ const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: tr
 
 // ---------- 敵の弾 ----------
 const shots = [];
-const shotGeo = new THREE.SphereGeometry(0.22, 8, 6);
+const shotGeo = new THREE.SphereGeometry(0.22, 16, 12);
 let shotPool = [];
 function shotMesh(color) {
   let m = shotPool.pop();
-  if (!m) { m = new THREE.Mesh(shotGeo, new THREE.MeshBasicMaterial({ color })); }
-  m.material.color.set(color); m.visible = true; G.scene.add(m); return m;
+  if (!m) {
+    m = new THREE.Mesh(shotGeo, new THREE.MeshBasicMaterial({ color }));
+    // 弾のまわりのにじむ光
+    const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex('glow'), color, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.9 }));
+    gl.scale.set(2.6, 2.6, 1); m.add(gl); m.userData.glow = gl;
+  }
+  m.material.color.set(color); if (m.userData.glow) m.userData.glow.material.color.set(color); m.visible = true; G.scene.add(m); return m;
 }
 export function fireShot(x, y, z, tx, ty, tz, speed, dmg, color, size = 1, opt = {}) {
   const dx = tx - x, dy = ty - y, dz = tz - z, d = Math.hypot(dx, dy, dz) || 1;
@@ -511,6 +530,25 @@ export class Enemy {
           else { const a = toYaw + this.strafe * Math.PI / 2; mvx = Math.sin(a) * this.speed * 0.6; mvz = Math.cos(a) * this.speed * 0.6; run = 0.6; if (Math.random() < dt * 0.5) this.strafe *= -1; }
           if (this.canSee && dist < T.reach && this.atkCD <= 0) { this.state = 'wind'; this.windT = T.wind; this.atkCD = T.cd * rand(0.8, 1.3); }
         }
+        break;
+      }
+      case 'bomber': {
+        // 近づくと導火線に火がつき、すこし遅れて自爆する（離れるか回避で避けられる）
+        if (this.state === 'wind') {
+          face = toYaw; this.windT -= edt;
+          const k = 1 - this.windT / T.wind;
+          mvx = dx / (dist || 1) * this.speed * 0.25; mvz = dz / (dist || 1) * this.speed * 0.25; run = 1;
+          this.flashT = Math.floor(this.windT * 14) % 2 ? 0.07 : 0;
+          if (P.bomb) P.bomb.scale.setScalar(1 + k * 0.5);
+          if (this.windT <= 0) {
+            const R = 3.6, ex = this.x, ez = this.z;
+            FX.explosion(ex, 0.9, ez, 0xff7a30, R * 0.9); sfx('explode', this.pan(), 0.8); G.shake = Math.max(G.shake || 0, 0.4);
+            if (dist < R && pl.feet < 0.7) pl.hurt(T.dmg * this.dmgMul, ex, ez);
+            for (const a of G.allies) if (a.alive && Math.hypot(a.pos.x - ex, a.pos.z - ez) < R) a.hurt(T.dmg * this.dmgMul * 0.8, ex, ez);
+            this.hp = 0; this.die({ selfdestruct: true });
+          }
+        } else if (dist < 2.5 && this.canSee) { this.state = 'wind'; this.windT = T.wind; sfx('windup', this.pan(), 0.6); }
+        else goTo(this.speed);
         break;
       }
       case 'flyer': {

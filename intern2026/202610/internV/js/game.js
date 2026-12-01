@@ -4,28 +4,28 @@
 //  ・倒れると、持ち帰った魂晶の半分が残る。経験値はすべて残る
 //  ・序章はチュートリアル（遊びながら操作を覚える）
 // ============================================================
-import { THREE, G, rand, pick, on, emit, clamp } from './core.js?v=19';
-import { Level, CELL } from './level.js?v=19';
-import { Player } from './player.js?v=19';
-import { Enemy, TYPES, updateShots, clearShots, removeEnemy } from './enemies.js?v=19';
-import * as FX from './fx.js?v=19';
-import { play, setIntensity, sfx } from './audio.js?v=19';
-import { S, save, addXP, tier, CHAPTERS } from './progress.js?v=19';
-import { CHAPTER_INTRO, BOSS_LINE, BOSS_DEFEAT, TUTORIAL } from './story.js?v=19';
-import { I, resetInput } from './input.js?v=19';
-import { tex } from './textures.js?v=19';
-import * as UI from './ui.js?v=19';
-import { HUNTS, HUNT_RATE, DRILLS, ALLIES, guild, addPts, meet, met, metList, rankIndex, countKill, bountyName, recordDrill } from './guild.js?v=19';
-import { summon, updateAllies, dismissRoomAllies, clearAllies } from './allies.js?v=19';
-import { BOONS, bn, rollChoices } from './boons.js?v=19';
+import { THREE, G, rand, pick, on, emit, clamp } from './core.js?v=20';
+import { Level, CELL } from './level.js?v=20';
+import { Player } from './player.js?v=20';
+import { Enemy, TYPES, updateShots, clearShots, removeEnemy } from './enemies.js?v=20';
+import * as FX from './fx.js?v=20';
+import { play, setIntensity, sfx } from './audio.js?v=20';
+import { S, save, addXP, tier, CHAPTERS } from './progress.js?v=20';
+import { CHAPTER_INTRO, BOSS_LINE, BOSS_DEFEAT, TUTORIAL } from './story.js?v=20';
+import { I, resetInput } from './input.js?v=20';
+import { tex } from './textures.js?v=20';
+import * as UI from './ui.js?v=20';
+import { HUNTS, HUNT_RATE, DRILLS, ALLIES, guild, addPts, meet, met, metList, rankIndex, countKill, bountyName, recordDrill } from './guild.js?v=20';
+import { summon, updateAllies, dismissRoomAllies, clearAllies } from './allies.js?v=20';
+import { BOONS, bn, rollChoices } from './boons.js?v=20';
 
 // 章ごとの敵の顔ぶれ（周回の段階で増える）
 const POOLS = {
-  1: [['goblin', 'wolf'], ['imp'], ['skeleton'], ['gargoyle']],
-  2: [['skeleton', 'goblin', 'imp'], ['priest'], ['gargoyle'], ['knight']],
-  3: [['wolf', 'goblin', 'imp'], ['gargoyle'], ['ogre'], ['priest']],
-  4: [['knight', 'skeleton', 'imp', 'gargoyle'], ['ogre'], ['priest'], ['wolf']],
-  5: [['knight', 'gargoyle', 'priest', 'imp'], ['ogre'], ['wolf', 'skeleton'], []],
+  1: [['goblin', 'wolf'], ['imp', 'bomber'], ['skeleton'], ['gargoyle']],
+  2: [['skeleton', 'goblin', 'imp'], ['priest', 'bomber'], ['gargoyle'], ['knight']],
+  3: [['wolf', 'goblin', 'imp'], ['gargoyle', 'bomber'], ['ogre'], ['priest']],
+  4: [['knight', 'skeleton', 'imp', 'gargoyle'], ['ogre', 'bomber'], ['priest'], ['wolf']],
+  5: [['knight', 'gargoyle', 'priest', 'imp'], ['ogre', 'bomber'], ['wolf', 'skeleton'], []],
 };
 const ELITES = ['shield', 'split', 'phantom', 'swift', 'volatile', 'rage'];
 

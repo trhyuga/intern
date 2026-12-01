@@ -1,14 +1,14 @@
 // ============================================================
 //  主人公：一人称の視点、移動・跳躍・回避、体力、魔道具、照準の補助
 // ============================================================
-import { THREE, G, clamp, angDiff, emit, rand } from './core.js?v=19';
-import { I, consume, pollKeys } from './input.js?v=19';
-import { S, SKILLS, has } from './progress.js?v=19';
-import { Arsenal } from './weapons.js?v=19';
-import * as FX from './fx.js?v=19';
-import { sfx } from './audio.js?v=19';
-import { bn } from './boons.js?v=19';
-import { clearShots } from './enemies.js?v=19';
+import { THREE, G, clamp, angDiff, emit, rand } from './core.js?v=20';
+import { I, consume, pollKeys } from './input.js?v=20';
+import { S, SKILLS, has } from './progress.js?v=20';
+import { Arsenal } from './weapons.js?v=20';
+import * as FX from './fx.js?v=20';
+import { sfx } from './audio.js?v=20';
+import { bn } from './boons.js?v=20';
+import { clearShots } from './enemies.js?v=20';
 
 const EYE = 1.6, GRAV = 20, RAD = 0.42;
 
@@ -26,7 +26,7 @@ export class Player {
     this.skills = S.skillLoadout.filter(Boolean);
     this.skillCDs = this.skills.map(() => 0);
     this.shieldT = 0; this.hurtT = 0; this.lastHurt = 9; this.revived = false; this.hitStop = 0;
-    this.autoFiring = false; this.hasteT = 0;
+    this.autoFiring = false; this.hasteT = 0; this.fovKick = 0;
     this.arsenal = new Arsenal(opts.loadout || S.loadout);
     this.dead = false;
     this.locked = false; // 演出中などで動けない
@@ -92,8 +92,8 @@ export class Player {
     }
     clearShots();
     this.heal(this.maxHp * 0.1);
-    G.shake = 0.9; this.hitStop = 0.12;
-    sfx('skill_flash'); sfx('boom_low'); sfx('thunder', 0, 0.6); sfx('slash', 0, 1);
+    G.shake = 0.9; this.hitStop = 0.12; this.fovKick = 16; emit('cutin', 'ルーンブレイド', 'RUNEBLADE');
+    sfx('runeblade'); sfx('boom_low', 0, 0.8); sfx('slash', 0, 1);
     FX.flash(p.x + fx * 3, 1.6, p.z + fz * 3, 0x90e8ff, 30, 0.25);
     spawnUltSlash(this, 0, -0.55); spawnUltSlash(this, 0.14, 0.5); spawnUltSlash(this, 0.28, -0.05, 1.25);
     for (let i = 0; i < 12; i++) FX.burst(p.x + fx * (2 + i * 1.9), 1.2 + Math.sin(i) * 0.4, p.z + fz * (2 + i * 1.9), 0x9ae8ff, 10, 5, 0.3, 0.6);
@@ -171,7 +171,7 @@ export class Player {
         // 回避：進む向きへ素早く跳ぶ（無敵の時間あり）
         const l = Math.hypot(mx, my) || 1;
         this.dashVX = (fx * my + rx * mx) / l * 16; this.dashVZ = (fz * my + rz * mx) / l * 16;
-        this.dashT = 0.2; this.dashCD = 0.75 * (1 - bn('dash') * 0.18); this.inv = 0.35; this.dashAge = 0;
+        this.dashT = 0.2; this.fovKick = 8; this.dashCD = 0.75 * (1 - bn('dash') * 0.18); this.inv = 0.35; this.dashAge = 0;
         if (this.onGround) { this.vel.y = 4.6; this.onGround = false; }
         sfx('dash');
       } else if (this.onGround) { this.vel.y = 7.2; this.onGround = false; sfx('jump'); }
@@ -239,7 +239,8 @@ export class Player {
     cam.position.set(this.pos.x + sx, this.pos.y + bob + sy, this.pos.z);
     cam.rotation.order = 'YXZ';
     cam.rotation.set(this.pitch, this.yaw, (this.dashT > 0 ? Math.sin(this.dashT * 15) * 0.02 : 0) + (this.moving ? Math.sin(this.bobPhase) * 0.004 : 0));
-    const fov = G.baseFov / this.zoom;
+    this.fovKick *= Math.max(0, 1 - dt * 5);
+    const fov = G.baseFov / this.zoom + this.fovKick;
     if (Math.abs(cam.fov - fov) > 0.05) { cam.fov = fov; cam.updateProjectionMatrix(); }
   }
 }

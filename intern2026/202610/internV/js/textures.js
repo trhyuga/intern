@@ -1,7 +1,7 @@
 // ============================================================
 //  絵（テクスチャ）をその場で描いて作る。画像ファイルは使わない
 // ============================================================
-import { THREE, seeded } from './core.js?v=19';
+import { THREE, seeded } from './core.js?v=20';
 
 const cache = {};
 
@@ -50,15 +50,31 @@ function bricks(base, mortar, seed = 1, rows = 8, cols = 4) {
 // 石畳の床
 function cobble(base, seed = 2) {
   const S = 256, [c, x] = canvas(S, S), r = seeded(seed);
-  x.fillStyle = shade(base, 0.45); x.fillRect(0, 0, S, S);
-  for (let k = 0; k < 90; k++) {
-    const px = r() * S, py = r() * S, rr = 12 + r() * 16;
-    for (const [ox, oy] of [[0, 0], [S, 0], [-S, 0], [0, S], [0, -S]]) {
-      x.fillStyle = shade(base, 0.7 + r() * 0.5);
-      x.beginPath(); x.ellipse(px + ox, py + oy, rr, rr * (0.7 + r() * 0.3), r() * 3, 0, 7); x.fill();
+  // 目地（石と石のあいだの暗い部分）
+  x.fillStyle = shade(base, 0.3); x.fillRect(0, 0, S, S);
+  const rows = 8, rh = S / rows;
+  const rr = (X, Y, W, H, R) => { x.beginPath(); x.moveTo(X + R, Y); x.arcTo(X + W, Y, X + W, Y + H, R); x.arcTo(X + W, Y + H, X, Y + H, R); x.arcTo(X, Y + H, X, Y, R); x.arcTo(X, Y, X + W, Y, R); x.closePath(); };
+  for (let j = 0; j < rows; j++) {
+    // 1段ぶんの石の幅をばらつかせ、ちょうど S になるようにそろえる（つなぎ目が見えない）
+    const n = 5 + (j % 3 === 0 ? 1 : 0);
+    const w0 = []; let sum = 0; for (let k = 0; k < n; k++) { const w = 0.7 + r() * 0.8; w0.push(w); sum += w; }
+    let px = (j % 2) * (S / n / 2) + r() * 6;
+    for (let k = 0; k < n; k++) {
+      const w = w0[k] / sum * S, py = j * rh + 2.2 + r() * 1.2, h = rh - 4.4 - r() * 1.6, f = 0.72 + r() * 0.5;
+      for (const ox of [0, S, -S]) {
+        const X = px + ox + 1.5, W = w - 3;
+        const g = x.createLinearGradient(X, py, X + W * 0.6, py + h);
+        g.addColorStop(0, shade(base, f * 1.18)); g.addColorStop(1, shade(base, f * 0.82));
+        x.fillStyle = g; rr(X, py, W, h, 6 + r() * 3); x.fill();
+        // 上の縁のつや、下の縁の陰
+        x.strokeStyle = 'rgba(255,255,255,0.14)'; x.lineWidth = 1.2; rr(X + 1, py + 1, W - 2, h - 2, 5); x.stroke();
+      }
+      // ときどき欠けやひび
+      if (r() < 0.35) { x.strokeStyle = 'rgba(20,15,10,0.35)'; x.lineWidth = 1; x.beginPath(); const cx0 = px + w * (0.3 + r() * 0.4), cy0 = py + 3; x.moveTo(cx0, cy0); x.lineTo(cx0 + (r() - 0.5) * 12, cy0 + h * 0.5); x.lineTo(cx0 + (r() - 0.5) * 10, cy0 + h - 4); x.stroke(); }
+      px += w;
     }
   }
-  noise(x, S, S, 30, r);
+  noise(x, S, S, 26, r);
   return c;
 }
 

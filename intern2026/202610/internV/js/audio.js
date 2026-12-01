@@ -5,7 +5,7 @@
 //  効果音：銃・剣・魔法・敵・足音。敵の音は左右に振って、どこにいるか耳でわかるように
 //  iPhone で他のアプリから戻った時に音が止まる問題は、internU の audio.js と同じやり方で直す
 // ============================================================
-import { IOS, seeded } from './core.js?v=19';
+import { IOS, seeded } from './core.js?v=20';
 
 const midi = n => 440 * Math.pow(2, (n - 69) / 12);
 let ctx = null, master = null, bgmG = null, seG = null, rev = null, noiseBuf = null;
@@ -534,6 +534,12 @@ const SFX = {
     const nz = noiseSrc(t, 0.6), f = ctx.createBiquadFilter(), ng = ctx.createGain(); f.type = 'lowpass'; f.frequency.value = 500; env(ng, t, 0.002, 0.6, 0.5); nz.connect(f); f.connect(ng); ng.connect(d); },
   skill_shield: (d, t) => { [0, 4, 7, 12].forEach((s, i) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.value = midi(72 + s); env(g, t + i * 0.04, 0.01, 0.1, 0.8); o.connect(g); g.connect(d); o.start(t + i * 0.04); o.stop(t + 1); }); },
   skill_flash: (d, t) => { const nz = noiseSrc(t, 0.6), f = ctx.createBiquadFilter(), g = ctx.createGain(); f.type = 'highpass'; f.frequency.setValueAtTime(1000, t); f.frequency.exponentialRampToValueAtTime(8000, t + 0.4); env(g, t, 0.005, 0.5, 0.5); nz.connect(f); f.connect(g); g.connect(d); },
+  // 必殺「ルーンブレイド」：高く澄んだ振動音が駆け上がり、斬撃の裂け目と重い低音で締める
+  runeblade: (d, t) => {
+    [[0, 523], [0.05, 784], [0.1, 1047]].forEach(([dt, f]) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f, t + dt); o.frequency.exponentialRampToValueAtTime(f * 3, t + dt + 0.35); env(g, t + dt, 0.01, 0.12, 0.45); const fl = ctx.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = 5000; o.connect(fl); fl.connect(g); g.connect(d); o.start(t + dt); o.stop(t + dt + 0.5); });
+    const nz = noiseSrc(t, 0.7), f = ctx.createBiquadFilter(), g = ctx.createGain(); f.type = 'bandpass'; f.Q.value = 0.8; f.frequency.setValueAtTime(600, t); f.frequency.exponentialRampToValueAtTime(7000, t + 0.3); env(g, t, 0.004, 0.55, 0.55); nz.connect(f); f.connect(g); g.connect(d);
+    const sub = ctx.createOscillator(), sg = ctx.createGain(); sub.type = 'sine'; sub.frequency.setValueAtTime(110, t + 0.08); sub.frequency.exponentialRampToValueAtTime(34, t + 0.9); env(sg, t + 0.08, 0.005, 0.9, 0.9); sub.connect(sg); sg.connect(d); sub.start(t + 0.08); sub.stop(t + 1.1);
+  },
   skill_time: (d, t) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(1200, t); o.frequency.exponentialRampToValueAtTime(200, t + 1.2); env(g, t, 0.05, 0.25, 1.2); o.connect(g); g.connect(d); o.start(t); o.stop(t + 1.4); },
   thunder: (d, t) => { const nz = noiseSrc(t, 1.4), f = ctx.createBiquadFilter(), g = ctx.createGain(); f.type = 'lowpass'; f.frequency.setValueAtTime(5000, t); f.frequency.exponentialRampToValueAtTime(120, t + 1.2); env(g, t, 0.002, 1, 1.2); nz.connect(f); f.connect(g); g.connect(d); },
   heal: (d, t) => { [0, 4, 7, 11, 14].forEach((s, i) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; o.frequency.value = midi(76 + s); env(g, t + i * 0.07, 0.01, 0.08, 0.6); o.connect(g); g.connect(d); o.start(t + i * 0.07); o.stop(t + i * 0.07 + 0.7); }); },

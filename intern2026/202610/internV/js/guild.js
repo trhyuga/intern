@@ -5,8 +5,8 @@
 //  ・訓練場：的当てと剣の稽古。熟練の段は少しずつしか上がらず、上限も小さい（1日に熟練が伸びる回数にも限り）
 //  ・仲間：出会い方はそれぞれ（危ないときに駆けつける・ランクで登録される・狩場の出来事）
 // ============================================================
-import { S, save } from './progress.js?v=19';
-import { TYPES } from './enemies.js?v=19';
+import { S, save } from './progress.js?v=20';
+import { TYPES } from './enemies.js?v=20';
 
 export const RANKS = [
   { id: 'F', name: '見習い',   need: 0,    perk: '狩場「風見の草原」・訓練場が使える' },
@@ -22,11 +22,11 @@ export const RANKS = [
 export const HUNTS = [
   { id: 'meadow', name: '風見の草原', sub: 'WINDSWEPT MEADOW', theme: 'village', song: 'ch1', rank: 0, lv: 'Lv1〜', pool: ['goblin', 'wolf'], nushi: 'ogre', nushiName: '草原の暴れオーガ',
     diff: { hpMul: 0.85, dmgMul: 0.8 }, waves: 4, pts: 10, desc: '王都の外れの草原。ゴブリンと魔狼が出る。最後に「ヌシ」が現れる。' },
-  { id: 'woods', name: '狼の森', sub: 'WOLFWOOD', theme: 'forest', song: 'ch3', rank: 1, lv: 'Lv4〜', pool: ['wolf', 'goblin', 'imp'], nushi: 'gargoyle', nushiName: '森の主ガーゴイル',
+  { id: 'woods', name: '狼の森', sub: 'WOLFWOOD', theme: 'forest', song: 'ch3', rank: 1, lv: 'Lv4〜', pool: ['wolf', 'goblin', 'imp', 'bomber'], nushi: 'gargoyle', nushiName: '森の主ガーゴイル',
     diff: { hpMul: 1.15, dmgMul: 1.0 }, waves: 5, pts: 15, desc: '魔狼の群れと、空から火を吐くインプ。足を止めると囲まれる。' },
   { id: 'crypt', name: '古の地下墓', sub: 'OLD CATACOMBS', theme: 'crypt', song: 'ch2', rank: 2, lv: 'Lv7〜', pool: ['skeleton', 'priest', 'gargoyle', 'imp'], nushi: 'knight', nushiName: '墓守の黒騎士',
     diff: { hpMul: 1.45, dmgMul: 1.15 }, waves: 5, pts: 22, desc: '盾を持つ骸骨兵と呪術司祭。頭を狙わないと手こずる。' },
-  { id: 'ruins', name: '焼けた砦跡', sub: 'BURNT BASTION', theme: 'fortress', song: 'ch4', rank: 3, lv: 'Lv10〜', pool: ['knight', 'gargoyle', 'priest', 'ogre'], nushi: 'ogre', nushiName: '砦跡の鬼将オーガ',
+  { id: 'ruins', name: '焼けた砦跡', sub: 'BURNT BASTION', theme: 'fortress', song: 'ch4', rank: 3, lv: 'Lv10〜', pool: ['knight', 'gargoyle', 'priest', 'ogre', 'bomber'], nushi: 'ogre', nushiName: '砦跡の鬼将オーガ',
     diff: { hpMul: 1.85, dmgMul: 1.3 }, waves: 6, pts: 30, desc: '魔族の残党が巣くう砦跡。腕に覚えのある者だけが行け。' },
 ];
 // 狩場で得られる魂晶と経験値の割合（本筋より少なめ）
@@ -112,7 +112,7 @@ export function meet(id) {
 }
 
 // ---------- 依頼の掲示板 ----------
-const BOUNTY_TYPES = [['goblin', 'wolf'], ['imp', 'skeleton'], ['gargoyle', 'priest'], ['knight', 'ogre']];
+const BOUNTY_TYPES = [['goblin', 'wolf'], ['imp', 'skeleton', 'bomber'], ['gargoyle', 'priest'], ['knight', 'ogre']];
 function refillBounties() {
   const g = S.guild, ri = rankIndex(g.pts);
   const types = BOUNTY_TYPES.slice(0, Math.min(4, ri + 1)).flat();

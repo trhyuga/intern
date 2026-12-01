@@ -3,13 +3,13 @@
 //  ・王都の町並み・城・空の裂け目・魔王の影・灰・朝日を、その場で組み立てる
 //  ・字幕は場面に合わせて出し、BGM も合わせて流す
 // ============================================================
-import { THREE, G, rand, lerp, clamp, seeded } from './core.js?v=19';
-import { tex } from './textures.js?v=19';
-import { createSky } from './sky.js?v=19';
-import * as FX from './fx.js?v=19';
-import { play, sfx, setIntensity, stop as stopMusic } from './audio.js?v=19';
-import { showcaseModel } from './enemies.js?v=19';
-import { OPENING, ENDING, TRUE_ENDING, CREDITS } from './story.js?v=19';
+import { THREE, G, rand, lerp, clamp, seeded } from './core.js?v=20';
+import { tex } from './textures.js?v=20';
+import { createSky } from './sky.js?v=20';
+import * as FX from './fx.js?v=20';
+import { play, sfx, setIntensity, stop as stopMusic } from './audio.js?v=20';
+import { showcaseModel } from './enemies.js?v=20';
+import { OPENING, ENDING, TRUE_ENDING, CREDITS } from './story.js?v=20';
 
 let C = null; // 再生中の演出
 
