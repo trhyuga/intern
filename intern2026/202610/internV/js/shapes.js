@@ -2,7 +2,7 @@
 //  形と質感の部品：角の丸い箱・縁が光る質感・目の光
 //  四角い箱を重ねただけに見えないよう、角を丸め、なめらかに陰をつけ、輪郭を光らせる
 // ============================================================
-import { THREE } from './core.js?v=24';
+import { THREE } from './core.js?v=25';
 
 const cache = {};
 const clampF = (v, a, b) => Math.max(a, Math.min(b, v));

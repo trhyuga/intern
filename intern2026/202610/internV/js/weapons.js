@@ -4,15 +4,15 @@
 //  ・手元の銃は別の場面（vmScene）に描いて、壁にめり込まないようにする
 //  ・当たり判定は光線と球（頭・胴）。頭なら会心
 // ============================================================
-import { THREE, G, rand, clamp, emit } from './core.js?v=24';
-import { WEAPONS, PARTS, S, buildOf, partById, weaponLevelMul, has } from './progress.js?v=24';
-import { profBonus } from './guild.js?v=24';
-import { roundBox } from './shapes.js?v=24';
-import { bn } from './boons.js?v=24';
-import * as FX from './fx.js?v=24';
-import { sfx } from './audio.js?v=24';
-import { tex } from './textures.js?v=24';
-import { I, consume } from './input.js?v=24';
+import { THREE, G, rand, clamp, emit } from './core.js?v=25';
+import { WEAPONS, PARTS, S, buildOf, partById, weaponLevelMul, has } from './progress.js?v=25';
+import { profBonus } from './guild.js?v=25';
+import { roundBox } from './shapes.js?v=25';
+import { bn } from './boons.js?v=25';
+import * as FX from './fx.js?v=25';
+import { sfx } from './audio.js?v=25';
+import { tex } from './textures.js?v=25';
+import { I, consume } from './input.js?v=25';
 
 // ---------- 性能の計算 ----------
 export function gunStats(id) {
@@ -196,7 +196,7 @@ export class Arsenal {
 
   fire(pl) {
     const g = this.gun, st = g.st;
-    g.ammo--; this.cool = 1 / (st.rate * (pl.hasteT > 0 ? 1.3 : 1));
+    g.ammo--; this.cool = 1 / (st.rate * (pl.hasteT > 0 ? 1.25 : 1));
     sfx(st.sfx, 0, 0.8);
     // 反動
     this.kick = Math.min(1.5, this.kick + st.recoil * 0.25);

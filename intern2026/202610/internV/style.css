@@ -559,3 +559,17 @@ body.gate #rotate { display: none !important; }
 .howto summary { cursor: pointer; font-weight: bold; color: var(--crimson, #a0302a); letter-spacing: 0.1em; }
 .howto p { margin: 6px 0; font-size: 12px; line-height: 1.65; color: #3a2a18; }
 .howto b { color: #2a4a8a; }
+
+/* 野営地の見出しのギルドランク */
+.camp-head .rk { flex: none; min-width: 20px; height: 22px; padding: 0 5px; display: flex; align-items: center; justify-content: center; font-family: var(--latin, serif); font-weight: bold; font-size: 13px; color: #fff; border-radius: 4px 4px 11px 11px; background: linear-gradient(180deg, #8a8a92, #4a4a52); border: 1px solid rgba(255,255,255,0.4); }
+.camp-head .rk.rE { background: linear-gradient(180deg, #7a9a6a, #3e5a32); } .camp-head .rk.rD { background: linear-gradient(180deg, #5a8ac8, #2a4a8a); }
+.camp-head .rk.rC { background: linear-gradient(180deg, #b07ad8, #5a3a8a); } .camp-head .rk.rB { background: linear-gradient(180deg, #e08a5a, #8a3a2a); }
+.camp-head .rk.rA { background: linear-gradient(180deg, #ffd66a, #b08020); color: #3a2a00; } .camp-head .rk.rS { background: linear-gradient(180deg, #fff6d0, #ffb040 50%, #d04060); color: #3a1000; box-shadow: 0 0 8px rgba(255,200,100,0.8); }
+
+/* PC：ルーンゲージ（キーボードの人にも、貯まり具合が見えるように） */
+.runegauge { display: none; position: absolute; right: calc(12px + var(--sr)); bottom: calc(108px + var(--sb)); align-items: center; gap: 6px; padding: 3px 8px; background: var(--plate, rgba(0,0,0,0.5)); border: 1px solid rgba(120,220,255,0.6); border-radius: 12px; pointer-events: none; font-size: 11px; color: #dff6ff; text-shadow: 0 1px 2px #000; }
+.notouch .runegauge { display: flex; }
+.runegauge b { display: block; width: 74px; height: 6px; background: rgba(0,0,0,0.55); border-radius: 3px; overflow: hidden; }
+.runegauge i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #4aa8e8, #a8f0ff); }
+.runegauge.ready { box-shadow: 0 0 12px rgba(120,230,255,0.9); animation: ultready 1s ease-in-out infinite; }
+.runegauge.ready span { color: #fff; font-weight: bold; }

@@ -1,14 +1,14 @@
 // ============================================================
 //  主人公：一人称の視点、移動・跳躍・回避、体力、魔道具、照準の補助
 // ============================================================
-import { THREE, G, clamp, angDiff, emit, rand } from './core.js?v=24';
-import { I, consume, pollKeys } from './input.js?v=24';
-import { S, SKILLS, has } from './progress.js?v=24';
-import { Arsenal } from './weapons.js?v=24';
-import * as FX from './fx.js?v=24';
-import { sfx } from './audio.js?v=24';
-import { bn, vow } from './boons.js?v=24';
-import { clearShots } from './enemies.js?v=24';
+import { THREE, G, clamp, angDiff, emit, rand } from './core.js?v=25';
+import { I, consume, pollKeys } from './input.js?v=25';
+import { S, SKILLS, has } from './progress.js?v=25';
+import { Arsenal } from './weapons.js?v=25';
+import * as FX from './fx.js?v=25';
+import { sfx } from './audio.js?v=25';
+import { bn, vow } from './boons.js?v=25';
+import { clearShots } from './enemies.js?v=25';
 
 const EYE = 1.6, GRAV = 20, RAD = 0.42;
 
@@ -80,16 +80,17 @@ export class Player {
     this.inv = Math.max(this.inv, 1.1);
     const p = this.pos, fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw);
     const dmg = 170 + S.level * 8;
-    let hit = 0;
+    let hit = 0; this.ulting = true; // 必殺の撃破ではゲージ・回復・待ち時間短縮を与えない（連発の防止）
     for (const e of G.enemies) {
       if (!e.alive || e.isTarget || e.state === 'spawn') continue;
       const dx = e.x - p.x, dz = e.z - p.z, d = Math.hypot(dx, dz) - e.rad;
       if (d > 24 || (dx * fx + dz * fz) / (Math.hypot(dx, dz) || 1) < 0.72 || !G.level.los(p.x, p.z, e.x, e.z)) continue;
       hit++;
-      const s = e.sphere('body'), dd = e.isBoss ? dmg * 1.6 : dmg;
+      const s = e.sphere('body'), dd = e.isBoss ? dmg * 1.6 + e.maxHp * 0.03 : dmg;
       FX.impact(s.x, s.y, s.z, 0x80e8ff, 16); emit('dmgNum', new THREE.Vector3(s.x, s.y + 0.4, s.z), dd, true, e);
       if (e.damage(dd, { crit: true, ignoreShield: true, stun: 1.4, kx: fx * 6, kz: fz * 6, fromX: p.x, fromZ: p.z })) this.arsenal.onKill(e, null);
     }
+    this.ulting = false;
     clearShots();
     this.heal(this.maxHp * 0.1);
     G.shake = 0.9; this.hitStop = 0.12; this.fovKick = 16; emit('cutin', 'ルーンブレイド', 'RUNEBLADE');
@@ -171,7 +172,7 @@ export class Player {
         // 回避：進む向きへ素早く跳ぶ（無敵の時間あり）
         const l = Math.hypot(mx, my) || 1;
         this.dashVX = (fx * my + rx * mx) / l * 16; this.dashVZ = (fz * my + rz * mx) / l * 16;
-        this.dashT = 0.2; this.fovKick = 8; this.dashCD = 0.75 * (1 - bn('dash') * 0.18); this.inv = 0.35; this.dashAge = 0;
+        this.dashT = 0.2; this.fovKick = 8; this.dashCD = Math.max(0.5, 0.75 * (1 - bn('dash') * 0.18)); this.inv = 0.35; this.dashAge = 0;
         if (this.onGround) { this.vel.y = 4.6; this.onGround = false; }
         sfx('dash');
       } else if (this.onGround) { this.vel.y = 7.2; this.onGround = false; sfx('jump'); }

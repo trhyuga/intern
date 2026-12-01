@@ -1,16 +1,16 @@
 // ============================================================
 //  画面：戦闘中の表示（HUD）、野営地（出撃・武器・スキル・記録・設定）、結果
 // ============================================================
-import { THREE, G, on, emit, clamp } from './core.js?v=24';
-import { S, save, reset, exportCode, importCode, SLOTS, slotData, slotInfo, saveSlot, loadSlot, deleteSlot, WEAPONS, WEAPON_ORDER, PARTS, PART_SLOTS, SKILLS, SKILL_ORDER, TREE, CHAPTERS, xpNeed, buildOf, weaponLevelCost, canLearn, nodeCost } from './progress.js?v=24';
-import { gunStats } from './weapons.js?v=24';
-import { sfx, setVolume, getVolume, setSilentPlay, audioSessionSupported } from './audio.js?v=24';
-import { setWake, wakeSupported } from './wake.js?v=24';
-import { canFullscreen, needsHomeScreen, isStandalone, enterFullscreen } from './fullscreen.js?v=24';
-import { requestGyro } from './input.js?v=24';
-import { LORE, campTalk, FRAGMENTS } from './story.js?v=24';
-import { boonList, BOONS, VOWS, VOW_ORDER } from './boons.js?v=24';
-import { RANKS, HUNTS, DRILLS, ALLIES, ALLY_ORDER, PROF_NEED, DRILL_DAILY, MEDAL, guild, rankIndex, met, profLv, drillsLeftToday, bountyName } from './guild.js?v=24';
+import { THREE, G, on, emit, clamp } from './core.js?v=25';
+import { S, save, reset, exportCode, importCode, SLOTS, slotData, slotInfo, saveSlot, loadSlot, deleteSlot, WEAPONS, WEAPON_ORDER, PARTS, PART_SLOTS, SKILLS, SKILL_ORDER, TREE, CHAPTERS, xpNeed, buildOf, weaponLevelCost, canLearn, nodeCost } from './progress.js?v=25';
+import { gunStats } from './weapons.js?v=25';
+import { sfx, setVolume, getVolume, setSilentPlay, audioSessionSupported } from './audio.js?v=25';
+import { setWake, wakeSupported } from './wake.js?v=25';
+import { canFullscreen, needsHomeScreen, isStandalone, enterFullscreen } from './fullscreen.js?v=25';
+import { requestGyro } from './input.js?v=25';
+import { LORE, campTalk, FRAGMENTS } from './story.js?v=25';
+import { boonList, BOONS, VOWS, VOW_ORDER } from './boons.js?v=25';
+import { RANKS, HUNTS, DRILLS, ALLIES, ALLY_ORDER, PROF_NEED, DRILL_DAILY, MEDAL, guild, rankIndex, met, profLv, drillsLeftToday, bountyName } from './guild.js?v=25';
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -148,7 +148,7 @@ export function chapterResult(run, next) {
   const ch = CHAPTERS[run.chapter];
   $('#resultpanel').innerHTML = `<h2>${esc(ch.name)} 突破</h2>
     <div class="res-grid"><span>撃破</span><b>${run.kills}</b><span>最大チェイン</span><b>${run.chainMax || 0}</b><span>魂晶（この出撃）</span><b>◆ ${run.crystals}</b><span>経過</span><b>${fmtTime(run.time)}</b><span>騎士のレベル</span><b>${S.level}</b></div>
-    ${boonList().length ? `<div class="res-note">祝福：${boonList().map(b => `${b.icon}${esc(b.name)}${b.n > 1 ? '×' + b.n : ''}`).join('　')}</div>` : ''}
+    ${boonList(run).length ? `<div class="res-note">祝福：${boonList(run).map(b => `${b.icon}${esc(b.name)}${b.n > 1 ? '×' + b.n : ''}`).join('　')}</div>` : ''}
     <div class="res-note">体力が少し回復して、次の章へ進みます。</div>
     <button class="tbtn primary" data-r="next">次の章へ</button>`;
   show('result');
@@ -181,6 +181,7 @@ function renderCampHead() {
   $('#c-lv').textContent = S.level; $('#c-xp').style.width = (S.xp / xpNeed(S.level) * 100) + '%'; $('#c-cr').textContent = S.crystals;
   const talk = campTalk(S); $('#mentor').innerHTML = `<b>老技師オルド</b>${esc(talk[Math.floor(Date.now() / 9000) % Math.min(talk.length, 5)])}`;
   const skillBtn = $('#camp .tabs [data-tab=skill]'); skillBtn.innerHTML = 'スキル' + (S.sp > 0 ? '<span class="dot"></span>' : '');
+  const rk = document.getElementById('c-rank'); if (rk) { const r = RANKS[rankIndex()]; rk.textContent = r.id; rk.title = 'ギルドランク ' + r.id + '「' + r.name + '」'; rk.className = 'rk r' + r.id; }
   const gBtn = $('#camp .tabs [data-tab=guild]'); if (gBtn) gBtn.innerHTML = 'ギルド' + (guild().news.length ? '<span class="dot"></span>' : '');
 }
 export function renderCamp() {
@@ -558,8 +559,10 @@ export function drillResult(r, retry) {
 
 // ルーンゲージ（必殺ボタンのふち）
 on('rune', () => {
-  const b = document.querySelector('#hud .btn.ult'); if (!b) return;
   const r = (G.run && G.run.rune) || 0;
+  const g = document.getElementById('runegauge');
+  if (g) { g.querySelector('i').style.width = r + '%'; g.classList.toggle('ready', r >= 100); }
+  const b = document.querySelector('#hud .btn.ult'); if (!b) return;
   b.style.setProperty('--p', r + '%'); b.classList.toggle('ready', r >= 100);
 });
 
@@ -595,9 +598,15 @@ export function openBoon(choices, pick) {
     <span class="bdesc">${esc(b.per)}</span>
     <span class="bstack">${b.have ? `いま ${b.have} 段 → ${b.have + 1} 段` : '新しい祝福'}${b.rare ? '　<b>希少</b>' : ''}</span></button>`).join('');
   show('boon');
-  const done = id => { document.removeEventListener('keydown', boonKey); show('boon', false); pick(id); };
-  row.querySelectorAll('[data-b]').forEach(el => el.onclick = () => { sfx('ok'); done(el.dataset.b); });
-  boonKey = e => { const i = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code); if (i >= 0 && choices[i]) { sfx('ok'); done(choices[i].id); } };
+  let chosen = false;
+  const done = (id, byClick) => {
+    if (chosen) return; chosen = true;
+    document.removeEventListener('keydown', boonKey); show('boon', false);
+    // 同じキーが、選んだ直後のゲームに届いて武器を持ち替えないよう、すこし遅らせる
+    setTimeout(() => { pick(id); if (byClick && !G.isTouch) { try { G.renderer.domElement.requestPointerLock(); } catch (e) { } } }, 60);
+  };
+  row.querySelectorAll('[data-b]').forEach(el => el.onclick = () => { sfx('ok'); done(el.dataset.b, true); });
+  boonKey = e => { const i = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code); if (i >= 0 && choices[i]) { e.preventDefault(); sfx('ok'); done(choices[i].id, false); } };
   document.addEventListener('keydown', boonKey);
 }
 // 一時停止の画面に、いま効いている祝福を並べる

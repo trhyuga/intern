@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Cinzel+Decorative:wght@700&family=Shippori+Mincho+B1:wght@600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=24">
+<link rel="stylesheet" href="style.css?v=25">
 </head>
 <body>
 <div id="app">
@@ -74,6 +74,7 @@
     <div class="camp-side">
       <div class="camp-head">
         <div class="lv">Lv <b id="c-lv">1</b></div>
+        <div class="rk" id="c-rank"></div>
         <div class="xpbar"><i id="c-xp"></i></div>
         <div class="cr">◆ <b id="c-cr">0</b></div>
       </div>
@@ -116,6 +117,7 @@
       <button class="pausebtn" data-act="pause">Ⅱ</button>
     </div>
 
+    <div class="runegauge" id="runegauge"><span>必殺 [C]</span><b><i></i></b></div>
     <div class="chain" id="chain"><div class="cn"><b id="chain-n">0</b><span>CHAIN</span></div><div class="cl" id="chain-l"></div><div class="cbar"><i id="chain-bar"></i></div></div>
 
     <div class="ammo" data-act="swap">
@@ -193,6 +195,6 @@
 
   <div id="rotate"><div>📱↻<br>スマホを横向きにしてください</div></div>
 </div>
-<script type="module" src="js/main.js?v=24"></script>
+<script type="module" src="js/main.js?v=25"></script>
 </body>
 </html>

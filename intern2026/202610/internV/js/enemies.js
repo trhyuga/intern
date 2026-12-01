@@ -5,11 +5,11 @@
 //  ・飛行型は高く飛び、急降下してくる
 //  ・ボスは技の組み合わせで戦い、体力が半分を切ると技が増える
 // ============================================================
-import { THREE, G, rand, randi, pick, clamp, angDiff, emit } from './core.js?v=24';
-import * as FX from './fx.js?v=24';
-import { sfx } from './audio.js?v=24';
-import { tex } from './textures.js?v=24';
-import { roundBox, addRim, glowSprite, wingGeo } from './shapes.js?v=24';
+import { THREE, G, rand, randi, pick, clamp, angDiff, emit } from './core.js?v=25';
+import * as FX from './fx.js?v=25';
+import { sfx } from './audio.js?v=25';
+import { tex } from './textures.js?v=25';
+import { roundBox, addRim, glowSprite, wingGeo } from './shapes.js?v=25';
 
 // ---------- 種類 ----------
 // body/head：当たりの球（y：高さ、r：半径、f：前へのずれ）
@@ -326,6 +326,7 @@ function mergeStatic(root, P) {
 }
 const shadowGeo = new THREE.CircleGeometry(1, 16);
 const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.45, depthWrite: false });
+shadowGeo.userData.shared = true; shadowMat.userData.shared = true; // 全員で使い回す影：片付けのときに捨てない
 
 // ---------- 敵の弾 ----------
 const shots = [];
@@ -440,11 +441,14 @@ export class Enemy {
     if (this.elite === 'volatile') {
       const bx = this.x, bz = this.z, R = 3.6, dmg = this.T.dmg * 1.3 * this.dmgMul;
       FX.ring(bx, bz, R, 0xff6020, 0.85, 44); FX.ring(bx, bz, R * 0.5, 0xffa040, 0.85, 24); sfx('windup', this.pan(), 0.7);
-      setTimeout(() => {
-        if (!G.run || G.mode !== 'play') return;
+      // 一時停止などをはさんでも、遊んでいる最中に爆発する（古い出撃への予約は捨てる）
+      const run0 = G.run, boom = (n = 0) => {
+        if (!G.run || G.run !== run0) return;
+        if (G.mode !== 'play') { if (n < 300) setTimeout(() => boom(n + 1), 300); return; }
         FX.explosion(bx, 0.8, bz, 0xff7a30, R * 0.8); sfx('explode', 0, 0.7); G.shake = Math.max(G.shake || 0, 0.3);
         const pl = G.player; if (pl && !pl.dead && Math.hypot(pl.pos.x - bx, pl.pos.z - bz) < R && pl.feet < 0.7) pl.hurt(dmg, bx, bz);
-      }, 850);
+      };
+      setTimeout(boom, 850);
     }
     if (this.elite === 'split') {
       for (let k = 0; k < 2; k++) emit('spawnMinion', 'goblin', this.x + rand(-1, 1), this.z + rand(-1, 1), { scale: 0.8, hpMul: 0.6 });
