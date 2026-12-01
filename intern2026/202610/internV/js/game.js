@@ -4,19 +4,19 @@
 //  ・倒れると、持ち帰った魂晶の半分が残る。経験値はすべて残る
 //  ・序章はチュートリアル（遊びながら操作を覚える）
 // ============================================================
-import { THREE, G, rand, pick, on, emit, clamp } from './core.js?v=15';
-import { Level, CELL } from './level.js?v=15';
-import { Player } from './player.js?v=15';
-import { Enemy, TYPES, updateShots, clearShots, removeEnemy } from './enemies.js?v=15';
-import * as FX from './fx.js?v=15';
-import { play, setIntensity, sfx } from './audio.js?v=15';
-import { S, save, addXP, tier, CHAPTERS } from './progress.js?v=15';
-import { CHAPTER_INTRO, BOSS_LINE, BOSS_DEFEAT, TUTORIAL } from './story.js?v=15';
-import { I, resetInput } from './input.js?v=15';
-import { tex } from './textures.js?v=15';
-import * as UI from './ui.js?v=15';
-import { HUNTS, HUNT_RATE, DRILLS, ALLIES, guild, addPts, meet, met, metList, rankIndex, countKill, bountyName, recordDrill } from './guild.js?v=15';
-import { summon, updateAllies, dismissRoomAllies, clearAllies } from './allies.js?v=15';
+import { THREE, G, rand, pick, on, emit, clamp } from './core.js?v=16';
+import { Level, CELL } from './level.js?v=16';
+import { Player } from './player.js?v=16';
+import { Enemy, TYPES, updateShots, clearShots, removeEnemy } from './enemies.js?v=16';
+import * as FX from './fx.js?v=16';
+import { play, setIntensity, sfx } from './audio.js?v=16';
+import { S, save, addXP, tier, CHAPTERS } from './progress.js?v=16';
+import { CHAPTER_INTRO, BOSS_LINE, BOSS_DEFEAT, TUTORIAL } from './story.js?v=16';
+import { I, resetInput } from './input.js?v=16';
+import { tex } from './textures.js?v=16';
+import * as UI from './ui.js?v=16';
+import { HUNTS, HUNT_RATE, DRILLS, ALLIES, guild, addPts, meet, met, metList, rankIndex, countKill, bountyName, recordDrill } from './guild.js?v=16';
+import { summon, updateAllies, dismissRoomAllies, clearAllies } from './allies.js?v=16';
 
 // 章ごとの敵の顔ぶれ（周回の段階で増える）
 const POOLS = {

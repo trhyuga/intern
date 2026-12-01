@@ -3,13 +3,13 @@
 //  ・王都の町並み・城・空の裂け目・魔王の影・灰・朝日を、その場で組み立てる
 //  ・字幕は場面に合わせて出し、BGM も合わせて流す
 // ============================================================
-import { THREE, G, rand, lerp, clamp, seeded } from './core.js?v=15';
-import { tex } from './textures.js?v=15';
-import { createSky } from './sky.js?v=15';
-import * as FX from './fx.js?v=15';
-import { play, sfx, setIntensity, stop as stopMusic } from './audio.js?v=15';
-import { showcaseModel } from './enemies.js?v=15';
-import { OPENING, ENDING, TRUE_ENDING, CREDITS } from './story.js?v=15';
+import { THREE, G, rand, lerp, clamp, seeded } from './core.js?v=16';
+import { tex } from './textures.js?v=16';
+import { createSky } from './sky.js?v=16';
+import * as FX from './fx.js?v=16';
+import { play, sfx, setIntensity, stop as stopMusic } from './audio.js?v=16';
+import { showcaseModel } from './enemies.js?v=16';
+import { OPENING, ENDING, TRUE_ENDING, CREDITS } from './story.js?v=16';
 
 let C = null; // 再生中の演出
 
@@ -99,11 +99,14 @@ export function playCinema(kind, done) {
   cap.textContent = ''; cap.classList.remove('on', 'title'); credits.innerHTML = ''; credits.classList.remove('on');
   const lines = kind === 'opening' ? OPENING : kind === 'true' ? TRUE_ENDING : ENDING;
   const dur = kind === 'opening' ? 53.5 : kind === 'true' ? 62 : 52;
-  C = { kind, set, t: 0, dur, lines, li: -1, cap, credits, done, extra: [] };
-  play(kind === 'opening' ? 'title' : kind === 'true' ? 'trueend' : 'ending', 0);
+  C = { kind, set, t: 0, dur, lines, li: -1, cap, credits, done, extra: [], warm: 3 };
   if (kind === 'opening') buildOpeningActors(C);
   else buildEndingActors(C);
   G.camera.fov = 55; G.camera.updateProjectionMatrix();
+  // 途中で初めて映るもの（魔王の影・銃・太陽など）の描き方を、先にまとめて用意しておく（映った瞬間に止まらないように）
+  const hidden = []; set.g.traverse(o => { if (!o.visible) { hidden.push(o); o.visible = true; } });
+  try { G.renderer.compile(G.scene, G.camera); } catch (e) { }
+  hidden.forEach(o => o.visible = false);
 }
 
 function buildOpeningActors(C) {
@@ -151,7 +154,7 @@ function buildEndingActors(C) {
 export function stopCinema() {
   if (!C) return;
   G.scene.remove(C.set.g);
-  C.set.g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+  C.set.g.traverse(o => { if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); if (o.material && !o.material.userData.shared) o.material.dispose(); });
   document.getElementById('cinema').classList.remove('show');
   FX.clearFX();
   C = null;
@@ -172,6 +175,11 @@ function skyLerp(a, b, k, ta = 0x3f86d8, tb = ta) {
 
 export function updateCinema(dt) {
   if (!C) return;
+  // 始めの数コマは、組み立ての重さで時間が飛びやすいので、時計と音楽を止めて待つ
+  if (C.warm > 0) {
+    C.warm--; dt = 0;
+    if (C.warm === 0) play(C.kind === 'opening' ? 'opening' : C.kind === 'true' ? 'trueend' : 'ending', 0, true);
+  }
   C.t += dt; const t = C.t, S = C.set, cam = G.camera;
   // 字幕
   let li = -1; C.lines.forEach((l, i) => { if (t >= l.t) li = i; });
@@ -184,7 +192,7 @@ export function updateCinema(dt) {
       if (L.blank) { stopMusic(); C.cap.textContent = ''; return; }
       // 最後は銃声と重い低音のあと、題字を大きく出す
       C.cap.classList.toggle('title', !!L.title);
-      if (L.title) { C.cap.innerHTML = '暁のルーンブレイド<small>RUNEBLADE CHRONICLE</small>'; sfx('bigshot', 0, 1.3); }
+      if (L.title) { C.cap.innerHTML = '暁のルーンブレイド<small>RUNEBLADE CHRONICLE</small>'; sfx('bigshot', 0, 1.3); play('opfinale', 0, true); }
       else C.cap.textContent = L.text;
       C.cap.classList.add('on');
     }, 350);
@@ -221,7 +229,7 @@ function opening(t, dt, S, cam) {
     const k = (t - 12) / 8;
     skyLerp(0xe8a070, 0xd88858, k, 0x5a3a60, 0x4a3058); S.hemi.intensity = 0.95; S.hemi.color.set(0xffc0a0); S.sun.intensity = 1.2;
     S.rift.visible = true; S.rg.rotation.z += dt * 0.5;
-    if (!C.fireOn) { C.fireOn = 1; FX.setAmbient('embers'); play('ch1', 1); fires.forEach((L, i) => { L.position.set((i % 2 ? 10 : -10), 4, 60 - i * 18); L.intensity = 80; }); sfx('growl', -0.4, 1); }
+    if (!C.fireOn) { C.fireOn = 1; FX.setAmbient('embers'); fires.forEach((L, i) => { L.position.set((i % 2 ? 10 : -10), 4, 60 - i * 18); L.intensity = 80; }); sfx('growl', -0.4, 1); }
     fires.forEach((L, i) => L.intensity = 60 + Math.sin(t * 9 + i) * 20);
     look(cam, 1.5 + Math.sin(t * 0.7) * 0.6, 1.4, lerp(80, 64, ease(k)), 0, 2.2, 30);
     C.marchers.forEach((m, i) => { m.root.position.z -= dt * 2.4; const ph = t * 8 + i; if (m.legL) { m.legL.rotation.x = Math.sin(ph) * 0.6; m.legR.rotation.x = -Math.sin(ph) * 0.6; } if (m.armL) m.armL.rotation.x = -Math.sin(ph) * 0.5; });
@@ -231,7 +239,7 @@ function opening(t, dt, S, cam) {
     // 灰の降る廃墟
     const k = (t - 20) / 8;
     // 煙の残る明け方
-    if (!C.ashOn) { C.ashOn = 1; C.marchers.forEach(m => m.root.visible = false); play('title', 0); FX.setAmbient(null); fires.forEach(L => L.intensity = 0); S.sky.u.cloudColor.value.set(0xe8d8d0); S.sky.u.clouds.value = 0.7; }
+    if (!C.ashOn) { C.ashOn = 1; C.marchers.forEach(m => m.root.visible = false); FX.setAmbient(null); fires.forEach(L => L.intensity = 0); S.sky.u.cloudColor.value.set(0xe8d8d0); S.sky.u.clouds.value = 0.7; }
     skyLerp(0xd8b8a0, 0xf0caa8, k, 0x5a6a90, 0x6a88c0); S.hemi.color.set(0xf8e8d8); S.hemi.intensity = 1.0; S.sun.intensity = 1.4;
     C.king.root.position.set(0, 62, -170); C.king.root.rotation.y = Math.sin(t * 0.2) * 0.1;
     if (C.king.wingL) { const f = Math.sin(t * 1.5) * 0.3; C.king.wingL.rotation.y = f; C.king.wingR.rotation.y = -f; }
@@ -260,7 +268,7 @@ function opening(t, dt, S, cam) {
     // 城と魔王の影へ向き直る
     const k = ease(clamp((t - 42) / 8, 0, 1));
     C.gun.visible = false;
-    if (!C.last) { C.last = 1; play('ch1', 2); sfx('boom_low'); }
+    if (!C.last) { C.last = 1; sfx('boom_low'); }
     skyLerp(0xffdcb0, 0xf8d8a8, k, 0x7aa0d8, 0x4a74c0);
     look(cam, 0, lerp(1.6, 3, k), lerp(70, 64, k), 0, lerp(8, 40, k), -100);
     if (C.king.P) { }

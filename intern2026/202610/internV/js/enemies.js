@@ -5,10 +5,11 @@
 //  ・飛行型は高く飛び、急降下してくる
 //  ・ボスは技の組み合わせで戦い、体力が半分を切ると技が増える
 // ============================================================
-import { THREE, G, rand, randi, pick, clamp, angDiff, emit } from './core.js?v=15';
-import * as FX from './fx.js?v=15';
-import { sfx } from './audio.js?v=15';
-import { tex } from './textures.js?v=15';
+import { THREE, G, rand, randi, pick, clamp, angDiff, emit } from './core.js?v=16';
+import * as FX from './fx.js?v=16';
+import { sfx } from './audio.js?v=16';
+import { tex } from './textures.js?v=16';
+import { roundBox, addRim, glowSprite, wingGeo } from './shapes.js?v=16';
 
 // ---------- 種類 ----------
 // body/head：当たりの球（y：高さ、r：半径、f：前へのずれ）
@@ -32,23 +33,37 @@ export const TYPES = {
 
 // ---------- 形を作る道具 ----------
 const geoCache = {};
-const gBox = (w, h, d) => geoCache['b' + w + h + d] ||= new THREE.BoxGeometry(w, h, d);
-const gSph = (r, s = 10) => geoCache['s' + r + s] ||= new THREE.SphereGeometry(r, s, Math.max(6, s * 0.7 | 0));
-const gCyl = (a, b, h, s = 8) => geoCache['c' + a + b + h + s] ||= new THREE.CylinderGeometry(a, b, h, s);
-const gCone = (r, h, s = 6) => geoCache['k' + r + h + s] ||= new THREE.ConeGeometry(r, h, s);
+const shared = g => { g.userData.shared = true; return g; }; // 使い回す形：片付けのときに捨てない
+// 形：箱は角を丸め、球・円柱・円すいは面を細かくして、なめらかに見せる（同じ形は使い回す）
+const gBox = (w, h, d) => roundBox(w, h, d, Math.min(w, h, d) < 0.09 ? 0.12 : 0.32, 3, h > Math.max(w, d) * 2.2 && Math.min(w, d) > 0.09 ? 0.72 : 1);
+const gSph = (r, s = 10) => { s = Math.max(16, s); return geoCache['s' + r + s] ||= shared(new THREE.SphereGeometry(r, s, Math.max(10, s * 0.7 | 0))); };
+const gCyl = (a, b, h, s = 8) => { s = Math.max(14, s); return geoCache['c' + a + b + h + s] ||= shared(new THREE.CylinderGeometry(a, b, h, s)); };
+const gCone = (r, h, s = 6) => { s = Math.max(12, s); return geoCache['k' + r + h + s] ||= shared(new THREE.ConeGeometry(r, h, s)); };
 
 function mesh(geo, mat, x = 0, y = 0, z = 0, parent) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (parent) parent.add(m); return m; }
 function pivot(parent, x, y, z) { const p = new THREE.Group(); p.position.set(x, y, z); parent.add(p); return p; }
 // 暗い場所でも形が見えるよう、少しだけ自ら光らせる
-const lam = (c, extra = {}) => { const m = new THREE.MeshLambertMaterial({ color: c, flatShading: true, ...extra }); if (!extra.emissive) { m.emissive = new THREE.Color(c).multiplyScalar(0.1); } m.userData.base = m.emissive.getHex(); return m; };
+// 縁は目の色でうっすら光らせる（rimColor は buildModel が敵ごとに決める）
+let rimColor = 0xffffff;
+const lam = (c, extra = {}) => {
+  // 鎧（金属の模様）は光沢を出す。ほかは柔らかい質感
+  const metal = extra.map && extra.map === tex('metal');
+  const m = metal ? new THREE.MeshPhongMaterial({ color: c, shininess: 70, specular: 0x8a8a9a, ...extra }) : new THREE.MeshLambertMaterial({ color: c, ...extra });
+  if (!extra.emissive) { m.emissive = new THREE.Color(c).multiplyScalar(0.1); } m.userData.base = m.emissive.getHex();
+  return addRim(m, rimColor, 0.55);
+};
 const glowM = c => new THREE.MeshBasicMaterial({ color: c });
 
 function buildModel(type) {
   const T = TYPES[type];
+  rimColor = new THREE.Color(T.eye).lerp(new THREE.Color(0xffffff), 0.35).getHex();
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   const P = { root, body }; const skin = lam(T.color); const eye = glowM(T.eye);
   const mats = [skin];
-  const eyes = (head, y, z, sp, r = 0.05) => { mesh(gSph(r, 6), eye, -sp, y, z, head); mesh(gSph(r, 6), eye, sp, y, z, head); };
+  // 翼：縁のえぐれた膜。sx=-1 で左右を裏返す（根元が体の側に来る）
+  const wing = (w, h, c, x, y, parent, sx) => { const m = mesh(wingGeo(w, h), lam(c, { side: THREE.DoubleSide }), x, y, 0, parent); m.scale.x = sx; return m; };
+  // 目：光る玉と、まわりににじむ光
+  const eyes = (head, y, z, sp, r = 0.05) => { for (const sx of [-sp, sp]) { mesh(gSph(r, 6), eye, sx, y, z, head); const gl = glowSprite(T.eye, r * 7); gl.position.set(sx, y, z + r); head.add(gl); } };
   const limbs = (sx, sy, armLen, legLen, armW = 0.14, legW = 0.18, hipY = legLen) => {
     P.armL = pivot(body, -sx, sy, 0); mesh(gBox(armW, armLen, armW), skin, 0, -armLen / 2, 0, P.armL);
     P.armR = pivot(body, sx, sy, 0); mesh(gBox(armW, armLen, armW), skin, 0, -armLen / 2, 0, P.armR);
@@ -100,8 +115,8 @@ function buildModel(type) {
       const h = P.head = pivot(body, 0, 1.0, 0); mesh(gSph(0.24, 8), skin, 0, 0, 0, h);
       mesh(gCone(0.06, 0.3, 4), lam(0x201010), -0.14, 0.24, 0, h).rotation.z = 0.4; mesh(gCone(0.06, 0.3, 4), lam(0x201010), 0.14, 0.24, 0, h).rotation.z = -0.4;
       eyes(h, 0.04, 0.2, 0.08);
-      P.wingL = pivot(body, -0.2, 0.8, -0.15); const w1 = mesh(gBox(0.8, 0.5, 0.03), lam(0x4a1010), -0.4, 0, 0, P.wingL);
-      P.wingR = pivot(body, 0.2, 0.8, -0.15); const w2 = mesh(gBox(0.8, 0.5, 0.03), lam(0x4a1010), 0.4, 0, 0, P.wingR);
+      P.wingL = pivot(body, -0.2, 0.8, -0.15); const w1 = wing(0.8, 0.5, 0x4a1010, -0.4, 0, P.wingL, 1);
+      P.wingR = pivot(body, 0.2, 0.8, -0.15); const w2 = wing(0.8, 0.5, 0x4a1010, 0.4, 0, P.wingR, -1);
       P.armL = pivot(body, -0.3, 0.7, 0); mesh(gBox(0.1, 0.4, 0.1), skin, 0, -0.2, 0, P.armL);
       P.armR = pivot(body, 0.3, 0.7, 0); mesh(gBox(0.1, 0.4, 0.1), skin, 0, -0.2, 0, P.armR);
       P.orb = mesh(gSph(0.16, 8), glowM(0xffa040), 0, -0.45, 0.1, P.armR);
@@ -112,8 +127,8 @@ function buildModel(type) {
       const h = P.head = pivot(body, 0, 1.45, 0.1); mesh(gBox(0.45, 0.4, 0.45), skin, 0, 0, 0, h);
       mesh(gCone(0.08, 0.45, 4), skin, -0.2, 0.3, -0.05, h).rotation.x = -0.5; mesh(gCone(0.08, 0.45, 4), skin, 0.2, 0.3, -0.05, h).rotation.x = -0.5;
       eyes(h, 0.04, 0.23, 0.1);
-      P.wingL = pivot(body, -0.35, 1.2, -0.2); mesh(gBox(1.8, 0.9, 0.05), lam(0x4a4a52), -0.9, 0, 0, P.wingL);
-      P.wingR = pivot(body, 0.35, 1.2, -0.2); mesh(gBox(1.8, 0.9, 0.05), lam(0x4a4a52), 0.9, 0, 0, P.wingR);
+      P.wingL = pivot(body, -0.35, 1.2, -0.2); wing(1.8, 1.1, 0x4a4a52, -0.9, 0, P.wingL, 1);
+      P.wingR = pivot(body, 0.35, 1.2, -0.2); wing(1.8, 1.1, 0x4a4a52, 0.9, 0, P.wingR, -1);
       limbs(0.5, 1.2, 0.7, 0.5, 0.18, 0.22, 0.5);
       break;
     }
@@ -222,8 +237,8 @@ function buildModel(type) {
       for (let k = -2; k <= 2; k++) mesh(gCone(0.12, 0.7, 4), glowM(0xffd060), k * 0.22, 0.85, 0, h);
       mesh(gCone(0.2, 1.6, 4), lam(0x101010), -0.7, 0.6, 0, h).rotation.z = 0.9; mesh(gCone(0.2, 1.6, 4), lam(0x101010), 0.7, 0.6, 0, h).rotation.z = -0.9;
       eyes(h, 0.1, 0.52, 0.25, 0.11);
-      P.wingL = pivot(body, -1.0, 4.4, -0.6); mesh(gBox(4.4, 2.6, 0.08), lam(0x2a0a2a), -2.2, 0.2, 0, P.wingL);
-      P.wingR = pivot(body, 1.0, 4.4, -0.6); mesh(gBox(4.4, 2.6, 0.08), lam(0x2a0a2a), 2.2, 0.2, 0, P.wingR);
+      P.wingL = pivot(body, -1.0, 4.4, -0.6); wing(4.4, 3.0, 0x2a0a2a, -2.2, 0.2, P.wingL, 1);
+      P.wingR = pivot(body, 1.0, 4.4, -0.6); wing(4.4, 3.0, 0x2a0a2a, 2.2, 0.2, P.wingR, -1);
       P.armL = pivot(body, -1.6, 4.6, 0); mesh(gBox(0.6, 2.4, 0.6), dk, 0, -1.2, 0, P.armL);
       P.armR = pivot(body, 1.6, 4.6, 0); mesh(gBox(0.6, 2.4, 0.6), dk, 0, -1.2, 0, P.armR);
       mesh(gCyl(0.1, 0.1, 5.5, 6), lam(0x2a1a10), 0, -1.8, 0.4, P.armR);
@@ -245,6 +260,8 @@ function buildModel(type) {
       break;
     }
   }
+  // 魔石・核のまわりの光
+  for (const o of [P.orb, P.core]) if (o) { const r = o.geometry.parameters.radius || 0.3; o.add(glowSprite(o.material.color.getHex(), r * 6)); }
   // 地面の影（丸い暗がり）
   const sh = new THREE.Mesh(shadowGeo, shadowMat); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.02; const sr = T.rad * 1.6; sh.scale.set(sr, sr, 1); root.add(sh); P.shadow = sh;
   if (T.scale) body.scale.setScalar(T.scale);
@@ -788,7 +805,7 @@ export function clearShots() {
 
 export function removeEnemy(e) {
   G.scene.remove(e.mesh);
-  e.mesh.traverse(o => { if (o.material && o.material !== shadowMat) o.material.dispose(); });
+  e.mesh.traverse(o => { if (o.material && o.material !== shadowMat && !o.material.userData.shared) o.material.dispose(); });
 }
 
 // ボスの見た目だけ（演出用）

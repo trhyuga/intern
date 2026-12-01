@@ -2,23 +2,23 @@
 //  起動と全体の流れ：描画の準備、画質の自動調整、画面の移り変わり、毎フレームの処理
 //  タップ → （初回）オープニング → タイトル → 序章 or 野営地 → 出撃 → 結果 → 野営地 …
 // ============================================================
-import { THREE, G, on, emit, rand, TOUCH, IOS } from './core.js?v=15';
-import { S, save, CHAPTERS } from './progress.js?v=15';
-import * as Audio from './audio.js?v=15';
-import { initWake, acquireWake } from './wake.js?v=15';
-import { initFullscreen, needsHomeScreen } from './fullscreen.js?v=15';
-import { shouldGate, showInstall } from './install.js?v=15';
-import { initInput, consume, resetInput, requestGyro, I } from './input.js?v=15';
-import * as FX from './fx.js?v=15';
-import { tex } from './textures.js?v=15';
-import { createSky } from './sky.js?v=15';
-import { playCinema, updateCinema, skipCinema, stopCinema, seekCinema } from './cinema.js?v=15';
-import { startRun, updateGame, quitToCamp, finishRun, loadChapter, debugWarpBoss, resumeRun, hasCheckpoint, suspendRun, abandonCheckpoint, startHunt, startDrill } from './game.js?v=15';
-import * as UI from './ui.js?v=15';
+import { THREE, G, on, emit, rand, TOUCH, IOS } from './core.js?v=16';
+import { S, save, CHAPTERS } from './progress.js?v=16';
+import * as Audio from './audio.js?v=16';
+import { initWake, acquireWake } from './wake.js?v=16';
+import { initFullscreen, needsHomeScreen } from './fullscreen.js?v=16';
+import { shouldGate, showInstall } from './install.js?v=16';
+import { initInput, consume, resetInput, requestGyro, I } from './input.js?v=16';
+import * as FX from './fx.js?v=16';
+import { tex } from './textures.js?v=16';
+import { createSky } from './sky.js?v=16';
+import { playCinema, updateCinema, skipCinema, stopCinema, seekCinema } from './cinema.js?v=16';
+import { startRun, updateGame, quitToCamp, finishRun, loadChapter, debugWarpBoss, resumeRun, hasCheckpoint, suspendRun, abandonCheckpoint, startHunt, startDrill } from './game.js?v=16';
+import * as UI from './ui.js?v=16';
 
 const $ = s => document.querySelector(s);
 G.isTouch = TOUCH;
-if (G.debug) { window.__G = G; window.__save = save; import('./progress.js?v=15').then(m => { window.__P = m; }); }
+if (G.debug) { window.__G = G; window.__save = save; import('./progress.js?v=16').then(m => { window.__P = m; }); }
 
 // ---------- 描画の準備 ----------
 const canvas = document.getElementById('cv');
@@ -144,8 +144,8 @@ function buildCamp() {
   const hill = new THREE.Mesh(new THREE.SphereGeometry(40, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ map: tex('grassBright', 10, 10) })); hill.scale.set(1.4, 0.3, 1); castle.add(hill);
   castle.position.set(-10, 0, -95); castle.scale.setScalar(1.2); g.add(castle);
   // 木々（明るい緑）
-  const tg = new THREE.ConeGeometry(1.6, 5, 7); tg.translate(0, 2.5, 0);
-  const trees = new THREE.InstancedMesh(tg, new THREE.MeshLambertMaterial({ color: 0x3e6232, flatShading: true }), 90);
+  const tg = new THREE.ConeGeometry(1.6, 5, 16, 3); tg.translate(0, 2.5, 0);
+  const trees = new THREE.InstancedMesh(tg, new THREE.MeshLambertMaterial({ color: 0x3e6232 }), 90);
   const m4 = new THREE.Matrix4(); for (let k = 0; k < 90; k++) { const a = rand(0, 6.28), d = rand(12, 45); if (Math.abs(Math.sin(a) * d + 60) < 30 && Math.cos(a) * d < 0) continue; m4.makeScale(1, rand(0.8, 1.8), 1); m4.setPosition(Math.cos(a) * d, 0, Math.sin(a) * d); trees.setMatrixAt(k, m4); }
   g.add(trees);
   G.scene.add(g);
@@ -353,7 +353,8 @@ let last = performance.now();
 const WHITE = new THREE.Color(0xffffff);
 function loop(now) {
   requestAnimationFrame(loop);
-  let dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const rawDt = Math.min(0.25, Math.max(0, (now - last) / 1000));
+  let dt = Math.min(0.05, rawDt); last = now;
   // 遊んでいる最中以外（結果・一時停止・野営地・演出など）は、マウスの固定を外してポインタを出す
   if (G.mode !== 'play' && document.pointerLockElement) { try { document.exitPointerLock(); } catch (e) { } }
   if (contextLost || G.mode === 'error' || G.mode === 'gate') return;
@@ -370,7 +371,7 @@ function loop(now) {
       FX.updateFX(dt);
       // 手元の灯りを場所の雰囲気に合わせる
       if (G.level) { vmHemi.color.setHex(G.level.theme.hemi[0]).lerp(WHITE, 0.5); }
-    } else if (G.mode === 'cinema') { updateCinema(dt); FX.updateFX(dt); }
+    } else if (G.mode === 'cinema') { updateCinema(rawDt); FX.updateFX(dt); } // 演出は本当の経過時間で進め、音楽とずれないように
     else if (G.mode === 'title' || G.mode === 'camp') { updateCamp(dt); FX.updateFX(dt); }
     else if (G.mode === 'result' && campSet) { updateCamp(dt); FX.updateFX(dt); }
   } catch (e) { onFrameError(e); }

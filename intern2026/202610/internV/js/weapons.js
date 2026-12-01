@@ -4,13 +4,14 @@
 //  ・手元の銃は別の場面（vmScene）に描いて、壁にめり込まないようにする
 //  ・当たり判定は光線と球（頭・胴）。頭なら会心
 // ============================================================
-import { THREE, G, rand, clamp, emit } from './core.js?v=15';
-import { WEAPONS, PARTS, S, buildOf, partById, weaponLevelMul, has } from './progress.js?v=15';
-import { profBonus } from './guild.js?v=15';
-import * as FX from './fx.js?v=15';
-import { sfx } from './audio.js?v=15';
-import { tex } from './textures.js?v=15';
-import { I, consume } from './input.js?v=15';
+import { THREE, G, rand, clamp, emit } from './core.js?v=16';
+import { WEAPONS, PARTS, S, buildOf, partById, weaponLevelMul, has } from './progress.js?v=16';
+import { profBonus } from './guild.js?v=16';
+import { roundBox } from './shapes.js?v=16';
+import * as FX from './fx.js?v=16';
+import { sfx } from './audio.js?v=16';
+import { tex } from './textures.js?v=16';
+import { I, consume } from './input.js?v=16';
 
 // ---------- 性能の計算 ----------
 export function gunStats(id) {
@@ -36,13 +37,14 @@ export function gunStats(id) {
 // ---------- 手元の銃の形 ----------
 const M = {
   wood: () => new THREE.MeshLambertMaterial({ map: tex('planks'), color: 0x8a6040 }),
-  metal: () => new THREE.MeshLambertMaterial({ map: tex('metal'), color: 0x9098a8 }),
-  dark: () => new THREE.MeshLambertMaterial({ map: tex('metal'), color: 0x3a3a44 }),
-  brass: () => new THREE.MeshLambertMaterial({ map: tex('brass'), color: 0xd0a050 }),
+  // 金属は光沢を出す（手もとの銃は大きく映るので、質感が効く）
+  metal: () => new THREE.MeshPhongMaterial({ map: tex('metal'), color: 0x9098a8, shininess: 90, specular: 0x9aa4b8 }),
+  dark: () => new THREE.MeshPhongMaterial({ map: tex('metal'), color: 0x3a3a44, shininess: 70, specular: 0x5a5a6a }),
+  brass: () => new THREE.MeshPhongMaterial({ map: tex('brass'), color: 0xd0a050, shininess: 60, specular: 0xb08a40 }),
   glove: () => new THREE.MeshLambertMaterial({ color: 0x3a2a20 }),
   glow: c => new THREE.MeshBasicMaterial({ color: c }),
 };
-function bx(g, w, h, d, m, x, y, z) { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); g.add(o); return o; }
+function bx(g, w, h, d, m, x, y, z) { const o = new THREE.Mesh(roundBox(w, h, d, 0.3, 3), m); o.position.set(x, y, z); g.add(o); return o; }
 function cy(g, r1, r2, l, m, x, y, z, seg = 10) { const o = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, l, seg), m); o.rotation.x = Math.PI / 2; o.position.set(x, y, z); g.add(o); return o; }
 
 const VM_SCALE = 0.6;
@@ -110,10 +112,10 @@ function buildGun(id, st) {
 
 function buildSword() {
   const g = new THREE.Group();
-  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.9, 0.012), new THREE.MeshLambertMaterial({ map: tex('metal'), color: 0xd0d8e8, emissive: 0x203050 }));
+  const blade = new THREE.Mesh(roundBox(0.05, 0.9, 0.012, 0.4, 3), new THREE.MeshPhongMaterial({ map: tex('metal'), color: 0xd0d8e8, emissive: 0x203050, shininess: 120, specular: 0xc0d0ff }));
   blade.position.y = 0.55; g.add(blade);
   const edge = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.86, 0.014), new THREE.MeshBasicMaterial({ color: 0xa0d8ff })); edge.position.set(0.02, 0.55, 0); g.add(edge);
-  const guard = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.04, 0.05), M.brass()); guard.position.y = 0.1; g.add(guard);
+  const guard = new THREE.Mesh(roundBox(0.22, 0.04, 0.05, 0.4, 3), M.brass()); guard.position.y = 0.1; g.add(guard);
   const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.18, 6), M.glove()); grip.position.y = 0; g.add(grip);
   g.scale.setScalar(0.75);
   return g;
@@ -146,7 +148,7 @@ export class Arsenal {
     G.vmScene.remove(this.group, this.sword, this.flash);
     this.bolts.forEach(b => { G.scene.remove(b.m); b.m.geometry.dispose(); b.m.material.dispose(); });
     // 手元の銃と剣の形と材質を捨てる（章ごとに作り直すので、ためない）
-    [this.group, this.sword, this.flash].forEach(o => o.traverse(x => { if (x.geometry) x.geometry.dispose(); if (x.material) x.material.dispose(); }));
+    [this.group, this.sword, this.flash].forEach(o => o.traverse(x => { if (x.geometry && !x.geometry.userData.shared) x.geometry.dispose(); if (x.material && !x.material.userData.shared) x.material.dispose(); }));
   }
 
   swap() {

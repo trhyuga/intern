@@ -4,9 +4,9 @@
 //  ・当たり判定はマス目で行う（軽い）
 //  ・敵の道案内は、プレイヤーのいるマスからの距離の地図（幅優先探索）で行う
 // ============================================================
-import { THREE, G, seeded } from './core.js?v=15';
-import { tex } from './textures.js?v=15';
-import { createSky } from './sky.js?v=15';
+import { THREE, G, seeded } from './core.js?v=16';
+import { tex } from './textures.js?v=16';
+import { createSky } from './sky.js?v=16';
 
 export const CELL = 4;
 
@@ -283,9 +283,9 @@ export class Level {
       // 森：一マスに2〜3本の木
       const n = cells.length * 3;
       const trunkG = new THREE.CylinderGeometry(0.35, 0.6, 1, 7); trunkG.translate(0, 0.5, 0);
-      const leafG = new THREE.ConeGeometry(2.6, 1, 8); leafG.translate(0, 0.5, 0);
+      const leafG = new THREE.ConeGeometry(2.6, 1, 16, 3); leafG.translate(0, 0.5, 0);
       const trunk = new THREE.InstancedMesh(trunkG, new THREE.MeshLambertMaterial({ map: tex('bark', 1, 3) }), n);
-      const leaf = new THREE.InstancedMesh(leafG, new THREE.MeshLambertMaterial({ color: 0x3e6232, flatShading: true }), n * 2);
+      const leaf = new THREE.InstancedMesh(leafG, new THREE.MeshLambertMaterial({ color: 0x3e6232 }), n * 2);
       trunk.castShadow = true; leaf.castShadow = true;
       let k = 0, kl = 0;
       cells.forEach(([i, j]) => {

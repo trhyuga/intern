@@ -5,7 +5,7 @@
 //  効果音：銃・剣・魔法・敵・足音。敵の音は左右に振って、どこにいるか耳でわかるように
 //  iPhone で他のアプリから戻った時に音が止まる問題は、internU の audio.js と同じやり方で直す
 // ============================================================
-import { IOS, seeded } from './core.js?v=15';
+import { IOS, seeded } from './core.js?v=16';
 
 const midi = n => 440 * Math.pow(2, (n - 69) / 12);
 let ctx = null, master = null, bgmG = null, seG = null, rev = null, noiseBuf = null;
@@ -187,6 +187,10 @@ const SONGS = {
   ending:  { bpm: 76,  root: 55, scale: MAJOR, prog: [0, 4, 5, 3, 0, 4, 3, 4], style: 'epic', seed: 99 },
   trueend: { bpm: 70,  root: 57, scale: MAJOR, prog: [0, 5, 3, 4, 0, 2, 3, 4], style: 'epic', seed: 111 },
   gameover:{ bpm: 64,  root: 48, scale: MINOR, prog: [0, 5, 3, 6],            style: 'calm', seed: 5 },
+  // オープニング専用：映像の場面に合わせて小節ごとに書いた曲（96 BPM、1小節 2.5 秒）
+  opening: { bpm: 96,  root: 50, scale: MINOR, prog: new Array(40).fill(0),   style: 'opening', seed: 1 },
+  // 題字のあとに長く響く和音
+  opfinale:{ bpm: 60,  root: 50, scale: MAJOR, prog: new Array(8).fill(0),    style: 'finale', seed: 1 },
 };
 // ファンファーレの型（1小節8つの8分音符。数＝和音の根音からの音階の段、null＝前の音をのばす）
 const FANFARES = [
@@ -242,6 +246,8 @@ function tick(t) {
   const on1 = layerTarget[1] > 0.01, on2 = layerTarget[2] > 0.01;
   const style = s.style;
   if (style === 'hero') { tickHero(t, s, st, bar, cyc, c, six, L0, L1, L2, on1, on2); return; }
+  if (style === 'opening') { tickOpening(t, s, st, Math.floor(step / 16), L0); return; }
+  if (style === 'finale') { if (step === 0) tickFinale(t, L0); return; }
   // 層0：和音・アルペジオ・旋律
   if (st === 0) {
     if (style === 'calm') pad(L0, t, chord(s, c, 0), s.beat * 4, 0.03, 900);
@@ -285,6 +291,104 @@ function tick(t) {
   }
 }
 
+// ---------- オープニングの曲 ----------
+// 音は MIDI の番号（D3=50、D4=62）。null は前の音をのばす
+const D_ = 38, A_ = 45;
+// 英雄の主題（8分音符×8／小節）：ニ長調 D → Bm → G → A
+const HERO = [
+  [62, null, 69, null, null, null, 66, 67],
+  [69, null, null, 71, 69, null, 66, null],
+  [67, null, 71, null, 74, null, null, null],
+  [73, null, null, 71, 69, null, null, null],
+];
+const HERO_CH = [[50, 54, 57], [47, 50, 54], [43, 47, 50], [45, 49, 52]];
+// 廃墟の嘆き（笛）：変ロ長調 → ト短調 → ヘ長調
+const LAMENT = [[77, null, null, null, 76, null, 74, null], [72, null, null, null, null, null, 69, null], [70, null, null, 72, 74, null, null, null]];
+const LAMENT_CH = [[46, 50, 53], [43, 46, 50], [41, 45, 48]];
+const lenOf = (row, i) => { let n = 1; while (i + n < 8 && row[i + n] === null) n++; return n; };
+
+function tickOpening(t, s, st, bar, L) {
+  const b = s.beat, e8 = st / 2, on8 = st % 2 === 0;
+  // ① 夜明けの王都（0〜2小節）：低い持続音、ハープの分散和音、遠くで鳴るホルンの主題
+  if (bar <= 2) {
+    const ch = [[50, 54, 57], [47, 50, 54], [43, 47, 50]][bar];
+    if (st === 0) { pad(L, t, ch, b * 4, 0.022, 900); bass(L, t, ch[0] - 12, b * 4, 0.06); }
+    if (on8) harp(L, t, ch[[0, 1, 2, 1, 0, 2, 1, 2][e8]] + 12 + (e8 === 4 ? 12 : 0), 0.02, (e8 % 2 ? 0.3 : -0.3));
+    if (bar === 0 && st === 0) bell(L, t, 74, 0.03);
+    const row = HERO[bar]; if (on8 && row[e8] !== null) brass(L, t, row[e8] - 12, b * 0.5 * lenOf(row, e8) * 0.95, 0.026, -0.15);
+    return;
+  }
+  // ② 空が裂ける（3〜4小節）：不穏な低音、震える弦、ティンパニの連打が高まる
+  if (bar <= 4) {
+    const ch = bar === 3 ? [46, 50, 53] : [45, 49, 52, 55];
+    if (st === 0) { pad(L, t, ch, b * 4, 0.03, 700); bass(L, t, D_ - 12 + (bar === 4 ? 7 : 8), b * 4, 0.12); }
+    if (st % 2 === 0) strings(L, t, ch[st / 2 % ch.length] + 12, b * 0.45, 0.014 + (bar - 3) * 0.008 + st * 0.0006, st % 4 ? 0.25 : -0.25, 0.01);
+    if (bar === 4) timpani(L, t, A_ - 12, 0.05 + st * 0.012);
+    return;
+  }
+  // ③ 燃える大通り・魔物の行進（5〜7小節）：ニ短調の行進。低弦の刻み、太鼓、金管の一撃
+  if (bar <= 7) {
+    const roots = [50, 46, 45], r0 = roots[bar - 5];
+    const ch = bar === 5 ? [50, 53, 57] : bar === 6 ? [46, 50, 53] : [45, 49, 52];
+    if (st === 0) { pad(L, t, ch, b * 4, 0.024, 1000); brass(L, t, ch[0], b * 0.9, 0.045); brass(L, t, ch[1], b * 0.9, 0.035, 0.2); brass(L, t, ch[2], b * 0.9, 0.03, -0.2); }
+    if (on8) strings(L, t, r0 - 12 + (e8 >= 6 ? 7 : 0), b * 0.42, 0.03, 0, 0.01);
+    if (st === 0 || st === 6 || st === 8) taiko(L, t, st === 0 ? 0.42 : 0.3);
+    if (st === 12) snare(L, t, 0.12);
+    if (st === 14 || st === 15) snare(L, t, 0.06);
+    if (on8) bass(L, t, r0 - 24, b * 0.45, 0.1);
+    // 魔王の影：半音でうごめく低い金管
+    if (bar === 6 && (st === 8 || st === 12)) brass(L, t, st === 8 ? 51 : 50, b * 0.9, 0.04, 0);
+    return;
+  }
+  // ④ 煙の残る明け方（8〜10小節）：合唱と、嘆きの笛。太鼓は止む
+  if (bar <= 10) {
+    const k = bar - 8, ch = LAMENT_CH[k], row = LAMENT[k];
+    if (st === 0) { choir(L, t, ch, b * 4, 0.026); bass(L, t, ch[0] - 12, b * 4, 0.07); }
+    if (st % 4 === 0) harp(L, t, ch[(st / 4) % 3] + 12, 0.016, 0.2);
+    if (on8 && row[e8] !== null) flute(L, t, row[e8] - 12, b * 0.5 * lenOf(row, e8) * 0.95, 0.04);
+    return;
+  }
+  // ⑤ 立ち上がる（11〜13小節）：弦が駆け上がり、小太鼓が高まる
+  if (bar <= 13) {
+    const k = bar - 11, ch = [[46, 50, 53], [48, 52, 55], [45, 49, 52, 55]][k];
+    if (st === 0) { pad(L, t, ch, b * 4, 0.024 + k * 0.006, 1200); bass(L, t, ch[0] - 12, b * 4, 0.1); }
+    strings(L, t, ch[st % ch.length] + 12 + (st >= 8 ? 12 : 0) * (k === 2 ? 1 : 0), b * 0.22, 0.016 + k * 0.006 + st * 0.0005, st % 2 ? 0.2 : -0.2, 0.005);
+    if (st % 4 === 0) timpani(L, t, ch[0] - 12, 0.12 + k * 0.05);
+    if (k === 2) snare(L, t, 0.03 + st * 0.008);
+    if (k === 2 && st === 0) { const nz = noiseSrc(t, b * 4), f = ctx.createBiquadFilter(), g = ctx.createGain(); f.type = 'highpass'; f.frequency.value = 4000; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.06, t + b * 4); nz.connect(f); f.connect(g); g.connect(L); }
+    return;
+  }
+  // ⑥ 英雄の主題（14〜17小節）：金管の主題、合唱、駆ける弦、太鼓とティンパニ。ニ長調で一気に明るく
+  if (bar <= 17) {
+    const k = bar - 14, ch = HERO_CH[k], row = HERO[k];
+    if (st === 0) {
+      choir(L, t, ch.map(n => n + 12), b * 4, 0.024); pad(L, t, ch, b * 4, 0.022, 1600);
+      if (k === 0) { const nz = noiseSrc(t, 1.8), f = ctx.createBiquadFilter(), g = ctx.createGain(); f.type = 'highpass'; f.frequency.value = 4500; env(g, t, 0.004, 0.11, 1.6); nz.connect(f); f.connect(g); g.connect(L); }
+    }
+    if (on8 && row[e8] !== null) { const d = b * 0.5 * lenOf(row, e8) * 0.95; brass(L, t, row[e8], d, 0.05, -0.1); brass(L, t, row[e8] - 12, d, 0.03, 0.1); }
+    if (st % 4 !== 1) strings(L, t, ch[0] + (st % 8 >= 4 ? 7 : 0), s.beat / 4 * 0.9, 0.026, 0.25, 0.008);
+    if (on8) bass(L, t, ch[0] - 12 + (e8 % 2 ? 7 : 0), b * 0.45, 0.1);
+    if (st === 0 || st === 8) taiko(L, t, st === 0 ? 0.4 : 0.28);
+    if (st === 4 || st === 12) snare(L, t, 0.1);
+    if (st % 2 === 1) hat(L, t, 0.016);
+    if (st === 0 || st === 10) timpani(L, t, ch[0] - 12, 0.2);
+    return;
+  }
+  // ⑦ 頂点（18小節）：ニ長調の和音を長く伸ばし、ティンパニの連打。無音のタメ（字幕の blank）で断ち切る
+  if (bar === 18) {
+    if (st === 0) { choir(L, t, [62, 66, 69], b * 4, 0.032); pad(L, t, [50, 54, 57, 62], b * 4, 0.03, 1800); brass(L, t, 62, b * 3.8, 0.05); brass(L, t, 57, b * 3.8, 0.04, 0.2); brass(L, t, 54, b * 3.8, 0.035, -0.2); bass(L, t, 38, b * 4, 0.14); taiko(L, t, 0.45); }
+    timpani(L, t, 38, 0.06 + st * 0.012);
+  }
+}
+// 題字のあと：長く響くニ長調の和音
+function tickFinale(t, L) {
+  choir(L, t, [62, 66, 69, 74], 4.5, 0.03);
+  pad(L, t, [38, 50, 54, 57, 62], 5, 0.03, 1500);
+  brass(L, t, 50, 2.5, 0.04); brass(L, t, 57, 2.5, 0.03, 0.2); brass(L, t, 62, 2.5, 0.03, -0.2);
+  timpani(L, t, 38, 0.3); taiko(L, t, 0.4);
+  bell(L, t + 0.05, 74, 0.04); bell(L, t + 0.05, 81, 0.025);
+}
+
 // 勇敢な冒険の曲
 function tickHero(t, s, st, bar, cyc, c, six, L0, L1, L2, on1, on2) {
   const e = st / 2; // 8分音符の位置
@@ -319,7 +423,8 @@ function tickHero(t, s, st, bar, cyc, c, six, L0, L1, L2, on1, on2) {
 
 function stopTimer() { if (timer) clearInterval(timer); timer = null; }
 
-export function play(name, intensity = 0) {
+// instant：前の曲からの切り替えのフェードをせず、すぐに鳴らす（演出の頭出し用）
+export function play(name, intensity = 0, instant = false) {
   init();
   if (!ctx) { songName = name; return; }
   setIntensity(intensity, true);
@@ -329,14 +434,21 @@ export function play(name, intensity = 0) {
   step = 0; nextT = ctx.currentTime + 0.12; songStart = nextT;
   stopTimer();
   // 前の曲の残りは層の音量を一度下げてから戻すことで切り替える
-  layerG.forEach((g, i) => { g.gain.cancelScheduledValues(ctx.currentTime); g.gain.setValueAtTime(0.0001, ctx.currentTime); g.gain.linearRampToValueAtTime(layerTarget[i], ctx.currentTime + 0.8); });
+  layerG.forEach((g, i) => { g.gain.cancelScheduledValues(ctx.currentTime); g.gain.setValueAtTime(instant ? Math.max(0.0001, layerTarget[i]) : 0.0001, ctx.currentTime); if (!instant) g.gain.linearRampToValueAtTime(layerTarget[i], ctx.currentTime + 0.8); });
   timer = setInterval(() => {
     if (!ctx || !song) return;
-    const six = song.beat / 4;
-    while (nextT < ctx.currentTime + 0.18) { tick(nextT); nextT += six; step++; }
-  }, 40);
+    const six = song.beat / 4, now = ctx.currentTime;
+    // 大きく遅れたとき（裏に回っていた・長く止まっていた）は、遅れた分を鳴らさずに飛ばす（まとめて鳴らない）
+    while (nextT < now - 0.05) { nextT += six; step++; }
+    // 0.4 秒先まで予約しておく（描画が一瞬止まっても、音は途切れない）
+    while (nextT < now + 0.4) { tick(nextT); nextT += six; step++; }
+  }, 30);
 }
-export function stop() { stopTimer(); song = null; songName = null; }
+// 止める：予約済みの音も、短くしぼってすっぱり切る
+export function stop() {
+  stopTimer(); song = null; songName = null;
+  if (ctx) layerG.forEach(g => { const n = ctx.currentTime; g.gain.cancelScheduledValues(n); g.gain.setValueAtTime(g.gain.value, n); g.gain.linearRampToValueAtTime(0.0001, n + 0.12); });
+}
 export const current = () => songName;
 
 // 0：探索、1：戦闘、2：ボス

@@ -3,7 +3,7 @@
 //  （更新はすぐ反映され、電波が切れても起動できる。Android ではホーム画面への追加の案内にも要る）
 //  版を上げたら CACHE の名前を変える。古い保存は消える
 // ============================================================
-const CACHE = 'ashen-v15';
+const CACHE = 'ashen-v16';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(
   caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('ashen-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())

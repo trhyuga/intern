@@ -5,35 +5,37 @@
 //  ・聖女：プレイヤーのそばで祈り、傷を癒す。自分では戦えず、魔物に狙われやすい
 //  魔物は、プレイヤーと仲間のうち、近くて目を引く相手を狙う（focus）。仲間は倒れても、その出撃から退くだけ
 // ============================================================
-import { THREE, G, rand, emit } from './core.js?v=15';
-import * as FX from './fx.js?v=15';
-import { sfx } from './audio.js?v=15';
-import { ALLIES, guild } from './guild.js?v=15';
-import { S, save } from './progress.js?v=15';
+import { THREE, G, rand, emit } from './core.js?v=16';
+import * as FX from './fx.js?v=16';
+import { sfx } from './audio.js?v=16';
+import { ALLIES, guild } from './guild.js?v=16';
+import { S, save } from './progress.js?v=16';
+import { roundBox, addRim } from './shapes.js?v=16';
 
 // ---------- 見た目（箱と円柱で組んだ人の形） ----------
 function buildModel(id) {
   const D = ALLIES[id];
   const g = new THREE.Group();
-  const mat = c => new THREE.MeshLambertMaterial({ color: c });
+  // 味方は縁を淡い水色に光らせて、魔物と見分けやすくする
+  const mat = c => addRim(new THREE.MeshLambertMaterial({ color: c }), 0x9fe8ff, 0.5);
   const skin = mat(0xe8c8a8), cloth = mat(new THREE.Color(D.color).getHex()), dark = mat(0x2a2420), steel = mat(0xb8c0cc);
   const legs = [];
-  for (const s of [-1, 1]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.8, 0.2), dark); l.position.set(s * 0.13, 0.4, 0); l.geometry.translate(0, -0.4, 0); l.position.y = 0.8; g.add(l); legs.push(l); }
+  for (const s of [-1, 1]) { const l = new THREE.Group(); l.position.set(s * 0.13, 0.8, 0); const lm = new THREE.Mesh(roundBox(0.18, 0.8, 0.2), dark); lm.position.y = -0.4; l.add(lm); g.add(l); legs.push(l); }
   const body = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.3, 0.75, 10), cloth); body.position.y = 1.2; g.add(body);
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), skin); head.position.y = 1.75; g.add(head);
   const arm = new THREE.Group(); arm.position.set(0.32, 1.45, 0); g.add(arm);
-  const armM = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.6, 0.13), cloth); armM.position.y = -0.28; arm.add(armM);
-  const armL = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.6, 0.13), cloth); armL.position.set(-0.32, 1.17, 0); g.add(armL);
+  const armM = new THREE.Mesh(roundBox(0.13, 0.6, 0.13), cloth); armM.position.y = -0.28; arm.add(armM);
+  const armL = new THREE.Mesh(roundBox(0.13, 0.6, 0.13), cloth); armL.position.set(-0.32, 1.17, 0); g.add(armL);
   if (id === 'garde') {
     // 赤い外套と大きな剣、短い髪
     const hair = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat(0x5a3018)); hair.position.y = 1.78; g.add(hair);
-    const pauld = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.14, 0.34), steel); pauld.position.y = 1.55; g.add(pauld);
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.09, 1.3, 0.03), steel); blade.position.set(0, -1.05, 0.05); arm.add(blade);
-    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.06, 0.08), mat(0xd0a050)); guard.position.set(0, -0.42, 0.05); arm.add(guard);
+    const pauld = new THREE.Mesh(roundBox(0.7, 0.14, 0.34), steel); pauld.position.y = 1.55; g.add(pauld);
+    const blade = new THREE.Mesh(roundBox(0.09, 1.3, 0.03), steel); blade.position.set(0, -1.05, 0.05); arm.add(blade);
+    const guard = new THREE.Mesh(roundBox(0.34, 0.06, 0.08), mat(0xd0a050)); guard.position.set(0, -0.42, 0.05); arm.add(guard);
   } else if (id === 'rine') {
     // 緑の頭巾と長い銃
     const hood = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.45, 10), cloth); hood.position.y = 1.9; g.add(hood);
-    const rifle = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 1.4), dark); rifle.position.set(-0.1, -0.5, 0.45); arm.add(rifle);
+    const rifle = new THREE.Mesh(roundBox(0.07, 0.07, 1.4), dark); rifle.position.set(-0.1, -0.5, 0.45); arm.add(rifle);
     const scope = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.3, 8), steel); scope.rotation.x = Math.PI / 2; scope.position.set(-0.1, -0.42, 0.4); arm.add(scope);
   } else {
     // 白い衣と金の髪、光る杖
@@ -210,7 +212,7 @@ export class Ally {
     return mv;
   }
   assist() { const g = guild(); if (g.allies[this.id]) g.allies[this.id].assists++; }
-  dispose() { G.scene.remove(this.M.root); this.M.root.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); }
+  dispose() { G.scene.remove(this.M.root); this.M.root.traverse(o => { if (o.isMesh) { if (!o.geometry.userData.shared) o.geometry.dispose(); o.material.dispose(); } }); }
 }
 
 // ---------- 呼ぶ・片付ける ----------
