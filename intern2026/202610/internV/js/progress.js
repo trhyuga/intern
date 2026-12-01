@@ -117,6 +117,7 @@ function fresh() {
     skillLoadout: ['heal', 'shield'],
     fragments: [],                   // 聖印の欠片（0〜6）
     clears: 0, trueClear: false,
+    vows: {},                        // 次の出撃で選んでいる誓約
     runs: 0, deaths: 0, kills: 0, bestChapter: 0, reached: 1,
     seenOpening: false, tutorialDone: false,
     loreSeen: [],

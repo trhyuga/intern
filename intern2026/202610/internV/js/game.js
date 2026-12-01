@@ -4,20 +4,20 @@
 //  ・倒れると、持ち帰った魂晶の半分が残る。経験値はすべて残る
 //  ・序章はチュートリアル（遊びながら操作を覚える）
 // ============================================================
-import { THREE, G, rand, pick, on, emit, clamp } from './core.js?v=20';
-import { Level, CELL } from './level.js?v=20';
-import { Player } from './player.js?v=20';
-import { Enemy, TYPES, updateShots, clearShots, removeEnemy } from './enemies.js?v=20';
-import * as FX from './fx.js?v=20';
-import { play, setIntensity, sfx } from './audio.js?v=20';
-import { S, save, addXP, tier, CHAPTERS } from './progress.js?v=20';
-import { CHAPTER_INTRO, BOSS_LINE, BOSS_DEFEAT, TUTORIAL } from './story.js?v=20';
-import { I, resetInput } from './input.js?v=20';
-import { tex } from './textures.js?v=20';
-import * as UI from './ui.js?v=20';
-import { HUNTS, HUNT_RATE, DRILLS, ALLIES, guild, addPts, meet, met, metList, rankIndex, countKill, bountyName, recordDrill } from './guild.js?v=20';
-import { summon, updateAllies, dismissRoomAllies, clearAllies } from './allies.js?v=20';
-import { BOONS, bn, rollChoices } from './boons.js?v=20';
+import { THREE, G, rand, pick, on, emit, clamp } from './core.js?v=21';
+import { Level, CELL } from './level.js?v=21';
+import { Player } from './player.js?v=21';
+import { Enemy, TYPES, updateShots, clearShots, removeEnemy, showcaseModel } from './enemies.js?v=21';
+import * as FX from './fx.js?v=21';
+import { play, setIntensity, sfx } from './audio.js?v=21';
+import { S, save, addXP, tier, CHAPTERS } from './progress.js?v=21';
+import { CHAPTER_INTRO, BOSS_LINE, BOSS_DEFEAT, TUTORIAL } from './story.js?v=21';
+import { I, resetInput } from './input.js?v=21';
+import { tex } from './textures.js?v=21';
+import * as UI from './ui.js?v=21';
+import { HUNTS, HUNT_RATE, DRILLS, ALLIES, guild, addPts, meet, met, metList, rankIndex, countKill, bountyName, recordDrill } from './guild.js?v=21';
+import { summon, updateAllies, dismissRoomAllies, clearAllies } from './allies.js?v=21';
+import { BOONS, bn, rollChoices, vow, vowReward } from './boons.js?v=21';
 
 // 章ごとの敵の顔ぶれ（周回の段階で増える）
 const POOLS = {
@@ -31,10 +31,23 @@ const ELITES = ['shield', 'split', 'phantom', 'swift', 'volatile', 'rage'];
 
 const drops = [];
 
+// 魔物の描き方（シェーダー）を、出撃の最初にまとめて用意する。そうしないと、初めて出た魔物の瞬間に画面が止まる。
+// 用意した見本は見えない場所に置いたままにして、描き方が捨てられないようにする
+let warmed = null;
+// 灯りの数で描き方が変わるので、場所を作り終えたあと（灯りがそろったあと）に毎回呼ぶ
+function warmEnemies() {
+  try {
+    if (!warmed) { warmed = new THREE.Group(); warmed.position.y = -300; for (const t of Object.keys(TYPES)) warmed.add(showcaseModel(t).root); G.scene.add(warmed); }
+    warmed.visible = true;
+    G.renderer.compile(G.scene, G.camera);
+    warmed.visible = false;
+  } catch (e) { if (warmed) warmed.visible = false; }
+}
+
 // ---------- 出撃 ----------
 export function startRun(chapterId) {
   S.runs++; save();
-  G.run = { mode: 'main', rune: 0, chapter: chapterId, startChapter: chapterId, crystals: 0, xp: 0, kills: 0, time: 0, levelUps: 0, frags: [], bossKills: [], boons: {} };
+  G.run = { mode: 'main', rune: 0, chapter: chapterId, startChapter: chapterId, crystals: 0, xp: 0, kills: 0, time: 0, levelUps: 0, frags: [], bossKills: [], boons: {}, vows: chapterId > 0 ? { ...(S.vows || {}) } : {} };
   loadChapter(chapterId, true);
 }
 
@@ -43,7 +56,7 @@ export function loadChapter(id, fresh, cp) {
   teardown();
   const ch = CHAPTERS[id];
   const run = G.run; run.chapter = id; run.room = null; run.waveQ = []; run.cleared = false; run.pending = 0;
-  run.boons = run.boons || {}; run.boonPending = 0; run.boonT = 0; run.chain = 0; UI.chain(0, 0);
+  run.boons = run.boons || {}; run.vows = run.vows || {}; run.boonPending = 0; run.boonT = 0; run.chain = 0; UI.chain(0, 0);
   // 章のボスを倒して次の章へ進んだら、始めに祝福をひとつ選べる
   if (!fresh && !cp && id > 1 && run.mode === 'main') { run.boonPending = 1; run.boonT = 3.5; }
   const t = tier();
@@ -55,7 +68,7 @@ export function loadChapter(id, fresh, cp) {
     seed: (Math.random() * 1e9) | 0,
   };
   const L = G.level = new Level(ch, opts);
-  L.build(G.scene);
+  L.build(G.scene); warmEnemies();
   // 最初の部屋以外の、出口側の門は閉めておく（部屋を片付けるまで先へ進めない）
   L.rooms.forEach(rm => { if (rm.type !== 'start' && rm.exit) L.setGate(rm.exit, false); });
   if (opts.abyssGate) { const ab = L.rooms.find(r => r.type === 'abyss'); if (ab && ab.entry) L.setGate(ab.entry, false); }
@@ -104,7 +117,7 @@ function checkpoint(lastRoom) {
     chapter: run.chapter, opts: run.opts, last: lastRoom,
     cleared: L.rooms.map((r, i) => r.state === 'clear' ? i : -1).filter(i => i >= 0),
     hp: pl ? Math.ceil(pl.hp) : 100, revived: pl ? pl.revived : false,
-    run: { startChapter: run.startChapter, crystals: run.crystals, xp: run.xp, kills: run.kills, time: run.time, levelUps: run.levelUps, frags: run.frags, bossKills: run.bossKills, boons: run.boons },
+    run: { startChapter: run.startChapter, crystals: run.crystals, xp: run.xp, kills: run.kills, time: run.time, levelUps: run.levelUps, frags: run.frags, bossKills: run.bossKills, boons: run.boons, vows: run.vows },
     date: Date.now(), suspended: false,
   };
   save();
@@ -138,7 +151,7 @@ function teardown() {
   targets.forEach(t => G.scene.remove(t.mesh)); targets.length = 0;
   if (G.level) { G.level.dispose(G.scene); G.level = null; }
   tut = null;
-  clearAllies(); G.noAssist = false;
+  clearAllies(); G.noAssist = false; UI.bossBar(null);
 }
 
 export function quitToCamp() {
@@ -215,13 +228,14 @@ const insideBy = (rm, p, m) => p.x > rm.x0 * CELL + m && p.x < (rm.x1 + 1) * CEL
 function difficulty() {
   if (G.run.diff) { const t = tier(); return { hpMul: G.run.diff.hpMul * (1 + t * 0.1), dmgMul: G.run.diff.dmgMul * (1 + t * 0.06), eliteChance: 0.04 + t * 0.03 }; }
   const ch = G.run.chapter, t = tier();
-  return { hpMul: 1 + (ch - 1) * 0.2 + t * 0.18, dmgMul: 1 + (ch - 1) * 0.12 + t * 0.12, eliteChance: t >= 1 ? 0.06 + t * 0.06 + ch * 0.01 : 0 };
+  return { hpMul: 1 + (ch - 1) * 0.2 + t * 0.18, dmgMul: (1 + (ch - 1) * 0.12 + t * 0.12) * (vow('fury') ? 1.2 : 1), eliteChance: t >= 1 ? 0.06 + t * 0.06 + ch * 0.01 : 0 };
 }
 
 function activate(rm) {
   const run = G.run, L = G.level;
   rm.state = 'active'; run.room = rm;
   if (rm.entry) L.setGate(rm.entry, false);
+  G.allies.forEach(a => a.recall && a.recall()); // 門の外に取り残されないよう、仲間を呼び寄せる
   sfx('gate');
   const ch = run.chapter, t = tier(), first = S.clears === 0;
   const nWaves = first ? 2 : 2 + (ch >= 3 ? 1 : 0) + (t >= 2 ? 1 : 0);
@@ -241,7 +255,7 @@ function activate(rm) {
   for (let w = 0; w < nWaves; w++) {
     const n = 3 + Math.floor(ch * 0.6) + t + w + (first ? -1 : 0);
     const wave = [];
-    for (let k = 0; k < n; k++) wave.push(pick(run.pool));
+    for (let k = 0; k < n + (vow('horde') ? Math.ceil(n * 0.3) : 0); k++) wave.push(pick(run.pool));
     // 重い敵は少なめに
     const heavy = wave.filter(x => x === 'ogre').length; if (heavy > 1) for (let k = 0, h = 0; k < wave.length; k++) if (wave[k] === 'ogre' && ++h > 1) wave[k] = run.pool[0];
     run.waveQ.push(wave);
@@ -268,7 +282,7 @@ function spawnWave(rm) {
       return;
     }
     const elite = Math.random() < D.eliteChance ? pick(ELITES) : null;
-    const e = new Enemy(type, pts[i].x, pts[i].z, { hpMul: D.hpMul, dmgMul: D.dmgMul, elite });
+    const e = new Enemy(type, pts[i].x, pts[i].z, { hpMul: D.hpMul, dmgMul: D.dmgMul, elite, speedMul: vow('fury') ? 1.2 : 1 });
     G.enemies.push(e);
     sfx(i % 3 === 0 ? 'growl' : 'estep', e.pan(), 0.6);
     if (i === wave.length - 1) run.pending--;
@@ -283,7 +297,7 @@ function clearRoom(rm) {
   dismissRoomAllies();
   // 危ないところを助けてくれた剣士と、ここで知り合う
   if (run.meetGarde) { run.meetGarde = false; meet('garde'); const A = ALLIES.garde; UI.banner(A.name, A.sub, ['「銃なんざ性に合わねえ。だが、あんたの腕は認めてやるよ」', '冒険者ギルドの仲間になった。']); }
-  if (run.mode === 'hunt') { sfx('ok'); setIntensity(0); setTimeout(() => { if (G.run === run) huntClear(); }, 1800); return; }
+  if (run.mode === 'hunt') { sfx('ok'); setIntensity(0); setTimeout(() => whenPlaying(run, huntClear), 1800); return; }
   if (rm.exit) L.setGate(rm.exit, true);
   if (rm.entry) L.setGate(rm.entry, true);
   sfx('gate'); sfx('ok');
@@ -349,8 +363,8 @@ on('kill', (e, o) => {
   if (e.isTarget) return;
   run.kills++; S.kills++;
   const t = tier(), hr = run.mode === 'hunt' ? HUNT_RATE : { cr: 1, xp: 1 };
-  const cr = Math.round(e.T.cr * (1 + t * 0.25) * (e.elite ? 2.5 : 1) * hr.cr * (1 + bn('gold') * 0.2));
-  const xp = Math.round(e.T.xp * (1 + t * 0.2) * (e.elite ? 2 : 1) * hr.xp * (1 + bn('xp') * 0.15));
+  const cr = Math.round(e.T.cr * (1 + t * 0.25) * (e.elite ? 2.5 : 1) * hr.cr * (1 + bn('gold') * 0.2) * vowReward());
+  const xp = Math.round(e.T.xp * (1 + t * 0.2) * (e.elite ? 2 : 1) * hr.xp * (1 + bn('xp') * 0.15) * vowReward());
   if (bn('leech') && G.player && !G.player.dead) G.player.heal(2 * bn('leech'));
   // 連続撃破（チェイン）：4秒以内に次を倒すと続く。続くほど魂晶に上乗せがつき、節目で体力が少し戻る
   // ルーンゲージ：倒すと貯まる（精鋭・大型ほど多い）。満ちたら必殺「ルーンブレイド」を放てる
@@ -426,7 +440,7 @@ function chapterClear() {
   // 次の章の始まりを記録（結果の画面で閉じても、次の章から再開できる）
   const pl = G.player;
   S.checkpoint = { chapter: run.chapter + 1, opts: null, last: 0, cleared: [], hp: Math.max(pl.hp, pl.maxHp * 0.5), revived: pl.revived,
-    run: { startChapter: run.startChapter, crystals: run.crystals, xp: run.xp, kills: run.kills, time: run.time, levelUps: run.levelUps, frags: run.frags, bossKills: run.bossKills, boons: run.boons }, date: Date.now(), suspended: false };
+    run: { startChapter: run.startChapter, crystals: run.crystals, xp: run.xp, kills: run.kills, time: run.time, levelUps: run.levelUps, frags: run.frags, bossKills: run.bossKills, boons: run.boons, vows: run.vows }, date: Date.now(), suspended: false };
   save();
   G.mode = 'result';
   UI.chapterResult(run, () => loadChapter(run.chapter + 1, false));
@@ -434,9 +448,10 @@ function chapterClear() {
 
 // 出撃の終わり（kind：'clear' / 'true' / 'dead' / 'retreat'）
 export function finishRun(kind) {
-  const run = G.run; if (!run) return;
+  const run = G.run; if (!run || (run.over && run.mode !== 'drill')) return;
   if (run.mode === 'hunt') return huntEnd(kind);
   if (run.mode === 'drill') { emit('toCamp'); return; }
+  run.over = true;
   S.checkpoint = null;
   const keep = kind === 'dead' || kind === 'retreat' ? 0.5 : 1;
   const gained = Math.round(run.crystals * keep);
@@ -463,7 +478,7 @@ export function finishRun(kind) {
 }
 
 on('dead', () => {
-  if (!G.run) return;
+  if (!G.run || G.run.over) return;
   if (G.run.mode === 'main') { S.checkpoint = null; save(); } // 倒れたあとに読み込み直して、やり直せないように
   G.player.locked = true;
   sfx('boom_low');
@@ -634,7 +649,7 @@ function gp(n) {
 function enterField(place, opts, song) {
   teardown();
   const L = G.level = new Level(place, opts);
-  L.build(G.scene);
+  L.build(G.scene); warmEnemies();
   L.rooms.forEach(rm => { if (rm.type !== 'start' && rm.exit) L.setGate(rm.exit, false); });
   const prev = G.player;
   G.player = new Player(L.start);
@@ -665,8 +680,16 @@ export function startHunt(id) {
   // ランク C から：指名した仲間が、狩場のあいだずっと一緒に戦う
   if (g.partner && met(g.partner) && rankIndex() >= 3) summon(g.partner, 'run');
 }
+// 一時停止中などは待って、遊んでいる最中に処理する（古い出撃への予約は捨てる）
+function whenPlaying(run, fn, allowOver, tries = 0) {
+  if (G.run !== run || (run.over && !allowOver)) return;
+  if (G.mode === 'play') return fn();
+  if (tries < 400) setTimeout(() => whenPlaying(run, fn, allowOver, tries + 1), 300);
+}
 function huntClear() {
-  const run = G.run, H = run.huntDef, g = guild();
+  const run = G.run; if (!run || run.over || (G.player && G.player.dead)) return;
+  run.over = true;
+  const H = run.huntDef, g = guild();
   const rec = g.hunts[H.id] || (g.hunts[H.id] = { clears: 0, best: 0 });
   const first = rec.clears === 0;
   rec.clears++; if (!rec.best || run.time < rec.best) rec.best = run.time;
@@ -679,7 +702,8 @@ function huntClear() {
   UI.huntResult({ kind: 'clear', run, gained: run.crystals, pts, first, metSaint, H });
 }
 function huntEnd(kind) {
-  const run = G.run;
+  const run = G.run; if (!run || run.over) return;
+  run.over = true;
   // 倒れたら魂晶は半分。自分で退いたら全部持ち帰れる（狩場は本筋より実入りが少ないぶん）
   const gained = Math.round(run.crystals * (kind === 'dead' ? 0.5 : 1));
   S.crystals += gained; if (kind === 'dead') S.deaths++;
@@ -760,11 +784,10 @@ function drillEnd() {
   sfx('levelup');
   const res = recordDrill(run.drill, run.score);
   if (res.up) UI.banner(`ギルドランク ${res.up.id}`, `RANK UP ― ${res.up.name}`, [res.up.perk]);
-  setTimeout(() => {
-    if (G.run !== run) return;
+  setTimeout(() => whenPlaying(run, () => {
     G.mode = 'result'; UI.showHUD(false);
     UI.drillResult({ ...res, D: run.drillDef }, () => startDrill(run.drill));
-  }, 900);
+  }, true), 900);
 }
 
 

@@ -1,14 +1,14 @@
 // ============================================================
 //  主人公：一人称の視点、移動・跳躍・回避、体力、魔道具、照準の補助
 // ============================================================
-import { THREE, G, clamp, angDiff, emit, rand } from './core.js?v=20';
-import { I, consume, pollKeys } from './input.js?v=20';
-import { S, SKILLS, has } from './progress.js?v=20';
-import { Arsenal } from './weapons.js?v=20';
-import * as FX from './fx.js?v=20';
-import { sfx } from './audio.js?v=20';
-import { bn } from './boons.js?v=20';
-import { clearShots } from './enemies.js?v=20';
+import { THREE, G, clamp, angDiff, emit, rand } from './core.js?v=21';
+import { I, consume, pollKeys } from './input.js?v=21';
+import { S, SKILLS, has } from './progress.js?v=21';
+import { Arsenal } from './weapons.js?v=21';
+import * as FX from './fx.js?v=21';
+import { sfx } from './audio.js?v=21';
+import { bn, vow } from './boons.js?v=21';
+import { clearShots } from './enemies.js?v=21';
 
 const EYE = 1.6, GRAV = 20, RAD = 0.42;
 
@@ -40,7 +40,7 @@ export class Player {
   hurt(dmg, sx, sz) {
     if (this.dead || this.inv > 0 || G.mode !== 'play' || this.locked) return;
     if (G.debugGod) dmg = 0;
-    let d = dmg * (1 - Math.min(0.5, bn('guard') * 0.07));
+    let d = dmg * (1 - Math.min(0.5, bn('guard') * 0.07)) * (vow('frail') ? 1.4 : 1);
     if (this.shieldT > 0) { d *= 0.3; sfx('shieldhit'); }
     this.hp -= d; this.hurtT = 0.4; this.lastHurt = 0;
     this.inv = 0.25;

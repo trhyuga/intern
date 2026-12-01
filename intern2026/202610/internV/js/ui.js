@@ -1,16 +1,16 @@
 // ============================================================
 //  画面：戦闘中の表示（HUD）、野営地（出撃・武器・スキル・記録・設定）、結果
 // ============================================================
-import { THREE, G, on, emit, clamp } from './core.js?v=20';
-import { S, save, reset, exportCode, importCode, SLOTS, slotData, slotInfo, saveSlot, loadSlot, deleteSlot, WEAPONS, WEAPON_ORDER, PARTS, PART_SLOTS, SKILLS, SKILL_ORDER, TREE, CHAPTERS, xpNeed, buildOf, weaponLevelCost, canLearn, nodeCost } from './progress.js?v=20';
-import { gunStats } from './weapons.js?v=20';
-import { sfx, setVolume, getVolume, setSilentPlay, audioSessionSupported } from './audio.js?v=20';
-import { setWake, wakeSupported } from './wake.js?v=20';
-import { canFullscreen, needsHomeScreen, isStandalone, enterFullscreen } from './fullscreen.js?v=20';
-import { requestGyro } from './input.js?v=20';
-import { LORE, campTalk, FRAGMENTS } from './story.js?v=20';
-import { boonList, BOONS } from './boons.js?v=20';
-import { RANKS, HUNTS, DRILLS, ALLIES, ALLY_ORDER, PROF_NEED, DRILL_DAILY, MEDAL, guild, rankIndex, met, profLv, drillsLeftToday, bountyName } from './guild.js?v=20';
+import { THREE, G, on, emit, clamp } from './core.js?v=21';
+import { S, save, reset, exportCode, importCode, SLOTS, slotData, slotInfo, saveSlot, loadSlot, deleteSlot, WEAPONS, WEAPON_ORDER, PARTS, PART_SLOTS, SKILLS, SKILL_ORDER, TREE, CHAPTERS, xpNeed, buildOf, weaponLevelCost, canLearn, nodeCost } from './progress.js?v=21';
+import { gunStats } from './weapons.js?v=21';
+import { sfx, setVolume, getVolume, setSilentPlay, audioSessionSupported } from './audio.js?v=21';
+import { setWake, wakeSupported } from './wake.js?v=21';
+import { canFullscreen, needsHomeScreen, isStandalone, enterFullscreen } from './fullscreen.js?v=21';
+import { requestGyro } from './input.js?v=21';
+import { LORE, campTalk, FRAGMENTS } from './story.js?v=21';
+import { boonList, BOONS, VOWS, VOW_ORDER } from './boons.js?v=21';
+import { RANKS, HUNTS, DRILLS, ALLIES, ALLY_ORDER, PROF_NEED, DRILL_DAILY, MEDAL, guild, rankIndex, met, profLv, drillsLeftToday, bountyName } from './guild.js?v=21';
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -207,7 +207,16 @@ function sortieHTML() {
   const maxCh = Math.min(5, S.reached);
   for (let i = 1; i <= maxCh; i++) h += chapCard(i, i === S.reached && S.tutorialDone, i === 1 ? '第一章から通して遊ぶと、一回の出撃は20〜30分ほど。' : '途中の章から出撃する。');
   if (S.tutorialDone) h += chapCard(0, false, '操作の練習をもう一度。');
-  h += `</div><div class="stat" style="margin-top:10px">クリア <b>${S.clears}</b> 回 ／ 出撃 <b>${S.runs}</b> 回 ／ 聖印の欠片 <b>${S.fragments.length}/7</b>${S.clears ? '　― 周回するほど、魔物は多様に、強くなる' : ''}</div>`;
+  h += `</div>`;
+  // 挑戦の誓約（一度クリアしたら）：選んだぶんだけ、魂晶と経験値が増える
+  if (S.clears >= 1) {
+    const on = VOW_ORDER.filter(id => S.vows && S.vows[id]);
+    h += `<h3 style="margin-top:14px">挑戦の誓約<small>VOWS</small></h3><div class="stat">危険な条件を選ぶと、この出撃で得る魂晶と経験値が増える。${on.length ? `いまの上乗せ <b>+${Math.round(on.reduce((s, id) => s + VOWS[id].reward, 0) * 100)}%</b>` : ''}</div><div class="vows">`;
+    VOW_ORDER.forEach(id => { const v = VOWS[id], act = !!(S.vows && S.vows[id]);
+      h += `<button class="vow ${act ? 'on' : ''}" data-vow="${id}"><span class="vi">${v.icon}</span><span class="vn">${esc(v.name)}</span><span class="vd">${esc(v.desc)}</span><span class="vr">魂晶・経験値 +${Math.round(v.reward * 100)}%</span></button>`; });
+    h += `</div>`;
+  }
+  h += `<div class="stat" style="margin-top:10px">クリア <b>${S.clears}</b> 回 ／ 出撃 <b>${S.runs}</b> 回 ／ 聖印の欠片 <b>${S.fragments.length}/7</b>${S.clears ? '　― 周回するほど、魔物は多様に、強くなる' : ''}</div>`;
   return h;
 }
 function chapCard(i, rec, note) {
@@ -443,6 +452,7 @@ function bindCamp(M) {
   });
   M.querySelectorAll('[data-replay]').forEach(b => b.onclick = () => emit('ui', 'replay', b.dataset.replay));
   bindSettings(M, rerender);
+  M.querySelectorAll('[data-vow]').forEach(b => b.onclick = () => { S.vows = S.vows || {}; const id = b.dataset.vow; S.vows[id] = !S.vows[id]; save(); sfx('ui'); rerender(); });
   M.querySelectorAll('[data-hunt]').forEach(b => b.onclick = () => { sfx('ok'); emit('ui', 'hunt', b.dataset.hunt); });
   M.querySelectorAll('[data-drill]').forEach(b => b.onclick = () => { sfx('ok'); emit('ui', 'drill', b.dataset.drill); });
   M.querySelectorAll('[data-partner]').forEach(b => b.onclick = () => { const g = guild(), id = b.dataset.partner; g.partner = g.partner === id ? null : id; save(); sfx('ui'); rerender(); });
@@ -584,14 +594,20 @@ export function openBoon(choices, pick) {
 export function pauseBoons() {
   const el = document.getElementById('pauseboons'); if (!el) return;
   const l = boonList();
-  el.innerHTML = l.length ? `<div class="pbtitle">いま効いている祝福</div>` + l.map(b => `<div class="pbrow"><span class="bicon">${b.icon}</span><b>${esc(b.name)}</b>${b.n > 1 ? ` ×${b.n}` : ''}　<span>${esc(b.desc(b.n))}</span></div>`).join('') : '';
+  const vw = G.run && G.run.vows ? VOW_ORDER.filter(id => G.run.vows[id]) : [];
+  el.innerHTML = (vw.length ? `<div class="pbtitle">挑戦の誓約</div>` + vw.map(id => `<div class="pbrow"><span class="bicon">${VOWS[id].icon}</span><b>${esc(VOWS[id].name)}</b>　<span>${esc(VOWS[id].desc)}</span></div>`).join('') : '') + (l.length ? `<div class="pbtitle">いま効いている祝福</div>` + l.map(b => `<div class="pbrow"><span class="bicon">${b.icon}</span><b>${esc(b.name)}</b>${b.n > 1 ? ` ×${b.n}` : ''}　<span>${esc(b.desc(b.n))}</span></div>`).join('') : '');
 }
 
 // 戦闘中の仲間の体力
+let alliesQ = false;
 on('allies', () => {
+  if (alliesQ) return; alliesQ = true;
+  requestAnimationFrame(() => { alliesQ = false; renderAllies(); });
+});
+function renderAllies() {
   const box = document.getElementById('allies'); if (!box) return;
   box.innerHTML = G.allies.filter(a => a.alive).map(a => `<div class="ally"><span class="adot" style="background:${a.D.color}"></span><span class="an">${esc(a.D.name)}</span><span class="abar"><i style="width:${clamp(a.hp / a.maxHp, 0, 1) * 100}%"></i></span></div>`).join('');
-});
+}
 
 // 一時停止やタイトルから開く設定
 export function openSettingsModal(back) {

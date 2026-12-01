@@ -546,3 +546,10 @@ body.gate #rotate { display: none !important; }
   text-shadow: 0 0 18px #4cf, 0 0 6px #fff, 0 3px 6px #000; background: linear-gradient(90deg, transparent, rgba(20,80,170,0.8) 22%, rgba(20,80,170,0.8) 78%, transparent); }
 .cutin small { display: block; font-size: 10px; letter-spacing: 0.6em; color: #a8ecff; font-style: normal; }
 @keyframes cutin { 0% { opacity: 0; transform: translateX(-80px) scaleX(1.3); } 14% { opacity: 1; transform: none; } 78% { opacity: 1; } 100% { opacity: 0; transform: translateX(50px); } }
+
+/* 挑戦の誓約 */
+.vows { display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+.vow { flex: 1; min-width: 150px; display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 8px 10px; color: #3a2a18; background: linear-gradient(180deg, #f6ead0, #e6d2a4); border: 2px solid #c9a24a; border-radius: 10px; cursor: pointer; position: relative; }
+.vow.on { background: linear-gradient(180deg, #ffe8c0, #f0a070); border-color: #b02840; box-shadow: 0 0 12px rgba(200,60,60,0.5); }
+.vow.on::after { content: '誓約中'; position: absolute; right: 8px; top: 6px; font-size: 10px; color: #fff; background: #b02840; padding: 1px 6px; border-radius: 8px; }
+.vow .vi { font-size: 20px; color: #8a2a38; } .vow .vn { font-size: 14px; font-weight: bold; } .vow .vd { font-size: 11px; line-height: 1.4; } .vow .vr { font-size: 11px; color: #2a4a8a; font-weight: bold; }

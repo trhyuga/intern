@@ -4,7 +4,7 @@
 //  ・同じ祝福は重ねられる（段が上がるほど強い）。出撃が終われば消えるので、毎回違う戦い方ができる
 //  ・途中の記録（セーブ）にも入るので、再開しても消えない
 // ============================================================
-import { G } from './core.js?v=20';
+import { G } from './core.js?v=21';
 
 // max：重ねられる上限、w：選択肢に出やすさ、from：出てくる章（1〜）
 export const BOONS = {
@@ -47,3 +47,14 @@ export function boonList() {
   const b = (G.run && G.run.boons) || {};
   return BOON_ORDER.filter(id => b[id]).map(id => ({ id, n: b[id], ...BOONS[id] }));
 }
+
+// ---------- 挑戦の誓約：出撃前に選ぶ危険な条件。そのぶん魂晶と経験値が増える（一度クリアしたら選べる） ----------
+export const VOWS = {
+  horde: { name: '魔物の大群', icon: '☠', reward: 0.25, desc: '部屋に出る魔物が3割ほど増える' },
+  frail: { name: '脆き鎧',     icon: '♢', reward: 0.30, desc: '受ける傷が4割増える' },
+  fury:  { name: '荒ぶる魔物', icon: '☄', reward: 0.25, desc: '魔物が2割速く、2割強く殴ってくる' },
+};
+export const VOW_ORDER = Object.keys(VOWS);
+export const vow = id => !!(G.run && G.run.vows && G.run.vows[id]);
+// 誓約による、魂晶と経験値の倍率
+export const vowReward = () => 1 + VOW_ORDER.reduce((s, id) => s + (vow(id) ? VOWS[id].reward : 0), 0);

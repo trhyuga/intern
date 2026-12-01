@@ -5,12 +5,12 @@
 //  ・聖女：プレイヤーのそばで祈り、傷を癒す。自分では戦えず、魔物に狙われやすい
 //  魔物は、プレイヤーと仲間のうち、近くて目を引く相手を狙う（focus）。仲間は倒れても、その出撃から退くだけ
 // ============================================================
-import { THREE, G, rand, emit } from './core.js?v=20';
-import * as FX from './fx.js?v=20';
-import { sfx } from './audio.js?v=20';
-import { ALLIES, guild } from './guild.js?v=20';
-import { S, save } from './progress.js?v=20';
-import { roundBox, addRim } from './shapes.js?v=20';
+import { THREE, G, rand, emit } from './core.js?v=21';
+import * as FX from './fx.js?v=21';
+import { sfx } from './audio.js?v=21';
+import { ALLIES, guild } from './guild.js?v=21';
+import { S, save } from './progress.js?v=21';
+import { roundBox, addRim } from './shapes.js?v=21';
 
 // ---------- 見た目（箱と円柱で組んだ人の形） ----------
 function buildModel(id) {
@@ -70,6 +70,15 @@ export class Ally {
     this.hp -= d; this.flash = 0.12;
     if (this.hp <= 0) this.fall();
     emit('allies');
+  }
+  // プレイヤーのそばへ呼び戻す（遠いときだけ）
+  recall() {
+    if (!this.alive) return;
+    const pl = G.player; if (Math.hypot(pl.pos.x - this.pos.x, pl.pos.z - this.pos.z) < 9) return;
+    for (const a of [Math.PI, Math.PI * 0.6, -Math.PI * 0.6, 0]) {
+      const tx = pl.pos.x + Math.sin(pl.yaw + a) * 2.5, tz = pl.pos.z + Math.cos(pl.yaw + a) * 2.5;
+      if (!G.level.blocked(tx, tz)) { this.pos.x = tx; this.pos.z = tz; FX.ring(tx, tz, 1.0, 0x80e0ff, 0.5, 20); return; }
+    }
   }
   heal(n) { if (this.alive) { this.hp = Math.min(this.maxHp, this.hp + n); emit('allies'); } }
   fall() {

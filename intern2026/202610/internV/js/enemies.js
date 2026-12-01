@@ -5,11 +5,11 @@
 //  ・飛行型は高く飛び、急降下してくる
 //  ・ボスは技の組み合わせで戦い、体力が半分を切ると技が増える
 // ============================================================
-import { THREE, G, rand, randi, pick, clamp, angDiff, emit } from './core.js?v=20';
-import * as FX from './fx.js?v=20';
-import { sfx } from './audio.js?v=20';
-import { tex } from './textures.js?v=20';
-import { roundBox, addRim, glowSprite, wingGeo } from './shapes.js?v=20';
+import { THREE, G, rand, randi, pick, clamp, angDiff, emit } from './core.js?v=21';
+import * as FX from './fx.js?v=21';
+import { sfx } from './audio.js?v=21';
+import { tex } from './textures.js?v=21';
+import { roundBox, addRim, glowSprite, wingGeo } from './shapes.js?v=21';
 
 // ---------- 種類 ----------
 // body/head：当たりの球（y：高さ、r：半径、f：前へのずれ）
@@ -302,7 +302,7 @@ function shotMesh(color) {
 export function fireShot(x, y, z, tx, ty, tz, speed, dmg, color, size = 1, opt = {}) {
   const dx = tx - x, dy = ty - y, dz = tz - z, d = Math.hypot(dx, dy, dz) || 1;
   const m = shotMesh(color); m.scale.setScalar(size); m.position.set(x, y, z);
-  shots.push({ m, x, y, z, vx: dx / d * speed, vy: dy / d * speed, vz: dz / d * speed, dmg, color, r: 0.3 * size, life: opt.life || 5, home: opt.home || 0, grav: opt.grav || 0, splash: opt.splash || 0 });
+  shots.push({ m, x, y, z, vx: dx / d * speed, vy: dy / d * speed, vz: dz / d * speed, dmg, color, r: 0.3 * size, life: opt.life || 5, home: opt.home || 0, grav: opt.grav || 0, splash: opt.splash || 0, target: opt.target || null });
 }
 
 // 地面を走る衝撃波（跳べば避けられる）
@@ -520,7 +520,7 @@ export class Enemy {
               for (let k = 0; k < n; k++) {
                 const off = (k - (n - 1) / 2) * 1.4;
                 const ox = Math.cos(toYaw) * off, oz = -Math.sin(toYaw) * off;
-                fireShot(s.x, s.y + 0.4, s.z, pl.pos.x + ox, pl.pos.y - 0.2, pl.pos.z + oz, 13, T.dmg * this.dmgMul, T.shot, 1.2, { home: T.ai === 'caster' ? 0.6 : 0 });
+                fireShot(s.x, s.y + 0.4, s.z, pl.pos.x + ox, pl.pos.y - 0.2, pl.pos.z + oz, 13, T.dmg * this.dmgMul, T.shot, 1.2, { home: T.ai === 'caster' ? 0.6 : 0, target: pl === G.player ? null : pl });
               }
             }
           }
@@ -811,7 +811,8 @@ export function updateShots(dt) {
     const s = shots[k];
     s.life -= et;
     if (s.home) { // ゆるく追いかける
-      const dx = pl.pos.x - s.x, dy = pl.pos.y - 0.3 - s.y, dz = pl.pos.z - s.z, d = Math.hypot(dx, dy, dz) || 1, sp = Math.hypot(s.vx, s.vy, s.vz);
+      const tg = s.target && s.target.alive && !s.target.dead ? s.target : pl; // 仲間を狙った弾は、仲間を追う
+      const dx = tg.pos.x - s.x, dy = tg.pos.y - 0.3 - s.y, dz = tg.pos.z - s.z, d = Math.hypot(dx, dy, dz) || 1, sp = Math.hypot(s.vx, s.vy, s.vz);
       s.vx += (dx / d * sp - s.vx) * s.home * et; s.vy += (dy / d * sp - s.vy) * s.home * et; s.vz += (dz / d * sp - s.vz) * s.home * et;
     }
     s.vy += s.grav * et;
