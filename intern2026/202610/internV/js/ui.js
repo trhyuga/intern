@@ -1,14 +1,14 @@
 // ============================================================
 //  画面：戦闘中の表示（HUD）、野営地（出撃・武器・スキル・記録・設定）、結果
 // ============================================================
-import { THREE, G, on, emit, clamp } from './core.js?v=13';
-import { S, save, reset, exportCode, importCode, SLOTS, slotData, slotInfo, saveSlot, loadSlot, deleteSlot, WEAPONS, WEAPON_ORDER, PARTS, PART_SLOTS, SKILLS, SKILL_ORDER, TREE, CHAPTERS, xpNeed, buildOf, weaponLevelCost, canLearn, nodeCost } from './progress.js?v=13';
-import { gunStats } from './weapons.js?v=13';
-import { sfx, setVolume, getVolume, setSilentPlay, audioSessionSupported } from './audio.js?v=13';
-import { setWake, wakeSupported } from './wake.js?v=13';
-import { canFullscreen, needsHomeScreen, isStandalone, enterFullscreen } from './fullscreen.js?v=13';
-import { requestGyro } from './input.js?v=13';
-import { LORE, campTalk, FRAGMENTS } from './story.js?v=13';
+import { THREE, G, on, emit, clamp } from './core.js?v=14';
+import { S, save, reset, exportCode, importCode, SLOTS, slotData, slotInfo, saveSlot, loadSlot, deleteSlot, WEAPONS, WEAPON_ORDER, PARTS, PART_SLOTS, SKILLS, SKILL_ORDER, TREE, CHAPTERS, xpNeed, buildOf, weaponLevelCost, canLearn, nodeCost } from './progress.js?v=14';
+import { gunStats } from './weapons.js?v=14';
+import { sfx, setVolume, getVolume, setSilentPlay, audioSessionSupported } from './audio.js?v=14';
+import { setWake, wakeSupported } from './wake.js?v=14';
+import { canFullscreen, needsHomeScreen, isStandalone, enterFullscreen } from './fullscreen.js?v=14';
+import { requestGyro } from './input.js?v=14';
+import { LORE, campTalk, FRAGMENTS } from './story.js?v=14';
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
