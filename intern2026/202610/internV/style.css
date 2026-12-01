@@ -459,3 +459,21 @@ body.gate #rotate { display: none !important; }
 .grank .ds { color: #f4ead2; }
 .res-big.m0 { color: #7a6a50; }
 .res-big small { font-size: 14px; color: #a0302a; }
+
+/* 左のメニュー：低い画面（スマホの横持ち）でも、ヒントの最後まで読めるようにする */
+.camp-side { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.camp-side > * { flex: none; }
+.mentor { margin-top: auto; }
+@media (max-height: 520px) {
+  .camp-side { gap: 4px; padding-top: calc(6px + var(--st)); padding-bottom: calc(6px + var(--sb)); width: min(236px, 32vw); }
+  .camp-head { font-size: 12px; gap: 6px; }
+  .camp-head .lv b { font-size: 15px; }
+  .tabs { gap: 1px; }
+  .tabs button { padding: 4px 10px; font-size: 13px; letter-spacing: 0.16em; line-height: 1.25; }
+  .mentor { font-size: 11px; line-height: 1.45; padding: 5px 8px; border-radius: 6px; }
+  .mentor b { font-size: 10px; margin-bottom: 1px; }
+}
+@media (max-height: 400px) {
+  .tabs button { padding: 3px 10px; font-size: 12.5px; }
+  .mentor { font-size: 10.5px; line-height: 1.4; }
+}
