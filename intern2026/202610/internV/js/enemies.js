@@ -5,11 +5,11 @@
 //  ・飛行型は高く飛び、急降下してくる
 //  ・ボスは技の組み合わせで戦い、体力が半分を切ると技が増える
 // ============================================================
-import { THREE, G, rand, randi, pick, clamp, angDiff, emit } from './core.js?v=32';
-import * as FX from './fx.js?v=32';
-import { sfx } from './audio.js?v=32';
-import { tex } from './textures.js?v=32';
-import { roundBox, addRim, glowSprite, wingGeo } from './shapes.js?v=32';
+import { THREE, G, rand, randi, pick, clamp, angDiff, emit } from './core.js?v=33';
+import * as FX from './fx.js?v=33';
+import { sfx } from './audio.js?v=33';
+import { tex } from './textures.js?v=33';
+import { roundBox, addRim, glowSprite, wingGeo } from './shapes.js?v=33';
 
 // ---------- 種類 ----------
 // body/head：当たりの球（y：高さ、r：半径、f：前へのずれ）
@@ -441,15 +441,18 @@ export class Enemy {
   // 守りが解けたあとの数秒は、頭が割れて大きく通る（プレイヤーへのごほうび）
   bossHeadReact(d, o) {
     const hg = this.hg, L = this.headTier;
-    if (o.crit) {
+    if (o.head) {
       const raw = o.base !== undefined ? o.base * (1 + (o.mult - 1) * 0.5) : d * 0.75;
-      hg.streak = (hg.streakT > 0 ? hg.streak : 0) + 1; hg.streakT = 2.0;
+      // 散弾杖のように、1回の発砲で何粒も頭に当たっても、1回として数える
+      const newShot = o.shot === undefined || o.shot !== hg.lastShot; hg.lastShot = o.shot;
+      if (newShot) hg.streak = (hg.streakT > 0 ? hg.streak : 0) + 1;
+      hg.streakT = 2.0;
       d = raw * Math.max(0.75, 1 - (hg.streak - 1) * 0.04);
       d = Math.min(d, this.maxHp * 0.025); // 一発で削れる量に上限
       if (hg.exposeT > 0) { d *= 1.5; o.exposed = true; }
       if (hg.guardT > 0 || hg.hardT > 0) { d *= hg.hardT > 0 ? 0.08 : 0.25; o.guarded = true; this.headSay('頭を守っている！ 胴を狙え', 3.5); }
       else {
-        hg.heat++; hg.heatT = 3.5;
+        if (newShot) hg.heat++; hg.heatT = 3.5;
         const need = [4, 3, 3, 3, 2][L];
         if (hg.cd <= 0 && hg.heat >= need && hg.exposeT <= 0) this.startHeadGuard();
         else if (hg.sideCD <= 0 && Math.random() < [0.6, 0.5, 0.4, 0.3, 0.25][L]) this.bossSidestep();
@@ -466,8 +469,8 @@ export class Enemy {
   }
   startHeadGuard() {
     const hg = this.hg, L = this.headTier; hg.heat = 0;
-    if (L >= 3 && Math.random() < 0.7) { hg.hardT = 5; this.headSay('頭が硬化した！ 胴を狙え', 0.1); }
-    else { hg.guardT = [2.2, 3.0, 3.4, 3.6, 4.0][L]; this.headSay('頭を守っている！ 胴を狙え', 0.1); }
+    if (L >= 3 && Math.random() < 0.7) { hg.hardT = 5; this.headSay('頭が硬化した！ 胴を狙え', 3.5); }
+    else { hg.guardT = [2.2, 3.0, 3.4, 3.6, 4.0][L]; this.headSay('頭を守っている！ 胴を狙え', 3.5); }
     sfx('shieldhit', this.pan(), 0.9);
     if (L >= 2) this.interposeFlyers(L >= 3 ? 2 : 1);
   }

@@ -4,15 +4,15 @@
 //  ・手元の銃は別の場面（vmScene）に描いて、壁にめり込まないようにする
 //  ・当たり判定は光線と球（頭・胴）。頭なら会心
 // ============================================================
-import { THREE, G, rand, clamp, emit } from './core.js?v=32';
-import { WEAPONS, PARTS, S, buildOf, partById, weaponLevelMul, has } from './progress.js?v=32';
-import { profBonus } from './guild.js?v=32';
-import { roundBox } from './shapes.js?v=32';
-import { bn } from './boons.js?v=32';
-import * as FX from './fx.js?v=32';
-import { sfx } from './audio.js?v=32';
-import { tex } from './textures.js?v=32';
-import { I, consume } from './input.js?v=32';
+import { THREE, G, rand, clamp, emit } from './core.js?v=33';
+import { WEAPONS, PARTS, S, buildOf, partById, weaponLevelMul, has } from './progress.js?v=33';
+import { profBonus } from './guild.js?v=33';
+import { roundBox } from './shapes.js?v=33';
+import { bn } from './boons.js?v=33';
+import * as FX from './fx.js?v=33';
+import { sfx } from './audio.js?v=33';
+import { tex } from './textures.js?v=33';
+import { I, consume } from './input.js?v=33';
 
 // ---------- 性能の計算 ----------
 export function gunStats(id) {
@@ -217,7 +217,7 @@ export class Arsenal {
 
   fire(pl) {
     const g = this.gun, st = g.st;
-    g.ammo--; this.cool = 1 / (st.rate * (pl.hasteT > 0 ? 1.25 : 1));
+    g.ammo--; this.cool = 1 / (st.rate * (pl.hasteT > 0 ? 1.25 : 1)); this.shotId = (this.shotId || 0) + 1;
     sfx(st.sfx, 0, 0.8);
     // 反動
     // 銃口が跳ね上がる。連射するほど積み重なって上へ流れるので、じゃじゃ馬な銃（散弾杖・雷槍銃・聖火砲）は、一発ずつ照準を戻す必要がある。
@@ -292,7 +292,7 @@ export class Arsenal {
   applyHit(e, dmg, head, point, st, dir) {
     const crit = head;
     const d = dmg * (crit ? st.crit : 1);
-    const o = { crit, base: dmg, mult: st.crit, elem: st.elem, fromX: G.player.pos.x, fromZ: G.player.pos.z, kx: dir.x * 1.5, kz: dir.z * 1.5, weapon: st.id };
+    const o = { crit, head: !!head, shot: this.shotId, base: dmg, mult: st.crit, elem: st.elem, fromX: G.player.pos.x, fromZ: G.player.pos.z, kx: dir.x * 1.5, kz: dir.z * 1.5, weapon: st.id };
     const killed = e.damage(d, o);
     // ボスが頭を守っているとき（o.guarded）は、はじかれた音と火花にして、胴を狙うよう気づかせる
     FX.impact(point.x, point.y, point.z, o.guarded ? 0xc8e8ff : crit ? 0xffff60 : e.T.eye, o.guarded ? 14 : crit ? 12 : 7);

@@ -4,20 +4,20 @@
 //  ・倒れると、持ち帰った魂晶の半分が残る。経験値はすべて残る
 //  ・序章はチュートリアル（遊びながら操作を覚える）
 // ============================================================
-import { THREE, G, rand, pick, on, emit, clamp } from './core.js?v=32';
-import { Level, CELL } from './level.js?v=32';
-import { Player } from './player.js?v=32';
-import { Enemy, TYPES, updateShots, clearShots, removeEnemy, showcaseModel } from './enemies.js?v=32';
-import * as FX from './fx.js?v=32';
-import { play, setIntensity, sfx } from './audio.js?v=32';
-import { S, save, addXP, tier, CHAPTERS } from './progress.js?v=32';
-import { CHAPTER_INTRO, BOSS_LINE, BOSS_DEFEAT, TUTORIAL } from './story.js?v=32';
-import { I, resetInput } from './input.js?v=32';
-import { tex } from './textures.js?v=32';
-import * as UI from './ui.js?v=32';
-import { HUNTS, HUNT_RATE, DRILLS, ALLIES, guild, addPts, meet, met, metList, rankIndex, countKill, bountyName, recordDrill, addBond, bondTier, LINES } from './guild.js?v=32';
-import { summon, updateAllies, dismissRoomAllies, clearAllies, callAllies } from './allies.js?v=32';
-import { BOONS, bn, rollChoices, vow, vowReward } from './boons.js?v=32';
+import { THREE, G, rand, pick, on, emit, clamp } from './core.js?v=33';
+import { Level, CELL } from './level.js?v=33';
+import { Player } from './player.js?v=33';
+import { Enemy, TYPES, updateShots, clearShots, removeEnemy, showcaseModel } from './enemies.js?v=33';
+import * as FX from './fx.js?v=33';
+import { play, setIntensity, sfx } from './audio.js?v=33';
+import { S, save, addXP, tier, CHAPTERS } from './progress.js?v=33';
+import { CHAPTER_INTRO, BOSS_LINE, BOSS_DEFEAT, TUTORIAL } from './story.js?v=33';
+import { I, resetInput } from './input.js?v=33';
+import { tex } from './textures.js?v=33';
+import * as UI from './ui.js?v=33';
+import { HUNTS, HUNT_RATE, DRILLS, ALLIES, guild, addPts, meet, met, metList, rankIndex, countKill, bountyName, recordDrill, addBond, bondTier, LINES } from './guild.js?v=33';
+import { summon, updateAllies, dismissRoomAllies, clearAllies, callAllies } from './allies.js?v=33';
+import { BOONS, bn, rollChoices, vow, vowReward } from './boons.js?v=33';
 
 // 章ごとの敵の顔ぶれ（周回の段階で増える）
 const POOLS = {
@@ -43,6 +43,7 @@ function warmEnemies() {
   } catch (e) { }
   // 描き方（プログラム）は、材質を捨てない限り残る。見本そのものは、毎フレームの計算を食うので外しておく
   if (warmed && warmed.parent) G.scene.remove(warmed);
+  FX.warm(G.renderer, G.camera);
 }
 
 // ---------- 出撃 ----------
@@ -719,6 +720,7 @@ function arenaCleared() {
   const run = G.run, pl = G.player;
   UI.toast(`第 ${run.wave} 波　突破`, 2.2); sfx('ok');
   if (pl && !pl.dead) { pl.heal(pl.maxHp * 0.18); const c = G.level.roomCenter(run.room); dropOrb(c.x, c.z, 'hp', 20); }
+  if (run.wave % 3 === 0) G.allies.forEach(a => { if (a.alive) addBond(a.id, 1); }); // 闘技場でも、一緒に戦った絆は深まる
   if (run.wave % 3 === 0) { run.boonPending = (run.boonPending > 0 ? run.boonPending : 0) + 1; run.boonT = 0.8; }
 }
 
@@ -732,6 +734,7 @@ function huntClear() {
   const pts = H.pts * (first ? 2 : 1);
   let metSaint = false;
   if (run.escort) { if (run.escort.alive) { meet('milia'); metSaint = true; } run.escort = null; }
+  G.allies.forEach(a => { if (a.alive) addBond(a.id, 2); }); // 狩場を一緒に踏破した仲間との絆
   S.crystals += run.crystals; save();
   gp(pts);
   G.mode = 'result';

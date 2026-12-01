@@ -2,24 +2,24 @@
 //  起動と全体の流れ：描画の準備、画質の自動調整、画面の移り変わり、毎フレームの処理
 //  タップ → （初回）オープニング → タイトル → 序章 or 野営地 → 出撃 → 結果 → 野営地 …
 // ============================================================
-import { THREE, G, on, emit, rand, TOUCH, IOS } from './core.js?v=32';
-import { S, save, CHAPTERS } from './progress.js?v=32';
-import * as Audio from './audio.js?v=32';
-import { initWake, acquireWake } from './wake.js?v=32';
-import { initFullscreen, needsHomeScreen } from './fullscreen.js?v=32';
-import { shouldGate, showInstall } from './install.js?v=32';
-import { initInput, consume, resetInput, requestGyro, I } from './input.js?v=32';
-import * as FX from './fx.js?v=32';
-import { tex } from './textures.js?v=32';
-import { pineGeo } from './shapes.js?v=32';
-import { createSky } from './sky.js?v=32';
-import { playCinema, updateCinema, skipCinema, stopCinema, seekCinema } from './cinema.js?v=32';
-import { startRun, updateGame, quitToCamp, finishRun, loadChapter, debugWarpBoss, resumeRun, hasCheckpoint, suspendRun, abandonCheckpoint, startHunt, startDrill } from './game.js?v=32';
-import * as UI from './ui.js?v=32';
+import { THREE, G, on, emit, rand, TOUCH, IOS } from './core.js?v=33';
+import { S, save, CHAPTERS } from './progress.js?v=33';
+import * as Audio from './audio.js?v=33';
+import { initWake, acquireWake } from './wake.js?v=33';
+import { initFullscreen, needsHomeScreen } from './fullscreen.js?v=33';
+import { shouldGate, showInstall } from './install.js?v=33';
+import { initInput, consume, resetInput, requestGyro, I } from './input.js?v=33';
+import * as FX from './fx.js?v=33';
+import { tex } from './textures.js?v=33';
+import { pineGeo } from './shapes.js?v=33';
+import { createSky } from './sky.js?v=33';
+import { playCinema, updateCinema, skipCinema, stopCinema, seekCinema } from './cinema.js?v=33';
+import { startRun, updateGame, quitToCamp, finishRun, loadChapter, debugWarpBoss, resumeRun, hasCheckpoint, suspendRun, abandonCheckpoint, startHunt, startDrill } from './game.js?v=33';
+import * as UI from './ui.js?v=33';
 
 const $ = s => document.querySelector(s);
 G.isTouch = TOUCH;
-if (G.debug) { window.__G = G; window.__save = save; import('./progress.js?v=32').then(m => { window.__P = m; }); }
+if (G.debug) { window.__G = G; window.__save = save; import('./progress.js?v=33').then(m => { window.__P = m; }); }
 
 // ---------- 描画の準備 ----------
 const canvas = document.getElementById('cv');
@@ -214,7 +214,7 @@ function toCamp() {
   buildCamp(); UI.openCamp();
   setTimeout(homeGuide, 600);
   Audio.play('camp', 0);
-  if (document.pointerLockElement) document.exitPointerLock();
+  if (document.pointerLockElement) { G.lockExit = performance.now(); document.exitPointerLock(); }
 }
 function goRun(ch) {
   if (hasCheckpoint()) abandonCheckpoint();
@@ -278,7 +278,7 @@ function pause() {
   { const rb = document.querySelector('#pause [data-ui=retreat]'); if (rb) rb.textContent = G.run && G.run.mode !== 'main' ? '野営地へ戻る（魂晶は全部持ち帰る）' : '野営地へ撤退（魂晶は半分）'; }
   const cp = S.checkpoint;
   $('#pausenote').textContent = G.run && G.run.mode === 'hunt' ? '狩場は途中の記録を残しません。「中断」か「撤退」で、魂晶を全部持ち帰って切り上げます' : G.run && G.run.mode === 'drill' ? '訓練をやめて野営地へ戻ります（記録は残りません）' : G.run && G.run.chapter === 0 ? '序章は記録されません' : cp ? '「中断」すると、最後に片付けた部屋から再開できます（いまの部屋の戦いはやり直し）' : '';
-  if (document.pointerLockElement) document.exitPointerLock();
+  if (document.pointerLockElement) { G.lockExit = performance.now(); document.exitPointerLock(); }
 }
 function resume() { UI.show('pause', false); resetInput(); G.mode = 'play'; }
 // ほかのアプリへ切り替えたら：一時停止して、記録を書いておく（iOS は裏のページを閉じることがある）
@@ -363,7 +363,7 @@ function loop(now) {
   const rawDt = Math.min(0.25, Math.max(0, (now - last) / 1000));
   let dt = Math.min(0.05, rawDt); last = now;
   // 遊んでいる最中以外（結果・一時停止・野営地・演出など）は、マウスの固定を外してポインタを出す
-  if (G.mode !== 'play' && document.pointerLockElement) { try { document.exitPointerLock(); } catch (e) { } }
+  if (G.mode !== 'play' && document.pointerLockElement) { try { G.lockExit = performance.now(); document.exitPointerLock(); } catch (e) { } }
   if (contextLost || G.mode === 'error' || G.mode === 'gate') return;
   G.realTime += dt;
   errT += dt; if (errT > 3) { errT = 0; errCount = 0; }

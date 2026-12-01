@@ -4,8 +4,8 @@
 //  ・右側をなぞると視点が回る。射撃ボタンを押したままなぞっても視点が回る
 //  ・ジャイロ（端末の傾き）で狙いを微調整できる（設定で ON）
 // ============================================================
-import { G } from './core.js?v=32';
-import { S } from './progress.js?v=32';
+import { G } from './core.js?v=33';
+import { S } from './progress.js?v=33';
 
 export const I = {
   mx: 0, my: 0,            // 移動（-1〜1）
@@ -60,7 +60,8 @@ export function initInput(hud) {
   window.addEventListener('keyup', e => { keys.delete(e.code); keyAct(e.code, false); });
   window.addEventListener('blur', () => resetInput());
   // マウスの固定が外れたら（Esc はブラウザがここで使ってしまう）、一時停止にする
-  document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && G.mode === 'play') I.pressed.add('pause'); });
+  // ゲーム側が外した直後の通知（次の画面へ移ったあとに届くことがある）は、一時停止と見なさない
+  document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && G.mode === 'play' && performance.now() - (G.lockExit || 0) > 1000) I.pressed.add('pause'); });
 
   window.addEventListener('devicemotion', onMotion);
 }

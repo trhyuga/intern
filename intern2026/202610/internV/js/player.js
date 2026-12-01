@@ -1,14 +1,14 @@
 // ============================================================
 //  主人公：一人称の視点、移動・跳躍・回避、体力、魔道具、照準の補助
 // ============================================================
-import { THREE, G, clamp, angDiff, emit, rand } from './core.js?v=32';
-import { I, consume, pollKeys } from './input.js?v=32';
-import { S, SKILLS, has } from './progress.js?v=32';
-import { Arsenal } from './weapons.js?v=32';
-import * as FX from './fx.js?v=32';
-import { sfx } from './audio.js?v=32';
-import { bn, vow } from './boons.js?v=32';
-import { clearShots } from './enemies.js?v=32';
+import { THREE, G, clamp, angDiff, emit, rand } from './core.js?v=33';
+import { I, consume, pollKeys } from './input.js?v=33';
+import { S, SKILLS, has } from './progress.js?v=33';
+import { Arsenal } from './weapons.js?v=33';
+import * as FX from './fx.js?v=33';
+import { sfx } from './audio.js?v=33';
+import { bn, vow } from './boons.js?v=33';
+import { clearShots } from './enemies.js?v=33';
 
 const EYE = 1.6, GRAV = 20, RAD = 0.42;
 
@@ -226,7 +226,7 @@ export class Player {
     if (!best) return;
     // 自動で撃つ
     if (G.noAssist) return; // 訓練場では補助なし（腕だけで狙う）
-    if (st.autoFire && bestA <= 0.0) this.autoFiring = true;
+    if (st.autoFire && bestA <= Math.max(0, this.kickApplied) * 0.8) this.autoFiring = true; // 反動で上へ流れたぶんだけ、ゆとりを持たせる
     // 吸い付く（指を動かしているときや撃っているときに、ほんの少し）
     if (st.aimAssist > 0 && (this.moving || I.fire || this.autoFiring || Math.abs(this.lookVelX) > 0.01)) {
       const ty = Math.atan2(-best.dx, -best.dz);

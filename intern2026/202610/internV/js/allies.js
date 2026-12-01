@@ -5,12 +5,12 @@
 //  ・聖女：プレイヤーのそばで祈り、傷を癒す。自分では戦えず、魔物に狙われやすい
 //  魔物は、プレイヤーと仲間のうち、近くて目を引く相手を狙う（focus）。仲間は倒れても、その出撃から退くだけ
 // ============================================================
-import { THREE, G, rand, pick, emit } from './core.js?v=32';
-import * as FX from './fx.js?v=32';
-import { sfx } from './audio.js?v=32';
-import { ALLIES, guild, metList, rankIndex, bondTier, addBond, STAY_ROOMS, LINES } from './guild.js?v=32';
-import { S, save } from './progress.js?v=32';
-import { roundBox, addRim } from './shapes.js?v=32';
+import { THREE, G, rand, pick, emit } from './core.js?v=33';
+import * as FX from './fx.js?v=33';
+import { sfx } from './audio.js?v=33';
+import { ALLIES, guild, metList, rankIndex, bondTier, addBond, STAY_ROOMS, LINES } from './guild.js?v=33';
+import { S, save } from './progress.js?v=33';
+import { roundBox, addRim } from './shapes.js?v=33';
 
 // ---------- 見た目（箱と円柱で組んだ人の形） ----------
 function buildModel(id) {
@@ -197,7 +197,7 @@ export class Ally {
         const dmg = (70 + S.level * 5) * (e.isBoss ? 0.5 : 1);
         FX.tracer(this.pos.x, 1.5, this.pos.z, s.x, s.y, s.z, 0xa0ffd0, 0.15);
         sfx('shot_rifle', 0, 0.45);
-        const killed = e.damage(dmg, { crit: true, fromX: this.pos.x, fromZ: this.pos.z, ignoreShield: true, ally: true });
+        const killed = e.damage(dmg, { crit: true, head: true, fromX: this.pos.x, fromZ: this.pos.z, ignoreShield: true, ally: true });
         emit('dmgNum', new THREE.Vector3(s.x, s.y + 0.2, s.z), dmg, true, e);
         FX.impact(s.x, s.y, s.z, 0xffff60, 12);
         if (killed) this.assist();
@@ -216,7 +216,7 @@ export class Ally {
     if (tr >= 1 && this.barT <= 0 && this.castT <= 0) {
       const near = G.enemies.filter(e => e.alive && !e.isTarget && e.state !== 'spawn' && Math.hypot(e.x - pl.pos.x, e.z - pl.pos.z) < 9).length;
       if (pl.shieldT <= 0 && (pl.hp < pl.maxHp * 0.6 || near >= 3)) {
-        this.barT = [99, 22, 17, 13][tr]; this.castT = 0.8;
+        this.barT = [99, 24, 19, 15][tr]; this.castT = 0.8;
         pl.castDome(4.5 + tr * 0.5, 0xffe9a0);
         FX.pillar(pl.pos.x, pl.pos.z, 0xffe9a0, 7, 1.4, 1.5, 0.16); // カメラが柱の内側に入るので、薄めにする
         FX.flash(this.pos.x, 1.8, this.pos.z, 0xfff0c0, 12, 0.3);
@@ -231,8 +231,8 @@ export class Ally {
       G.allies.forEach(a => { if (a.alive) cands.push({ o: a, r: a.hp / a.maxHp, p: a.pos }); });
       const c = cands.filter(c => c.r < 0.92 && Math.hypot(c.p.x - this.pos.x, c.p.z - this.pos.z) < 12).sort((a, b) => a.r - b.r)[0];
       if (c) {
-        this.cd = [5.5, 4.8, 4.0, 3.4][tr]; this.castT = 0.7;
-        const amt = c.o.maxHp * [0.10, 0.14, 0.18, 0.22][tr] + 6;
+        this.cd = [5.5, 5.0, 4.4, 3.8][tr]; this.castT = 0.7;
+        const amt = c.o.maxHp * [0.10, 0.12, 0.15, 0.18][tr] + 6;
         const before = c.o.hp; c.o.heal(amt); const real = Math.round(c.o.hp - before);
         // 目立つ癒しの演出：光の柱・広がる輪・のぼる光の粒・光の玉、数字、画面のふち
         const gold = tr >= 2;

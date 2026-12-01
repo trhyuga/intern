@@ -2,8 +2,8 @@
 //  演出：粒子（火花・魔力・灰・爆発）、弾道の光、閃光
 //  粒子はすべて1つの Points にまとめて、1回の描画で済ませる（スマホで軽く）
 // ============================================================
-import { THREE, G, rand } from './core.js?v=32';
-import { tex } from './textures.js?v=32';
+import { THREE, G, rand } from './core.js?v=33';
+import { tex } from './textures.js?v=33';
 
 const MAX = 1800;
 let points, geo, pos, col, size, alpha, P = [], head = 0;
@@ -203,6 +203,22 @@ function disposeM3(e) {
   const o = e.m || e.g; sceneRef && sceneRef.remove(o);
   o.traverse && o.traverse(c => { if (c.geometry) c.geometry.dispose(); if (c.material) c.material.dispose(); });
   if (e.m) { e.m.geometry.dispose(); e.m.material.dispose(); }
+}
+
+// 初めて使う瞬間に画面が止まらないよう、光の柱とドームの描き方を先に用意する（見本は見えない場所に残す）
+let warmG = null;
+export function warm(renderer, camera) {
+  if (!sceneRef) return;
+  try {
+    if (!warmG) {
+      warmG = new THREE.Group(); warmG.position.y = -300;
+      const add = { color: 0xffffff, transparent: true, opacity: 0.1, blending: THREE.AdditiveBlending, depthWrite: false, fog: false };
+      warmG.add(new THREE.Mesh(new THREE.CylinderGeometry(1, 1.3, 2, 8, 1, true), new THREE.MeshBasicMaterial({ ...add, side: THREE.DoubleSide })));
+      warmG.add(new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ ...add, side: THREE.DoubleSide })));
+      warmG.add(new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshBasicMaterial({ ...add, wireframe: true })));
+    }
+    sceneRef.add(warmG); renderer.compile(sceneRef, camera); sceneRef.remove(warmG);
+  } catch (e) { if (warmG && warmG.parent) sceneRef.remove(warmG); }
 }
 
 export function clearFX() {

@@ -1,16 +1,16 @@
 // ============================================================
 //  画面：戦闘中の表示（HUD）、野営地（出撃・武器・スキル・記録・設定）、結果
 // ============================================================
-import { THREE, G, on, emit, clamp } from './core.js?v=32';
-import { S, save, reset, exportCode, importCode, SLOTS, slotData, slotInfo, saveSlot, loadSlot, deleteSlot, WEAPONS, WEAPON_ORDER, PARTS, PART_SLOTS, SKILLS, SKILL_ORDER, TREE, CHAPTERS, xpNeed, buildOf, weaponLevelCost, canLearn, nodeCost } from './progress.js?v=32';
-import { gunStats } from './weapons.js?v=32';
-import { sfx, setVolume, getVolume, setSilentPlay, audioSessionSupported } from './audio.js?v=32';
-import { setWake, wakeSupported } from './wake.js?v=32';
-import { canFullscreen, needsHomeScreen, isStandalone, enterFullscreen } from './fullscreen.js?v=32';
-import { requestGyro } from './input.js?v=32';
-import { LORE, campTalk, FRAGMENTS } from './story.js?v=32';
-import { boonList, BOONS, VOWS, VOW_ORDER } from './boons.js?v=32';
-import { RANKS, HUNTS, DRILLS, ALLIES, ALLY_ORDER, PROF_NEED, DRILL_DAILY, MEDAL, guild, rankIndex, met, profLv, drillsLeftToday, bountyName, BOND_NAMES, bondTier } from './guild.js?v=32';
+import { THREE, G, on, emit, clamp } from './core.js?v=33';
+import { S, save, reset, exportCode, importCode, SLOTS, slotData, slotInfo, saveSlot, loadSlot, deleteSlot, WEAPONS, WEAPON_ORDER, PARTS, PART_SLOTS, SKILLS, SKILL_ORDER, TREE, CHAPTERS, xpNeed, buildOf, weaponLevelCost, canLearn, nodeCost } from './progress.js?v=33';
+import { gunStats } from './weapons.js?v=33';
+import { sfx, setVolume, getVolume, setSilentPlay, audioSessionSupported } from './audio.js?v=33';
+import { setWake, wakeSupported } from './wake.js?v=33';
+import { canFullscreen, needsHomeScreen, isStandalone, enterFullscreen } from './fullscreen.js?v=33';
+import { requestGyro } from './input.js?v=33';
+import { LORE, campTalk, FRAGMENTS } from './story.js?v=33';
+import { boonList, BOONS, VOWS, VOW_ORDER } from './boons.js?v=33';
+import { RANKS, HUNTS, DRILLS, ALLIES, ALLY_ORDER, PROF_NEED, DRILL_DAILY, MEDAL, guild, rankIndex, met, profLv, drillsLeftToday, bountyName, BOND_NAMES, bondTier } from './guild.js?v=33';
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -621,13 +621,16 @@ export function pauseBoons() {
 }
 
 // 仲間のひとこと／癒しの数字と画面のふち
-let sayT = 0;
-on('allySay', (name, color, text) => {
-  const el = document.getElementById('allysay'); if (!el) return;
+const sayQ = []; let sayBusy = false;
+function showSay() {
+  const el = document.getElementById('allysay'); if (!el || sayBusy || !sayQ.length) return;
+  const [name, color, text] = sayQ.shift(); sayBusy = true;
   el.innerHTML = `<span class="adot" style="background:${color}"></span><b>${esc(name)}</b>${esc(text)}`;
   el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
-  clearTimeout(sayT); sayT = setTimeout(() => el.classList.remove('on'), 3800);
-});
+  setTimeout(() => { el.classList.remove('on'); setTimeout(() => { sayBusy = false; showSay(); }, 350); }, 2800);
+}
+// 2人が同時に話すときは、順番に出す
+on('allySay', (name, color, text) => { if (sayQ.length > 3) sayQ.shift(); sayQ.push([name, color, text]); showSay(); });
 on('healNum', (p, amt) => {
   if (amt < 1) return;
   const d = dnPool[dnHead]; dnHead = (dnHead + 1) % dnPool.length;
