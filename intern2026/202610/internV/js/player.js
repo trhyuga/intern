@@ -1,12 +1,13 @@
 // ============================================================
 //  主人公：一人称の視点、移動・跳躍・回避、体力、魔道具、照準の補助
 // ============================================================
-import { THREE, G, clamp, angDiff, emit, rand } from './core.js?v=17';
-import { I, consume, pollKeys } from './input.js?v=17';
-import { S, SKILLS, has } from './progress.js?v=17';
-import { Arsenal } from './weapons.js?v=17';
-import * as FX from './fx.js?v=17';
-import { sfx } from './audio.js?v=17';
+import { THREE, G, clamp, angDiff, emit, rand } from './core.js?v=18';
+import { I, consume, pollKeys } from './input.js?v=18';
+import { S, SKILLS, has } from './progress.js?v=18';
+import { Arsenal } from './weapons.js?v=18';
+import * as FX from './fx.js?v=18';
+import { sfx } from './audio.js?v=18';
+import { bn } from './boons.js?v=18';
 
 const EYE = 1.6, GRAV = 20, RAD = 0.42;
 
@@ -16,7 +17,7 @@ export class Player {
     this.vel = new THREE.Vector3();
     this.yaw = start.yaw; this.pitch = 0;
     this.pitchKick = 0; this.yawKick = 0; this.kickApplied = 0;
-    this.maxHp = 100 + (S.level - 1) * 4 + (has('a3') ? 30 : 0);
+    this.maxHp = 100 + (S.level - 1) * 4 + (has('a3') ? 30 : 0) + bn('hp') * 20;
     this.hp = this.maxHp;
     this.onGround = true; this.moving = false; this.bobPhase = 0; this.stepT = 0;
     this.dashT = 0; this.dashCD = 0; this.dashAge = 9; this.inv = 0;
@@ -24,7 +25,7 @@ export class Player {
     this.skills = S.skillLoadout.filter(Boolean);
     this.skillCDs = this.skills.map(() => 0);
     this.shieldT = 0; this.hurtT = 0; this.lastHurt = 9; this.revived = false; this.hitStop = 0;
-    this.autoFiring = false;
+    this.autoFiring = false; this.hasteT = 0;
     this.arsenal = new Arsenal(opts.loadout || S.loadout);
     this.dead = false;
     this.locked = false; // 演出中などで動けない
@@ -38,7 +39,7 @@ export class Player {
   hurt(dmg, sx, sz) {
     if (this.dead || this.inv > 0 || G.mode !== 'play' || this.locked) return;
     if (G.debugGod) dmg = 0;
-    let d = dmg;
+    let d = dmg * (1 - Math.min(0.5, bn('guard') * 0.07));
     if (this.shieldT > 0) { d *= 0.3; sfx('shieldhit'); }
     this.hp -= d; this.hurtT = 0.4; this.lastHurt = 0;
     this.inv = 0.25;
@@ -49,7 +50,7 @@ export class Player {
     emit('hurt', angDiff(Math.atan2(-Math.sin(this.yaw), -Math.cos(this.yaw)), ang), d);
     emit('hp');
     if (this.hp <= 0) {
-      if (has('a5') && !this.revived) {
+      if ((has('a5') || bn('rev')) && !this.revived) {
         this.revived = true; this.hp = this.maxHp * 0.5; this.inv = 2;
         sfx('heal'); FX.burst(this.pos.x, 1, this.pos.z, 0xffe080, 50, 6, 0.6, 1);
         emit('toast', '聖印の加護が、あなたを立ち上がらせた'); emit('hp');
@@ -72,7 +73,7 @@ export class Player {
 
   useSkill(i) {
     const id = this.skills[i]; if (!id || this.skillCDs[i] > 0) return;
-    const cdMul = has('a1') ? 0.85 : 1, pow = has('a2') ? 1.4 : 1;
+    const cdMul = (has('a1') ? 0.85 : 1) * Math.max(0.4, 1 - bn('cd') * 0.12), pow = has('a2') ? 1.4 : 1;
     this.skillCDs[i] = SKILLS[id].cd * cdMul;
     const p = this.pos;
     switch (id) {
@@ -124,9 +125,9 @@ export class Player {
     const mag = Math.min(1, Math.hypot(mx, my));
     this.moving = mag > 0.1;
     const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw);
-    const speed = (mag > 0.92 ? 7.2 : 6.0) * (1 - this.arsenal.ads * 0.35);
+    const speed = (mag > 0.92 ? 7.2 : 6.0) * (1 - this.arsenal.ads * 0.35) * (1 + bn('spd') * 0.06);
     let wx = (fx * my + rx * mx) * speed, wz = (fz * my + rz * mx) * speed;
-    this.dashCD -= dt; this.dashAge += dt; this.inv -= dt;
+    this.dashCD -= dt; this.dashAge += dt; this.inv -= dt; if (this.hasteT > 0) this.hasteT -= dt;
     if (this.dashT > 0) {
       this.dashT -= dt; wx = this.dashVX; wz = this.dashVZ;
       if (Math.random() < 0.7) FX.spawn(this.pos.x + rand(-0.5, 0.5), this.feet + 0.3, this.pos.z + rand(-0.5, 0.5), 0, 0.5, 0, 0x9ad0ff, 0.3, 0.3);
@@ -140,7 +141,7 @@ export class Player {
         // 回避：進む向きへ素早く跳ぶ（無敵の時間あり）
         const l = Math.hypot(mx, my) || 1;
         this.dashVX = (fx * my + rx * mx) / l * 16; this.dashVZ = (fz * my + rz * mx) / l * 16;
-        this.dashT = 0.2; this.dashCD = 0.75; this.inv = 0.35; this.dashAge = 0;
+        this.dashT = 0.2; this.dashCD = 0.75 * (1 - bn('dash') * 0.18); this.inv = 0.35; this.dashAge = 0;
         if (this.onGround) { this.vel.y = 4.6; this.onGround = false; }
         sfx('dash');
       } else if (this.onGround) { this.vel.y = 7.2; this.onGround = false; sfx('jump'); }

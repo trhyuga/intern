@@ -4,19 +4,20 @@
 //  ・倒れると、持ち帰った魂晶の半分が残る。経験値はすべて残る
 //  ・序章はチュートリアル（遊びながら操作を覚える）
 // ============================================================
-import { THREE, G, rand, pick, on, emit, clamp } from './core.js?v=17';
-import { Level, CELL } from './level.js?v=17';
-import { Player } from './player.js?v=17';
-import { Enemy, TYPES, updateShots, clearShots, removeEnemy } from './enemies.js?v=17';
-import * as FX from './fx.js?v=17';
-import { play, setIntensity, sfx } from './audio.js?v=17';
-import { S, save, addXP, tier, CHAPTERS } from './progress.js?v=17';
-import { CHAPTER_INTRO, BOSS_LINE, BOSS_DEFEAT, TUTORIAL } from './story.js?v=17';
-import { I, resetInput } from './input.js?v=17';
-import { tex } from './textures.js?v=17';
-import * as UI from './ui.js?v=17';
-import { HUNTS, HUNT_RATE, DRILLS, ALLIES, guild, addPts, meet, met, metList, rankIndex, countKill, bountyName, recordDrill } from './guild.js?v=17';
-import { summon, updateAllies, dismissRoomAllies, clearAllies } from './allies.js?v=17';
+import { THREE, G, rand, pick, on, emit, clamp } from './core.js?v=18';
+import { Level, CELL } from './level.js?v=18';
+import { Player } from './player.js?v=18';
+import { Enemy, TYPES, updateShots, clearShots, removeEnemy } from './enemies.js?v=18';
+import * as FX from './fx.js?v=18';
+import { play, setIntensity, sfx } from './audio.js?v=18';
+import { S, save, addXP, tier, CHAPTERS } from './progress.js?v=18';
+import { CHAPTER_INTRO, BOSS_LINE, BOSS_DEFEAT, TUTORIAL } from './story.js?v=18';
+import { I, resetInput } from './input.js?v=18';
+import { tex } from './textures.js?v=18';
+import * as UI from './ui.js?v=18';
+import { HUNTS, HUNT_RATE, DRILLS, ALLIES, guild, addPts, meet, met, metList, rankIndex, countKill, bountyName, recordDrill } from './guild.js?v=18';
+import { summon, updateAllies, dismissRoomAllies, clearAllies } from './allies.js?v=18';
+import { BOONS, bn, rollChoices } from './boons.js?v=18';
 
 // 章ごとの敵の顔ぶれ（周回の段階で増える）
 const POOLS = {
@@ -33,7 +34,7 @@ const drops = [];
 // ---------- 出撃 ----------
 export function startRun(chapterId) {
   S.runs++; save();
-  G.run = { mode: 'main', chapter: chapterId, startChapter: chapterId, crystals: 0, xp: 0, kills: 0, time: 0, levelUps: 0, frags: [], bossKills: [] };
+  G.run = { mode: 'main', chapter: chapterId, startChapter: chapterId, crystals: 0, xp: 0, kills: 0, time: 0, levelUps: 0, frags: [], bossKills: [], boons: {} };
   loadChapter(chapterId, true);
 }
 
@@ -42,6 +43,9 @@ export function loadChapter(id, fresh, cp) {
   teardown();
   const ch = CHAPTERS[id];
   const run = G.run; run.chapter = id; run.room = null; run.waveQ = []; run.cleared = false; run.pending = 0;
+  run.boons = run.boons || {}; run.boonPending = 0; run.boonT = 0;
+  // 章のボスを倒して次の章へ進んだら、始めに祝福をひとつ選べる
+  if (!fresh && !cp && id > 1 && run.mode === 'main') { run.boonPending = 1; run.boonT = 3.5; }
   const t = tier();
   const firstRun = S.clears === 0;
   const opts = cp && cp.opts ? { ...cp.opts } : id === 0 ? { layout: 'tutorial' } : {
@@ -94,12 +98,13 @@ export function loadChapter(id, fresh, cp) {
 // 章の始まりと、部屋を片付けるたびに書く。序章は記録しない
 function checkpoint(lastRoom) {
   const run = G.run, L = G.level, pl = G.player;
+  if (run) run.lastRoomIdx = lastRoom;
   if (!run || !L || run.chapter === 0 || run.mode !== 'main') { save(); return; }
   S.checkpoint = {
     chapter: run.chapter, opts: run.opts, last: lastRoom,
     cleared: L.rooms.map((r, i) => r.state === 'clear' ? i : -1).filter(i => i >= 0),
     hp: pl ? Math.ceil(pl.hp) : 100, revived: pl ? pl.revived : false,
-    run: { startChapter: run.startChapter, crystals: run.crystals, xp: run.xp, kills: run.kills, time: run.time, levelUps: run.levelUps, frags: run.frags, bossKills: run.bossKills },
+    run: { startChapter: run.startChapter, crystals: run.crystals, xp: run.xp, kills: run.kills, time: run.time, levelUps: run.levelUps, frags: run.frags, bossKills: run.bossKills, boons: run.boons },
     date: Date.now(), suspended: false,
   };
   save();
@@ -167,6 +172,7 @@ export function updateGame(dt) {
   updateDrops(dt);
   updateTargets(dt);
   rooms(dt);
+  boonStep(dt);
   if (tut) tutorialStep(dt);
   if (run.mode === 'drill') drillStep(dt);
   UI.tickHUD(dt);
@@ -288,6 +294,7 @@ function clearRoom(rm) {
     sfx('levelup'); UI.fragment(S.fragments.length);
     run.shrineElite = false;
   } else UI.toast('門が開いた');
+  if (run.mode === 'main' && run.chapter > 0 && (rm.type === 'combat' || rm.type === 'shrine')) { run.boonPending++; run.boonT = 1.3; }
   // ごほうびの回復
   const c = L.roomCenter(rm);
   dropOrb(c.x, c.z, 'hp', 25);
@@ -341,8 +348,9 @@ on('kill', (e, o) => {
   if (e.isTarget) return;
   run.kills++; S.kills++;
   const t = tier(), hr = run.mode === 'hunt' ? HUNT_RATE : { cr: 1, xp: 1 };
-  const cr = Math.round(e.T.cr * (1 + t * 0.25) * (e.elite ? 2.5 : 1) * hr.cr);
-  const xp = Math.round(e.T.xp * (1 + t * 0.2) * (e.elite ? 2 : 1) * hr.xp);
+  const cr = Math.round(e.T.cr * (1 + t * 0.25) * (e.elite ? 2.5 : 1) * hr.cr * (1 + bn('gold') * 0.2));
+  const xp = Math.round(e.T.xp * (1 + t * 0.2) * (e.elite ? 2 : 1) * hr.xp * (1 + bn('xp') * 0.15));
+  if (bn('leech') && G.player && !G.player.dead) G.player.heal(2 * bn('leech'));
   if (e.nushi) UI.bossBar(null);
   // 依頼の掲示板
   countKill(e.type).forEach(b => { UI.toast(`依頼達成：${bountyName(b)}（◆${b.cr}・GP +${b.pts}）`, 3); gp(b.pts); });
@@ -401,7 +409,7 @@ function chapterClear() {
   // 次の章の始まりを記録（結果の画面で閉じても、次の章から再開できる）
   const pl = G.player;
   S.checkpoint = { chapter: run.chapter + 1, opts: null, last: 0, cleared: [], hp: Math.max(pl.hp, pl.maxHp * 0.5), revived: pl.revived,
-    run: { startChapter: run.startChapter, crystals: run.crystals, xp: run.xp, kills: run.kills, time: run.time, levelUps: run.levelUps, frags: run.frags, bossKills: run.bossKills }, date: Date.now(), suspended: false };
+    run: { startChapter: run.startChapter, crystals: run.crystals, xp: run.xp, kills: run.kills, time: run.time, levelUps: run.levelUps, frags: run.frags, bossKills: run.bossKills, boons: run.boons }, date: Date.now(), suspended: false };
   save();
   G.mode = 'result';
   UI.chapterResult(run, () => loadChapter(run.chapter + 1, false));
@@ -739,4 +747,31 @@ function drillEnd() {
     G.mode = 'result'; UI.showHUD(false);
     UI.drillResult({ ...res, D: run.drillDef }, () => startDrill(run.drill));
   }, 900);
+}
+
+
+// ============================================================
+//  ルーンの祝福（出撃のあいだだけ効く強化）
+// ============================================================
+function boonStep(dt) {
+  const run = G.run; if (!run || !run.boonPending || G.mode !== 'play') return;
+  run.boonT -= dt;
+  const busy = run.room && run.room.state === 'active';
+  if (run.boonT <= 0 && !busy && !G.player.dead) openBoon();
+}
+function openBoon() {
+  const run = G.run, choices = rollChoices(run.chapter);
+  if (!choices.length) { run.boonPending = 0; return; }
+  run.boonPending--; run.boonT = 0.8;
+  G.mode = 'pick'; resetInput(); sfx('levelup');
+  UI.openBoon(choices.map(id => ({ id, ...BOONS[id], have: bn(id) })), id => {
+    const pl = G.player;
+    run.boons[id] = (run.boons[id] || 0) + 1;
+    if (id === 'hp') { pl.maxHp += 20; pl.heal(20); }
+    if (id === 'dmg' || id === 'rate' || id === 'crit' || id === 'mag' || id === 'burst') pl.arsenal.refreshStats();
+    UI.refreshHUD(); UI.toast(`${BOONS[id].name}　${BOONS[id].desc(run.boons[id])}`, 2.6);
+    FX.burst(pl.pos.x, 1.2, pl.pos.z, 0xffe080, 36, 4, 0.3, 0.8); FX.ring(pl.pos.x, pl.pos.z, 1.6, 0xffe080, 0.8, 36);
+    G.mode = 'play'; resetInput();
+    if (G.run === run && !run.room && run.chapter > 0) checkpoint(run.lastRoomIdx || 0);
+  });
 }

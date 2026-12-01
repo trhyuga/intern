@@ -477,3 +477,39 @@ body.gate #rotate { display: none !important; }
   .tabs button { padding: 3px 10px; font-size: 12.5px; }
   .mentor { font-size: 10.5px; line-height: 1.4; }
 }
+
+/* ルーンの祝福 */
+#boon { z-index: 12; background: radial-gradient(ellipse at center, rgba(10,14,40,0.55), rgba(4,6,20,0.88)); display: none; align-items: center; justify-content: center; }
+#boon.show { display: flex; }
+.boonpanel { width: min(94vw, 760px); text-align: center; color: #fff3cf; }
+.boonpanel h2 { margin: 0; font-size: 22px; letter-spacing: 0.25em; text-shadow: 0 0 14px rgba(255,200,90,0.7), 0 2px 4px #000; }
+.boonpanel h2 small { display: block; font-size: 11px; letter-spacing: 0.35em; color: #ffd66a; margin-top: 2px; }
+.boonsub { font-size: 12px; margin: 6px 0 10px; color: #dfe6ff; text-shadow: 0 1px 3px #000; }
+.boonrow { display: flex; gap: 10px; justify-content: center; }
+.bcard { position: relative; flex: 1; min-width: 0; max-width: 240px; padding: 12px 10px 10px; display: flex; flex-direction: column; align-items: center; gap: 5px; color: #3a2a18; text-align: center;
+  background: linear-gradient(180deg, #f8edd2, #e8d3a2); border: 2px solid #c9a24a; border-radius: 12px; box-shadow: 0 6px 18px rgba(0,0,0,0.5), inset 0 0 0 1px rgba(255,255,255,0.6); cursor: pointer; animation: bpop 0.35s ease-out both; }
+.bcard:nth-child(2) { animation-delay: 0.08s; } .bcard:nth-child(3) { animation-delay: 0.16s; }
+.bcard:active { transform: scale(0.97); }
+.bcard.rare { background: linear-gradient(180deg, #fff3c8, #f0c860); border-color: #d04060; box-shadow: 0 0 18px rgba(255,200,90,0.8), 0 6px 18px rgba(0,0,0,0.5); }
+.bkey { position: absolute; left: 8px; top: 6px; font-size: 11px; color: #8a6a2a; }
+.bicon { font-size: 30px; line-height: 1; color: #2a4a8a; text-shadow: 0 1px 0 rgba(255,255,255,0.7); }
+.bcard.rare .bicon { color: #b02840; }
+.bname { font-size: 15px; font-weight: bold; letter-spacing: 0.08em; }
+.bdesc { font-size: 12px; line-height: 1.5; min-height: 3em; }
+.bstack { font-size: 10.5px; color: #6a5a3a; } .bstack b { color: #b02840; }
+@keyframes bpop { from { opacity: 0; transform: translateY(14px) scale(0.94); } to { opacity: 1; transform: none; } }
+@media (max-height: 460px) { .bcard { padding: 8px 8px 7px; gap: 3px; } .bicon { font-size: 24px; } .bname { font-size: 13px; } .bdesc { font-size: 11px; min-height: 2.8em; } .boonpanel h2 { font-size: 18px; } .boonsub { margin: 3px 0 7px; } }
+#pauseboons { margin-top: 8px; text-align: left; font-size: 11.5px; line-height: 1.6; color: #3a2a18; max-height: 30vh; overflow-y: auto; }
+.pbtitle { font-weight: bold; color: #8a6a2a; letter-spacing: 0.1em; margin-bottom: 2px; }
+.pbrow .bicon { font-size: 13px; margin-right: 4px; } .pbrow span:last-child { color: #6a5a3a; }
+
+/* 低い画面（スマホの横持ち）：一時停止などの窓を、はみ出さないように詰める */
+.panel { max-height: calc(100vh - 14px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+@media (max-height: 520px) {
+  #pause .panel { width: min(520px, 92vw); padding: 10px 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; align-items: stretch; }
+  #pause .panel h2 { grid-column: 1 / -1; margin: 0; font-size: 17px; }
+  #pause .tbtn { padding: 7px 10px; font-size: 13px; letter-spacing: 0.08em; margin: 0; }
+  #pause .res-note, #pause #pauseboons { grid-column: 1 / -1; font-size: 11px; line-height: 1.45; margin: 0; }
+  #pauseboons { max-height: 26vh; }
+  .panel h2 { font-size: 17px; }
+}

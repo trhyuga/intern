@@ -2,23 +2,23 @@
 //  起動と全体の流れ：描画の準備、画質の自動調整、画面の移り変わり、毎フレームの処理
 //  タップ → （初回）オープニング → タイトル → 序章 or 野営地 → 出撃 → 結果 → 野営地 …
 // ============================================================
-import { THREE, G, on, emit, rand, TOUCH, IOS } from './core.js?v=17';
-import { S, save, CHAPTERS } from './progress.js?v=17';
-import * as Audio from './audio.js?v=17';
-import { initWake, acquireWake } from './wake.js?v=17';
-import { initFullscreen, needsHomeScreen } from './fullscreen.js?v=17';
-import { shouldGate, showInstall } from './install.js?v=17';
-import { initInput, consume, resetInput, requestGyro, I } from './input.js?v=17';
-import * as FX from './fx.js?v=17';
-import { tex } from './textures.js?v=17';
-import { createSky } from './sky.js?v=17';
-import { playCinema, updateCinema, skipCinema, stopCinema, seekCinema } from './cinema.js?v=17';
-import { startRun, updateGame, quitToCamp, finishRun, loadChapter, debugWarpBoss, resumeRun, hasCheckpoint, suspendRun, abandonCheckpoint, startHunt, startDrill } from './game.js?v=17';
-import * as UI from './ui.js?v=17';
+import { THREE, G, on, emit, rand, TOUCH, IOS } from './core.js?v=18';
+import { S, save, CHAPTERS } from './progress.js?v=18';
+import * as Audio from './audio.js?v=18';
+import { initWake, acquireWake } from './wake.js?v=18';
+import { initFullscreen, needsHomeScreen } from './fullscreen.js?v=18';
+import { shouldGate, showInstall } from './install.js?v=18';
+import { initInput, consume, resetInput, requestGyro, I } from './input.js?v=18';
+import * as FX from './fx.js?v=18';
+import { tex } from './textures.js?v=18';
+import { createSky } from './sky.js?v=18';
+import { playCinema, updateCinema, skipCinema, stopCinema, seekCinema } from './cinema.js?v=18';
+import { startRun, updateGame, quitToCamp, finishRun, loadChapter, debugWarpBoss, resumeRun, hasCheckpoint, suspendRun, abandonCheckpoint, startHunt, startDrill } from './game.js?v=18';
+import * as UI from './ui.js?v=18';
 
 const $ = s => document.querySelector(s);
 G.isTouch = TOUCH;
-if (G.debug) { window.__G = G; window.__save = save; import('./progress.js?v=17').then(m => { window.__P = m; }); }
+if (G.debug) { window.__G = G; window.__save = save; import('./progress.js?v=18').then(m => { window.__P = m; }); }
 
 // ---------- 描画の準備 ----------
 const canvas = document.getElementById('cv');
@@ -172,7 +172,7 @@ function updateCamp(dt) {
 }
 
 // ---------- 画面の移り変わり ----------
-function hideAll() { ['title', 'camp', 'hud', 'pause', 'result', 'settings'].forEach(id => UI.show(id, false)); }
+function hideAll() { ['title', 'camp', 'hud', 'pause', 'result', 'settings', 'boon'].forEach(id => UI.show(id, false)); }
 
 // iPhone の Safari で横向きのとき、一度だけ「ホーム画面に追加すると全画面」の案内を出す（遊んでいる最中は出さない）
 function homeGuide() {
@@ -268,7 +268,7 @@ document.addEventListener('click', e => {
 const anySlot = () => { for (let n = 1; n <= 3; n++) { try { if (localStorage.getItem('ashen_save_v1_slot' + n)) return true; } catch (e) { } } return false; };
 function pause() {
   if (G.mode !== 'play') return;
-  G.mode = 'pause'; resetInput(); UI.show('pause');
+  G.mode = 'pause'; resetInput(); UI.show('pause'); UI.pauseBoons();
   const cp = S.checkpoint;
   $('#pausenote').textContent = G.run && G.run.mode === 'hunt' ? '狩場は途中の記録を残しません。「中断」か「撤退」で、魂晶を全部持ち帰って切り上げます' : G.run && G.run.mode === 'drill' ? '訓練をやめて野営地へ戻ります（記録は残りません）' : G.run && G.run.chapter === 0 ? '序章は記録されません' : cp ? '「中断」すると、最後に片付けた部屋から再開できます（いまの部屋の戦いはやり直し）' : '';
   if (document.pointerLockElement) document.exitPointerLock();
@@ -381,7 +381,7 @@ function loop(now) {
 function render() {
   renderer.clear();
   renderer.render(G.scene, G.camera);
-  if (G.mode === 'play' || G.mode === 'pause') {
+  if (G.mode === 'play' || G.mode === 'pause' || G.mode === 'pick') {
     renderer.clearDepth();
     renderer.render(G.vmScene, G.vmCamera);
   }

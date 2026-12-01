@@ -1,15 +1,16 @@
 // ============================================================
 //  画面：戦闘中の表示（HUD）、野営地（出撃・武器・スキル・記録・設定）、結果
 // ============================================================
-import { THREE, G, on, emit, clamp } from './core.js?v=17';
-import { S, save, reset, exportCode, importCode, SLOTS, slotData, slotInfo, saveSlot, loadSlot, deleteSlot, WEAPONS, WEAPON_ORDER, PARTS, PART_SLOTS, SKILLS, SKILL_ORDER, TREE, CHAPTERS, xpNeed, buildOf, weaponLevelCost, canLearn, nodeCost } from './progress.js?v=17';
-import { gunStats } from './weapons.js?v=17';
-import { sfx, setVolume, getVolume, setSilentPlay, audioSessionSupported } from './audio.js?v=17';
-import { setWake, wakeSupported } from './wake.js?v=17';
-import { canFullscreen, needsHomeScreen, isStandalone, enterFullscreen } from './fullscreen.js?v=17';
-import { requestGyro } from './input.js?v=17';
-import { LORE, campTalk, FRAGMENTS } from './story.js?v=17';
-import { RANKS, HUNTS, DRILLS, ALLIES, ALLY_ORDER, PROF_NEED, DRILL_DAILY, MEDAL, guild, rankIndex, met, profLv, drillsLeftToday, bountyName } from './guild.js?v=17';
+import { THREE, G, on, emit, clamp } from './core.js?v=18';
+import { S, save, reset, exportCode, importCode, SLOTS, slotData, slotInfo, saveSlot, loadSlot, deleteSlot, WEAPONS, WEAPON_ORDER, PARTS, PART_SLOTS, SKILLS, SKILL_ORDER, TREE, CHAPTERS, xpNeed, buildOf, weaponLevelCost, canLearn, nodeCost } from './progress.js?v=18';
+import { gunStats } from './weapons.js?v=18';
+import { sfx, setVolume, getVolume, setSilentPlay, audioSessionSupported } from './audio.js?v=18';
+import { setWake, wakeSupported } from './wake.js?v=18';
+import { canFullscreen, needsHomeScreen, isStandalone, enterFullscreen } from './fullscreen.js?v=18';
+import { requestGyro } from './input.js?v=18';
+import { LORE, campTalk, FRAGMENTS } from './story.js?v=18';
+import { boonList, BOONS } from './boons.js?v=18';
+import { RANKS, HUNTS, DRILLS, ALLIES, ALLY_ORDER, PROF_NEED, DRILL_DAILY, MEDAL, guild, rankIndex, met, profLv, drillsLeftToday, bountyName } from './guild.js?v=18';
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -533,6 +534,27 @@ export function drillResult(r, retry) {
   show('result');
   $('#resultpanel [data-r=camp]').onclick = () => { sfx('ok'); show('result', false); emit('toCamp'); };
   $('#resultpanel [data-r=retry]').onclick = () => { sfx('ok'); show('result', false); retry(); };
+}
+
+// ルーンの祝福を選ぶ（3つの中から1つ。キーボードは 1・2・3）
+let boonKey = null;
+export function openBoon(choices, pick) {
+  const row = document.getElementById('boonrow');
+  row.innerHTML = choices.map((b, i) => `<button class="bcard ${b.rare ? 'rare' : ''}" data-b="${b.id}">
+    <span class="bkey">${i + 1}</span><span class="bicon">${b.icon}</span><span class="bname">${esc(b.name)}</span>
+    <span class="bdesc">${esc(b.per)}</span>
+    <span class="bstack">${b.have ? `いま ${b.have} 段 → ${b.have + 1} 段` : '新しい祝福'}${b.rare ? '　<b>希少</b>' : ''}</span></button>`).join('');
+  show('boon');
+  const done = id => { document.removeEventListener('keydown', boonKey); show('boon', false); pick(id); };
+  row.querySelectorAll('[data-b]').forEach(el => el.onclick = () => { sfx('ok'); done(el.dataset.b); });
+  boonKey = e => { const i = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code); if (i >= 0 && choices[i]) { sfx('ok'); done(choices[i].id); } };
+  document.addEventListener('keydown', boonKey);
+}
+// 一時停止の画面に、いま効いている祝福を並べる
+export function pauseBoons() {
+  const el = document.getElementById('pauseboons'); if (!el) return;
+  const l = boonList();
+  el.innerHTML = l.length ? `<div class="pbtitle">いま効いている祝福</div>` + l.map(b => `<div class="pbrow"><span class="bicon">${b.icon}</span><b>${esc(b.name)}</b>${b.n > 1 ? ` ×${b.n}` : ''}　<span>${esc(b.desc(b.n))}</span></div>`).join('') : '';
 }
 
 // 戦闘中の仲間の体力

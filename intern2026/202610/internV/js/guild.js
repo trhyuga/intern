@@ -5,8 +5,8 @@
 //  ・訓練場：的当てと剣の稽古。熟練の段は少しずつしか上がらず、上限も小さい（1日に熟練が伸びる回数にも限り）
 //  ・仲間：出会い方はそれぞれ（危ないときに駆けつける・ランクで登録される・狩場の出来事）
 // ============================================================
-import { S, save } from './progress.js?v=17';
-import { TYPES } from './enemies.js?v=17';
+import { S, save } from './progress.js?v=18';
+import { TYPES } from './enemies.js?v=18';
 
 export const RANKS = [
   { id: 'F', name: '見習い',   need: 0,    perk: '狩場「風見の草原」・訓練場が使える' },

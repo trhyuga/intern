@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Cinzel+Decorative:wght@700&family=Shippori+Mincho+B1:wght@600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=17">
+<link rel="stylesheet" href="style.css?v=18">
 </head>
 <body>
 <div id="app">
@@ -143,6 +143,9 @@
   </section>
 
   <!-- 一時停止 -->
+  <section id="boon" class="screen modal">
+    <div class="boonpanel"><h2>ルーンの祝福<small>RUNE BLESSING</small></h2><div class="boonsub">ひとつ選んで、この出撃のあいだ力にしよう</div><div class="boonrow" id="boonrow"></div></div>
+  </section>
   <section id="pause" class="screen modal">
     <div class="panel">
       <h2>一時停止</h2>
@@ -151,6 +154,7 @@
       <button class="tbtn" data-ui="suspend">中断して終わる（次に続きから）</button>
       <button class="tbtn danger" data-ui="retreat">野営地へ撤退（魂晶は半分）</button>
       <div class="res-note" id="pausenote"></div>
+      <div id="pauseboons"></div>
     </div>
   </section>
 
@@ -185,6 +189,6 @@
 
   <div id="rotate"><div>📱↻<br>スマホを横向きにしてください</div></div>
 </div>
-<script type="module" src="js/main.js?v=17"></script>
+<script type="module" src="js/main.js?v=18"></script>
 </body>
 </html>
