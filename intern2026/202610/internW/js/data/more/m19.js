@@ -162,7 +162,7 @@ export default {
         ["I can't tell you how old ___.", 'my uncle is', ['is my uncle', 'does my uncle', 'my uncle does'], '私のおじが何歳なのかは言えません。', 'indirect-q'],
         ['Nobody knows where ___ now.', 'the cat is', ['is the cat', 'does the cat', 'the cat does'], 'そのネコが今どこにいるのかだれも知りません。', 'indirect-q'],
         ['Could you tell me what ___ yesterday?', 'happened', ['did happened', 'does happen', 'happen did'], '昨日何があったのか教えてもらえますか。', 'indirect-q'],
-        ["I'm not sure who ___ the window.", 'broke', ['did break', 'does break', 'broken'], 'だれが窓を割ったのか私にはわかりません。', 'indirect-q'],
+        ["I'm not sure who ___ the window.", 'broke', ['breaking', 'does break', 'broken'], 'だれが窓を割ったのか私にはわかりません。', 'indirect-q'],
         ['Do you remember how many people ___ at the meeting?', 'were', ['did', 'are they', 'were they'], '会議に何人いたか覚えていますか。', 'indirect-q'],
         ['She wants to know how long ___ in Japan next year.', 'you will stay', ['will you stay', 'do you stay', 'you do stay'], '彼女は、あなたが来年日本にどのくらい滞在するのか知りたがっています。', 'indirect-q'],
         ['Please explain why ___ so important.', 'it is', ['is it', 'does it', 'it does'], 'それがなぜそんなに重要なのか説明してください。', 'indirect-q'],

@@ -166,7 +166,7 @@ export default {
       c('If I ___ taller, I would join the basketball team.', ['am', 'were', 'will be', 'being'], 1, 'もし背が高ければ、バスケットボール部に入るのに。', 'if-were'),
       c('If Riko ___ a ticket, she would go to the concert.', ['has', 'will have', 'had', 'have'], 2, 'もしリコがチケットを持っていたら、コンサートに行くのに。', 'if-past'),
       c('If I won the lottery, I ___ buy a small island.', ['will', 'am going to', 'can', 'would'], 3, '宝くじに当たったら、小さな島を買うのに。', 'if-past'),
-      c('If Ms. Chen ___ in Japan, she would miss Canada.', ['lived', 'lives', 'will live', 'is living'], 0, 'もしチェン先生が日本に住んでいたら、カナダが恋しくなるだろう。', 'if-past'),
+      c('If Ms. Chen ___ in Cape Town, she would miss Canada.', ['lived', 'lives', 'will live', 'is living'], 0, 'もしチェン先生がケープタウンに住んでいたら、カナダが恋しくなるだろう。', 'if-past'),
       c('What would you do if you ___ invisible?', ['are', 'will be', 'were', 'being'], 2, 'もし透明になれたら、何をしますか。', 'if-were'),
       c('If I ___ more money, I could buy that guitar.', ['have', 'had', 'will have', 'am having'], 1, 'もっとお金があれば、あのギターが買えるのに。', 'if-past'),
       c('If Eddy were here, we ___ play rugby.', ['will', 'can', 'are going to', 'would'], 3, 'もしエディがここにいたら、ラグビーをするのに。', 'if-past'),
