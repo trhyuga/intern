@@ -151,7 +151,7 @@ export async function playLesson(key, U) {
   const cand = poolIds(key).map(id => QB[id]).filter(q => q.t === 'choice' && q.g && !q.word);
   if (cand.length) {
     const q = cand[Math.floor(Math.random() * cand.length)], who = (LESSONS[key] || {}).who || 'chen';
-    sc.splice(sc.length - 1, 0, { q, ok: [[who, 'smug', 'Correct. You understand.', '【確認】正解。もう理解できているわね。']], ng: [[who, 'normal', 'Look at the board again.', '【確認】黒板をもう一度見直して。解説のとおり、形を確かめて。']] });
+    sc.splice(sc.length - 1, 0, { q, ok: [[who, 'smug', 'Correct. You understand.', '正解。もう理解できているわね。']], ng: [[who, 'normal', 'Look at the board again.', '黒板をもう一度見直して。解説のとおり、形を確かめて。']] });
   }
   await runTalk(sc, { mobs: {} });
   S.lessons = S.lessons || {}; S.lessons[key] = 1; save();

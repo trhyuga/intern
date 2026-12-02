@@ -120,21 +120,22 @@ export function lessonScript(key, bg) {
   out.push([Ls.who, expr, en, ja]);
   if (P) {
     // 本編：これは何か → 作り方の手順（語順の変化を含む）→ 型のまとめ → よくある間違い
-    out.push([Ls.who, 'normal', '', '【これは何？】' + strip(P.what)]);
+    out.push([Ls.who, 'normal', '', strip(P.what)]);
     P.steps.forEach(([t, explain, ex], i) => {
       out.push({ board: { title: `STEP ${i + 1}　${t}`, formula: i === 0 ? Ls.formula : '', rows: ex } });
       const spoken = ex.find(e => !/^[×]/.test(e[0]));
       out.push([Ls.who, 'normal', spoken ? strip(spoken[0]).replace(/^[○]\s*/, '') : '', strip(explain)]);
     });
     out.push({ board: { title: Ls.title + '　まとめ', formula: Ls.formula, rows: Ls.ex } });
-    out.push([Ls.who, 'normal', strip(Ls.ex[0][0]), '【まとめ】型を声に出して確認。' + Ls.ex[0][1]]);
+    out.push([Ls.who, 'normal', strip(Ls.ex[0][0]), '型を声に出して確認。' + Ls.ex[0][1]]);
   } else {
     out.push({ board: { title: Ls.title, formula: Ls.formula, rows: Ls.ex } });
     Ls.ex.forEach(([e, j]) => out.push([Ls.who, 'normal', strip(e), j]));
   }
-  out.push([Ls.who, 'think', 'Here is the reason.', '【なぜ？】' + Ls.why]);
+  out.push([Ls.who, 'think', 'Here is the reason.', 'これが理由です。']);
+  out.push([Ls.who, 'normal', '', Ls.why]);
   const [wrong, right, note] = Ls.trap;
-  out.push([Ls.who, 'angry', `Not "${wrong}." Say "${right}."`, '【よくある間違い】' + note]);
+  out.push([Ls.who, 'angry', `Not "${wrong}." Say "${right}."`, `「${wrong}」ではなく「${right}」と言う。` + note]);
   out.push([Ls.who, 'smug', 'Now, try it.', 'では、実戦で確かめて。']);
   out.push({ board: null });
   return out;
