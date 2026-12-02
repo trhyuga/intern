@@ -68,11 +68,12 @@ const LEAD = 450, P_END = 550, P_COMMA = 280;
 const wait = ms => new Promise(r => setTimeout(r, ms));
 // 「Ms. Chen」のような略語のピリオドでは区切らない
 function chunks(text) {
-  const t = String(text).replace(/\s+/g, ' ').trim(), out = [];
+  const t = String(text).replace(/\s*[\/／]\s*/g, ' / ').replace(/\s+/g, ' ').trim(), out = [];
   const re = /(\S+)(\s+|$)/g; let m, cur = '';
   while ((m = re.exec(t))) {
-    cur += (cur ? ' ' : '') + m[1];
     const w = m[1];
+    if (w === '/') { if (cur) { out.push([cur, P_COMMA]); cur = ''; } continue; }   // スラッシュは読まずに、短い間にする
+    cur += (cur ? ' ' : '') + w;
     const end = /(\.{3}|[.?!]+)["”']?$/.test(w) && !/^(Ms|Mr|Mrs|Dr|St)\.$/.test(w.replace(/^["“(]+/, '')) ? P_END : (/[,;:]["”']?$/.test(w) ? P_COMMA : 0);
     if (end) { out.push([cur, end]); cur = ''; }
   }
