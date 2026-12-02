@@ -4,8 +4,8 @@
 //  （Unit 6 What does it mean to be a global citizen?：仮定法 I wish ／ If＋主語＋were ／ If＋過去形 ／ 主語を説明する関係代名詞）
 //  例文・会話はすべてこのゲームのオリジナル
 // ============================================================
-import { C, R, O, TF, L, FX, F, RD } from './q.js?v=14';
-import { wordQs } from './wordq.js?v=14';
+import { C, R, O, TF, L, FX, F, RD } from './q.js?v=15';
+import { wordQs } from './wordq.js?v=15';
 
 const MOB = {
   wishless: { name: 'ウィッシュレス', shape: 'ghost', c1: '#10121a', c2: '#ffe08a', glyph: 'wish', seed: 91 },
@@ -67,7 +67,7 @@ export const T = {
         { id: 'g3u6-b3', type: 'battle', title: 'Read & Think：主語を説明する関係代名詞', pool: ['g3u6.p3', 'g3u6.w'], n: 8, enemy: MOB.tangle, hp: 356 },
         { id: 'g3u6-pr', type: 'prep', title: '準備クエスト', boss: 'g3u6-x', pool: ['g3u6.p1', 'g3u6.p2', 'g3u6.p3'], n: 10 },
         { id: 'g3u6-x', type: 'boss', title: '中ボス：願い喰い ウィッシュイーター', pool: ['g3u6.p1', 'g3u6.p2', 'g3u6.p3'], weak: ['wish', 'if-were', 'if-past', 'rel-subj'], hp: 780, atk: 39, script: 'g3u6boss',
-          enemy: { name: '願い喰い ウィッシュイーター', shape: 'ghost', c1: '#0e1018', c2: '#ffe08a', glyph: 'I WISH IF I WERE', horns: true, size: 1.24, seed: 95 } },
+          enemy: { name: '願い喰い ウィッシュイーター', shape: 'wraith', c1: '#0e1018', c2: '#ffe08a', glyph: 'I WISH IF I WERE', horns: true, size: 1.24, seed: 95 } },
       ],
     },
     // ======================= Stage Activity 3・最終決戦 =======================

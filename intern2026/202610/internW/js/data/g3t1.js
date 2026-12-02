@@ -4,8 +4,8 @@
 //  （Unit 0 Discover a New Side of Classmates／Unit 1 What is special about Japanese pop culture?／Unit 2 How do you choose your clothes?／Unit 3 How can we save animals?）
 //  例文・会話はすべてこのゲームのオリジナル
 // ============================================================
-import { C, R, O, TF, L, FX, F, RD } from './q.js?v=14';
-import { wordQs, irregQs } from './wordq.js?v=14';
+import { C, R, O, TF, L, FX, F, RD } from './q.js?v=15';
+import { wordQs, irregQs } from './wordq.js?v=15';
 
 const MOB = {
   trace: { name: 'トレース', shape: 'ghost', c1: '#161c26', c2: '#7fe8ff', glyph: 'ever', seed: 71 },
@@ -56,7 +56,7 @@ export const T = {
         { id: 'g3u0-b2', type: 'battle', title: '2年の復習：受け身・動名詞・how to', pool: ['g3u0.p2', 'g3u0.irr', 'g3u0.w'], n: 7, enemy: MOB.frame, hp: 236 },
         { id: 'g3u0-pr', type: 'prep', title: '準備クエスト', boss: 'g3u0-x', pool: ['g3u0.p1', 'g3u0.p2', 'g3u0.irr'], n: 10 },
         { id: 'g3u0-x', type: 'boss', title: '中ボス：忘却体 リカレンス', pool: ['g3u0.p1', 'g3u0.p2', 'g3u0.irr'], weak: ['because', 'when', 'if', 'comp-more', 'irr-comp', 'inf-purpose', 'passive', 'ger-obj', 'how-to'], hp: 520, atk: 29, script: 'g3u0boss',
-          enemy: { name: '再来体 リカレンス', shape: 'ghost', c1: '#12161e', c2: '#9fe8ff', glyph: 'AGAIN', horns: true, size: 1.2, seed: 75 } },
+          enemy: { name: '再来体 リカレンス', shape: 'echo', c1: '#12161e', c2: '#9fe8ff', glyph: 'AGAIN', horns: true, size: 1.2, seed: 75 } },
       ],
     },
     // ======================= Unit 1 =======================
@@ -157,7 +157,7 @@ export const T = {
         { id: 'g3u2-b3', type: 'battle', title: 'Read & Think：現在完了進行形', pool: ['g3u2.p3', 'g3u2.w'], n: 7, enemy: MOB.claw, hp: 270 },
         { id: 'g3u2-pr', type: 'prep', title: '準備クエスト', boss: 'g3u2-x', pool: ['g3u2.p1', 'g3u2.p2', 'g3u2.p3'], n: 10 },
         { id: 'g3u2-x', type: 'boss', title: '中ボス：継続体 ストリーク', pool: ['g3u2.p1', 'g3u2.p2', 'g3u2.p3'], weak: ['pf-comp', 'pf-cont', 'pf-prog'], hp: 600, atk: 32, script: 'g3u2boss',
-          enemy: { name: '継続体 ストリーク', shape: 'ghost', c1: '#14121c', c2: '#ffb0d0', glyph: 'SINCE FOR', horns: true, size: 1.2, seed: 77 } },
+          enemy: { name: '継続体 ストリーク', shape: 'serpent', c1: '#14121c', c2: '#ffb0d0', glyph: 'SINCE FOR', horns: true, size: 1.2, seed: 77 } },
       ],
     },
     // ======================= Unit 3 =======================
@@ -206,7 +206,7 @@ export const T = {
         { id: 'g3u3-b3', type: 'battle', title: 'Read & Think：let / help 人 ＋原形', pool: ['g3u3.p3', 'g3u3.w'], n: 7, enemy: MOB.fade, hp: 288 },
         { id: 'g3u3-pr', type: 'prep', title: '準備クエスト', boss: 'g3u3-x', pool: ['g3u3.p1', 'g3u3.p2', 'g3u3.p3'], n: 10 },
         { id: 'g3u3-x', type: 'boss', title: '中ボス：絶滅体 エクスティンクト', pool: ['g3u3.p1', 'g3u3.p2', 'g3u3.p3'], weak: ['it-for-to', 'want-obj-to', 'let-help'], hp: 640, atk: 33, script: 'g3u3boss',
-          enemy: { name: '絶滅体 エクスティンクト', shape: 'bat', c1: '#161214', c2: '#ff8a5a', glyph: 'LAST ONE', horns: true, size: 1.22, seed: 78 } },
+          enemy: { name: '絶滅体 エクスティンクト', shape: 'wing', c1: '#161214', c2: '#ff8a5a', glyph: 'LAST ONE', horns: true, size: 1.22, seed: 78 } },
       ],
     },
     // ======================= Stage Activity 1・学期末 =======================

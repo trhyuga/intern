@@ -3,8 +3,8 @@
 //  単元の題材と文法の順番は、東京書籍の令和7年度用「NEW HORIZON」年間指導計画（略案）1年 に合わせた
 //  例文・会話はすべてこのゲームのオリジナル。不規則動詞の問題は提供資料の一覧から作る
 // ============================================================
-import { C, R, O, TF, L, FX, F, RD } from './q.js?v=14';
-import { wordQs, irregQs } from './wordq.js?v=14';
+import { C, R, O, TF, L, FX, F, RD } from './q.js?v=15';
+import { wordQs, irregQs } from './wordq.js?v=15';
 
 const MOB = {
   frost:  { name: 'フロスト・エコー', shape: 'blob', c1: '#1a2430', c2: '#bfe8ff', glyph: 'past', seed: 31 },
@@ -66,7 +66,7 @@ export const T = {
         { id: 'g1u9-b3', type: 'battle', title: 'Read & Think：didn\'t', pool: ['g1u9.p3', 'g1u9.irr', 'g1u9.w'], n: 7, enemy: MOB.crow, hp: 94 },
         { id: 'g1u9-pr', type: 'prep', title: '準備クエスト', boss: 'g1u9-x', pool: ['g1u9.p1', 'g1u9.p2', 'g1u9.p3', 'g1u9.irr'], n: 10 },
         { id: 'g1u9-x', type: 'boss', title: '中ボス：忘却体 アムネジア', pool: ['g1u9.p1', 'g1u9.p2', 'g1u9.p3', 'g1u9.irr'], weak: ['past-reg', 'past-irr', 'past-q', 'past-neg'], hp: 290, atk: 17, script: 'u9boss',
-          enemy: { name: '忘却体 アムネジア', shape: 'ghost', c1: '#141a24', c2: '#bfe8ff', glyph: 'WENT ATE SAW', horns: true, size: 1.15, seed: 35 } },
+          enemy: { name: '忘却体 アムネジア', shape: 'wraith', c1: '#141a24', c2: '#bfe8ff', glyph: 'WENT ATE SAW', horns: true, size: 1.15, seed: 35 } },
       ],
     },
     // ======================= Unit 10 =======================
@@ -115,7 +115,7 @@ export const T = {
         { id: 'g1u10-b3', type: 'battle', title: 'Read & Think：There is [are]', pool: ['g1u10.p3', 'g1u10.w'], n: 7, enemy: MOB.frost, hp: 100 },
         { id: 'g1u10-pr', type: 'prep', title: '準備クエスト', boss: 'g1u10-x', pool: ['g1u10.p1', 'g1u10.p2', 'g1u10.p3'], n: 10 },
         { id: 'g1u10-x', type: 'boss', title: '中ボス：凍結記録 アーカイヴ', pool: ['g1u10.p1', 'g1u10.p2', 'g1u10.p3'], weak: ['be-past', 'past-prog', 'there-is'], hp: 300, atk: 17, script: 'u10boss',
-          enemy: { name: '凍結記録 アーカイヴ', shape: 'cube', c1: '#161c26', c2: '#ffe08a', glyph: 'WAS WERE', size: 1.18, seed: 36 } },
+          enemy: { name: '凍結記録 アーカイヴ', shape: 'monolith', c1: '#161c26', c2: '#ffe08a', glyph: 'WAS WERE', size: 1.18, seed: 36 } },
       ],
     },
     // ======================= Stage Activity 3・1年の総決算 =======================

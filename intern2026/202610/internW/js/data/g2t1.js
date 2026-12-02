@@ -4,8 +4,8 @@
 //  （Unit 0 My Spring Vacation／Unit 1 What can we experience on a trip?／Unit 2 What is local food?／Unit 3 What kind of job are you interested in?）
 //  例文・会話はすべてこのゲームのオリジナル
 // ============================================================
-import { C, R, O, TF, L, FX, F, RD } from './q.js?v=14';
-import { wordQs, irregQs } from './wordq.js?v=14';
+import { C, R, O, TF, L, FX, F, RD } from './q.js?v=15';
+import { wordQs, irregQs } from './wordq.js?v=15';
 
 const MOB = {
   drift:  { name: 'ドリフト', shape: 'ghost', c1: '#16202e', c2: '#6fe3ff', glyph: 'drift', seed: 41 },
@@ -55,7 +55,7 @@ export const T = {
         { id: 'g2u0-b2', type: 'battle', title: '春休みの記録：was / were と進行形', pool: ['g2u0.p2', 'g2u0.w'], n: 7, enemy: MOB.scar, hp: 124 },
         { id: 'g2u0-pr', type: 'prep', title: '準備クエスト', boss: 'g2u0-x', pool: ['g2u0.p1', 'g2u0.p2', 'g2u0.irr'], n: 10 },
         { id: 'g2u0-x', type: 'boss', title: '中ボス：反復体 リフレイン', pool: ['g2u0.p1', 'g2u0.p2', 'g2u0.irr'], weak: ['past-reg', 'past-irr', 'past-q', 'past-neg', 'be-past', 'past-prog'], hp: 340, atk: 19, script: 'g2u0boss',
-          enemy: { name: '反復体 リフレイン', shape: 'ghost', c1: '#10202a', c2: '#7fe8ff', glyph: 'AGAIN AGAIN', horns: true, size: 1.15, seed: 45 } },
+          enemy: { name: '反復体 リフレイン', shape: 'echo', c1: '#10202a', c2: '#7fe8ff', glyph: 'AGAIN AGAIN', horns: true, size: 1.15, seed: 45 } },
       ],
     },
     // ======================= Unit 1 =======================
@@ -109,7 +109,7 @@ export const T = {
         { id: 'g2u1-b3', type: 'battle', title: 'Read & Think：SVOO と SVOC', pool: ['g2u1.p3', 'g2u1.w'], n: 7, enemy: MOB.scar, hp: 136 },
         { id: 'g2u1-pr', type: 'prep', title: '準備クエスト', boss: 'g2u1-x', pool: ['g2u1.p1', 'g2u1.p2', 'g2u1.p3'], n: 10 },
         { id: 'g2u1-x', type: 'boss', title: '中ボス：未来蝕 ヴォイド', pool: ['g2u1.p1', 'g2u1.p2', 'g2u1.p3'], weak: ['going-to', 'going-to-q', 'will', 'will-q', 'will-vs-going', 'svoo', 'svoc'], hp: 360, atk: 20, script: 'g2u1boss',
-          enemy: { name: '未来蝕 ヴォイド', shape: 'king', c1: '#0e1626', c2: '#5ff0d0', glyph: 'WILL GOING TO', crown: false, horns: true, size: 1.2, seed: 46 } },
+          enemy: { name: '未来蝕 ヴォイド', shape: 'wraith', c1: '#0e1626', c2: '#5ff0d0', glyph: 'WILL GOING TO', crown: false, horns: true, size: 1.2, seed: 46 } },
       ],
     },
     // ======================= Unit 2 =======================
@@ -212,7 +212,7 @@ export const T = {
         { id: 'g2u3-b3', type: 'battle', title: 'Read & Think：It is ～ to ...', pool: ['g2u3.p3', 'g2u3.w'], n: 7, enemy: MOB.prism, hp: 152 },
         { id: 'g2u3-pr', type: 'prep', title: '準備クエスト', boss: 'g2u3-x', pool: ['g2u3.p1', 'g2u3.p2', 'g2u3.p3'], n: 10 },
         { id: 'g2u3-x', type: 'boss', title: '中ボス：目的喰い テロス', pool: ['g2u3.p1', 'g2u3.p2', 'g2u3.p3'], weak: ['inf-purpose', 'inf-cause', 'inf-adj', 'it-to'], hp: 400, atk: 22, script: 'g2u3boss',
-          enemy: { name: '目的喰い テロス', shape: 'cube', c1: '#10181e', c2: '#ffd36a', glyph: 'TO TO TO', horns: true, size: 1.2, seed: 48 } },
+          enemy: { name: '目的喰い テロス', shape: 'monolith', c1: '#10181e', c2: '#ffd36a', glyph: 'TO TO TO', horns: true, size: 1.2, seed: 48 } },
       ],
     },
     // ======================= Stage Activity 1・学期末 =======================
@@ -225,7 +225,7 @@ export const T = {
         { id: 'g2s1-pr', type: 'prep', title: '決戦準備', boss: 'g2s1-x', pool: ['g2u1.*', 'g2u2.*', 'g2u3.*'], n: 12 },
         { id: 'g2s1-x', type: 'boss', big: true, title: '大ボス：刻喰らい クロノフェイジ', pool: ['g2u0.p1', 'g2u0.p2', 'g2u1.p1', 'g2u1.p2', 'g2u1.p3', 'g2u2.p1', 'g2u2.p2', 'g2u2.p3', 'g2u3.p1', 'g2u3.p2', 'g2u3.p3', 'g1u9.p2', 'g1u10.p2'],
           weak: ['going-to', 'will', 'svoo', 'svoc', 'when', 'if', 'because', 'that-conj', 'inf-purpose', 'inf-adj', 'it-to', 'past-q'], hp: 760, atk: 24, script: 'g2bigboss1',
-          enemy: { name: '刻喰らい クロノフェイジ', shape: 'king', c1: '#0c1018', c2: '#7fd8ff', glyph: 'TIME EATER', crown: true, horns: true, size: 1.3, seed: 49 } },
+          enemy: { name: '刻喰らい クロノフェイジ', shape: 'clock', c1: '#0c1018', c2: '#7fd8ff', glyph: 'TIME EATER', crown: true, horns: true, size: 1.3, seed: 49 } },
         { id: 'g2s1-e', type: 'talk', title: 'エピローグ「時計の針」', script: 'g2term1end' },
       ],
     },

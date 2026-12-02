@@ -4,8 +4,8 @@
 //  （Unit 4 What is important in a homestay?／Unit 5 What design is good for everyone?／Unit 6 How can we make a good presentation?）
 //  例文・会話はすべてこのゲームのオリジナル
 // ============================================================
-import { C, R, O, TF, L, FX, F, RD } from './q.js?v=14';
-import { wordQs } from './wordq.js?v=14';
+import { C, R, O, TF, L, FX, F, RD } from './q.js?v=15';
+import { wordQs } from './wordq.js?v=15';
 
 const MOB = {
   rule:   { name: 'ルールバインダー', shape: 'cube', c1: '#161a24', c2: '#ff5a5a', glyph: 'MUST', seed: 51 },
@@ -120,7 +120,7 @@ export const T = {
         { id: 'g2u5-b3', type: 'battle', title: 'Read & Think：I\'m sure that ～', pool: ['g2u5.p3', 'g2u5.w'], n: 7, enemy: MOB.hush, hp: 180 },
         { id: 'g2u5-pr', type: 'prep', title: '準備クエスト', boss: 'g2u5-x', pool: ['g2u5.p1', 'g2u5.p2', 'g2u5.p3'], n: 10 },
         { id: 'g2u5-x', type: 'boss', title: '中ボス：閉鎖体 バリア', pool: ['g2u5.p1', 'g2u5.p2', 'g2u5.p3'], weak: ['how-to', 'wh-to', 'sv-adj-that'], hp: 450, atk: 25, script: 'g2u5boss',
-          enemy: { name: '閉鎖体 バリア', shape: 'cube', c1: '#10161c', c2: '#7fe8ff', glyph: 'HOW TO', horns: true, size: 1.2, seed: 56 } },
+          enemy: { name: '閉鎖体 バリア', shape: 'monolith', c1: '#10161c', c2: '#7fe8ff', glyph: 'HOW TO', horns: true, size: 1.2, seed: 56 } },
       ],
     },
     // ======================= Unit 6 =======================
@@ -172,7 +172,7 @@ export const T = {
         { id: 'g2u6-b3', type: 'battle', title: 'Read & Think：better / best と as ～ as', pool: ['g2u6.p3', 'g2u6.w'], n: 7, enemy: MOB.gerund, hp: 192 },
         { id: 'g2u6-pr', type: 'prep', title: '準備クエスト', boss: 'g2u6-x', pool: ['g2u6.p1', 'g2u6.p2', 'g2u6.p3'], n: 10 },
         { id: 'g2u6-x', type: 'boss', title: '中ボス：序列体 ヒエラルキー', pool: ['g2u6.p1', 'g2u6.p2', 'g2u6.p3'], weak: ['comp-er', 'sup-est', 'comp-more', 'irr-comp', 'as-as', 'than'], hp: 470, atk: 26, script: 'g2u6boss',
-          enemy: { name: '序列体 ヒエラルキー', shape: 'ghost', c1: '#14121e', c2: '#d0b0ff', glyph: 'BEST BETTER', horns: true, size: 1.2, seed: 57 } },
+          enemy: { name: '序列体 ヒエラルキー', shape: 'golem', c1: '#14121e', c2: '#d0b0ff', glyph: 'BEST BETTER', horns: true, size: 1.2, seed: 57 } },
       ],
     },
     // ======================= Stage Activity 2・学期末 =======================

@@ -3,8 +3,8 @@
 //  単元の題材と文法の順番は、東京書籍の令和7年度用「NEW HORIZON」年間指導計画（略案）1年 に合わせた
 //  例文・会話はすべてこのゲームのオリジナル
 // ============================================================
-import { C, R, O, TF, L, FX, F, RD } from './q.js?v=14';
-import { wordQs } from './wordq.js?v=14';
+import { C, R, O, TF, L, FX, F, RD } from './q.js?v=15';
+import { wordQs } from './wordq.js?v=15';
 
 const MOB = {
   static: { name: 'スタティック', shape: 'blob', c1: '#2a2a2a', c2: '#ffd23f', glyph: 'buzz', seed: 21 },
@@ -68,7 +68,7 @@ export const T = {
         { id: 'g1u5-b3', type: 'battle', title: 'Read & Think：doesn\'t', pool: ['g1u5.p3', 'g1u5.w'], n: 6, enemy: MOB.wing, hp: 74 },
         { id: 'g1u5-pr', type: 'prep', title: '準備クエスト', boss: 'g1u5-x', pool: ['g1u5.p1', 'g1u5.p2', 'g1u5.p3'], n: 8 },
         { id: 'g1u5-x', type: 'boss', title: '中ボス：欠落体 ロスト・エス', pool: ['g1u5.p1', 'g1u5.p2', 'g1u5.p3'], weak: ['3sg-s', '3sg-es', '3sg-q', '3sg-neg'], hp: 230, atk: 14, script: 'u5boss',
-          enemy: { name: '欠落体 ロスト・エス', shape: 'ghost', c1: '#10232a', c2: '#2ef0e0', glyph: 'S S S S', horns: true, size: 1.12, seed: 25 } },
+          enemy: { name: '欠落体 ロスト・エス', shape: 'serpent', c1: '#10232a', c2: '#2ef0e0', glyph: 'S S S S', horns: true, size: 1.12, seed: 25 } },
       ],
     },
     // ======================= Unit 6 =======================
@@ -119,7 +119,7 @@ export const T = {
         { id: 'g1u6-b3', type: 'battle', title: 'Read & Think：Which ～?', pool: ['g1u6.p3', 'g1u6.w'], n: 6, enemy: MOB.shade, hp: 78 },
         { id: 'g1u6-pr', type: 'prep', title: '準備クエスト', boss: 'g1u6-x', pool: ['g1u6.p1', 'g1u6.p2', 'g1u6.p3'], n: 8 },
         { id: 'g1u6-x', type: 'boss', title: '中ボス：鏡像体 ミラー', pool: ['g1u6.p1', 'g1u6.p2', 'g1u6.p3'], weak: ['obj-pron', 'whose', 'which', 'can-i'], hp: 240, atk: 14, script: 'u6boss',
-          enemy: { name: '鏡像体 ミラー', shape: 'cube', c1: '#1a1a2e', c2: '#e8e8ff', glyph: 'ME MINE MY', size: 1.15, seed: 26 } },
+          enemy: { name: '鏡像体 ミラー', shape: 'mask', c1: '#1a1a2e', c2: '#e8e8ff', glyph: 'ME MINE MY', size: 1.15, seed: 26 } },
       ],
     },
     // ======================= Unit 7 =======================
@@ -170,7 +170,7 @@ export const T = {
         { id: 'g1u7-b3', type: 'battle', title: 'Read & Think：感嘆文', pool: ['g1u7.p3', 'g1u7.w'], n: 6, enemy: MOB.static, hp: 82 },
         { id: 'g1u7-pr', type: 'prep', title: '準備クエスト', boss: 'g1u7-x', pool: ['g1u7.p1', 'g1u7.p2', 'g1u7.p3'], n: 8 },
         { id: 'g1u7-x', type: 'boss', title: '中ボス：停止者 フリーズ', pool: ['g1u7.p1', 'g1u7.p2', 'g1u7.p3'], weak: ['prog', 'prog-q', 'ing-spell', 'excl'], hp: 250, atk: 15, script: 'u7boss',
-          enemy: { name: '停止者 フリーズ', shape: 'knight', c1: '#141a26', c2: '#8fd8ff', glyph: 'STOP', size: 1.15, seed: 27 } },
+          enemy: { name: '停止者 フリーズ', shape: 'golem', c1: '#141a26', c2: '#8fd8ff', glyph: 'STOP', size: 1.15, seed: 27 } },
       ],
     },
     // ======================= Unit 8 =======================
@@ -218,7 +218,7 @@ export const T = {
         { id: 'g1u8-b3', type: 'battle', title: 'Read & Think：look＋形容詞', pool: ['g1u8.p3', 'g1u8.w'], n: 6, enemy: MOB.shard, hp: 86 },
         { id: 'g1u8-pr', type: 'prep', title: '準備クエスト', boss: 'g1u8-x', pool: ['g1u8.p1', 'g1u8.p2', 'g1u8.p3'], n: 8 },
         { id: 'g1u8-x', type: 'boss', title: '中ボス：渇望喰い ウォントレス', pool: ['g1u8.p1', 'g1u8.p2', 'g1u8.p3'], weak: ['want-to', 'look-adj', 'would-like'], hp: 260, atk: 15, script: 'u8boss',
-          enemy: { name: '渇望喰い ウォントレス', shape: 'bat', c1: '#22140c', c2: '#ffb03d', glyph: 'WANT TO', horns: true, size: 1.15, seed: 28 } },
+          enemy: { name: '渇望喰い ウォントレス', shape: 'wing', c1: '#22140c', c2: '#ffb03d', glyph: 'WANT TO', horns: true, size: 1.15, seed: 28 } },
       ],
     },
     // ======================= Stage Activity 2・学期末 =======================
@@ -231,7 +231,7 @@ export const T = {
         { id: 'g1s2-pr', type: 'prep', title: '決戦準備', boss: 'g1s2-x', pool: ['g1u5.*', 'g1u6.*', 'g1u7.*', 'g1u8.*'], n: 10 },
         { id: 'g1s2-x', type: 'boss', big: true, title: '大ボス：雑音公 スタティック', pool: ['g1u5.p1', 'g1u5.p2', 'g1u5.p3', 'g1u6.p1', 'g1u6.p2', 'g1u6.p3', 'g1u7.p1', 'g1u7.p2', 'g1u7.p3', 'g1u8.p1', 'g1u8.p2', 'g1u8.p3'],
           weak: ['3sg-s', '3sg-q', '3sg-neg', 'obj-pron', 'whose', 'prog', 'prog-q', 'want-to'], hp: 440, atk: 17, script: 'bigboss2',
-          enemy: { name: '雑音公 スタティック', shape: 'king', c1: '#1c1410', c2: '#ffd23f', glyph: 'STATIC NOISE', crown: true, horns: true, size: 1.28, seed: 29 } },
+          enemy: { name: '雑音公 スタティック', shape: 'tower', c1: '#1c1410', c2: '#ffd23f', glyph: 'STATIC NOISE', crown: true, horns: true, size: 1.28, seed: 29 } },
         { id: 'g1s2-e', type: 'talk', title: 'エピローグ「冬の気配」', script: 'term2end' },
       ],
     },

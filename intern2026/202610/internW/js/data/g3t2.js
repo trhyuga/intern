@@ -4,8 +4,8 @@
 //  （Unit 4 How can we help each other in a disaster?／Unit 5 What makes a good leader?）
 //  例文・会話はすべてこのゲームのオリジナル
 // ============================================================
-import { C, R, O, TF, L, FX, F, RD } from './q.js?v=14';
-import { wordQs, irregQs } from './wordq.js?v=14';
+import { C, R, O, TF, L, FX, F, RD } from './q.js?v=15';
+import { wordQs, irregQs } from './wordq.js?v=15';
 
 const MOB = {
   quake: { name: 'クエイク', shape: 'cube', c1: '#1a1618', c2: '#ffb03d', glyph: 'quake', seed: 81 },
@@ -67,7 +67,7 @@ export const T = {
         { id: 'g3u4-b3', type: 'battle', title: 'Read & Think：分詞の後置修飾', pool: ['g3u4.p3', 'g3u4.w'], n: 7, enemy: MOB.smoke, hp: 312 },
         { id: 'g3u4-pr', type: 'prep', title: '準備クエスト', boss: 'g3u4-x', pool: ['g3u4.p1', 'g3u4.p2', 'g3u4.p3'], n: 10 },
         { id: 'g3u4-x', type: 'boss', title: '中ボス：混乱体 パニック', pool: ['g3u4.p1', 'g3u4.p2', 'g3u4.p3'], weak: ['indirect-q', 'svoo-wh', 'pp-mod', 'ing-mod'], hp: 680, atk: 35, script: 'g3u4boss',
-          enemy: { name: '混乱体 パニック', shape: 'king', c1: '#14101a', c2: '#ffb03d', glyph: 'WHERE? WHAT?', horns: true, size: 1.22, seed: 85 } },
+          enemy: { name: '混乱体 パニック', shape: 'echo', c1: '#14101a', c2: '#ffb03d', glyph: 'WHERE? WHAT?', horns: true, size: 1.22, seed: 85 } },
       ],
     },
     // ======================= Unit 5 =======================

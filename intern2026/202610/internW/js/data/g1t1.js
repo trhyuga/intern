@@ -3,8 +3,8 @@
 //  単元の題材と文法の順番は、東京書籍の令和7年度用「NEW HORIZON」年間指導計画（略案）1年 に合わせた
 //  例文・会話はすべてこのゲームのオリジナル
 // ============================================================
-import { C, R, O, TF, L, FX, F } from './q.js?v=14';
-import { wordQs } from './wordq.js?v=14';
+import { C, R, O, TF, L, FX, F } from './q.js?v=15';
+import { wordQs } from './wordq.js?v=15';
 
 // ---------- 敵 ----------
 const MOB = {
@@ -54,7 +54,7 @@ export const T = {
         { id: 'g1u0-b2', type: 'battle', title: '奪還：I like / I can', pool: ['g1u0.p2', 'g1u0.w'], n: 5, enemy: MOB.hush, hp: 44 },
         { id: 'g1u0-pr', type: 'prep', title: '準備クエスト', boss: 'g1u0-x', pool: ['g1u0.p1', 'g1u0.p2', 'g1u0.w'], n: 6 },
         { id: 'g1u0-x', type: 'boss', title: '中ボス：門の残響 ゲートキーパー', pool: ['g1u0.p1', 'g1u0.p2'], weak: ['greet', 'do-ans', 'be-vs-do'], hp: 130, atk: 9, script: 'u0boss',
-          enemy: { name: '門の残響 ゲートキーパー', shape: 'blob', c1: '#231c3e', c2: '#ffcf5a', glyph: 'NICE TO MEET YOU', crown: true, size: 1.1, seed: 5 } },
+          enemy: { name: '門の残響 ゲートキーパー', shape: 'golem', c1: '#231c3e', c2: '#ffcf5a', glyph: 'NICE TO MEET YOU', crown: true, size: 1.1, seed: 5 } },
       ],
     },
     // ======================= Unit 1 =======================
@@ -111,7 +111,7 @@ export const T = {
         { id: 'g1u1-b3', type: 'battle', title: 'Part 3：Are you ～?', pool: ['g1u1.p3', 'g1u1.w'], n: 5, enemy: MOB.hush, hp: 52 },
         { id: 'g1u1-pr', type: 'prep', title: '準備クエスト', boss: 'g1u1-x', pool: ['g1u1.p1', 'g1u1.p2', 'g1u1.p3'], n: 8 },
         { id: 'g1u1-x', type: 'boss', title: '中ボス：混線体 クロスワイヤ', pool: ['g1u1.p1', 'g1u1.p2', 'g1u1.p3'], weak: ['be-vs-do', 'do-q', 'be-q', 'do-ans', 'be-ans'], hp: 180, atk: 11, script: 'u1boss',
-          enemy: { name: '混線体 クロスワイヤ', shape: 'blob', c1: '#2a1236', c2: '#ff3d8a', glyph: 'AM DO ARE', horns: true, size: 1.12, seed: 6 } },
+          enemy: { name: '混線体 クロスワイヤ', shape: 'serpent', c1: '#2a1236', c2: '#ff3d8a', glyph: 'AM DO ARE', horns: true, size: 1.12, seed: 6 } },
       ],
     },
     // ======================= Unit 2 =======================
@@ -213,7 +213,7 @@ export const T = {
         { id: 'g1u3-b3', type: 'battle', title: 'Part 3：Where と場所のことば', pool: ['g1u3.p3', 'g1u3.w'], n: 5, enemy: MOB.muteb, hp: 60 },
         { id: 'g1u3-pr', type: 'prep', title: '準備クエスト', boss: 'g1u3-x', pool: ['g1u3.p1', 'g1u3.p2', 'g1u3.p3'], n: 8 },
         { id: 'g1u3-x', type: 'boss', title: '中ボス：問喰らい クエスチョンイーター', pool: ['g1u3.p1', 'g1u3.p2', 'g1u3.p3'], weak: ['wh-what', 'wh-who', 'wh-how', 'wh-when', 'wh-where', 'prep'], hp: 200, atk: 12, script: 'u3boss',
-          enemy: { name: '問喰らい クエスチョンイーター', shape: 'ghost', c1: '#132a2a', c2: '#ffe14d', glyph: 'WHAT WHO WHERE', horns: true, size: 1.12, seed: 8 } },
+          enemy: { name: '問喰らい クエスチョンイーター', shape: 'mask', c1: '#132a2a', c2: '#ffe14d', glyph: 'WHAT WHO WHERE', horns: true, size: 1.12, seed: 8 } },
       ],
     },
     // ======================= Unit 4 =======================
@@ -262,7 +262,7 @@ export const T = {
         { id: 'g1u4-b3', type: 'battle', title: 'Part 3：命令文', pool: ['g1u4.p3', 'g1u4.w'], n: 5, enemy: MOB.muteb, hp: 64 },
         { id: 'g1u4-pr', type: 'prep', title: '準備クエスト', boss: 'g1u4-x', pool: ['g1u4.p1', 'g1u4.p2', 'g1u4.p3'], n: 8 },
         { id: 'g1u4-x', type: 'boss', title: '中ボス：命令体 ディクテーター', pool: ['g1u4.p1', 'g1u4.p2', 'g1u4.p3'], weak: ['how-many', 'plural', 'what-time', 'what-noun', 'imp', 'imp-be', 'imp-dont'], hp: 215, atk: 13, script: 'u4boss',
-          enemy: { name: '命令体 ディクテーター', shape: 'knight', c1: '#1a1a2a', c2: '#7affd9', glyph: "DON'T TALK", size: 1.15, seed: 9 } },
+          enemy: { name: '命令体 ディクテーター', shape: 'king', c1: '#1a1a2a', c2: '#7affd9', glyph: "DON'T TALK", size: 1.15, seed: 9 } },
       ],
     },
     // ======================= Stage Activity 1・学期末 =======================

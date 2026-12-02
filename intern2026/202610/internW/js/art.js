@@ -5,8 +5,8 @@
 //  ・ミュート（敵）：ぷるぷる動くので毎フレーム描く
 //  ・背景：場面ごとの止まった絵を一度だけ描いてしまい、上に動くもの（花びら・雪・霧）を重ねる
 // ============================================================
-import { CHARS } from './data/chars.js?v=14';
-import { seeded, hash } from './core.js?v=14';
+import { CHARS } from './data/chars.js?v=15';
+import { seeded, hash } from './core.js?v=15';
 
 const cache = new Map();
 const CACHE_MAX = 120;
@@ -182,77 +182,7 @@ export { star, mapleLeaf };
 // 顔の位置（UI の丸い顔写真に使う）：スプライトの高さに対する割合
 export const FACE_Y = 0.155;
 
-// ---------- ミュート（敵） ----------
-// 黒い実体に、ひび割れのような光と、切れ長に光る目。まわりに文字の破片が漂う
-// spec: { shape, c1(体), c2(光), glyph, size, crown, horns }
-export function drawMonster(c, spec, x, y, s, t, st = {}) {
-  const sd = spec.seed || 0;
-  c.save(); c.translate(x, y);
-  if (st.hurt > 0) c.translate(Math.sin(t * 90) * 7 * st.hurt, 0);
-  c.globalAlpha = st.alpha == null ? 1 : st.alpha;
-  const glow = spec.c2;
-  // 足もとの影と、立ちのぼる光
-  c.fillStyle = 'rgba(0,0,0,.45)'; ell(c, 0, s * 0.55, s * 0.45, s * 0.07); c.fill();
-  const ag = c.createRadialGradient(0, 0, s * 0.1, 0, 0, s * 0.95); ag.addColorStop(0, glow + '44'); ag.addColorStop(1, 'rgba(0,0,0,0)');
-  c.fillStyle = ag; ell(c, 0, 0, s, s * 0.9); c.fill();
-  for (let i = 0; i < 14; i++) { const p = (t * 0.35 + i / 14 + sd * 0.1) % 1; const px = Math.sin(i * 7.3 + sd) * s * 0.55, py = s * 0.5 - p * s * 1.3; c.fillStyle = glow; c.globalAlpha = (st.alpha == null ? 1 : st.alpha) * (1 - p) * 0.7; c.fillRect(px, py, s * 0.012, s * 0.04); }
-  c.globalAlpha = st.alpha == null ? 1 : st.alpha;
-  // 体
-  const body = new Path2D();
-  const wv = k => Math.sin(t * 2.2 + k + sd) * s * 0.02;
-  switch (spec.shape) {
-    case 'ghost': { // フードをかぶった影
-      body.moveTo(0, -s * 0.6); body.quadraticCurveTo(s * 0.42, -s * 0.55, s * 0.38, -s * 0.05); body.lineTo(s * 0.5 + wv(1), s * 0.5);
-      for (let i = 0; i < 6; i++) { const x0 = s * 0.5 - (i + 1) * s * 1 / 6; body.lineTo(x0 + s * 0.08, s * (0.32 + 0.06 * Math.sin(t * 4 + i))); body.lineTo(x0, s * 0.52); }
-      body.lineTo(-s * 0.38, -s * 0.05); body.quadraticCurveTo(-s * 0.42, -s * 0.55, 0, -s * 0.6); break;
-    }
-    case 'cube': { // 浮かぶ黒い石碑
-      const f = Math.sin(t * 1.5 + sd) * s * 0.03; body.moveTo(0, -s * 0.62 + f); body.lineTo(s * 0.34, -s * 0.2 + f); body.lineTo(s * 0.28, s * 0.42 + f); body.lineTo(0, s * 0.55 + f); body.lineTo(-s * 0.28, s * 0.42 + f); body.lineTo(-s * 0.34, -s * 0.2 + f); body.closePath(); break;
-    }
-    case 'bat': { // 翼の影
-      const f = Math.sin(t * 7 + sd) * 0.18;
-      body.moveTo(0, -s * 0.36); body.lineTo(s * 0.14, -s * 0.18); body.lineTo(s * 0.85, -s * (0.42 + f)); body.lineTo(s * 0.62, -s * 0.05); body.lineTo(s * 0.74, s * 0.08); body.lineTo(s * 0.42, s * 0.12); body.lineTo(s * 0.4, s * 0.3); body.lineTo(s * 0.12, s * 0.2); body.lineTo(0, s * 0.42);
-      body.lineTo(-s * 0.12, s * 0.2); body.lineTo(-s * 0.4, s * 0.3); body.lineTo(-s * 0.42, s * 0.12); body.lineTo(-s * 0.74, s * 0.08); body.lineTo(-s * 0.62, -s * 0.05); body.lineTo(-s * 0.85, -s * (0.42 + f)); body.lineTo(-s * 0.14, -s * 0.18); body.closePath(); break;
-    }
-    case 'knight': { // 黒い鎧の騎士
-      body.moveTo(0, -s * 0.66); body.quadraticCurveTo(s * 0.2, -s * 0.66, s * 0.22, -s * 0.42); body.lineTo(s * 0.46, -s * 0.3); body.lineTo(s * 0.4, s * 0.1); body.lineTo(s * 0.3, s * 0.1); body.lineTo(s * 0.28, s * 0.55); body.lineTo(-s * 0.28, s * 0.55); body.lineTo(-s * 0.3, s * 0.1); body.lineTo(-s * 0.4, s * 0.1); body.lineTo(-s * 0.46, -s * 0.3); body.lineTo(-s * 0.22, -s * 0.42); body.quadraticCurveTo(-s * 0.2, -s * 0.66, 0, -s * 0.66); break;
-    }
-    case 'king': { // マントの巨影
-      body.moveTo(0, -s * 0.62); body.quadraticCurveTo(s * 0.24, -s * 0.62, s * 0.26, -s * 0.38); body.lineTo(s * 0.55, -s * 0.22); body.quadraticCurveTo(s * 0.72, s * 0.2, s * 0.6 + wv(2), s * 0.58); body.lineTo(-s * 0.6 + wv(3), s * 0.58); body.quadraticCurveTo(-s * 0.72, s * 0.2, -s * 0.55, -s * 0.22); body.lineTo(-s * 0.26, -s * 0.38); body.quadraticCurveTo(-s * 0.24, -s * 0.62, 0, -s * 0.62); break;
-    }
-    default: { // 残響：ゆらぐ黒い塊と触手
-      const n = 18; for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2; const r = s * (0.42 + 0.06 * Math.sin(a * 3 + t * 2 + sd) + (Math.sin(a) > 0.6 ? 0.08 * Math.sin(t * 3 + i) : 0)); const px = Math.cos(a) * r, py = Math.sin(a) * r * 1.05; i ? body.lineTo(px, py) : body.moveTo(px, py); }
-      body.closePath();
-    }
-  }
-  const bg = c.createLinearGradient(0, -s * 0.6, 0, s * 0.6); bg.addColorStop(0, shade(spec.c1, 0.15)); bg.addColorStop(1, shade(spec.c1, -0.6));
-  c.fillStyle = st.flash > 0 ? '#ffffff' : bg; c.fill(body);
-  c.save(); c.clip(body);
-  // ひび割れの光
-  c.strokeStyle = glow; c.lineWidth = s * 0.012; c.shadowColor = glow; c.shadowBlur = s * 0.06; c.globalAlpha *= 0.75 + Math.sin(t * 3 + sd) * 0.2;
-  const r = seeded(sd + 3); for (let i = 0; i < 6; i++) { c.beginPath(); let px = (r() - 0.5) * s * 0.6, py = (r() - 0.2) * s * 0.6; c.moveTo(px, py); for (let k = 0; k < 4; k++) { px += (r() - 0.5) * s * 0.22; py += (r() - 0.3) * s * 0.2; c.lineTo(px, py); } c.stroke(); }
-  c.restore();
-  c.strokeStyle = glow; c.globalAlpha *= 0.6; c.lineWidth = s * 0.008; c.stroke(body); c.globalAlpha = st.alpha == null ? 1 : st.alpha;
-  // 目：切れ長に光る
-  const blob = !['ghost', 'cube', 'bat', 'knight', 'king'].includes(spec.shape);
-  const eyeY = spec.shape === 'bat' ? -s * 0.12 : spec.shape === 'cube' ? -s * 0.15 : blob ? -s * 0.08 : -s * 0.36;
-  const eyeW = spec.shape === 'knight' ? s * 0.16 : s * 0.1;
-  c.save(); c.shadowColor = st.charge ? '#ff2040' : glow; c.shadowBlur = s * 0.12; c.fillStyle = st.charge ? '#ff5060' : '#fff';
-  if (spec.shape === 'knight') { c.fillRect(-eyeW, eyeY - s * 0.012, eyeW * 2, s * 0.03); }
-  else [-1, 1].forEach(k => { c.beginPath(); c.moveTo(k * s * 0.03, eyeY); c.quadraticCurveTo(k * s * 0.09, eyeY - s * 0.035, k * (s * 0.03 + eyeW), eyeY - s * 0.02); c.quadraticCurveTo(k * s * 0.09, eyeY + s * 0.02, k * s * 0.03, eyeY); c.fill(); });
-  c.restore();
-  // 王冠・角
-  if (spec.horns) { c.fillStyle = shade(spec.c1, -0.3); [-1, 1].forEach(k => { c.beginPath(); c.moveTo(k * s * 0.12, eyeY - s * 0.12); c.quadraticCurveTo(k * s * 0.38, eyeY - s * 0.28, k * s * 0.32, eyeY - s * 0.52); c.quadraticCurveTo(k * s * 0.26, eyeY - s * 0.28, k * s * 0.04, eyeY - s * 0.16); c.fill(); c.strokeStyle = glow; c.lineWidth = s * 0.006; c.stroke(); }); }
-  if (spec.crown) { c.save(); c.shadowColor = glow; c.shadowBlur = s * 0.08; c.strokeStyle = glow; c.lineWidth = s * 0.014; c.beginPath(); const cy0 = eyeY - s * 0.18; c.moveTo(-s * 0.18, cy0); c.lineTo(-s * 0.2, cy0 - s * 0.16); c.lineTo(-s * 0.08, cy0 - s * 0.07); c.lineTo(0, cy0 - s * 0.22); c.lineTo(s * 0.08, cy0 - s * 0.07); c.lineTo(s * 0.2, cy0 - s * 0.16); c.lineTo(s * 0.18, cy0); c.stroke(); c.restore(); }
-  // 文字の破片（奪ったことば）が周りを回る
-  if (spec.glyph) {
-    c.save(); c.font = `700 ${s * 0.1}px "Cinzel", Georgia, serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.shadowColor = glow; c.shadowBlur = s * 0.05;
-    const chars = spec.glyph.split('');
-    chars.forEach((ch, i) => { const a = t * 0.6 + i / chars.length * Math.PI * 2; c.globalAlpha = (st.alpha == null ? 1 : st.alpha) * (0.45 + 0.35 * Math.sin(a)); c.fillStyle = glow; c.fillText(ch, Math.cos(a) * s * 0.62, Math.sin(a) * s * 0.2 - s * 0.05); });
-    c.restore();
-  }
-  c.restore();
-}
+export { drawMonster } from './monsters.js?v=15';
 
 // ---------- 背景 ----------
 const bgCache = new Map();

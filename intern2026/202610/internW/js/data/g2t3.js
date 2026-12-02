@@ -4,8 +4,8 @@
 //  （Unit 7 What are World Heritage sites and their problems?：受け身の平叙文・疑問文・by つき・助動詞つき）
 //  例文・会話はすべてこのゲームのオリジナル
 // ============================================================
-import { C, R, O, TF, L, FX, F, RD } from './q.js?v=14';
-import { wordQs, irregQs } from './wordq.js?v=14';
+import { C, R, O, TF, L, FX, F, RD } from './q.js?v=15';
+import { wordQs, irregQs } from './wordq.js?v=15';
 
 const MOB = {
   pale:  { name: 'ペイル', shape: 'ghost', c1: '#161a24', c2: '#bfe8ff', glyph: 'was done', seed: 61 },
@@ -79,7 +79,7 @@ export const T = {
         { id: 'g2u7-b4', type: 'battle', title: 'Read & Think：be ＋ 過去分詞（助動詞つき）', pool: ['g2u7.p4', 'g2u7.w'], n: 7, enemy: MOB.ash, hp: 212 },
         { id: 'g2u7-pr', type: 'prep', title: '準備クエスト', boss: 'g2u7-x', pool: ['g2u7.p1', 'g2u7.p2', 'g2u7.p3', 'g2u7.p4'], n: 12 },
         { id: 'g2u7-x', type: 'boss', title: '中ボス：匿名体 アノニマス', pool: ['g2u7.p1', 'g2u7.p2', 'g2u7.p3', 'g2u7.p4'], weak: ['passive', 'passive-q', 'passive-by', 'passive-modal'], hp: 500, atk: 27, script: 'g2u7boss',
-          enemy: { name: '匿名体 アノニマス', shape: 'ghost', c1: '#10121a', c2: '#e8e8ff', glyph: 'WAS DONE', horns: true, size: 1.22, seed: 65 } },
+          enemy: { name: '匿名体 アノニマス', shape: 'mask', c1: '#10121a', c2: '#e8e8ff', glyph: 'WAS DONE', horns: true, size: 1.22, seed: 65 } },
       ],
     },
     // ======================= Stage Activity 3・2年の総決算 =======================
