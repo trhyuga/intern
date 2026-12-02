@@ -83,8 +83,17 @@ let duckLevel = 0.22;
 export function setDuckLevel(v) { duckLevel = v; }
 // iPhone の Safari は、読み上げ中に Web Audio を自分で大きく下げる（WebKit の既知の問題）。その上でこちらも下げると BGM が聞こえなくなるので、
 // iPhone では下げずに少し持ち上げて補う（圧縮器があるので割れにくい）。ほかの環境では今まで通り下げる
-const duckGain = v => IOS ? 1.3 + v * 0.6 : v;
-export function duckBgm(on) { if (ctx && duck) duck.gain.setTargetAtTime(on ? duckGain(duckLevel) : 1, ctx.currentTime, 0.08); }
+const duckGain = v => IOS ? 1.3 + v * 1.5 : v;
+let dogT = null;
+// 読み上げ中に iPhone が音の経路を切り替えて AudioContext を止める／中断することがあるので、読み上げ中は様子を見て、止まっていたら動かし直す
+function watchdog(on) {
+  clearInterval(dogT); dogT = null; if (!on) return;
+  dogT = setInterval(() => { try { if (ctx && ctx.state !== 'running' && ctx.state !== 'closed') { const p = ctx.resume(); if (p && p.catch) p.catch(() => { }); } } catch (e) { } }, 400);
+}
+export function duckBgm(on) {
+  watchdog(on && IOS);
+  if (ctx && duck) { duck.gain.setTargetAtTime(on ? duckGain(duckLevel) : 1, ctx.currentTime, 0.08); if (on && IOS && ctx.state !== 'running') { try { ctx.resume(); } catch (e) { } } }
+}
 
 // ---------- 楽器 ----------
 function env(g, t, a, peak, d) { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0008, t + a + d); }
