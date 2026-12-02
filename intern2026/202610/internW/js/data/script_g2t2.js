@@ -1,7 +1,7 @@
 // ============================================================
 //  2年2学期「崩れゆく秩序」の会話。すべてのセリフを英語で読み上げ、下に日本語を出す
 // ============================================================
-import { R } from './q.js?v=17';
+import { R } from './q.js?v=18';
 
 export const SCRIPTS = {
   g2u4intro: [
@@ -18,7 +18,7 @@ export const SCRIPTS = {
     pre: [
       { bg: 'mute', cast: [['eddy', 0.5, 'angry']] },
       ['eddy', 'angry', 'The Commandment. It forces "must" on everyone, and takes away their choices.', '〈戒律者 コマンドメント〉。全員に must を押しつけ、選ぶ自由を奪う。'],
-      ['eddy', 'angry', 'You must not take people\'s choices.', '人の選択を奪うな。……それが、俺の戒律だ。'],
+      ['eddy', 'angry', 'You must not take people\'s choices. That is my commandment.', '人の選択を奪うな。……それが、俺の戒律だ。'],
     ],
     post: [
       { bg: 'home', cast: [['eddy', 0.5, 'smug']] },
@@ -42,7 +42,7 @@ export const SCRIPTS = {
     ],
     post: [
       { bg: 'sg', cast: [['riko', 0.5, 'smug']] },
-      ['riko', 'smug', 'Tell me how to say thanks to you.', 'あなたに、どうお礼を言えばいいかしら。'],
+      ['riko', 'smug', 'I don\'t know how to thank you.', 'あなたに、どうお礼を言えばいいかしら。'],
       ['riko', 'normal', 'Good design makes everyone stronger.', '本当にいい設計は、みんなを強くする。'],
     ],
   },

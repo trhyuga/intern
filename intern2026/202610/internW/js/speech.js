@@ -4,8 +4,8 @@
 //  ・🔊 ボタンを押したときだけ、今の読み上げを止めて読み直す（interrupt）
 //  ・idle()：いま並んでいる読み上げが全部終わったら resolve（会話や戦闘は、これを待ってから先へ進む）
 // ============================================================
-import { S } from './save.js?v=17';
-import { duckBgm } from './audio.js?v=17';
+import { S } from './save.js?v=18';
+import { duckBgm } from './audio.js?v=18';
 
 let voice = null, VM = [], VF = [];
 const FEM = /samantha|ava|allison|susan|victoria|karen|moira|tessa|serena|fiona|kate|zira|aria|jenny|michelle|emma|female|google us english|google uk english female|joanna|amy|salli|kendra|nicky|siri.*female/i;
@@ -48,7 +48,7 @@ export const speaking = () => busy > 0;
 function say(text, rate, who) {
   return new Promise(res => {
     try {
-      const clean = String(text).replace(/[（(][^)）]*[^\x00-\x7F][^)）]*[)）]/g, '').replace(/[^\x00-\x7F’—–]/g, '').replace(/_{2,}/g, ' blank ').replace(/[—–]/g, ', ').trim();
+      const clean = String(text).replace(/(^|[\s"“(])-(ed|ing|er|est|es|ies)\b/gi, (m, a, x) => a + ' ' + x.split('').join(' ')).replace(/(^|[\s"“(])-(s)\b/gi, '$1 s').replace(/[（(][^)）]*[^\x00-\x7F][^)）]*[)）]/g, '').replace(/[^\x00-\x7F’—–]/g, '').replace(/_{2,}/g, ' blank ').replace(/[—–]/g, ', ').trim();
       if (!clean) return res();
       const u = new SpeechSynthesisUtterance(clean);
       const vf = voiceFor(who);

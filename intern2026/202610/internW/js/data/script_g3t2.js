@@ -1,7 +1,7 @@
 // ============================================================
 //  3年2学期「つながる声」の会話。すべてのセリフを英語で読み上げ、下に日本語を出す
 // ============================================================
-import { R } from './q.js?v=17';
+import { R } from './q.js?v=18';
 
 export const SCRIPTS = {
   g3u4intro: [
@@ -12,7 +12,7 @@ export const SCRIPTS = {
     { q: R('anna', 'Do you know where the shelter is?', ["Yes. It's near the school.", 'Yes, where is the shelter.', 'Yes, it where is.'], 0, 'indirect-q', { 1: 'indirect-q', 2: 'indirect-q' }, '避難所がどこにあるか知ってる？'),
       ok: [['anna', 'smug', 'Copy that. "Where the shelter is" keeps the normal order.', '受信。where the shelter is は、ふつうの語順ね。']],
       ng: [['anna', 'normal', 'After a question word, use the normal order: subject, then verb.', '疑問詞のあとは、主語→動詞のふつうの語順よ。']] },
-    ['anna', 'angry', 'People are panicking, and every panic needs a question. Let\'s give them back theirs.', '人々は混乱してる。混乱を鎮めるのは、問い。……取り戻させましょう。'],
+    ['anna', 'angry', 'People are panicking, and a question is what calms a panic. Let\'s give their questions back to them.', '人々は混乱してる。混乱を鎮めるのは、問い。……取り戻させましょう。'],
   ],
   g3u4boss: {
     pre: [

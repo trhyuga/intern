@@ -1,7 +1,7 @@
 // ============================================================
 //  3年3学期「願いのことば」の会話と、物語の結末。すべてのセリフを英語で読み上げ、下に日本語を出す
 // ============================================================
-import { R } from './q.js?v=17';
+import { R } from './q.js?v=18';
 
 export const SCRIPTS = {
   g3u6intro: [
@@ -52,7 +52,7 @@ export const SCRIPTS = {
     { bg: 'dawn', song: 'ending', cast: [['chen', 0.5, 'sad']] },
     ['narr', '', 'In the light, the Silence unraveled into words, thousands of them, rising like birds into the dawn sky.', '光の中で、沈黙はことばへとほどけていった。何千ものことばが、鳥のように明け方の空へ昇っていく。'],
     ['chen', 'sad', 'Brother. I wish I could have told you... that I was not angry. I was only afraid.', '兄さん。……伝えたかった。怒っていたんじゃない。ただ、怖かっただけなんだって。'],
-    ['chen', 'happy', 'If I were braver, I would have gone with you.', 'もっと勇気があったら、あなたと一緒に行ったのに。'],
+    ['chen', 'happy', 'If I had been braver, I would have gone with you.', 'もっと勇気があったら、あなたと一緒に行ったのに。'],
     ['narr', '', 'A warm voice answered. "Thank you, Mei. I heard you." Then the voice became light, and the light became morning.', 'あたたかい声が答える。「ありがとう、メイ。ちゃんと、聞こえたよ」。声は光になり、光は朝になった。'],
     { cast: [['eddy', 0.14, 'smug'], ['jun', 0.36, 'smug'], ['chen', 0.58, 'happy'], ['riko', 0.78, 'happy'], ['anna', 0.94, 'happy']] },
     ['eddy', 'smug', 'We did it.', 'やったな。'],
@@ -61,6 +61,6 @@ export const SCRIPTS = {
     ['chen', 'happy', 'I will teach. Words that can reach people. Words that stay.', '教えるわ。人に届くことばを。残ることばを。'],
     ['anna', 'normal', 'The next operation is already planned.', '次の作戦は、もう組んである。'],
     ['narr', '', 'The horizon is not the end of the world. It is the place where the next words begin.', '地平線は、世界の果てじゃない。次のことばが始まる場所だ。'],
-    ['narr', '', 'TRANSCEND HORIZON. Fin.', 'TRANSCEND HORIZON ― 完'],
+    ['narr', '', 'TRANSCEND HORIZON. The end.', 'TRANSCEND HORIZON ― 完'],
   ],
 };

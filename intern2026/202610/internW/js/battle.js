@@ -7,15 +7,15 @@
 //    最後は「とどめ」の問題（並べ替え・入力）に正解しないと倒れない
 //  ・装備：準備クエストのランク（S/A/B/C）で、攻撃・守り・ヒント・回復アイテムが決まる
 // ============================================================
-import { S, stat, maxHP, save, dailyAdd } from './save.js?v=17';
-import { h, btn, $, layer, hud, toast, face } from './ui.js?v=17';
-import { ask, explain, afterCorrect, statOf } from './quiz.js?v=17';
-import { record, buildSet, QB, poolIds, unitOrder } from './review.js?v=17';
-import { sfx, play } from './audio.js?v=17';
-import * as stage from './stage.js?v=17';
-import { sleep, clamp, shuffle, vibrate, pick } from './core.js?v=17';
-import { idle, stopSpeak } from './speech.js?v=17';
-import { CHARS } from './data/chars.js?v=17';
+import { S, stat, maxHP, save, dailyAdd } from './save.js?v=18';
+import { h, btn, $, layer, hud, toast, face } from './ui.js?v=18';
+import { ask, explain, afterCorrect, statOf } from './quiz.js?v=18';
+import { record, buildSet, QB, poolIds, unitOrder } from './review.js?v=18';
+import { sfx, play } from './audio.js?v=18';
+import * as stage from './stage.js?v=18';
+import { sleep, clamp, shuffle, vibrate, pick } from './core.js?v=18';
+import { idle, stopSpeak } from './speech.js?v=18';
+import { CHARS } from './data/chars.js?v=18';
 
 export const GEAR = {
   S: { name: 'ホライズン・ギア', atk: 1.5, def: 0.55, hints: 3, potions: 3, icon: '⚜️', ja: '機関の正式装備。攻撃 ×1.5、ヒント3回、回復3個' },

@@ -1,7 +1,7 @@
 // ============================================================
 //  3年1学期「経験という名の痕」の会話。すべてのセリフを英語で読み上げ、下に日本語を出す
 // ============================================================
-import { R } from './q.js?v=17';
+import { R } from './q.js?v=18';
 
 export const SCRIPTS = {
   g3u0intro: [
@@ -30,7 +30,7 @@ export const SCRIPTS = {
     ['narr', '', 'May. A cultural exchange event on Japanese pop culture. Foreign students asked about anime and manga.', '五月。日本のポップカルチャーの交流イベント。留学生たちがアニメやマンガについて質問してくる。'],
     ['jun', 'normal', 'I have watched anime since I was five. I have seen this movie ten times.', '俺は五歳からアニメを見てきた。この映画は十回見ている。'],
     ['jun', 'think', 'Listen: "have seen." That is experience. Things you have done, and still carry.', '聞け。have seen。それが「経験」だ。やったことが、今も自分の中にある。'],
-    { q: R('jun', 'Have you ever seen a Japanese anime?', ['Yes, I have. Many times.', 'Yes, I did many times.', 'Yes, I do.'], 0, 'pf-exp-q', { 1: 'pf-exp-q', 2: 'pf-exp-q' }, '日本のアニメを見たことはあるか？'),
+    { q: R('jun', 'Have you ever seen Japanese anime?', ['Yes, I have. Many times.', 'Yes, I did many times.', 'Yes, I do.'], 0, 'pf-exp-q', { 1: 'pf-exp-q', 2: 'pf-exp-q' }, '日本のアニメを見たことはあるか？'),
       ok: [['jun', 'smug', 'Right. "Have you ever" gets "Yes, I have."', 'そうだ。Have you ever ～? には Yes, I have. だ。']],
       ng: [['jun', 'normal', 'A "have" question gets a "have" answer.', 'have で聞かれたら、have で答える。']] },
     ['jun', 'angry', 'But the Mute is erasing experiences. People forget what they have already done.', 'だがミュートが、「経験」を消している。人は、すでにやったことを忘れていく。'],
@@ -110,7 +110,7 @@ export const SCRIPTS = {
   },
   g3term1end: [
     { bg: 'gate', song: 'ending', cast: [['eddy', 0.16, 'smug'], ['jun', 0.38, 'normal'], ['riko', 0.62, 'think'], ['anna', 0.84, 'normal']] },
-    ['narr', '', 'Summer vacation. In the Agency, Chen finally spoke about her brother for the first time.', '夏休み。機関の一室で、チェンは初めて兄のことを語った。'],
+    ['narr', '', 'Summer vacation. In the Agency, Chen finally told them her brother\'s name, and the rest of his story.', '夏休み。機関の一室で、チェンはついに兄の名前と、その物語を語った。'],
     ['chen', 'normal', 'His name was Ren. He was the first Speaker. He went into the Silence to bring someone back, and he did not return.', '兄の名前はレン。最初の話者だった。誰かを連れ戻すために沈黙へ入り、帰ってこなかった。'],
     ['riko', 'think', 'Who was he trying to bring back?', '誰を、連れ戻そうとしたの？'],
     ['chen', 'think', 'I don\'t know yet. But I think the Silence knows.', 'まだ分からない。……でも、沈黙は知っている気がする。'],

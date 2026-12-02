@@ -1,7 +1,7 @@
 // ============================================================
 //  2年1学期「揺らぐ地平」の会話。すべてのセリフを英語で読み上げ、下に日本語を出す
 // ============================================================
-import { R } from './q.js?v=17';
+import { R } from './q.js?v=18';
 
 export const SCRIPTS = {
   g2u0intro: [
@@ -43,7 +43,7 @@ export const SCRIPTS = {
     pre: [
       { bg: 'mute', cast: [['riko', 0.28, 'angry'], ['daniel', 0.72, 'normal']] },
       ['daniel', 'normal', 'The Void. It swallows the words for the future, and leaves only a blank.', '〈未来蝕 ヴォイド〉。未来を語ることばを呑みこみ、空白だけを残す。'],
-      ['riko', 'angry', 'We will see tomorrow. I will make sure of it.', '明日は来る。必ず、来させる。'],
+      ['riko', 'angry', 'Tomorrow will come. I will make sure of it.', '明日は来る。必ず、来させる。'],
     ],
     post: [
       { bg: 'sg', cast: [['riko', 0.28, 'smug'], ['daniel', 0.72, 'smug']] },

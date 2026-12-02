@@ -4,8 +4,8 @@
 //  （Unit 0 Discover a New Side of Classmates／Unit 1 What is special about Japanese pop culture?／Unit 2 How do you choose your clothes?／Unit 3 How can we save animals?）
 //  例文・会話はすべてこのゲームのオリジナル
 // ============================================================
-import { C, R, O, TF, L, FX, F, RD } from './q.js?v=17';
-import { wordQs, irregQs } from './wordq.js?v=17';
+import { C, R, O, TF, L, FX, F, RD } from './q.js?v=18';
+import { wordQs, irregQs } from './wordq.js?v=18';
 
 const MOB = {
   trace: { name: 'トレース', shape: 'ghost', c1: '#161c26', c2: '#7fe8ff', glyph: 'ever', seed: 71 },
@@ -78,7 +78,7 @@ export const T = {
         p2: [
           C('___ you ever eaten sushi?', ['Have', 'Do', 'Did', 'Are'], 0, 'あなたはすしを食べたことがありますか。', 'pf-exp-q', { 1: 'pf-exp-q', 2: 'pf-exp-q', 3: 'pf-exp-q' }),
           C('Has she ___ visited Japan?', ['ever', 'yesterday', 'last week', 'ago'], 0, '彼女は日本を訪れたことがありますか。', 'pf-exp-q', { 1: 'pf-exp-q', 2: 'pf-exp-q', 3: 'pf-exp-q' }),
-          R('jun', 'Have you ever seen a Japanese anime?', ['Yes, I have. Many times.', 'Yes, I did many times.', 'Yes, I do.'], 0, 'pf-exp-q', { 1: 'pf-exp-q', 2: 'pf-exp-q' }, '日本のアニメを見たことは？'),
+          R('jun', 'Have you ever seen Japanese anime?', ['Yes, I have. Many times.', 'Yes, I did many times.', 'Yes, I do.'], 0, 'pf-exp-q', { 1: 'pf-exp-q', 2: 'pf-exp-q' }, '日本のアニメを見たことは？'),
           R('riko', 'Have you ever been to Singapore?', ["No, I haven't.", "No, I don't.", "No, I didn't have."], 0, 'pf-exp-q', { 1: 'pf-exp-q', 2: 'pf-exp-q' }, 'シンガポールへ行ったことある？'),
           O(['Have', 'you', 'ever', 'read', 'this', 'book'], 'あなたはこの本を読んだことがありますか。', 'pf-exp-q', '?'),
           O(['How', 'many', 'times', 'have', 'you', 'seen', 'it'], '何回それを見たことがありますか。', 'pf-exp-q', '?'),
