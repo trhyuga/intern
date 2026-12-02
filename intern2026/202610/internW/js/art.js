@@ -5,8 +5,8 @@
 //  ・ミュート（敵）：ぷるぷる動くので毎フレーム描く
 //  ・背景：場面ごとの止まった絵を一度だけ描いてしまい、上に動くもの（花びら・雪・霧）を重ねる
 // ============================================================
-import { CHARS } from './data/chars.js?v=7';
-import { seeded, hash } from './core.js?v=7';
+import { CHARS } from './data/chars.js?v=8';
+import { seeded, hash } from './core.js?v=8';
 
 const cache = new Map();
 const CACHE_MAX = 120;
@@ -378,6 +378,21 @@ function paintBg(c, theme, w, h) {
       const r = seeded(19); c.strokeStyle = 'rgba(79,209,255,.7)'; c.beginPath(); c.moveTo(w * 0.1, h * 0.36); for (let i = 1; i <= 24; i++) c.lineTo(w * 0.1 + i * w * 0.8 / 24, h * (0.2 + r() * 0.14)); c.stroke();
       c.fillStyle = 'rgba(79,209,255,.18)'; for (let i = 0; i < 6; i++) c.fillRect(w * (0.1 + i * 0.14), h * 0.13, w * 0.1, h * 0.035);
       c.fillStyle = 'rgba(255,79,139,.55)'; ell(c, w * 0.78, h * 0.25, 7, 7); c.fill();
+      break;
+    }
+    case 'home': { // 夜の民家の居間
+      c.fillStyle = '#2a1e22'; c.fillRect(0, 0, w, h);
+      const wg = c.createLinearGradient(0, 0, 0, h * 0.66); wg.addColorStop(0, '#3a2a2e'); wg.addColorStop(1, '#4a3438'); c.fillStyle = wg; c.fillRect(0, 0, w, h * 0.66);
+      c.fillStyle = '#2e2024'; c.fillRect(0, h * 0.66, w, h * 0.34);
+      for (let x = 0; x < w; x += 46) { c.fillStyle = x / 46 % 2 ? '#34252a' : '#2a1d21'; c.fillRect(x, h * 0.68, 46, h); }
+      // 窓（夜）
+      c.fillStyle = '#0c1330'; c.fillRect(w * 0.1, h * 0.1, w * 0.36, h * 0.3); c.strokeStyle = '#6a5a4a'; c.lineWidth = 5; c.strokeRect(w * 0.1, h * 0.1, w * 0.36, h * 0.3); c.beginPath(); c.moveTo(w * 0.28, h * 0.1); c.lineTo(w * 0.28, h * 0.4); c.stroke();
+      c.fillStyle = '#fff'; const r = seeded(33); for (let i = 0; i < 12; i++) c.fillRect(w * 0.1 + r() * w * 0.36, h * 0.1 + r() * h * 0.2, 1.4, 1.4);
+      // ランプと光
+      c.fillStyle = '#ffc878'; ell(c, w * 0.72, h * 0.3, 16, 20); c.fill(); c.strokeStyle = '#6a5a4a'; c.lineWidth = 3; c.beginPath(); c.moveTo(w * 0.72, 0); c.lineTo(w * 0.72, h * 0.22); c.stroke();
+      const lg = c.createRadialGradient(w * 0.72, h * 0.3, 10, w * 0.72, h * 0.3, w * 0.7); lg.addColorStop(0, 'rgba(255,190,110,.35)'); lg.addColorStop(1, 'rgba(255,190,110,0)'); c.fillStyle = lg; c.fillRect(0, 0, w, h);
+      // 食卓
+      c.fillStyle = '#4a3020'; c.fillRect(w * 0.15, h * 0.58, w * 0.7, 10); c.fillRect(w * 0.2, h * 0.58, 8, h * 0.1); c.fillRect(w * 0.8 - 8, h * 0.58, 8, h * 0.1);
       break;
     }
     case 'sg': { // 夜のシンガポール湾

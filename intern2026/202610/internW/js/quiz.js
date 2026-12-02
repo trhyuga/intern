@@ -4,13 +4,13 @@
 //  形式：choice / listen / reply / order / spell / tf / match / fixit / fill / read
 //  間違えたときの解説は explain()（すぐに出して理解をうながす）
 // ============================================================
-import { h, btn, blanks, face, modal } from './ui.js?v=7';
-import { esc, shuffle, sleep, vibrate } from './core.js?v=7';
-import { sfx } from './audio.js?v=7';
-import { speak, idle } from './speech.js?v=7';
-import { EXPL } from './data/explain.js?v=7';
-import { CHARS } from './data/chars.js?v=7';
-import { S } from './save.js?v=7';
+import { h, btn, blanks, face, modal } from './ui.js?v=8';
+import { esc, shuffle, sleep, vibrate } from './core.js?v=8';
+import { sfx } from './audio.js?v=8';
+import { speak, idle } from './speech.js?v=8';
+import { EXPL } from './data/explain.js?v=8';
+import { CHARS } from './data/chars.js?v=8';
+import { S } from './save.js?v=8';
 
 // 正しい答えの英文（解説や読み上げに使う）
 export function answerText(q) {
@@ -21,7 +21,7 @@ export function answerText(q) {
     case 'order': return q.w.join(' ') + (q.end || '.');
     case 'spell': return q.w;
     case 'tf': return q.a ? q.s : q.fix;
-    case 'fixit': return q.w.map((w, i) => i === q.bad ? q.fix : w).join(' ') + (q.end || '.');
+    case 'fixit': return q.w.map((w, i) => i === q.bad ? q.fix : w).filter(w => w !== '').join(' ') + (q.end || '.');
     case 'fill': return q.q.replace(/_{2,}/, q.a[0]);
     case 'read': return q.sub.o[q.sub.a];
     case 'match': return q.pairs.map(p => p[0] + ' = ' + p[1]).join(' / ');
@@ -182,7 +182,7 @@ const RENDER = {
     box.append(h('div', { class: 'mgrid' }, L, Rr));
   },
   fixit(box, q, fin) {
-    prompt(box, q.p || '🔍 Find the broken word ／ こわれた語を見抜け', null, q.ja);
+    prompt(box, q.p || '🔍 Pick the wrong word ／ 間違った単語を選べ', null, q.ja);
     const row = h('div', { class: 'fixrow' });
     const ws = q.w.map((w, i) => { const b = h('button', { class: 'fword', text: w }); b.onclick = () => { ws.forEach(x => x.disabled = true); const ok = i === q.bad; b.classList.add(ok ? 'ok' : 'ng'); if (!ok) ws[q.bad].classList.add('ok'); fin(ok, i, q.x); }; row.append(b); return b; });
     row.append(h('span', { class: 'endmark', text: q.end || '.' }));

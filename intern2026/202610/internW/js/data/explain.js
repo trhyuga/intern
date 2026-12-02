@@ -100,6 +100,22 @@ export const EXPL = {
   'as-as':      { who: 'jun', t: 'as ＋原級＋ as は「同じくらい～」。否定の not as ～ as は「…ほど～でない」。', ex: 'He is as tall as his father.' },
   'than':       { who: 'jun', t: '比較級のあとに than を置いて比べる相手を示す。than のあとに that や then は来ない。', ex: 'My sister is taller than me.' },
   'conj-choose':{ who: 'riko', t: '理由は because、条件は if、時は when、「～ということ」は that。意味から接続詞を選ぶ。', ex: 'I stayed home because I was sick.' },
+  // ---- 2年3学期（受け身）----
+  'passive':    { who: 'jun', t: '受け身は be動詞 ＋ 過去分詞。「～される・された」。主語に合わせて am / is / are / was / were。過去分詞は不規則に変わる語も多い（write → written、break → broken、build → built）。', ex: 'English is spoken in many countries. / This temple was built in 1200.' },
+  'passive-q':  { who: 'jun', t: '受け身の疑問文は be動詞を主語の前に出す。Is English spoken ～? / When was it built? 答えは Yes, it is. / No, it isn\'t.', ex: 'Was this photo taken in Kyoto? — Yes, it was.' },
+  'passive-by': { who: 'jun', t: '「だれによって」は by ＋ 行為者。ただし、行為者が分からない・重要でないときは by 以下を省く。受け身は「何がされたか」に注目する文。', ex: 'This painting was painted by a famous artist.' },
+  'passive-modal': { who: 'jun', t: 'can / must / will のあとの受け身は、助動詞 ＋ be ＋ 過去分詞。be は原形のまま。', ex: 'The forest must be protected. / It can be seen from here.' },
+  // ---- 3年 ----
+  'pf-exp':     { who: 'chen', t: '現在完了（経験）：have [has] ＋ 過去分詞「～したことがある」。ever / never / before / once / twice / ～ times と相性がよい。過去を表す語（yesterday / last year など）とは一緒に使えない。', ex: 'I have seen that movie three times. / She has never been to Hokkaido.' },
+  'pf-exp-q':   { who: 'chen', t: '経験をたずねる Have you ever ～? には、Yes, I have. / No, I haven\'t. で答える。主語が he / she なら Has ～?、答えは has / hasn\'t。', ex: 'Have you ever eaten sushi? — Yes, I have.' },
+  'pf-comp':    { who: 'jun', t: '現在完了（完了）：have [has] ＋ 過去分詞「もう～した・ちょうど～した」。just / already は肯定文、yet は疑問文と否定文で使う。', ex: 'I have just finished. / Have you done it yet? — Not yet.' },
+  'pf-cont':    { who: 'jun', t: '現在完了（継続）：have [has] ＋ 過去分詞「ずっと～している」。期間は for（～のあいだ）、起点は since（～から）。How long ～? でたずねる。', ex: 'I have lived here for ten years. / since 2020.' },
+  'pf-prog':    { who: 'jun', t: '現在完了進行形：have [has] been ＋ ing「ずっと～し続けている」。動作が今も続いているときに使う。状態を表す動詞（know / like など）は進行形にしない。', ex: 'I have been studying for two hours.' },
+  'svoc-adj':   { who: 'chen', t: 'SVOC の C には形容詞も入る。make / keep / find ＋O＋形容詞。「O を～にする・～に保つ・～だと思う」。副詞は使えない。', ex: 'The song made me happy. / Keep the room clean.' },
+  'svoo-that':  { who: 'chen', t: 'tell / show / teach ＋人＋ that ＋文：「人に～ということを伝える」。', ex: 'She told me that she was busy.' },
+  'it-for-to':  { who: 'riko', t: 'It is ＋形容詞＋ for ＋人＋ to ＋原形「（人）が～することは…だ」。to 以下の動作をする人は for で示す。', ex: 'It is difficult for me to get up early.' },
+  'want-obj-to':{ who: 'riko', t: 'want ＋人＋ to ＋原形「人に～してほしい」。人は目的格（me, him など）。want he to ～ にはならない。', ex: 'I want you to join us.' },
+  'let-help':   { who: 'riko', t: 'let ＋人＋原形「人に～させる（許す）」、help ＋人＋原形「人が～するのを手伝う」。to は付けない。', ex: 'Let me carry it. / She helped me clean the room.' },
   // ---- 語・あいさつ ----
   'word':       { who: 'chen', t: 'ことばの意味を確認しよう。音でも覚えると忘れにくいよ。', ex: '' },
   'greet':      { who: 'chen', t: 'あいさつは場面で決まる表現。そのまま覚えちゃおう！', ex: 'Nice to meet you. — Nice to meet you, too.' },
@@ -122,5 +138,7 @@ export const TAGNAME = {
   'when': 'when（～するとき）', 'if': 'if（もし～なら）', 'because': 'because', 'that-conj': 'that（～ということ）', 'conj-choose': '接続詞の使い分け',
   'inf-purpose': '不定詞（目的）', 'inf-cause': '不定詞（感情の原因）', 'inf-adj': '不定詞（名詞を修飾）', 'it-to': 'It is ～ to ...',
   'have-to': 'have to', 'must': 'must / must not', 'ger-obj': '動名詞（目的語）', 'ger-subj': '動名詞（主語）', 'how-to': 'how to ～', 'wh-to': '疑問詞＋to', 'sv-adj-that': 'be＋形容詞＋that',
+  'pf-exp': '現在完了（経験）', 'pf-exp-q': 'Have you ever ～?', 'pf-comp': '現在完了（完了）', 'pf-cont': '現在完了（継続）', 'pf-prog': '現在完了進行形', 'svoc-adj': 'SVOC（C＝形容詞）', 'svoo-that': 'SVOO（that節）', 'it-for-to': 'It is ～ for 人 to', 'want-obj-to': 'want 人 to ～', 'let-help': 'let / help 人 ＋原形',
+  'passive': '受け身', 'passive-q': '受け身の疑問文', 'passive-by': '受け身（by ～）', 'passive-modal': '助動詞つきの受け身',
   'comp-er': '比較級（-er）', 'sup-est': '最上級（-est）', 'comp-more': 'more / most', 'irr-comp': 'better / best', 'as-as': 'as ～ as', 'than': 'than',
 };

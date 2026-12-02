@@ -5,8 +5,8 @@
 //  ・効果音：正解・ミス・攻撃・レベルアップなど
 //  ・iPhone で他のアプリから戻った時に音が止まる問題への手当ては internV の audio.js と同じ考え方
 // ============================================================
-import { IOS, seeded } from './core.js?v=7';
-import { S } from './save.js?v=7';
+import { IOS, seeded } from './core.js?v=8';
+import { S } from './save.js?v=8';
 
 const midi = n => 440 * Math.pow(2, (n - 69) / 12);
 let ctx = null, master = null, bgmG = null, seG = null, rev = null, noiseBuf = null, duck = null;
@@ -61,7 +61,7 @@ export function applyVolume() {
   seG.gain.setTargetAtTime(0.85 * S.settings.se, ctx.currentTime, 0.1);
 }
 // 英語の読み上げ中は曲を小さくする
-export function duckBgm(on) { if (ctx && duck) duck.gain.setTargetAtTime(on ? 0.35 : 1, ctx.currentTime, 0.08); }
+export function duckBgm(on) { if (ctx && duck) duck.gain.setTargetAtTime(on ? 0.22 : 1, ctx.currentTime, 0.08); }
 
 // ---------- 楽器 ----------
 function env(g, t, a, peak, d) { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0008, t + a + d); }
@@ -149,6 +149,31 @@ export const SONGS = {
   gate:    { bpm: 124, root: 53, scale: MINOR, prog: [0, 5, 6, 4, 0, 5, 6, 4], style: 'battle', seed: 63 },
   prep:    { bpm: 126, root: 58, scale: MIXO,  prog: [0, 6, 3, 0, 0, 6, 3, 4], style: 'pop', seed: 41 },
   ending:  { bpm: 76,  root: 55, scale: MAJOR, prog: [0, 4, 5, 3, 0, 4, 3, 4, 5, 3, 0, 4, 1, 4, 0, 0], style: 'ending', seed: 99 },
+  // 学期ごとの曲（地図・戦闘・ボス・大ボス）
+  map_g1t2:   { bpm: 110, root: 57, scale: MINOR, prog: [0, 5, 3, 6, 0, 5, 2, 4], style: 'pop', seed: 201 },
+  map_g1t3:   { bpm: 96,  root: 62, scale: MAJOR, prog: [0, 5, 1, 4, 0, 3, 1, 4], style: 'calm', seed: 202 },
+  map_g2t1:   { bpm: 112, root: 52, scale: DORIAN, prog: [0, 3, 6, 4, 0, 3, 5, 4], style: 'pop', seed: 203 },
+  map_g2t2:   { bpm: 104, root: 50, scale: HARM, prog: [0, 5, 3, 4, 0, 5, 6, 4], style: 'calm', seed: 204 },
+  battle_g1t2: { bpm: 152, root: 55, scale: MINOR, prog: [0, 0, 5, 5, 3, 3, 6, 6], style: 'battle', seed: 211 },
+  battle_g1t3: { bpm: 150, root: 59, scale: DORIAN, prog: [0, 6, 5, 6, 0, 6, 5, 4], style: 'battle', seed: 212 },
+  battle_g2t1: { bpm: 156, root: 53, scale: DORIAN, prog: [0, 0, 3, 3, 6, 6, 4, 4], style: 'battle', seed: 213 },
+  battle_g2t2: { bpm: 158, root: 51, scale: HARM, prog: [0, 5, 6, 4, 0, 5, 3, 4], style: 'battle', seed: 214 },
+  boss_g1t2: { bpm: 158, root: 53, scale: HARM, prog: [0, 5, 3, 4, 0, 6, 5, 4], style: 'boss', seed: 221 },
+  boss_g1t3: { bpm: 160, root: 55, scale: MINOR, prog: [0, 3, 5, 6, 0, 3, 4, 4], style: 'boss', seed: 222 },
+  boss_g2t1: { bpm: 162, root: 51, scale: HARM, prog: [0, 0, 5, 5, 6, 6, 4, 4], style: 'boss', seed: 223 },
+  boss_g2t2: { bpm: 164, root: 49, scale: HARM, prog: [0, 5, 3, 6, 0, 5, 4, 4], style: 'boss', seed: 224 },
+  bigboss_g1t2: { bpm: 166, root: 48, scale: HARM, prog: [0, 0, 5, 5, 3, 3, 4, 4], style: 'boss', seed: 231 },
+  bigboss_g1t3: { bpm: 170, root: 46, scale: HARM, prog: [0, 5, 3, 4, 0, 5, 6, 4], style: 'boss', seed: 232 },
+  bigboss_g2t1: { bpm: 168, root: 47, scale: HARM, prog: [0, 6, 5, 4, 0, 6, 3, 4], style: 'boss', seed: 233 },
+  bigboss_g2t2: { bpm: 172, root: 45, scale: HARM, prog: [0, 0, 5, 6, 3, 3, 4, 4], style: 'boss', seed: 234 },
+  map_g2t3:   { bpm: 94,  root: 55, scale: MINOR, prog: [0, 3, 5, 6, 0, 3, 4, 0], style: 'calm', seed: 205 },
+  battle_g2t3: { bpm: 160, root: 52, scale: MINOR, prog: [0, 5, 6, 4, 0, 3, 6, 4], style: 'battle', seed: 215 },
+  boss_g2t3: { bpm: 166, root: 50, scale: HARM, prog: [0, 6, 5, 4, 0, 6, 3, 4], style: 'boss', seed: 225 },
+  bigboss_g2t3: { bpm: 174, root: 44, scale: HARM, prog: [0, 5, 3, 6, 0, 5, 4, 4], style: 'boss', seed: 235 },
+  map_g3t1:   { bpm: 100, root: 53, scale: DORIAN, prog: [0, 5, 3, 6, 0, 5, 1, 4], style: 'calm', seed: 206 },
+  battle_g3t1: { bpm: 162, root: 54, scale: DORIAN, prog: [0, 0, 6, 6, 5, 5, 4, 4], style: 'battle', seed: 216 },
+  boss_g3t1: { bpm: 168, root: 49, scale: HARM, prog: [0, 5, 6, 4, 0, 5, 3, 4], style: 'boss', seed: 226 },
+  bigboss_g3t1: { bpm: 176, root: 43, scale: HARM, prog: [0, 6, 5, 4, 0, 3, 5, 4], style: 'boss', seed: 236 },
   hawaii:  { bpm: 104, root: 60, scale: MAJOR, prog: [0, 3, 4, 0, 0, 3, 4, 0], style: 'calm', seed: 120 },
   uk:      { bpm: 120, root: 58, scale: MAJOR, prog: [0, 3, 0, 4, 5, 1, 4, 0], style: 'pop', seed: 130 },
   winter:  { bpm: 90,  root: 63, scale: MAJOR, prog: [0, 5, 3, 4, 0, 5, 1, 4], style: 'calm', seed: 140 },

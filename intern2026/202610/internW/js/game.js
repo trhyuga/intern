@@ -3,22 +3,22 @@
 //  ・ステージは順番に開く。クリア済みは何度でも遊べる（周回でも力は伸び続ける）
 //  ・得点が低い／復習の時期が来たステージには「さび」の印
 // ============================================================
-import { S, save, stat, fmt, statSum, STATS, STAT_INFO, addXP, grow, xpNeed, maxHP, exportCode, importCode, reset, saveSlot, loadSlot, slotData, SLOTS } from './save.js?v=7';
-import { h, btn, layer, hud, toast, modal, confirmBox, alertBox, face, $ } from './ui.js?v=7';
-import { runBattle, GEAR, rankOf } from './battle.js?v=7';
-import { runTalk } from './talk.js?v=7';
-import { NODE, ORDER, UNIT, poolIds, dueCount, weakTags, unitOrder, QB, unitMastery, CONQ } from './review.js?v=7';
-import { TERMS } from './data/index.js?v=7';
-import { SCRIPTS } from './data/scripts.js?v=7';
-import { LESSONS, lessonScript } from './data/lessons.js?v=7';
-import { EXPL, TAGNAME } from './data/explain.js?v=7';
-import { CHARS } from './data/chars.js?v=7';
-import { sfx, play, applyVolume } from './audio.js?v=7';
-import { speak } from './speech.js?v=7';
-import * as stage from './stage.js?v=7';
-import { G, esc, sleep } from './core.js?v=7';
-import { ending } from './cinema.js?v=7';
-import { teaGame, labGame, reportGame, SHOP, buy } from './minigames.js?v=7';
+import { S, save, stat, fmt, statSum, STATS, STAT_INFO, addXP, grow, xpNeed, maxHP, exportCode, importCode, reset, saveSlot, loadSlot, slotData, SLOTS } from './save.js?v=8';
+import { h, btn, layer, hud, toast, modal, confirmBox, alertBox, face, $ } from './ui.js?v=8';
+import { runBattle, GEAR, rankOf } from './battle.js?v=8';
+import { runTalk } from './talk.js?v=8';
+import { NODE, ORDER, UNIT, poolIds, dueCount, weakTags, unitOrder, QB, unitMastery, CONQ } from './review.js?v=8';
+import { TERMS } from './data/index.js?v=8';
+import { SCRIPTS } from './data/scripts.js?v=8';
+import { LESSONS, lessonScript } from './data/lessons.js?v=8';
+import { EXPL, TAGNAME } from './data/explain.js?v=8';
+import { CHARS } from './data/chars.js?v=8';
+import { sfx, play, applyVolume } from './audio.js?v=8';
+import { speak } from './speech.js?v=8';
+import * as stage from './stage.js?v=8';
+import { G, esc, sleep } from './core.js?v=8';
+import { ending } from './cinema.js?v=8';
+import { teaGame, labGame, reportGame, SHOP, buy } from './minigames.js?v=8';
 
 const ICON = { talk: '💬', battle: '⚔️', prep: '🛡️', boss: '👹', gate: '🧱' };
 const nodeIdx = id => ORDER.indexOf(id);
@@ -36,11 +36,11 @@ let viewTerm = null;
 export function showMap(keepTab) {
   G.mode = 'map';
   stage.ST.bg = 'map'; stage.setActors([]); stage.setEnemy(null); stage.ST.ground = 0.62;
-  play('town');
   hud().innerHTML = '';
   const cur = currentNode();
   const curTerm = NODE[cur].term;
   const T = (keepTab && viewTerm) || curTerm; viewTerm = T;
+  play((T.songs && T.songs.map) || 'town');
   const top = h('div', { class: 'mtop' },
     h('div', { class: 'mtitle' }, h('b', { text: `${T.title}` }), h('span', { text: ' ' + T.sub })),
     h('div', { class: 'mstat' }, h('span', { class: 'lv', text: 'Lv ' + S.level }), h('span', { text: `🪙 ${S.coins}` }), h('span', { text: `力 ${statSum()}` })),
