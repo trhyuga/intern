@@ -4,8 +4,8 @@
 //  ・🔊 ボタンを押したときだけ、今の読み上げを止めて読み直す（interrupt）
 //  ・idle()：いま並んでいる読み上げが全部終わったら resolve（会話や戦闘は、これを待ってから先へ進む）
 // ============================================================
-import { S } from './save.js?v=34';
-import { duckBgm } from './audio.js?v=34';
+import { S } from './save.js?v=35';
+import { duckBgm } from './audio.js?v=35';
 
 let voice = null, VM = [], VF = [];
 const FEM = /samantha|ava|allison|susan|victoria|karen|moira|tessa|serena|fiona|kate|zira|aria|jenny|michelle|emma|female|google us english|google uk english female|joanna|amy|salli|kendra|nicky|siri.*female/i;
@@ -83,6 +83,10 @@ function chunks(text) {
 async function say(text, rate, who, lead = LEAD) {
   const g = gen;
   if (lead) await wait(lead);
+  // iPhone では、前の発話が終わらずに居座って、あとの声が出なくなることがある。順番待ちの先頭になったら、残っている発話を片付けてから始める
+  let cleared = false;
+  try { if (speechSynthesis.speaking || speechSynthesis.pending) { speechSynthesis.cancel(); cleared = true; } speechSynthesis.resume(); } catch (e) { }
+  if (cleared) await wait(120);   // cancel の直後にすぐ話し始めると、iPhone では声が落ちることがあるので、少し待つ
   const cs = chunks(text);
   for (let i = 0; i < cs.length; i++) {
     if (g !== gen) return;
@@ -106,10 +110,4 @@ export function stopSpeak() { gen++; try { speechSynthesis.cancel(); } catch (e)
 // iPhone などでは、最初の読み上げをタップの中で始めないと、あとから声が出ないことがある。タップのときに無音で一度「ならして」おく
 export function unlockSpeech() {
   try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; u.lang = 'en-US'; speechSynthesis.speak(u); speechSynthesis.resume(); } catch (e) { }
-}
-
-// 長いあいだ読み上げがないと、iPhone では読み上げ機能が眠って、次の声が出ないことがある。声を出さない短い発話を定期的に送って起こしておく（止めるときは戻り値の関数）
-export function keepSpeechAlive(ms = 5000) {
-  const iv = setInterval(() => { try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; u.lang = 'en-US'; speechSynthesis.speak(u); speechSynthesis.resume(); } catch (e) { } }, ms);
-  return () => clearInterval(iv);
 }

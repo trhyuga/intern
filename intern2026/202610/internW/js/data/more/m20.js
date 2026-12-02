@@ -1,4 +1,4 @@
-import { C, R, O, TF, L, FX, F, RD } from '../q.js?v=34';
+import { C, R, O, TF, L, FX, F, RD } from '../q.js?v=35';
 const W = (g, a, n = 4) => Object.fromEntries([...Array(n).keys()].filter(i => i !== a).map(i => [i, g]));
 const c = (q, o, a, ja, g) => C(q, o, a, ja, g, W(g, a));
 const r = (who, line, o, a, g, lineJa) => R(who, line, o, a, g, W(g, a, 3), lineJa);
