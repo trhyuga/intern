@@ -1,9 +1,9 @@
 // ============================================================
 //  画面の手前（DOM）の道具：画面の入れ替え、ボタン、お知らせ、確認、吹き出し
 // ============================================================
-import { sfx } from './audio.js?v=28';
-import { esc } from './core.js?v=28';
-import { charSprite, FACE_Y } from './art.js?v=28';
+import { sfx } from './audio.js?v=29';
+import { esc } from './core.js?v=29';
+import { charSprite, FACE_Y } from './art.js?v=29';
 
 export const $ = s => document.querySelector(s);
 export const layer = () => $('#layer');

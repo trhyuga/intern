@@ -4,13 +4,13 @@
 //  形式：choice / listen / reply / order / spell / tf / match / fixit / fill / read
 //  間違えたときの解説は explain()（すぐに出して理解をうながす）
 // ============================================================
-import { h, btn, blanks, face, modal } from './ui.js?v=28';
-import { esc, shuffle, sleep, vibrate } from './core.js?v=28';
-import { sfx } from './audio.js?v=28';
-import { speak, idle } from './speech.js?v=28';
-import { EXPL } from './data/explain.js?v=28';
-import { CHARS } from './data/chars.js?v=28';
-import { S } from './save.js?v=28';
+import { h, btn, blanks, face, modal } from './ui.js?v=29';
+import { esc, shuffle, sleep, vibrate } from './core.js?v=29';
+import { sfx } from './audio.js?v=29';
+import { speak, idle } from './speech.js?v=29';
+import { EXPL } from './data/explain.js?v=29';
+import { CHARS } from './data/chars.js?v=29';
+import { S } from './save.js?v=29';
 
 // 正しい答えの英文（解説や読み上げに使う）
 export function answerText(q) {
