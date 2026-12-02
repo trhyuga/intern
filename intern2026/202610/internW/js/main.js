@@ -2,21 +2,21 @@
 //  起動：タップ（音を鳴らすため）→ オープニング（初回）→ タイトル → マップ
 //  開発用：?debug=1&node=<ステージID>（そのステージを開く）&open=1（全部開く）&skipop=1
 // ============================================================
-import { S, save, hasSave, reset } from './save.js?v=12';
-import { G } from './core.js?v=12';
-import * as audio from './audio.js?v=12';
-import { h, btn, layer, hud, $, confirmBox } from './ui.js?v=12';
-import * as stage from './stage.js?v=12';
-import { opening, titleOverlay } from './cinema.js?v=12';
-import { showMap, openNode, isClear } from './game.js?v=12';
-import { runTalk } from './talk.js?v=12';
-import { initWake } from './wake.js?v=12';
-import { NODE, ORDER } from './review.js?v=12';
-import { missing } from './data/wordq.js?v=12';
-import { purgeArt } from './art.js?v=12';
-import { unlockSpeech } from './speech.js?v=12';
-import { ask } from './quiz.js?v=12';
-import { QB } from './review.js?v=12';
+import { S, save, hasSave, reset } from './save.js?v=13';
+import { G } from './core.js?v=13';
+import * as audio from './audio.js?v=13';
+import { h, btn, layer, hud, $, confirmBox } from './ui.js?v=13';
+import * as stage from './stage.js?v=13';
+import { opening, titleOverlay } from './cinema.js?v=13';
+import { showMap, openNode, isClear } from './game.js?v=13';
+import { runTalk } from './talk.js?v=13';
+import { initWake } from './wake.js?v=13';
+import { NODE, ORDER } from './review.js?v=13';
+import { missing } from './data/wordq.js?v=13';
+import { purgeArt } from './art.js?v=13';
+import { unlockSpeech } from './speech.js?v=13';
+import { ask } from './quiz.js?v=13';
+import { QB } from './review.js?v=13';
 
 if (G.debug) window.__THZ_DEBUG = true;
 if (G.debug && G.q.get('nospeak') === '1') S.settings.speak = false;

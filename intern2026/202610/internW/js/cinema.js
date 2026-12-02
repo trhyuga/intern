@@ -2,21 +2,21 @@
 //  オープニングとタイトル（Canvas で描く。約40秒、スキップできる）
 //  夜の町 → ことばの光 → 霧（ミュート）がことばをのみこむ → 仲間たち → 夜明け → 題字
 // ============================================================
-import * as stage from './stage.js?v=12';
-import { charSprite } from './art.js?v=12';
-import { play, sfx } from './audio.js?v=12';
-import { h, btn, layer, hud } from './ui.js?v=12';
-import { seeded, sleep } from './core.js?v=12';
-import { speak, stopSpeak } from './speech.js?v=12';
+import * as stage from './stage.js?v=13';
+import { charSprite } from './art.js?v=13';
+import { play, sfx, setDuckLevel } from './audio.js?v=13';
+import { h, btn, layer, hud } from './ui.js?v=13';
+import { seeded, sleep } from './core.js?v=13';
+import { speak, stopSpeak, idle } from './speech.js?v=13';
 
 const CAPS = [
   [0.5, 5.5, 'ことばは、人と人のあいだに\n引かれた地平線（ホライズン）。', 'Words are the horizon\ndrawn between people.'],
   [6, 11, 'その線を喰らう沈黙――\n〈ミュート〉が、ふたたび目を覚ます。', 'And the Silence that devours it,\nthe Mute, is waking again.'],
-  [11.5, 13.6, 'EDDY ― 前衛'],
-  [13.8, 15.9, 'MS. CHEN ― 教官'],
-  [16.1, 18.2, 'JUN ― 解析'],
-  [18.4, 20.5, 'RIKO ― 調査'],
-  [20.7, 22.8, 'ANNA ― 指揮'],
+  [11.5, 13.6, 'EDDY ― 前衛', '', 'Eddy.', 'eddy'],
+  [13.8, 15.9, 'MS. CHEN ― 教官', '', 'Ms. Chen.', 'chen'],
+  [16.1, 18.2, 'JUN ― 解析', '', 'Jun.', 'jun'],
+  [18.4, 20.5, 'RIKO ― 調査', '', 'Riko.', 'riko'],
+  [20.7, 22.8, 'ANNA ― 指揮', '', 'Anna.', 'anna'],
   [23.5, 29, '正しい一文が、\n沈黙を断つ。', 'One true sentence\ncan cut through the silence.'],
 ];
 const CAST = ['eddy', 'chen', 'jun', 'riko', 'anna'];
@@ -63,7 +63,7 @@ export function logo(c, w, h, t, k = 1, y = 0.36) {
 export function opening() {
   return new Promise(resolve => {
     const t0 = performance.now() / 1000;
-    let done = false; end.boom = false;
+    let done = false; end.boom = false; setDuckLevel(0.8);
     stage.ST.bg = 'dawn'; stage.setActors([]); stage.setEnemy(null);
     play('opening');
     hud().innerHTML = '';
@@ -111,10 +111,10 @@ export function opening() {
       // 字幕
       const cc = CAPS.find(x => T >= x[0] && T < x[1]);
       const txt = cc ? cc[2] : '';
-      if (txt !== lastCap) { lastCap = txt; cap.innerHTML = ''; if (cc && cc[3]) cap.append(h('div', { class: 'opcen', text: cc[3] })); cap.append(h('div', { class: 'opja', text: txt })); cap.classList.remove('show'); if (txt) requestAnimationFrame(() => cap.classList.add('show')); if (cc && cc[3]) speak(cc[3].replace(/\n/g, ' '), { rate: 0.95, who: 'narr', force: true }); }
-      if (T > 28.3 && !end.boom) { end.boom = true; sfx('gate'); stage.flash('#fff2d0', 0.8); setTimeout(() => speak('Transcend Horizon.', { rate: 0.7, who: 'narr' }), 1100); }
+      if (txt !== lastCap) { lastCap = txt; cap.innerHTML = ''; if (cc && cc[3]) cap.append(h('div', { class: 'opcen', text: cc[3] })); cap.append(h('div', { class: 'opja', text: txt })); cap.classList.remove('show'); if (txt) requestAnimationFrame(() => cap.classList.add('show')); if (cc && cc[3]) speak(cc[3].replace(/\n/g, ' '), { rate: 0.95, who: 'narr', force: true }); if (cc && cc[4]) speak(cc[4], { rate: 0.85, who: cc[5], force: true }); }
+      if (T > 28.3 && !end.boom) { end.boom = true; sfx('gate'); stage.flash('#fff2d0', 0.8); setTimeout(async () => { await speak('Transcend.', { rate: 0.6, who: 'narr', force: true }); await new Promise(r => setTimeout(r, 650)); speak('Horizon.', { rate: 0.6, who: 'narr', force: true }); }, 1100); }
     };
-    function end() { if (done) return; done = true; stopSpeak(); stage.ST.overlay = null; layer().innerHTML = ''; resolve(); }
+    function end() { if (done) return; done = true; setDuckLevel(0.22); stopSpeak(); stage.ST.overlay = null; layer().innerHTML = ''; resolve(); }
   });
 }
 

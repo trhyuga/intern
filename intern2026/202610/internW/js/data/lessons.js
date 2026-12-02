@@ -104,16 +104,34 @@ const OPEN = {
   fumiya: ['smug', 'Hey. Quick tip.', 'なあ、先にコツを教えとく。'],
   daniel: ['smug', 'Let me tell you something useful.', '役に立つ話をしておこう。'],
 };
+import { LP } from './lessons_plus.js?v=13';
+import { LP2 } from './lessons_plus2.js?v=13';
+import { LP3 } from './lessons_plus3.js?v=13';
+export const LESSON_PLUS = { ...LP, ...LP2, ...LP3 };
 export function lessonScript(key, bg) {
   const Ls = LESSONS[key]; if (!Ls) return null;
+  const P = LESSON_PLUS[key];
   const [expr, en, ja] = OPEN[Ls.who] || OPEN.chen;
   const strip = s => s.replace(/[\[\]]/g, '');
+  const firstEn = ex => strip(ex[0][0]).replace(/^[×○]\s*/, '');
   const out = [];
   if (bg) out.push({ bg });
   out.push({ cast: [[Ls.who, 0.5, expr]] });
   out.push([Ls.who, expr, en, ja]);
-  out.push({ board: { title: Ls.title, formula: Ls.formula, rows: Ls.ex } });
-  Ls.ex.forEach(([e, j], i) => out.push([Ls.who, 'normal', strip(e), j]));
+  if (P) {
+    // 本編：これは何か → 作り方の手順（語順の変化を含む）→ 型のまとめ → よくある間違い
+    out.push([Ls.who, 'normal', '', '【これは何？】' + strip(P.what)]);
+    P.steps.forEach(([t, explain, ex], i) => {
+      out.push({ board: { title: `STEP ${i + 1}　${t}`, formula: i === 0 ? Ls.formula : '', rows: ex } });
+      const spoken = ex.find(e => !/^[×]/.test(e[0]));
+      out.push([Ls.who, 'normal', spoken ? strip(spoken[0]).replace(/^[○]\s*/, '') : '', strip(explain)]);
+    });
+    out.push({ board: { title: Ls.title + '　まとめ', formula: Ls.formula, rows: Ls.ex } });
+    out.push([Ls.who, 'normal', strip(Ls.ex[0][0]), '【まとめ】型を声に出して確認。' + Ls.ex[0][1]]);
+  } else {
+    out.push({ board: { title: Ls.title, formula: Ls.formula, rows: Ls.ex } });
+    Ls.ex.forEach(([e, j]) => out.push([Ls.who, 'normal', strip(e), j]));
+  }
   out.push([Ls.who, 'think', 'Here is the reason.', '【なぜ？】' + Ls.why]);
   const [wrong, right, note] = Ls.trap;
   out.push([Ls.who, 'angry', `Not "${wrong}." Say "${right}."`, '【よくある間違い】' + note]);

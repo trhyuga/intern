@@ -5,8 +5,8 @@
 //  ・効果音：正解・ミス・攻撃・レベルアップなど
 //  ・iPhone で他のアプリから戻った時に音が止まる問題への手当ては internV の audio.js と同じ考え方
 // ============================================================
-import { IOS, seeded } from './core.js?v=12';
-import { S } from './save.js?v=12';
+import { IOS, seeded } from './core.js?v=13';
+import { S } from './save.js?v=13';
 
 const midi = n => 440 * Math.pow(2, (n - 69) / 12);
 let ctx = null, master = null, bgmG = null, seG = null, rev = null, noiseBuf = null, duck = null;
@@ -61,7 +61,10 @@ export function applyVolume() {
   seG.gain.setTargetAtTime(0.85 * S.settings.se, ctx.currentTime, 0.1);
 }
 // 英語の読み上げ中は曲を小さくする
-export function duckBgm(on) { if (ctx && duck) duck.gain.setTargetAtTime(on ? 0.22 : 1, ctx.currentTime, 0.08); }
+let duckLevel = 0.22;
+// オープニングなど、曲と読み上げを重ねたい場面では、曲をあまり下げない
+export function setDuckLevel(v) { duckLevel = v; }
+export function duckBgm(on) { if (ctx && duck) duck.gain.setTargetAtTime(on ? duckLevel : 1, ctx.currentTime, 0.08); }
 
 // ---------- 楽器 ----------
 function env(g, t, a, peak, d) { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0008, t + a + d); }

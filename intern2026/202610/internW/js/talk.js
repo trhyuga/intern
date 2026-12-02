@@ -4,14 +4,14 @@
 //  ・「スキップ」だけは読み上げを止めて最後まで飛ばす
 //  ・途中に「返事を選ぶ」問題が入る
 // ============================================================
-import { S, save } from './save.js?v=12';
-import { h, btn, layer, hud, typeText } from './ui.js?v=12';
-import { ask, explain, afterCorrect } from './quiz.js?v=12';
-import { sfx, play } from './audio.js?v=12';
-import { speak, stopSpeak, idle } from './speech.js?v=12';
-import * as stage from './stage.js?v=12';
-import { CHARS, speakerName } from './data/chars.js?v=12';
-import { sleep, esc } from './core.js?v=12';
+import { S, save } from './save.js?v=13';
+import { h, btn, layer, hud, typeText } from './ui.js?v=13';
+import { ask, explain, afterCorrect } from './quiz.js?v=13';
+import { sfx, play } from './audio.js?v=13';
+import { speak, stopSpeak, idle } from './speech.js?v=13';
+import * as stage from './stage.js?v=13';
+import { CHARS, speakerName } from './data/chars.js?v=13';
+import { sleep, esc } from './core.js?v=13';
 
 export async function runTalk(script, { mobs = {}, skippable = true } = {}) {
   stage.ST.ground = 0.84;
@@ -100,6 +100,6 @@ function boardNode(b) {
   const hl = t => esc(t).replace(/\[(.+?)\]/g, '<mark>$1</mark>');
   const chips = String(b.formula).split(/ ＋ | ／ /).map((c, i, a) => `<span class="bchip">${esc(c)}</span>`).join('');
   const el = document.createElement('div'); el.className = 'board';
-  el.innerHTML = `<div class="bt">📖 ${esc(b.title)}</div><div class="bf">${chips}</div>` + (b.rows || []).map(r => `<div class="br"><div class="ben">${hl(r[0])}</div><div class="bja">${esc(r[1])}</div></div>`).join('');
+  el.innerHTML = `<div class="bt">📖 ${esc(b.title)}</div>${b.formula ? `<div class="bf">${chips}</div>` : ''}` + (b.rows || []).map(r => `<div class="br"><div class="ben">${hl(r[0])}</div><div class="bja">${esc(r[1])}</div></div>`).join('');
   return el;
 }

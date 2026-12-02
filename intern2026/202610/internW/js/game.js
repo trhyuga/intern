@@ -3,22 +3,22 @@
 //  ・ステージは順番に開く。クリア済みは何度でも遊べる（周回でも力は伸び続ける）
 //  ・得点が低い／復習の時期が来たステージには「さび」の印
 // ============================================================
-import { S, save, stat, fmt, DAILY, daily, statSum, STATS, STAT_INFO, addXP, grow, xpNeed, maxHP, exportCode, importCode, reset, saveSlot, loadSlot, slotData, SLOTS } from './save.js?v=12';
-import { h, btn, layer, hud, toast, modal, confirmBox, alertBox, face, $ } from './ui.js?v=12';
-import { runBattle, GEAR, rankOf } from './battle.js?v=12';
-import { runTalk } from './talk.js?v=12';
-import { NODE, ORDER, UNIT, poolIds, dueCount, weakTags, unitOrder, QB, unitMastery, CONQ } from './review.js?v=12';
-import { TERMS } from './data/index.js?v=12';
-import { SCRIPTS } from './data/scripts.js?v=12';
-import { LESSONS, lessonScript } from './data/lessons.js?v=12';
-import { EXPL, TAGNAME } from './data/explain.js?v=12';
-import { CHARS } from './data/chars.js?v=12';
-import { sfx, play, applyVolume } from './audio.js?v=12';
-import { speak } from './speech.js?v=12';
-import * as stage from './stage.js?v=12';
-import { G, esc, sleep } from './core.js?v=12';
-import { ending } from './cinema.js?v=12';
-import { teaGame, labGame, reportGame, SHOP, buy } from './minigames.js?v=12';
+import { S, save, stat, fmt, DAILY, daily, statSum, STATS, STAT_INFO, addXP, grow, xpNeed, maxHP, exportCode, importCode, reset, saveSlot, loadSlot, slotData, SLOTS } from './save.js?v=13';
+import { h, btn, layer, hud, toast, modal, confirmBox, alertBox, face, $ } from './ui.js?v=13';
+import { runBattle, GEAR, rankOf } from './battle.js?v=13';
+import { runTalk } from './talk.js?v=13';
+import { NODE, ORDER, UNIT, poolIds, dueCount, weakTags, unitOrder, QB, unitMastery, CONQ } from './review.js?v=13';
+import { TERMS } from './data/index.js?v=13';
+import { SCRIPTS } from './data/scripts.js?v=13';
+import { LESSONS, lessonScript } from './data/lessons.js?v=13';
+import { EXPL, TAGNAME } from './data/explain.js?v=13';
+import { CHARS } from './data/chars.js?v=13';
+import { sfx, play, applyVolume } from './audio.js?v=13';
+import { speak } from './speech.js?v=13';
+import * as stage from './stage.js?v=13';
+import { G, esc, sleep } from './core.js?v=13';
+import { ending } from './cinema.js?v=13';
+import { teaGame, labGame, reportGame, SHOP, buy } from './minigames.js?v=13';
 
 const ICON = { talk: '💬', battle: '⚔️', prep: '🛡️', boss: '👹', gate: '🧱' };
 const nodeIdx = id => ORDER.indexOf(id);
@@ -145,6 +145,12 @@ export async function openNode(id) {
 export async function playLesson(key, U) {
   const sc = lessonScript(key, U && U.bg);
   if (!sc) return;
+  // 最後に、このパートの問題を1問だけ「確認」として出す（間違えても解説が出るだけ）
+  const cand = poolIds(key).map(id => QB[id]).filter(q => q.t === 'choice' && q.g && !q.word);
+  if (cand.length) {
+    const q = cand[Math.floor(Math.random() * cand.length)], who = (LESSONS[key] || {}).who || 'chen';
+    sc.splice(sc.length - 1, 0, { q, ok: [[who, 'smug', 'Correct. You understand.', '【確認】正解。もう理解できているわね。']], ng: [[who, 'normal', 'Look at the board again.', '【確認】黒板をもう一度見直して。解説のとおり、形を確かめて。']] });
+  }
   await runTalk(sc, { mobs: {} });
   S.lessons = S.lessons || {}; S.lessons[key] = 1; save();
 }
