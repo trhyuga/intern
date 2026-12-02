@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>English Quest 中学英語</title>
+<style>
+:root{--bg:#f4f7ff;--card:#fff;--ink:#1f2a44;--sub:#667;--main:#4f6bed;--ok:#18a058;--ng:#e5484d;--line:#dfe5f5;--hl:#fff3c4}
+@media (prefers-color-scheme:dark){:root{--bg:#141a2b;--card:#1d2540;--ink:#eef1ff;--sub:#a3acd0;--main:#7c91ff;--line:#2d3860;--hl:#4a4320}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;line-height:1.5}
+#app{max-width:560px;margin:0 auto;padding:16px}
+h1{font-size:1.5rem;margin:8px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0}
+.btn{display:block;width:100%;border:0;border-radius:12px;padding:14px;font-size:1rem;font-weight:700;background:var(--main);color:#fff;cursor:pointer;margin:8px 0}
+.btn.sub{background:transparent;color:var(--main);border:2px solid var(--main)}
+.btn:disabled{opacity:.4;cursor:default}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.pill{flex:1;min-width:80px;border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:10px;font-weight:700;cursor:pointer;font-size:.95rem}
+.pill.on{border-color:var(--main);background:var(--main);color:#fff}
+.mode{display:flex;gap:12px;align-items:center;text-align:left;border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:14px;padding:12px;width:100%;margin:6px 0;cursor:pointer;font-size:1rem}
+.mode.on{border-color:var(--main);background:rgba(79,107,237,.12)}
+.mode b{display:block}.mode small{color:var(--sub)}.mode .ic{font-size:1.8rem}
+.top{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:.9rem;color:var(--sub)}
+.bar{height:12px;background:var(--line);border-radius:99px;overflow:hidden;margin:6px 0}
+.bar>i{display:block;height:100%;background:var(--ng);transition:width .35s}
+.bar.xp>i{background:var(--main)}
+.monster{font-size:4rem;text-align:center;transition:transform .2s;user-select:none}
+.monster.hit{animation:hit .35s}.monster.atk{animation:atk .35s}
+@keyframes hit{0%,100%{transform:translateX(0)}25%{transform:translateX(-12px) rotate(-8deg)}75%{transform:translateX(12px) rotate(8deg)}}
+@keyframes atk{50%{transform:scale(1.3)}}
+.q{font-size:1.6rem;font-weight:800;text-align:center;margin:8px 0}
+.q small{display:block;font-size:.85rem;color:var(--sub);font-weight:600}
+.choice{display:block;width:100%;text-align:left;border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:13px;margin:8px 0;font-size:1.05rem;cursor:pointer}
+.choice.ok{border-color:var(--ok);background:rgba(24,160,88,.18)}
+.choice.ng{border-color:var(--ng);background:rgba(229,72,77,.18)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;min-height:48px;padding:8px;border-radius:12px}
+.ans{border:2px dashed var(--line);margin:8px 0}
+.chip{border:2px solid var(--main);background:var(--card);color:var(--ink);border-radius:10px;padding:8px 12px;font-size:1.05rem;font-weight:700;cursor:pointer}
+.chip.used{opacity:.25;pointer-events:none}
+input.txt{width:100%;font-size:1.3rem;padding:12px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);text-align:center}
+.fb{min-height:3.2em;padding:10px;border-radius:12px;margin:8px 0;font-weight:700}
+.fb.ok{background:rgba(24,160,88,.15);color:var(--ok)}.fb.ng{background:rgba(229,72,77,.15);color:var(--ng)}
+.fb span{display:block;color:var(--ink);font-weight:500;font-size:.9rem}
+.big{font-size:2.4rem;text-align:center}
+.rev{border-left:4px solid var(--ng);padding:6px 10px;margin:6px 0;background:var(--hl);border-radius:6px;font-size:.92rem;color:#222}
+@media (prefers-color-scheme:dark){.rev{color:var(--ink)}}
+.spk{border:0;background:none;font-size:1.3rem;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+"use strict";
+// ===== データ =====
+const WORDS={
+1:[["apple","りんご"],["book","本"],["dog","犬"],["cat","ねこ"],["school","学校"],["teacher","先生"],["friend","友達"],["family","家族"],["water","水"],["morning","朝"],["night","夜"],["happy","うれしい"],["big","大きい"],["small","小さい"],["eat","食べる"],["drink","飲む"],["run","走る"],["read","読む"],["write","書く"],["study","勉強する"],["sing","歌う"],["swim","泳ぐ"],["library","図書館"],["breakfast","朝食"],["lunch","昼食"],["dinner","夕食"],["birthday","誕生日"],["season","季節"],["weather","天気"],["color","色"],["music","音楽"]],
+2:[["visit","訪れる"],["travel","旅行する"],["decide","決める"],["remember","覚えている"],["forget","忘れる"],["believe","信じる"],["important","重要な"],["difficult","難しい"],["easy","簡単な"],["beautiful","美しい"],["dangerous","危険な"],["popular","人気のある"],["famous","有名な"],["enjoy","楽しむ"],["invite","招待する"],["borrow","借りる"],["lend","貸す"],["bring","持ってくる"],["build","建てる"],["festival","祭り"],["hospital","病院"],["station","駅"],["museum","博物館"],["restaurant","レストラン"],["interesting","おもしろい"],["strong","強い"],["mountain","山"],["island","島"],["future","未来"],["history","歴史"]],
+3:[["environment","環境"],["culture","文化"],["language","言語"],["necessary","必要な"],["experience","経験"],["achieve","達成する"],["support","支援する"],["protect","守る"],["volunteer","ボランティア"],["society","社会"],["education","教育"],["opinion","意見"],["century","世紀"],["government","政府"],["international","国際的な"],["discover","発見する"],["improve","改善する"],["introduce","紹介する"],["produce","生産する"],["attend","出席する"],["recycle","リサイクルする"],["population","人口"],["tradition","伝統"],["probably","おそらく"],["pollution","汚染"]]
+};
+const SENT={
+1:[["I like soccer very much.","私はサッカーが大好きです。"],["She is my best friend.","彼女は私の親友です。"],["We play tennis after school.","私たちは放課後テニスをします。"],["Do you have a pen?","あなたはペンを持っていますか。"],["He can swim very fast.","彼はとても速く泳げます。"],["What time do you get up?","あなたは何時に起きますか。"],["I am not a teacher.","私は先生ではありません。"],["There is a cat under the table.","テーブルの下にねこがいます。"]],
+2:[["I am going to visit Kyoto next week.","私は来週京都を訪れる予定です。"],["If it rains tomorrow, I will stay home.","もし明日雨なら、家にいます。"],["This book is more interesting than that one.","この本はあの本よりおもしろいです。"],["I have to finish my homework.","私は宿題を終えなければなりません。"],["He was watching TV when I came home.","私が帰宅したとき、彼はテレビを見ていました。"],["I want something cold to drink.","私は何か冷たい飲み物がほしいです。"],["She gave me a nice present.","彼女は私にすてきな贈り物をくれました。"],["Tokyo is the biggest city in Japan.","東京は日本で一番大きい都市です。"]],
+3:[["The book that I bought yesterday is very interesting.","私が昨日買った本はとてもおもしろいです。"],["English is spoken in many countries.","英語は多くの国で話されています。"],["I have lived in Osaka for ten years.","私は10年間大阪に住んでいます。"],["I don't know what he wants.","私は彼が何をほしいのか知りません。"],["The girl playing the guitar is my sister.","ギターを弾いている女の子は私の姉です。"],["If I were you, I would study harder.","もし私があなたなら、もっと熱心に勉強するでしょう。"],["This is the house which my father built.","これは私の父が建てた家です。"],["I have never been to Hokkaido.","私は北海道に行ったことがありません。"]]
+};
+// [文, 選択肢, 正解index, 解説]
+const GRAM={
+1:[["I ___ a student.",["am","is","are","be"],0,"I には am を使います。"],["She ___ tennis every day.",["play","plays","playing","played"],1,"主語が3人称単数の現在形は動詞に s を付けます。"],["___ you like dogs?",["Do","Does","Are","Is"],0,"一般動詞の疑問文は Do/Does。you には Do。"],["He ___ not like natto.",["do","does","is","are"],1,"3人称単数の否定文は does not。"],["There ___ two books on the desk.",["is","are","am","be"],1,"two books は複数なので are。"],["I ___ swim fast.",["can","cans","am","does"],0,"「できる」は can + 動詞の原形。"],["Look! The baby ___ now.",["sleeps","is sleeping","slept","sleep"],1,"now は「今まさに」→ 現在進行形。"],["These are ___ books.",["my","me","mine","I"],0,"「私の」+名詞 は my。"]],
+2:[["I ___ TV last night.",["watch","watched","watching","watches"],1,"last night は過去 → 過去形。"],["She is ___ than me.",["tall","taller","tallest","more tall"],1,"than があるので比較級。"],["I want ___ a doctor.",["to be","be","being","am"],0,"want to + 動詞の原形。"],["If it ___ tomorrow, we will stay home.",["rains","will rain","rained","rain"],0,"if の中は未来のことでも現在形。"],["He was ___ when I called.",["sleep","sleeping","sleeps","slept"],1,"was + ~ing で過去進行形。"],["Mt. Fuji is the ___ mountain in Japan.",["high","higher","highest","most high"],2,"the + 最上級。"],["She ___ to go home early yesterday.",["had","has","have","having"],0,"yesterday なので have to の過去形 had to。"]],
+3:[["English is ___ in many countries.",["speak","spoke","spoken","speaking"],2,"受け身は be + 過去分詞。"],["I have ___ in Tokyo since 2020.",["live","lived","living","lives"],1,"現在完了 have + 過去分詞。"],["The boy ___ under the tree is Ken.",["stand","standing","stood","stands"],1,"後ろから名詞を説明する現在分詞。"],["I have never ___ sushi.",["eat","ate","eaten","eating"],2,"have never + 過去分詞(経験)。"],["If I ___ a bird, I would fly.",["am","was","were","will be"],2,"仮定法過去では were を使います。"],["This is the book ___ I bought yesterday.",["who","which","what","where"],1,"物を説明する関係代名詞は which。"],["I don't know ___ he lives.",["where","what","who","which"],0,"「どこに住んでいるか」→ where。"],["The window ___ by Tom yesterday.",["broke","was broken","is broken","breaks"],1,"過去の受け身 was + 過去分詞。"]]
+};
+const MONS=["👾","👹","🐉","🦖","👻","🧟","🦂","🐙"];
+const MODES={word:["📖","単語クイズ","英語⇄日本語を4択で"],spell:["⌨️","スペルチャレンジ","日本語を見て英語を入力"],order:["🧩","並べ替え","単語をタップして英文を完成"],gram:["✏️","文法穴埋め","正しい形を選ぼう"]};
+// ===== ユーティリティ =====
+const $=s=>document.querySelector(s);
+const rnd=a=>a[Math.floor(Math.random()*a.length)];
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const load=()=>{try{return JSON.parse(localStorage.getItem("eq_save"))||{xp:0,best:{}}}catch(e){return{xp:0,best:{}}}};
+const store=d=>{try{localStorage.setItem("eq_save",JSON.stringify(d))}catch(e){}};
+const speak=t=>{try{const u=new SpeechSynthesisUtterance(t);u.lang="en-US";speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}};
+let save=load(),grade=1,mode="word",G=null;
+const level=()=>Math.floor(save.xp/100)+1;
+// ===== 画面 =====
+function home(){
+ G=null;
+ const lv=level(),p=save.xp%100;
+ $("#app").innerHTML=`<h1>🗡️ English Quest</h1><div class="top"><span>中学英語で魔物を倒せ！</span><span>Lv.${lv}</span></div>
+ <div class="bar xp"><i style="width:${p}%"></i></div>
+ <div class="card"><b>学年</b><div class="row" style="margin-top:8px">${[1,2,3].map(g=>`<button class="pill ${g===grade?"on":""}" data-g="${g}">中${g}</button>`).join("")}</div></div>
+ <div class="card"><b>モード</b>${Object.entries(MODES).map(([k,v])=>`<button class="mode ${k===mode?"on":""}" data-m="${k}"><span class="ic">${v[0]}</span><span><b>${v[1]}</b><small>${v[2]}</small></span></button>`).join("")}</div>
+ <button class="btn" id="go">スタート（10問）</button>
+ <div class="top"><span>ベスト：${save.best[mode+grade]!=null?save.best[mode+grade]+"点":"まだなし"}</span></div>`;
+ document.querySelectorAll("[data-g]").forEach(b=>b.onclick=()=>{grade=+b.dataset.g;home()});
+ document.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{mode=b.dataset.m;home()});
+ $("#go").onclick=start;
+}
+function makeQuestions(){
+ const N=10;
+ if(mode==="word"||mode==="spell"){
+  const pool=shuffle(WORDS[grade]).slice(0,N);
+  return pool.map(w=>{
+   if(mode==="spell")return{type:"spell",en:w[0],ja:w[1]};
+   const dir=Math.random()<.5?0:1; // 0:英→日 1:日→英
+   const others=shuffle(WORDS[grade].filter(x=>x[0]!==w[0])).slice(0,3);
+   const opts=shuffle([w,...others]);
+   return{type:"word",dir,prompt:w[dir],opts:opts.map(o=>o[1-dir]),ans:w[1-dir],en:w[0],ja:w[1]};
+  });
+ }
+ if(mode==="order"){
+  const pool=SENT[grade];
+  return shuffle(pool).concat(shuffle(pool)).slice(0,N).map(s=>({type:"order",en:s[0],ja:s[1],words:s[0].replace(/[.?!]$/,"").split(" "),end:s[0].slice(-1)}));
+ }
+ const pool=GRAM[grade];
+ return shuffle(pool).concat(shuffle(pool)).slice(0,N).map(g=>{
+  const opts=shuffle(g[1].map((t,i)=>({t,i})));
+  return{type:"gram",s:g[0],opts:opts.map(o=>o.t),ans:g[1][g[2]],note:g[3]};
+ });
+}
+function start(){
+ G={qs:makeQuestions(),i:0,score:0,combo:0,maxCombo:0,hp:100,miss:[],mon:rnd(MONS),done:false};
+ question();
+}
+function header(){
+ return `<div class="top"><span>${G.i+1} / ${G.qs.length}</span><span>🔥${G.combo}</span><span>${G.score}点</span></div>
+ <div class="monster" id="mon">${G.mon}</div><div class="bar"><i style="width:${G.hp}%"></i></div>`;
+}
+function question(){
+ const q=G.qs[G.i];G.done=false;
+ let body="";
+ if(q.type==="word"){
+  body=`<div class="q"><small>${q.dir===0?"この英語の意味は？":"この日本語を英語にすると？"}</small>${esc(q.prompt)} ${q.dir===0?'<button class="spk" id="spk">🔊</button>':""}</div>`+q.opts.map((o,i)=>`<button class="choice" data-i="${i}">${esc(o)}</button>`).join("");
+ }else if(q.type==="spell"){
+  body=`<div class="q"><small>英語で書こう（ヒント：${q.en.length}文字、頭文字 ${q.en[0]}）</small>${esc(q.ja)}</div><input class="txt" id="txt" autocomplete="off" autocapitalize="none" spellcheck="false"><button class="btn" id="chk">答える</button>`;
+ }else if(q.type==="order"){
+  body=`<div class="q"><small>並べ替えて英文を作ろう</small>${esc(q.ja)}</div><div class="chips ans" id="ans"></div><div class="chips" id="pool">${shuffle(q.words.map((w,i)=>({w,i}))).map(o=>`<button class="chip" data-i="${o.i}">${esc(o.w)}</button>`).join("")}</div><div class="row"><button class="btn sub" id="clr">やり直し</button><button class="btn" id="chk" disabled>答える</button></div>`;
+ }else{
+  body=`<div class="q"><small>（　）に入るのは？</small>${esc(q.s).replace("___","<u>＿＿＿</u>")}</div>`+q.opts.map((o,i)=>`<button class="choice" data-i="${i}">${esc(o)}</button>`).join("");
+ }
+ $("#app").innerHTML=header()+`<div class="card">${body}</div><div id="fb"></div>`;
+ if(q.type==="word"){
+  document.querySelectorAll(".choice").forEach(b=>b.onclick=()=>answer(q.opts[+b.dataset.i]===q.ans,b,q.ans,""));
+  const s=$("#spk");if(s)s.onclick=()=>speak(q.en);
+  if(q.dir===0)speak(q.en);
+ }else if(q.type==="gram"){
+  document.querySelectorAll(".choice").forEach(b=>b.onclick=()=>answer(q.opts[+b.dataset.i]===q.ans,b,q.ans,q.note));
+ }else if(q.type==="spell"){
+  const t=$("#txt");t.focus();
+  const go=()=>{if(G.done)return;answer(t.value.trim().toLowerCase()===q.en,null,q.en,"意味：「"+q.ja+"」");};
+  $("#chk").onclick=go;t.onkeydown=e=>{if(e.key==="Enter")go()};
+ }else{
+  const picked=[];
+  const draw=()=>{
+   $("#ans").innerHTML=picked.map((i,k)=>`<button class="chip" data-k="${k}">${esc(q.words[i])}</button>`).join("");
+   document.querySelectorAll("#pool .chip").forEach(c=>c.classList.toggle("used",picked.includes(+c.dataset.i)));
+   $("#chk").disabled=picked.length!==q.words.length;
+   document.querySelectorAll("#ans .chip").forEach(c=>c.onclick=()=>{if(!G.done){picked.splice(+c.dataset.k,1);draw()}});
+  };
+  document.querySelectorAll("#pool .chip").forEach(c=>c.onclick=()=>{if(!G.done){picked.push(+c.dataset.i);draw()}});
+  $("#clr").onclick=()=>{if(!G.done){picked.length=0;draw()}};
+  $("#chk").onclick=()=>{if(G.done)return;const built=picked.map(i=>q.words[i]).join(" ")+q.end;answer(built===q.en,null,q.en,q.ja);};
+  draw();
+ }
+}
+function answer(ok,btn,correct,note){
+ if(G.done)return;G.done=true;
+ const q=G.qs[G.i],mon=$("#mon");
+ document.querySelectorAll(".choice").forEach(b=>{b.disabled=true;if(b.textContent.trim()===String(correct))b.classList.add("ok")});
+ if(btn&&!ok)btn.classList.add("ng");
+ const t=$("#txt");if(t)t.disabled=true;
+ if(ok){
+  G.combo++;G.maxCombo=Math.max(G.maxCombo,G.combo);
+  G.score+=10+Math.min(G.combo-1,5)*2;
+  G.hp=Math.max(0,G.hp-10);
+  mon.classList.add("hit");
+ }else{
+  G.combo=0;G.miss.push(q);mon.classList.add("atk");
+ }
+ $("#fb").innerHTML=`<div class="fb ${ok?"ok":"ng"}">${ok?"⭕ せいかい！":"❌ 正解は「"+esc(correct)+"」"}${note?`<span>${esc(note)}</span>`:""}</div><button class="btn" id="next">${G.i+1>=G.qs.length?"結果を見る":"次へ"}</button>`;
+ const n=$("#next");n.focus();n.onclick=()=>{G.i++;G.i>=G.qs.length?result():question()};
+ if(ok&&q.type!=="gram"&&q.en)speak(q.en);
+}
+function result(){
+ const total=G.qs.length,right=total-G.miss.length;
+ const stars=right>=10?3:right>=8?2:right>=5?1:0;
+ const gain=right*5+(stars*5);
+ const before=level();
+ save.xp+=gain;
+ const key=mode+grade;
+ if(save.best[key]==null||G.score>save.best[key])save.best[key]=G.score;
+ store(save);
+ const up=level()>before;
+ const review=G.miss.map(q=>{
+  let a,b;
+  if(q.type==="word"){a=q.en;b=q.ja}else if(q.type==="spell"||q.type==="order"){a=q.en;b=q.ja}else{a=q.s.replace("___",q.ans);b=q.note}
+  return `<div class="rev"><b>${esc(a)}</b><br>${esc(b)}</div>`}).join("");
+ $("#app").innerHTML=`<div class="big">${"⭐".repeat(stars)||"💪"}</div><h1 style="text-align:center">${right} / ${total} 問せいかい</h1>
+ <div class="card" style="text-align:center">スコア <b>${G.score}</b> 点　最大コンボ <b>${G.maxCombo}</b><br>獲得 XP <b>+${gain}</b>${up?"<br>🎉 レベルアップ！ Lv."+level():""}</div>
+ ${G.miss.length?`<div class="card"><b>まちがえた問題</b>${review}</div>`:`<div class="card" style="text-align:center">🎊 パーフェクト！</div>`}
+ <button class="btn" id="again">もう一度</button><button class="btn sub" id="home">ホームへ</button>`;
+ $("#again").onclick=start;$("#home").onclick=home;
+}
+home();
+</script>
+</body>
+</html>
