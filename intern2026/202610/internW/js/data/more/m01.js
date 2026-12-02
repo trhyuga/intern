@@ -158,7 +158,7 @@ export default {
       O(['Do', 'you', 'like', 'Japanese', 'food'], 'あなたは日本食が好きですか。', 'do-q', '?'),
       TF('Do you like music?', true, null, 'あなたは音楽が好きですか。', 'do-q'),
       TF('I no like fish.', false, "I don't like fish.", '私は魚が好きではありません。', 'neg-do'),
-      TF('You do like tea?', false, 'Do you like tea?', 'あなたは紅茶が好きですか。', 'do-q'),
+      TF('Does you like tea?', false, 'Do you like tea?', 'あなたは紅茶が好きですか。', 'do-q'),
       TF("I don't have a pen.", true, null, '私はペンを持っていません。', 'neg-do'),
       L('Do you like rugby?', ['あなたはラグビーをしますか。', 'あなたはラグビーが好きですか。', 'あなたはラグビーを見ますか。', 'あなたはラグビー選手ですか。'], 1),
       L("I don't like coffee.", ['私はコーヒーを飲みます。', '私はコーヒーを作ります。', '私はコーヒーが好きではありません。', '私はコーヒーが好きです。'], 2),

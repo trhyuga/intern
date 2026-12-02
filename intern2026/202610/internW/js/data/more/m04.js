@@ -244,7 +244,7 @@ export default {
   g1u10: {
     p1: [
       Cx('I ___ at the stadium last night.', 'was', ['were', 'am', 'did'], 0, '私は昨夜、スタジアムにいました。', 'be-past', ['be-past', 'be-past', 'be-vs-do']),
-      Cx('You ___ great on the stage.', 'were', ['was', 'are', 'did'], 2, 'あなたはステージですばらしかったです。', 'be-past', ['be-past', 'be-past', 'be-vs-do']),
+      Cx('You ___ great on the stage last night.', 'were', ['was', 'are', 'did'], 2, 'あなたは昨夜ステージですばらしかったです。', 'be-past', ['be-past', 'be-past', 'be-vs-do']),
       Cx('Eddy ___ in Cape Town last year.', 'was', ['were', 'is', 'did'], 1, 'エディは去年、ケープタウンにいました。', 'be-past', ['be-past', 'be-past', 'be-vs-do']),
       Cx('The streets ___ quiet last night.', 'were', ['was', 'are', 'did'], 3, '昨夜、通りは静かでした。', 'be-past', ['be-past', 'be-past', 'be-vs-do']),
       Cx('___ you at the gym yesterday?', 'Were', ['Was', 'Did', 'Are'], 1, 'あなたは昨日、体育館にいましたか。', 'be-past', ['be-past', 'be-vs-do', 'be-past']),
