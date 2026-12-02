@@ -153,7 +153,7 @@ export default {
       rp('jun', 'Will the train be late?', ["No, it won't.", "No, it doesn't.", "No, it wasn't."], 2, '電車は遅れるかな？', 'will-q'),
       rp('eddy', 'The room is really hot.', ["I'll open the window.", 'I opened the window yesterday.', 'Yes, I will.'], 1, '部屋がすごく暑いな。', 'will'),
       rp('anna', 'What will you do after the exam?', ['I will sleep all day.', 'I slept all day.', 'Yes, I will.'], 0, '試験のあと、何をする？', 'will'),
-      O(['I', 'will', 'wait', 'for', 'you', 'here'], '私はここであなたを待っています。', 'will'),
+      O(['I', 'will', 'wait', 'for', 'you'], '私はあなたを待っています。', 'will'),
       O(['Eddy', 'will', 'not', 'be', 'late', 'again'], 'エディはもう遅れないでしょう。', 'will'),
       O(['Will', 'you', 'take', 'a', 'photo', 'of', 'us'], '私たちの写真を撮ってくれますか。', 'will-q', '?'),
       O(['Where', 'will', 'we', 'meet', 'tomorrow'], '明日、私たちはどこで会いましょうか。', 'will-q', '?'),

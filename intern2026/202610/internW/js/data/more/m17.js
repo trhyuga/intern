@@ -8,7 +8,7 @@ const RP = (who, line, right, wrong, pos, g, xt, lineJa) => { const o = ins(righ
 export default {
   g2u6: {
     p1: [
-      CH('The night train is ___ than the day train.', 'quieter', ['quietest', 'more quiet', 'quiet'], 2, '夜行列車は昼の列車より静かです。', 'comp-er', ['sup-est', 'comp-more', 'comp-er']),
+      CH('The night train is ___ than the day train.', 'quieter', ['quietest', 'quietly', 'quiet'], 2, '夜行列車は昼の列車より静かです。', 'comp-er', ['sup-est', 'comp-more', 'comp-er']),
       CH('Fumiya lives in the ___ house on his street.', 'oldest', ['older', 'more old', 'old'], 3, 'フミヤは通りでいちばん古い家に住んでいます。', 'sup-est', ['comp-er', 'comp-more', 'sup-est']),
       CH('This knife is ___ than that one.', 'sharper', ['sharpest', 'more sharp', 'sharp'], 0, 'このナイフはあれより鋭いです。', 'comp-er', ['sup-est', 'comp-more', 'comp-er']),
       CH('The Nile is the ___ river in Africa.', 'longest', ['longer', 'more long', 'long'], 1, 'ナイル川はアフリカでいちばん長い川です。', 'sup-est', ['comp-er', 'comp-more', 'sup-est']),
@@ -80,7 +80,7 @@ export default {
       L('This is the most dangerous road in town.', ['これは町でいちばん古い道です。', 'これは町でいちばん危険な道です。', 'この道はあの道より危険です。', 'この道は町でいちばん長いです。'], 1, 'comp-more'),
       L('Rugby is more popular than baseball in South Africa.', ['南アフリカでは野球のほうがラグビーより人気です。', '南アフリカでラグビーはいちばん人気です。', '南アフリカではラグビーのほうが野球より人気です。', '南アフリカでは野球もラグビーも人気がありません。'], 2, 'comp-more'),
       L('Which is more expensive, the red bag or the blue bag?', ['赤いかばんと青いかばんは同じ値段です。', '赤いかばんは青いかばんより古いです。', 'いちばん高いかばんはどれですか。', '赤いかばんと青いかばんでは、どちらが高いですか。'], 3, 'comp-more'),
-      FX(['This', 'test', 'is', 'more', 'easier', 'than', 'that', 'one'], 3, '', 'このテストはあれより簡単です。', 'comp-more'),
+      FX(['This', 'test', 'is', 'easiest', 'than', 'that', 'one'], 3, 'easier', 'このテストはあれより簡単です。', 'comp-er'),
       FX(['He', 'is', 'more', 'careful', 'that', 'his', 'brother'], 4, 'than', '彼は兄より注意深いです。', 'than'),
       FX(['This', 'is', 'the', 'more', 'popular', 'game', 'in', 'Japan'], 3, 'most', 'これは日本でいちばん人気のあるゲームです。', 'comp-more'),
       FX(['Math', 'is', 'difficulter', 'than', 'English', 'for', 'me'], 2, 'more difficult', '私には数学のほうが英語より難しいです。', 'comp-more'),
@@ -123,7 +123,7 @@ export default {
       FX(['This', 'is', 'the', 'bestest', 'song', 'of', 'all'], 3, 'best', 'これはすべての中で最高の曲です。', 'irr-comp'),
       FX(['She', 'is', 'as', 'tall', 'than', 'her', 'mother'], 4, 'as', '彼女は母と同じくらいの背の高さです。', 'as-as'),
       FX(['Ms.', 'Chen', 'cooks', 'best', 'than', 'I'], 3, 'better', 'チェン先生は私より料理が上手です。', 'irr-comp'),
-      FX(['I', 'swim', 'as', 'more', 'fast', 'as', 'Jun'], 3, '', '私はジュンと同じくらい速く泳ぎます。', 'as-as'),
+      FX(['I', 'swim', 'as', 'faster', 'as', 'Jun'], 3, 'fast', '私はジュンと同じくらい速く泳ぎます。', 'as-as'),
       F('Riko sings ___ than Anna. (well)', 'better', 'リコはアンナより歌が上手です。', 'irr-comp'),
       F('This is the ___ song on the album. (good)', 'best', 'これはそのアルバムでいちばんよい曲です。', 'irr-comp'),
       RD("The school held a quiz night. Team A and Team B both got 18 points, so Team B was as good as Team A. Team C got 20 points and was the best. Daniel's team got only 12 points. It did not do as well as the other teams, but he said the next quiz would be better.", 'Which team was the best?', ['Team A.', 'Team C.', "Daniel's team."], 1, 'irr-comp'),
