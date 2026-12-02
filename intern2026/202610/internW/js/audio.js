@@ -81,7 +81,10 @@ export function applyVolume() {
 let duckLevel = 0.22;
 // オープニングなど、曲と読み上げを重ねたい場面では、曲をあまり下げない
 export function setDuckLevel(v) { duckLevel = v; }
-export function duckBgm(on) { if (ctx && duck) duck.gain.setTargetAtTime(on ? duckLevel : 1, ctx.currentTime, 0.08); }
+// iPhone の Safari は、読み上げ中に Web Audio を自分で大きく下げる（WebKit の既知の問題）。その上でこちらも下げると BGM が聞こえなくなるので、
+// iPhone では下げずに少し持ち上げて補う（圧縮器があるので割れにくい）。ほかの環境では今まで通り下げる
+const duckGain = v => IOS ? 1.3 + v * 0.6 : v;
+export function duckBgm(on) { if (ctx && duck) duck.gain.setTargetAtTime(on ? duckGain(duckLevel) : 1, ctx.currentTime, 0.08); }
 
 // ---------- 楽器 ----------
 function env(g, t, a, peak, d) { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0008, t + a + d); }
