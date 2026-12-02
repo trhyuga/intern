@@ -158,7 +158,7 @@ export function runBattle(opt) {
           L.gauge = Math.min(1, L.gauge + 0.12 + stat('EXP') * 0.006);
           if (charging) { stage.enemyCharge(false); stage.floatText(stage.size().w / 2, stage.size().h * 0.4, 'DODGE!', '#7dffb0', 32); sfx('dodge'); }
           // 中ボスの反撃：正解でも、すばやく（9秒以内に）答えられなかったら受ける
-          if (mid && res.ms >= 9000 && E.hp > 0 && !charging) {
+          if (mid && res.ms >= 9000 && E.hp > 0 && !charging && !/^(fill|spell|order|fixit)$/.test(q.t)) {   // 書く問題（入力・つづり・並べ替え・直す）は時間制限なし
             let cd = Math.round(E.atk * G.def * 0.3 * (enraged ? 1.4 : 1) * (1 - Math.min(0.45, stat('GRM') * 0.008)));
             cd = Math.max(1, cd); P.hp = Math.max(1, P.hp - cd);
             stage.shake(6); stage.flash('#ff3050', 0.2); sfx('hurt');

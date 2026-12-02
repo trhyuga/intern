@@ -78,13 +78,11 @@ export function applyVolume() {
   seG.gain.setTargetAtTime(0.85 * S.settings.se, ctx.currentTime, 0.1);
 }
 // 英語の読み上げ中は曲を小さくする
-let duckLevel = 0.22;
+let duckLevel = 0.16;
 // オープニングなど、曲と読み上げを重ねたい場面では、曲をあまり下げない
 export function setDuckLevel(v) { duckLevel = v; }
-// iPhone の Safari は、読み上げ中に Web Audio を自分で大きく下げる（WebKit の既知の問題）。その上でこちらも下げると BGM が聞こえなくなるので、
-// iPhone では下げずに少し持ち上げて補う（圧縮器があるので割れにくい）。ほかの環境では今まで通り下げる
-const duckGain = v => IOS ? 1.3 + v * 1.5 : v;
-// 読み上げ中に AudioContext を動かし直すと、読み上げの音の経路を横取りして声が出なくなることがあるので、ここでは音量だけ変える
+// 読み上げ中は BGM を下げて、声を優先する（iPhone でも同じ。声が聞こえなくなるより、BGM が小さいほうがよい）
+const duckGain = v => v;
 // 声を確実に出したい場面（オープニングのタイトルコール）で、音の出力を一時停止／再開する
 export function hush() { try { if (ctx && ctx.state === 'running') ctx.suspend(); } catch (e) { } }
 export function unhush() { try { if (ctx && ctx.state !== 'closed') { const p = ctx.resume(); if (p && p.catch) p.catch(() => { }); } } catch (e) { } }
