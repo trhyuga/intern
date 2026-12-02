@@ -3,22 +3,22 @@
 //  ・ステージは順番に開く。クリア済みは何度でも遊べる（周回でも力は伸び続ける）
 //  ・得点が低い／復習の時期が来たステージには「さび」の印
 // ============================================================
-import { S, save, stat, fmt, DAILY, daily, statSum, STATS, STAT_INFO, addXP, grow, xpNeed, maxHP, exportCode, importCode, reset, saveSlot, loadSlot, slotData, SLOTS } from './save.js?v=18';
-import { h, btn, layer, hud, toast, modal, confirmBox, alertBox, face, $ } from './ui.js?v=18';
-import { runBattle, GEAR, rankOf } from './battle.js?v=18';
-import { runTalk } from './talk.js?v=18';
-import { NODE, ORDER, UNIT, poolIds, dueCount, weakTags, unitOrder, QB, unitMastery, CONQ } from './review.js?v=18';
-import { TERMS } from './data/index.js?v=18';
-import { SCRIPTS } from './data/scripts.js?v=18';
-import { LESSONS, lessonScript } from './data/lessons.js?v=18';
-import { EXPL, TAGNAME } from './data/explain.js?v=18';
-import { CHARS } from './data/chars.js?v=18';
-import { sfx, play, applyVolume } from './audio.js?v=18';
-import { speak } from './speech.js?v=18';
-import * as stage from './stage.js?v=18';
-import { G, esc, sleep } from './core.js?v=18';
-import { ending } from './cinema.js?v=18';
-import { teaGame, labGame, reportGame, SHOP, buy } from './minigames.js?v=18';
+import { S, save, stat, fmt, DAILY, daily, statSum, STATS, STAT_INFO, addXP, grow, xpNeed, maxHP, exportCode, importCode, reset, saveSlot, loadSlot, slotData, SLOTS } from './save.js?v=19';
+import { h, btn, layer, hud, toast, modal, confirmBox, alertBox, face, $ } from './ui.js?v=19';
+import { runBattle, GEAR, rankOf } from './battle.js?v=19';
+import { runTalk } from './talk.js?v=19';
+import { NODE, ORDER, UNIT, poolIds, dueCount, weakTags, unitOrder, QB, unitMastery, CONQ } from './review.js?v=19';
+import { TERMS } from './data/index.js?v=19';
+import { SCRIPTS } from './data/scripts.js?v=19';
+import { LESSONS, lessonScript } from './data/lessons.js?v=19';
+import { EXPL, TAGNAME } from './data/explain.js?v=19';
+import { CHARS } from './data/chars.js?v=19';
+import { sfx, play, applyVolume } from './audio.js?v=19';
+import { speak } from './speech.js?v=19';
+import * as stage from './stage.js?v=19';
+import { G, esc, sleep } from './core.js?v=19';
+import { ending } from './cinema.js?v=19';
+import { teaGame, labGame, reportGame, SHOP, buy } from './minigames.js?v=19';
 
 const ICON = { talk: '💬', battle: '⚔️', prep: '🛡️', boss: '👹', gate: '🧱' };
 const nodeIdx = id => ORDER.indexOf(id);
@@ -321,6 +321,7 @@ export function showSettings() {
       btn('記録を書き出す（コピー）', () => { const c = exportCode(); if (navigator.clipboard) navigator.clipboard.writeText(c).then(() => toast('コピーしました'), () => prompt('コピーしてください', c)); else prompt('コピーしてください', c); }, 'wide sub'),
       btn('記録を読み込む', async () => { const c = prompt('書き出した記録を貼り付けてください'); if (!c) return; if (importCode(c)) { toast('読み込みました'); setTimeout(() => location.reload(), 600); } else alertBox('読み込めませんでした'); }, 'wide sub'),
       btn('はじめからやり直す', async () => { if (await confirmBox('記録をすべて消して、はじめからにしますか？')) { reset(); location.reload(); } }, 'wide danger')),
+    h('div', { class: 'card small', html: '<b>あそびかた</b><br>① マップでステージを選ぶ（📖 でレッスンを見返せる）<br>② 戦闘では、問題に正しく答えるとダメージ。間違えるとすぐ解説が出ます<br>③ 準備クエストの成績で、ボスに持ちこむ装備のランクが決まります<br>④ 学期末の「壁」は、正答率と力の合計が足りないと開きません。前のステージを周回して力を伸ばそう<br>⑤ ユニットの📘🧩ゲージが基準に届くと「制覇」。修行場では復習ラッシュやミニゲームもあそべます' }),
     h('div', { class: 'card small', html: 'iPhone では Safari の共有ボタン →「ホーム画面に追加」で、全画面のアプリとして遊べます。<br>ホーム画面のアプリとブラウザでは記録が別々なので、移すときは「書き出す／読み込む」を使ってください。' }));
   layer().innerHTML = ''; layer().className = 'map'; layer().append(h('div', { class: 'mwrapper' }, el), navBar('opt'));
 }
