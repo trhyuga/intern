@@ -128,7 +128,7 @@ export async function openNode(id) {
     if (ok === false) { if (gr === 'C') { const pid = n.id.replace(/-x$/, '-pr'); if (NODE[pid]) return openNode(pid); } return showMap(); }
     const sc = SCRIPTS[n.script] || {};
     if (sc.pre && !replay) await runTalk(sc.pre, { mobs: mobsOf(T) });
-    const r = await runBattle({ ...base, mode: 'boss', enemy: n.enemy, pool: n.pool, hp: Math.round(n.hp * (replay ? 1.1 : 1)), atk: n.atk, weak: n.weak, gear: gr, big: n.big, n: 12 });
+    const r = await runBattle({ ...base, mode: 'boss', enemy: n.enemy, pool: n.pool, hp: Math.round(n.hp * (replay ? 1.1 : 1) * (n.big ? 1 : 1.5)), atk: Math.round(n.atk * (n.big ? 1 : 1.25)), weak: n.weak, gear: gr, big: n.big, n: 12 });
     if (r.win && sc.post && !replay) await runTalk(sc.post, { mobs: mobsOf(T) });
     return showResult(id, r, { kind: 'boss', gear: gr });
   }

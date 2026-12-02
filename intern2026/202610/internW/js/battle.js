@@ -110,7 +110,9 @@ export function runBattle(opt) {
       if (!isTest && P.hp <= 0) break;
       if (isTest && L.total >= opt.n) break;
       L.turn++;
-      const charging = !isTest && L.turn % 3 === 0;
+      const mid = isBoss && !opt.big;      // 中ボス：速く答えないと反撃され、HPが減ると怒って攻撃が増える
+      const enraged = mid && E.hp <= E.max * 0.3;
+      const charging = !isTest && (L.turn % 3 === 0 || (enraged && L.turn % 2 === 0));
       let q, label = '';
       if (special) {
         // 必殺技：並べ替え・入力で大ダメージ
@@ -155,6 +157,13 @@ export function runBattle(opt) {
           if (L.combo >= 2) sfx('combo', L.combo);
           L.gauge = Math.min(1, L.gauge + 0.12 + stat('EXP') * 0.006);
           if (charging) { stage.enemyCharge(false); stage.floatText(stage.size().w / 2, stage.size().h * 0.4, 'DODGE!', '#7dffb0', 32); sfx('dodge'); }
+          // 中ボスの反撃：正解でも、すばやく（9秒以内に）答えられなかったら受ける
+          if (mid && res.ms >= 9000 && E.hp > 0 && !charging) {
+            let cd = Math.round(E.atk * G.def * 0.3 * (enraged ? 1.4 : 1) * (1 - Math.min(0.45, stat('GRM') * 0.008)));
+            cd = Math.max(1, cd); P.hp = Math.max(1, P.hp - cd);
+            stage.shake(6); stage.flash('#ff3050', 0.2); sfx('hurt');
+            stage.floatText(stage.size().w / 2, stage.size().h * 0.4, '反撃 -' + cd, '#ff6b7a', 30);
+          }
           // 仲間の援護（3コンボごと）
           if (ally && L.combo > 0 && L.combo % 3 === 0 && E.hp > 0) await allyAssist(ally, E, p);
           // ボスのフェーズ
