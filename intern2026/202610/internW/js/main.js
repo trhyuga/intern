@@ -26,6 +26,17 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); purgeArt(); } });
 ['pointerdown', 'touchend'].forEach(ev => document.addEventListener(ev, () => audio.init(true), { capture: true, passive: true }));
 initWake();
+// 原因のわからない不具合を調べられるように、エラーを画面の上に数秒だけ出す（タップで消える）。最後のエラーは localStorage に残す
+function showErr(msg) {
+  try { localStorage.setItem('thz_lasterr', new Date().toISOString() + ' ' + msg); } catch (e) { }
+  try {
+    let el = document.getElementById('errbar');
+    if (!el) { el = document.createElement('div'); el.id = 'errbar'; el.style.cssText = 'position:fixed;left:6px;right:6px;top:calc(env(safe-area-inset-top,0px) + 6px);z-index:99999;background:rgba(120,10,30,.92);color:#fff;font:11px/1.4 monospace;padding:6px 8px;border-radius:6px;word-break:break-all'; el.onclick = () => el.remove(); document.body.append(el); }
+    el.textContent = 'エラー: ' + String(msg).slice(0, 220); clearTimeout(el._t); el._t = setTimeout(() => el.remove(), 9000);
+  } catch (e) { }
+}
+window.addEventListener('error', e => showErr((e.message || 'error') + ' @' + String(e.filename || '').split('/').pop() + ':' + (e.lineno || '')));
+window.addEventListener('unhandledrejection', e => showErr('Promise: ' + ((e.reason && (e.reason.stack || e.reason.message)) || e.reason)));
 
 if (G.debug && G.q.get('monsters') === '1') {
   // 敵の絵の見本（開発用）：全種を並べて描く

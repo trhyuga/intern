@@ -42,7 +42,7 @@ function voiceFor(who) {
 
 export const canSpeak = () => 'speechSynthesis' in window;
 let chain = Promise.resolve();
-let busy = 0;
+let busy = 0, gen = 0;   // gen：stopSpeak のたびに増やし、古い読み上げの続きを捨てる
 export const speaking = () => busy > 0;
 
 function sayChunk(text, rate, who) {
@@ -81,9 +81,11 @@ function chunks(text) {
   return out;
 }
 async function say(text, rate, who, lead = LEAD) {
+  const g = gen;
   if (lead) await wait(lead);
   const cs = chunks(text);
   for (let i = 0; i < cs.length; i++) {
+    if (g !== gen) return;
     await sayChunk(cs[i][0], rate, who);
     if (cs[i][1] && i < cs.length - 1) await wait(cs[i][1]);
   }
@@ -99,9 +101,15 @@ export function speak(text, { rate, force, interrupt, who } = {}) {
 }
 // 並んでいる読み上げが終わるまで待つ（max ミリ秒で打ち切り）
 export function idle(max = 9000) { return Promise.race([chain, new Promise(r => setTimeout(r, max))]); }
-export function stopSpeak() { try { speechSynthesis.cancel(); } catch (e) { } chain = Promise.resolve(); busy = 0; duckBgm(false); }
+export function stopSpeak() { gen++; try { speechSynthesis.cancel(); } catch (e) { } chain = Promise.resolve(); busy = 0; duckBgm(false); }
 
 // iPhone などでは、最初の読み上げをタップの中で始めないと、あとから声が出ないことがある。タップのときに無音で一度「ならして」おく
 export function unlockSpeech() {
   try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; u.lang = 'en-US'; speechSynthesis.speak(u); speechSynthesis.resume(); } catch (e) { }
+}
+
+// 長いあいだ読み上げがないと、iPhone では読み上げ機能が眠って、次の声が出ないことがある。声を出さない短い発話を定期的に送って起こしておく（止めるときは戻り値の関数）
+export function keepSpeechAlive(ms = 5000) {
+  const iv = setInterval(() => { try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; u.lang = 'en-US'; speechSynthesis.speak(u); speechSynthesis.resume(); } catch (e) { } }, ms);
+  return () => clearInterval(iv);
 }
