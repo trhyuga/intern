@@ -60,7 +60,7 @@ export function fadeTo(v) { ST.fadeTarget = v; }
 const mc = document.createElement('canvas'), mctx = mc.getContext('2d'); let mkey = '';
 function drawEnemyCached(c, e, p, bob, t) {
   const size = Math.ceil(p.s * 2.3), px = Math.ceil(size * DPR);
-  const key = [Math.floor(t * 20), e.charge ? 1 : 0, e.flash > 0 ? 1 : 0, e.spec.name, px].join('|');
+  const key = [Math.floor(t * 20), e.charge ? 1 : 0, e.flash > 0 ? 1 : 0, e.spec.name, e.spec.shape, e.spec.c2, e.spec.size, e.spec.crown ? 1 : 0, px].join('|');
   if (key !== mkey) {
     mkey = key; if (mc.width !== px) { mc.width = px; mc.height = px; } else mctx.clearRect(0, 0, px, px);
     mctx.setTransform(DPR, 0, 0, DPR, 0, 0);

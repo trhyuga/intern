@@ -401,3 +401,9 @@ button{font-family:inherit;color:inherit}
 .ten.multi .pe{font-family:var(--en);font-size:18px;font-weight:700;line-height:1.4}
 .ten.multi .pj{font-family:var(--ja,inherit);font-size:13px;font-weight:400;line-height:1.55;color:#b8c0e0}
 .talkbox.narr .ten.multi .pj{color:#e6e8f8}
+
+/* ボス：障壁バー・特性・ヒール／ガードのボタン */
+.bar.s{height:7px;margin-top:3px;background:rgba(255,255,255,.12)}
+.bar.s i{background:linear-gradient(90deg,#6fd3ff,#b8ecff);box-shadow:0 0 8px #6fd3ff}
+.archchips{margin-top:4px;font-size:11px;letter-spacing:.08em;color:#9fb4ff;text-shadow:0 0 6px rgba(0,0,0,.8)}
+.btools .sp.dim{opacity:.45}

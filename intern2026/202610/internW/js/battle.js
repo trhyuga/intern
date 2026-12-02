@@ -8,12 +8,13 @@
 //  ・装備：準備クエストのランク（S/A/B/C）で、攻撃・守り・ヒント・回復アイテムが決まる
 // ============================================================
 import { S, stat, maxHP, save, dailyAdd } from './save.js?v=26';
+import { kitFor, ARCH } from './boss_kit.js?v=26';
 import { h, btn, $, layer, hud, toast, face } from './ui.js?v=26';
 import { ask, explain, afterCorrect, statOf } from './quiz.js?v=26';
 import { record, buildSet, QB, poolIds, unitOrder } from './review.js?v=26';
 import { sfx, play } from './audio.js?v=26';
 import * as stage from './stage.js?v=26';
-import { sleep, clamp, shuffle, vibrate, pick } from './core.js?v=26';
+import { sleep, clamp, shuffle, vibrate, pick, esc } from './core.js?v=26';
 import { idle, stopSpeak } from './speech.js?v=26';
 import { CHARS } from './data/chars.js?v=26';
 
@@ -61,7 +62,16 @@ export function runBattle(opt) {
     }
     const E = { ...opt.enemy, hp: enemyHp, max: enemyHp, atk: (opt.atk || (6 + (opt.termIndex || 0) * 2)) * (isBoss ? (opt.big ? 0.6 : 0.65) : 1) };   // ボス戦は長いので、1回あたりの攻撃は小さくして、長く戦えるようにする
     const P = { hp: maxHP(), max: maxHP() };
-    const L = { total: 0, ok: 0, combo: 0, maxCombo: 0, gauge: 0, turn: 0, phase: 1, finisher: false, results: [], grow: {}, overcame: 0, fast: 0 };
+    const L = { total: 0, ok: 0, combo: 0, maxCombo: 0, gauge: 0, turn: 0, phase: 1, finisher: false, results: [], grow: {}, overcame: 0, fast: 0, form: 0, shield: 0, shieldMax: 0, burn: 0, stun: 0, limit: 0, healCd: 0, guardCd: 0 };
+    // ボスの特性と変身（js/boss_kit.js）
+    const kit = isBoss ? kitFor(E.name, opt.enemy, !!opt.big) : null;
+    const baseName = E.name;
+    const arch = () => (kit ? kit.forms[L.form].arch : []);
+    const has = a => arch().includes(a);
+    const setShield = () => { if (has('barrier')) { L.shieldMax = Math.round(E.max * 0.28); L.shield = L.shieldMax; } else { L.shield = 0; L.shieldMax = 0; } };
+    const lastForm = () => !!kit && L.form >= kit.forms.length - 1;
+    const pickArch = () => { const a = arch(); return a.length ? ARCH[a[Math.floor(Math.random() * a.length)]] : null; };
+    let mode = null, guardOn = false;   // mode：'heal' ヒール ／ 'guard' ガード（次の問題がその問題になる）
     const qn = isBoss ? minQ : Math.max(opt.n, 8);
     const mk = () => opt.customSet ? shuffle(opt.customSet).slice(0, qn).map(id => QB[id]) : buildSet(opt.pool, qn, { review: opt.review || 0, before: opt.before, fresh: !!opt.fresh });
     let queue = mk();
@@ -86,11 +96,13 @@ export function runBattle(opt) {
     const ebar = h('div', { class: 'bar e' }, h('i'));
     const pbar = h('div', { class: 'bar p' }, h('i'));
     const gbar = h('div', { class: 'bar g' }, h('i'));
+    const sbar = h('div', { class: 'bar s' }, h('i'));
+    const chips = h('div', { class: 'archchips' });
     const ename = h('div', { class: 'ename', text: isTest ? (opt.mode === 'gate' ? '🧱 ' + opt.title : '🛡️ ' + opt.title) : (isBoss ? '👹 ' : '') + E.name });
     const prog = h('div', { class: 'bprog' });
     const comboEl = h('div', { class: 'combo' });
     const pinfo = h('div', { class: 'pinfo' });
-    if (!isTest) top.append(ename, ebar); else top.append(ename, prog);
+    if (!isTest) top.append(ename, ebar, ...(isBoss ? [sbar, chips] : [])); else top.append(ename, prog);
     const bottomInfo = h('div', { class: 'pbox' }, h('div', { class: 'prow' }, h('span', { class: 'pname', text: 'YOU' + (isBoss ? ` ${G.icon}` : '') }), pinfo), !isTest ? pbar : null, !isTest ? gbar : null);
     hud().innerHTML = ''; hud().append(top, comboEl);
     const qhost = h('div', { class: 'qhost' });
@@ -100,6 +112,11 @@ export function runBattle(opt) {
 
     const draw = () => {
       ebar.firstChild.style.width = (E.hp / E.max * 100) + '%';
+      if (isBoss) {
+        ename.textContent = '👹 ' + E.name;
+        sbar.style.display = L.shield > 0 ? '' : 'none'; sbar.firstChild.style.width = (L.shieldMax ? L.shield / L.shieldMax * 100 : 0) + '%';
+        chips.textContent = arch().map(a => ARCH[a].ja).join('・') + (L.stun > 0 ? '　💫 無防備' : '') + (L.burn > 0 ? '' : '');
+      }
       pbar.firstChild.style.width = (P.hp / P.max * 100) + '%';
       gbar.firstChild.style.width = (L.gauge * 100) + '%';
       gbar.classList.toggle('full', L.gauge >= 1);
@@ -109,6 +126,10 @@ export function runBattle(opt) {
       comboEl.className = 'combo' + (L.combo >= 2 ? ' on' : '') + (L.combo >= 5 ? ' hot' : '');
       tools.innerHTML = '';
       if (!isTest && L.gauge >= 1 && !L.finisher) tools.append(btn('💥 構文バースト', () => { special = true; tools.innerHTML = ''; }, 'sp'));
+      if (!isTest && !special && !mode) {
+        if (P.hp < P.max * 0.9) tools.append(btn(L.healCd > 0 ? `🩹 ヒール（あと${L.healCd}）` : '🩹 ヒール', () => { if (L.healCd > 0) return; mode = 'heal'; L.healCd = 7; tools.innerHTML = ''; }, 'sp' + (L.healCd > 0 ? ' dim' : '')));
+        tools.append(btn(L.guardCd > 0 ? `🛡 ガード（あと${L.guardCd}）` : '🛡 ガード', () => { if (L.guardCd > 0) return; mode = 'guard'; L.guardCd = 5; tools.innerHTML = ''; }, 'sp' + (L.guardCd > 0 ? ' dim' : '')));
+      }
       if (potions > 0 && P.hp < P.max) tools.append(btn(`🧪 回復（${potions}）`, () => { potions--; potUsed++; const v = Math.round(P.max * 0.45); P.hp = Math.min(P.max, P.hp + v); sfx('heal'); stage.floatText(stage.size().w * 0.5, stage.size().h * 0.38, '+' + v, '#7dffb0'); draw(); }, 'sub'));
     };
     let special = false;
@@ -116,19 +137,46 @@ export function runBattle(opt) {
 
     if (opt.tutorial) { await tip('正しく答えた文だけが、刃になる。間違えれば反撃を受けるが、その場で解説が入る。――始めるわよ。'); }
 
+    async function formUp() {
+      L.form++; const f = kit.forms[L.form]; L.phase = 2;
+      Object.assign(E, { shape: f.shape, c1: f.c1, c2: f.c2, size: f.size, crown: f.crown, name: baseName + f.suffix });
+      E.atk *= 1.15;
+      const heal = Math.round(E.max * 0.08); E.hp = Math.min(E.max, E.hp + heal);
+      const newA = ARCH[f.arch[f.arch.length - 1]];
+      sfx('roar'); stage.flash(newA.col, 0.7); stage.shake(20);
+      const ep = stage.enemyPos(); stage.burst(ep.x, ep.y, '#ffffff', 60, 460); stage.burst(ep.x, ep.y, newA.col, 40, 320);
+      stage.floatText(stage.size().w / 2, stage.size().h * 0.3, '—— ' + f.label + ' ——', '#ff7ad9', 38);
+      setShield(); L.stun = 0; L.burn = 0;
+      if (lastForm() && !opt.big) play(SG.bigboss || 'bigboss');
+      draw();
+      await sleep(900);
+      await tip(`<b>${esc(E.name)}</b> が変貌した。<br>【${newA.ja}】${newA.tip}${L.form === 1 ? '<br>ここからは、主題の文法だけが深く通る。' : ''}${lastForm() ? '<br>攻撃が激しくなる。ここが正念場だ。' : ''}`);
+      draw();
+    }
+    if (isBoss) { setShield(); draw(); await tip(`<b>${esc(E.name)}</b><br>${arch().map(a => `【${ARCH[a].ja}】${ARCH[a].tip}`).join('<br>')}<br><br>🩹 ヒール／🛡 ガードも使える。連続8コンボで LIMIT BREAK。`); }
+
     // ---------- ターン ----------
     while (true) {
       if (!isTest && E.hp <= 0) break;
       if (!isTest && P.hp <= 0) break;
       if (isTest && L.total >= opt.n) break;
-      L.turn++;
+      L.turn++; L.healCd = Math.max(0, L.healCd - 1); L.guardCd = Math.max(0, L.guardCd - 1);
+      if (!isTest) {
+        if (L.burn > 0) { L.burn--; const bd = Math.max(1, Math.round(E.atk * 0.22 * G.def)); P.hp = Math.max(1, P.hp - bd); stage.floatText(stage.size().w * 0.3, stage.size().h * 0.42, '🔥 -' + bd, '#ff8a3d', 28); sfx('hurt'); }
+        if (isBoss && has('regen') && L.turn % 4 === 0 && L.combo < 3 && E.hp < E.max) { const rg = Math.round(E.max * 0.03); E.hp = Math.min(E.max, E.hp + rg); const ep = stage.enemyPos(); stage.floatText(ep.x, ep.y - ep.s * 0.5, '+' + rg + ' 再生', '#7dffb0', 26); }
+        draw();
+      }
       const mid = isBoss && !opt.big;      // 中ボス：速く答えないと反撃され、HPが減ると怒って攻撃が増える
-      const enraged = mid && E.hp <= E.max * 0.3;
-      const charging = !isTest && (L.turn % 3 === 0 || (enraged && L.turn % 2 === 0));
+      const enraged = isBoss && lastForm();
+      const charging = !isTest && L.stun <= 0 && (L.turn % 3 === 0 || (isBoss && has('swift') && L.turn % 2 === 0) || (enraged && L.turn % 2 === 0));
       let q, label = '';
       if (special) {
         // 必殺技：並べ替え・入力で大ダメージ
         q = nextQ(x => x.t === 'order' || x.t === 'fill') || nextQ(); label = '💥 構文バースト：正しい英文で撃ち抜け';
+      } else if (mode === 'heal') {
+        q = nextQ(); label = '🩹 ヒール：正解すれば体力が回復する（攻撃はできない）';
+      } else if (mode === 'guard') {
+        q = nextQ(); label = '🛡 ガード：正解すれば、次の敵の攻撃を防ぐ（攻撃はできない）';
       } else if (isBoss && E.hp <= E.max * 0.12 && !L.finisher && L.total >= minQ - 2) {
         q = nextQ(x => (x.t === 'order' || x.t === 'fill' || x.t === 'fixit') && weakSet.has(x.g)) || nextQ(x => x.t === 'order'); label = '⚡ とどめ：この一文で終わらせろ';
       } else if (isBoss && L.phase === 2) {
@@ -150,6 +198,12 @@ export function runBattle(opt) {
         const fast = res.ms < 5000;
         if (fast) L.fast++;
         sfx('ok'); afterCorrect(q);
+        if (!isTest && (mode === 'heal' || mode === 'guard')) {
+          const wasHeal = mode === 'heal'; mode = null;
+          if (wasHeal) { const hv = Math.round(P.max * 0.28); P.hp = Math.min(P.max, P.hp + hv); sfx('heal'); stage.floatText(stage.size().w * 0.5, stage.size().h * 0.4, '+' + hv, '#7dffb0', 40); stage.burst(stage.size().w * 0.5, stage.size().h * 0.75, '#7dffb0', 24); L.burn = 0; }
+          else { guardOn = true; sfx('select'); stage.floatText(stage.size().w * 0.5, stage.size().h * 0.4, 'GUARD READY', '#7fd0ff', 34); stage.burst(stage.size().w * 0.5, stage.size().h * 0.75, '#7fd0ff', 24); }
+          draw(); await sleep(700); save(); continue;
+        }
         if (!isTest) {
           // ダメージ
           const base = 8 + stat(k) * 0.6 + S.level * 0.8;
@@ -160,7 +214,15 @@ export function runBattle(opt) {
           if (isBoss && E.hp - dmg <= 0 && !L.finisher && !label.includes('とどめ')) { dmg = Math.max(1, E.hp - E.max * 0.1); } // とどめの問題までは倒れない
           if (label.includes('とどめ')) { dmg = E.hp; L.finisher = true; tag = 'FINISH!!'; }
           else if (isBoss && L.total < minQ - 1 && E.hp - dmg <= 1) dmg = Math.max(0, E.hp - 1);   // 最低問数（中ボス50・大ボス100）に届くまでは倒れない
+          if (L.combo >= 8 && L.limit <= 0) { L.limit = 3; sfx('roar'); stage.flash('#ffd23f', 0.5); stage.floatText(stage.size().w / 2, stage.size().h * 0.28, 'LIMIT BREAK!', '#ffd23f', 44); }
+          if (L.limit > 0) { dmg *= 1.8; L.limit--; if (!tag) tag = 'LIMIT!'; }
+          if (L.stun > 0) { dmg *= 1.3; L.stun--; }
           dmg = Math.round(dmg);
+          if (isBoss && L.shield > 0 && !label.includes('とどめ')) {
+            const sd = Math.min(L.shield, dmg); L.shield -= sd; dmg -= sd;
+            const sp0 = stage.enemyPos(); stage.floatText(sp0.x, sp0.y - sp0.s * 0.2, '🛡 ' + sd, '#6fd3ff', 28);
+            if (L.shield <= 0) { L.stun = 2; sfx('crit'); stage.flash('#6fd3ff', 0.5); stage.shake(14); stage.floatText(stage.size().w / 2, stage.size().h * 0.28, 'BARRIER BREAK!', '#6fd3ff', 40); }
+          }
           E.hp = Math.max(0, E.hp - dmg);
           const p = stage.enemyPos();
           stage.slash(p.x, p.y); stage.enemyHurt(tag ? 1.5 : 1); stage.burst(p.x, p.y, tag ? '#ffd23f' : '#ffffff', tag ? 30 : 16); stage.shake(tag ? 12 : 5);
@@ -173,14 +235,15 @@ export function runBattle(opt) {
           // 中ボスの反撃：正解でも、すばやく（9秒以内に）答えられなかったら受ける
           if (mid && res.ms >= 9000 && E.hp > 0 && !charging && !/^(fill|spell|order|fixit)$/.test(q.t)) {   // 書く問題（入力・つづり・並べ替え・直す）は時間制限なし
             let cd = Math.round(E.atk * G.def * 0.2 * (enraged ? 1.4 : 1) * (1 - Math.min(0.45, stat('GRM') * 0.008)));
-            cd = Math.max(1, cd); P.hp = Math.max(1, P.hp - cd);
+            cd = Math.max(1, cd); if (guardOn) { cd = 0; guardOn = false; stage.floatText(stage.size().w / 2, stage.size().h * 0.46, 'GUARD!', '#7fd0ff', 34); }
+            P.hp = Math.max(1, P.hp - cd);
             stage.shake(6); stage.flash('#ff3050', 0.2); sfx('hurt');
             stage.floatText(stage.size().w / 2, stage.size().h * 0.4, '反撃 -' + cd, '#ff6b7a', 30);
           }
           // 仲間の援護（3コンボごと）
           if (ally && L.combo > 0 && L.combo % 3 === 0 && E.hp > 0) await allyAssist(ally, E, p);
-          // ボスのフェーズ
-          if (isBoss && L.phase === 1 && E.hp <= E.max * 0.5) { L.phase = 2; sfx('roar'); stage.flash('#ff4fa0', 0.4); stage.shake(14); await tip(`${E.name}の外殻が割れた。ここからは主題の文法だけが深く通る。間違えれば、相手は回復する。`); }
+          // ボスの変身（HPが一定を切るたびに、姿・特性が変わる）
+          if (isBoss && L.form < kit.forms.length - 1 && E.hp > 0 && E.hp <= E.max * kit.thr[L.form]) await formUp();
         } else {
           stage.burst(stage.size().w / 2, stage.size().h * 0.3, '#ffd23f', 12);
           if (ally) stage.bounce(ally);
@@ -193,13 +256,24 @@ export function runBattle(opt) {
         if (!isTest) {
           let dmg = E.atk * G.def * (1 - Math.min(0.45, stat('GRM') * 0.008)) * (charging ? 1.8 : 1);
           if (charging) dmg *= 1 - Math.min(0.4, stat('LIS') * 0.008); // 聞く力で少しかわす
+          const at = pickArch();
+          if (isBoss && has('swift')) dmg *= 1.25;
           dmg = Math.round(dmg);
+          if (guardOn) { dmg = 0; guardOn = false; }
           P.hp = Math.max(0, P.hp - dmg);
-          stage.enemyCharge(false); stage.shake(charging ? 16 : 9); stage.flash('#ff3050', 0.35); sfx('hurt');
-          stage.floatText(stage.size().w / 2, stage.size().h * 0.4, '-' + dmg, '#ff6b7a', 36);
+          const sw = stage.size();
+          stage.enemyCharge(false); stage.shake(charging ? 16 : 9); stage.flash(at ? at.col : '#ff3050', 0.35); sfx('hurt');
+          if (at) { stage.floatText(sw.w / 2, sw.h * 0.3, '⚠ ' + pick(at.atk) + (charging ? '！！' : ''), at.col, charging ? 38 : 30); stage.burst(sw.w / 2, sw.h * 0.7, at.col, charging ? 34 : 18, 300); }
+          stage.floatText(sw.w / 2, sw.h * 0.4, dmg > 0 ? '-' + dmg : 'GUARD!', dmg > 0 ? '#ff6b7a' : '#7fd0ff', 36);
+          if (dmg > 0 && isBoss) {
+            if (has('burn')) { L.burn = 3; stage.floatText(sw.w * 0.3, sw.h * 0.5, '🔥 燃焼', '#ff8a3d', 26); }
+            if (has('void')) { L.gauge = Math.max(0, L.gauge - 0.35); stage.floatText(sw.w * 0.7, sw.h * 0.5, 'ゲージ崩壊', '#a98bff', 26); }
+            if (has('drain')) { const dh = Math.round(E.max * 0.06); E.hp = Math.min(E.max, E.hp + dh); const ep2 = stage.enemyPos(); stage.floatText(ep2.x, ep2.y - 60, '+' + dh + ' 吸収', '#b38cff', 28); }
+          }
           if (isBoss && L.phase === 2) { const heal = Math.round(E.max * 0.05); E.hp = Math.min(E.max, E.hp + heal); stage.floatText(stage.enemyPos().x, stage.enemyPos().y - 60, '+' + heal, '#b38cff', 28); }
           if (label.includes('とどめ')) { const heal = Math.round(E.max * 0.12); E.hp = Math.min(E.max, E.hp + heal); }
           if (special) { special = false; L.gauge = 0.5; }
+          mode = null;
           draw();
         }
         await sleep(350);
