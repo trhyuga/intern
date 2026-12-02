@@ -4,20 +4,20 @@
 //  ・倒れると、持ち帰った魂晶の半分が残る。経験値はすべて残る
 //  ・序章はチュートリアル（遊びながら操作を覚える）
 // ============================================================
-import { THREE, G, rand, pick, on, emit, clamp } from './core.js?v=35';
-import { Level, CELL } from './level.js?v=35';
-import { Player } from './player.js?v=35';
-import { Enemy, TYPES, updateShots, clearShots, removeEnemy, showcaseModel } from './enemies.js?v=35';
-import * as FX from './fx.js?v=35';
-import { play, setIntensity, sfx } from './audio.js?v=35';
-import { S, save, addXP, tier, variety, CHAPTERS } from './progress.js?v=35';
-import { CHAPTER_INTRO, BOSS_LINE, BOSS_DEFEAT, TUTORIAL } from './story.js?v=35';
-import { I, resetInput } from './input.js?v=35';
-import { tex } from './textures.js?v=35';
-import * as UI from './ui.js?v=35';
-import { HUNTS, HUNT_RATE, DRILLS, ALLIES, guild, addPts, meet, met, metList, rankIndex, countKill, bountyName, recordDrill, addBond, bondTier, LINES } from './guild.js?v=35';
-import { summon, updateAllies, dismissRoomAllies, clearAllies, callAllies } from './allies.js?v=35';
-import { BOONS, bn, rollChoices, vow, vowReward } from './boons.js?v=35';
+import { THREE, G, rand, pick, on, emit, clamp } from './core.js?v=36';
+import { Level, CELL } from './level.js?v=36';
+import { Player } from './player.js?v=36';
+import { Enemy, TYPES, updateShots, clearShots, removeEnemy, showcaseModel } from './enemies.js?v=36';
+import * as FX from './fx.js?v=36';
+import { play, setIntensity, sfx } from './audio.js?v=36';
+import { S, save, addXP, tier, variety, CHAPTERS, UNLOCKS } from './progress.js?v=36';
+import { CHAPTER_INTRO, BOSS_LINE, BOSS_DEFEAT, TUTORIAL, bossLine, bossDefeatLine, enemyQuip, chapterIntro } from './story.js?v=36';
+import { I, resetInput } from './input.js?v=36';
+import { tex } from './textures.js?v=36';
+import * as UI from './ui.js?v=36';
+import { HUNTS, HUNT_RATE, DRILLS, ALLIES, guild, addPts, meet, met, metList, rankIndex, countKill, bountyName, recordDrill, addBond, bondTier, LINES } from './guild.js?v=36';
+import { summon, updateAllies, dismissRoomAllies, clearAllies, callAllies } from './allies.js?v=36';
+import { BOONS, bn, rollChoices, vow, vowReward } from './boons.js?v=36';
 
 // 章ごとの敵の顔ぶれ（周回の段階で増える）
 // 周回（クリア回数）が増えるほど、後ろの組が加わって、出てくる魔物の種類が増える（最大9組）
@@ -54,7 +54,14 @@ function warmEnemies() {
 export function startRun(chapterId) {
   S.runs++; save();
   G.run = { mode: 'main', rune: 0, chapter: chapterId, startChapter: chapterId, crystals: 0, xp: 0, kills: 0, time: 0, levelUps: 0, frags: [], bossKills: [], boons: {}, vows: chapterId > 0 ? { ...(S.vows || {}) } : {} };
+  // 継承：前もって預けた祝福を持ち込む（一度きり）
+  if (chapterId > 0 && S.heirs && S.heirs.length) {
+    S.heirs.forEach(id => { if (BOONS[id]) G.run.boons[id] = (G.run.boons[id] || 0) + 1; });
+    G.run.heirNames = S.heirs.map(id => BOONS[id] && BOONS[id].name).filter(Boolean);
+    S.heirs = []; save();
+  }
   loadChapter(chapterId, true);
+  if (G.run.heirNames && G.run.heirNames.length) UI.toast(`継承：${G.run.heirNames.join('・')} を持ち込んだ`, 3.5);
 }
 
 // cp：途中の記録から再開するときの記録
@@ -107,7 +114,7 @@ export function loadChapter(id, fresh, cp) {
   resetInput();
   play(ch.song, 0);
   UI.showHUD(true);
-  UI.banner(ch.name, cp ? '― 記録から再開 ―' : ch.sub, cp ? ['最後に片付けた場所から、続きを始めます。'] : (CHAPTER_INTRO[id] || []));
+  UI.banner(ch.name, cp ? '― 記録から再開 ―' : ch.sub, cp ? ['最後に片付けた場所から、続きを始めます。'] : chapterIntro(id, S.clears));
   UI.refreshHUD();
   if (id === 0) startTutorial();
   else UI.objective(null);
@@ -403,7 +410,7 @@ function activateBoss(rm, forceType) {
   callAllies('boss'); // ボス戦では、絆のある仲間が駆けつけてくれる
   play(type === 'king' || type === 'ashgod' ? 'final' : 'boss', 2);
   sfx('boom_low'); G.shake = 0.6;
-  const line = BOSS_LINE[type];
+  const line = bossLine(type, S.clears);
   UI.bossIntro(line[0], line[1]);
   UI.bossBar(boss);
 }
@@ -415,6 +422,7 @@ on('kill', (e, o) => {
   const run = G.run; if (!run) return;
   if (e.isTarget) return;
   if (o && o.selfdestruct) return; // 爆弾小鬼の自爆は、倒したことにしない（避けただけで報酬が出ないように）
+  if (!e.isBoss && run.mode !== 'drill' && Math.random() < 0.06 && performance.now() - (G.quipT || 0) > 12000) { const q = enemyQuip(e.type, S.clears); if (q) { G.quipT = performance.now(); emit('allySay', e.T.name, '#e06060', '「' + q + '」'); } }
   run.kills++; S.kills++;
   const t = tier(), hr = run.mode === 'hunt' ? HUNT_RATE : { cr: 1, xp: 1 };
   const cr = Math.round(e.T.cr * (1 + t * 0.25) * (e.elite ? 2.5 : 1) * hr.cr * (run.endless ? 1 / (1 + Math.max(0, (run.wave || 1) - 20) * 0.05) : 1) * (1 + bn('gold') * 0.2) * vowReward());
@@ -438,7 +446,7 @@ on('kill', (e, o) => {
   }
   if (e.nushi) UI.bossBar(null);
   // 依頼の掲示板
-  countKill(e.type).forEach(b => { UI.toast(`依頼達成：${bountyName(b)}（◆${b.cr}・GP +${b.pts}）`, 3); gp(b.pts); });
+  countKill(e.type, !!e.elite).forEach(b => { UI.toast(`依頼達成：${bountyName(b)}（◆${b.cr}・GP +${b.pts}）`, 3); gp(b.pts); });
   run.crystals += cr; run.xp += xp;
   dropOrb(e.x, e.z, 'cr', cr);
   if (Math.random() < (e.elite ? 0.6 : 0.12)) dropOrb(e.x + rand(-0.5, 0.5), e.z + rand(-0.5, 0.5), 'hp', 15);
@@ -473,7 +481,7 @@ function bossDown(e) {
   gp(12 + 6 * run.chapter);
   // 一緒にボスを倒した仲間とは、絆が一気に深まる
   G.allies.forEach(a => { if (a.alive) { const up = addBond(a.id, 3); if (up) { a.tier = bondTier(a.id); a.roomsLeft++; } a.say(up ? LINES[a.id].up[a.tier] : pick(LINES[a.id].win)); } });
-  UI.bossIntro(e.T.name, BOSS_DEFEAT[e.type], true);
+  UI.bossIntro(e.T.name, bossDefeatLine(e.type, S.clears), true);
   setIntensity(0);
   // 残りの手下は消える
   G.enemies.forEach(o => { if (o.alive && o !== e) { o.die({}); } });
@@ -510,7 +518,8 @@ export function finishRun(kind) {
   if (run.mode === 'drill') { emit('toCamp'); return; }
   run.over = true;
   S.checkpoint = null;
-  const keep = kind === 'dead' || kind === 'retreat' ? 0.5 : 1;
+  let keep = kind === 'dead' || kind === 'retreat' ? 0.5 : 1;
+  if (keep < 1 && S.insured) { keep = 1; S.insured = false; run.insuredUsed = true; } // 冒険者保険：魂晶が全部残る
   const gained = Math.round(run.crystals * keep);
   S.crystals += gained;
   if (kind === 'dead') S.deaths++;
@@ -518,6 +527,7 @@ export function finishRun(kind) {
   if (kind === 'clear' || kind === 'true') {
     gp(kind === 'true' ? 80 : 40);
     S.clears++;
+    UNLOCKS.filter(u => u.at === S.clears).forEach(u => guild().news.push(`周回${S.clears}回の祝い：「${u.name}」が使えるようになった。${u.desc}`));
     if (S.clears >= 2 && !S.fragments.includes(5)) { S.fragments.push(5); newFrags.push(5); }
   }
   if (S.level >= 15 && !S.fragments.includes(6)) { S.fragments.push(6); newFrags.push(6); }
@@ -786,7 +796,9 @@ function huntEnd(kind) {
   const run = G.run; if (!run || run.over) return;
   run.over = true;
   // 倒れたら魂晶は半分。自分で退いたら全部持ち帰れる（狩場は本筋より実入りが少ないぶん）。闘技場は、倒れるまで戦うのが普通なので、全部持ち帰れる
-  const gained = Math.round(run.crystals * (kind === 'dead' ? (run.endless ? 0.8 : 0.5) : 1));
+  let hk = kind === 'dead' ? (run.endless ? 0.8 : 0.5) : 1;
+  if (hk < 1 && S.insured) { hk = 1; S.insured = false; run.insuredUsed = true; }
+  const gained = Math.round(run.crystals * hk);
   S.crystals += gained; if (kind === 'dead') S.deaths++;
   let pts = 0, best = false, prevBest = 0;
   const reached = run.endless ? Math.max(0, (run.wave || 0) - (run.arenaRest ? 0 : 1)) : 0; // 突破した波（いま戦っている波は数えない）

@@ -1,14 +1,14 @@
 // ============================================================
 //  主人公：一人称の視点、移動・跳躍・回避、体力、魔道具、照準の補助
 // ============================================================
-import { THREE, G, clamp, angDiff, emit, rand } from './core.js?v=35';
-import { I, consume, pollKeys } from './input.js?v=35';
-import { S, SKILLS, has } from './progress.js?v=35';
-import { Arsenal } from './weapons.js?v=35';
-import * as FX from './fx.js?v=35';
-import { sfx } from './audio.js?v=35';
-import { bn, vow } from './boons.js?v=35';
-import { clearShots } from './enemies.js?v=35';
+import { THREE, G, clamp, angDiff, emit, rand } from './core.js?v=36';
+import { I, consume, pollKeys } from './input.js?v=36';
+import { S, SKILLS, has } from './progress.js?v=36';
+import { Arsenal } from './weapons.js?v=36';
+import * as FX from './fx.js?v=36';
+import { sfx } from './audio.js?v=36';
+import { bn, vow } from './boons.js?v=36';
+import { clearShots } from './enemies.js?v=36';
 
 const EYE = 1.6, GRAV = 20, RAD = 0.42;
 
@@ -26,7 +26,7 @@ export class Player {
     this.skills = S.skillLoadout.filter(Boolean);
     this.skillCDs = this.skills.map(() => 0);
     this.shieldT = 0; this.hurtT = 0; this.lastHurt = 9; this.revived = false; this.hitStop = 0;
-    this.autoFiring = false; this.hasteT = 0; this.fovKick = 0;
+    this.autoFiring = false; this.hasteT = 0; this.fovKick = 0; this.galeT = 0;
     this.arsenal = new Arsenal(opts.loadout || S.loadout);
     this.dead = false;
     this.locked = false; // 演出中などで動けない
@@ -121,6 +121,38 @@ export class Player {
         for (const e of G.enemies) { if (!e.alive) continue; const dx = e.x - p.x, dz = e.z - p.z, d = Math.hypot(dx, dz); if (d < 26 && (dx * fx + dz * fz) / (d || 1) > 0.3 && G.level.los(p.x, p.z, e.x, e.z)) e.stun = Math.max(e.stun, e.isBoss ? 1.2 : 3); }
         break;
       }
+      case 'gale': {
+        this.galeT = 7; this.hasteT = Math.max(this.hasteT, 7);
+        const g = this.arsenal.gun; g.ammo = g.st.mag; this.arsenal.reloading = 0; emit('weapon');
+        sfx('skill_flash'); FX.ring(p.x, p.z, 2.2, 0xa0ffe0, 0.8, 40, 0.3); FX.burst(p.x, 0.6, p.z, 0xa0ffe0, 36, 5, 0.3, 0.8, { up: 1 });
+        break;
+      }
+      case 'meteor': {
+        // 近くの敵の足もとに魔法陣が出て、すこし遅れて星が降る。敵がいなければ、前方に3つ
+        const dmg = 140 + S.level * 6, run0 = G.run;
+        let spots = G.enemies.filter(e => e.alive && !e.isTarget && e.state !== 'spawn' && Math.hypot(e.x - p.x, e.z - p.z) < 32).sort((a, b) => (b.isBoss ? 1 : 0) - (a.isBoss ? 1 : 0) || Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)).slice(0, 4).map(e => ({ x: e.x, z: e.z }));
+        if (!spots.length) { const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw); spots = [8, 13, 18].map((d, k) => ({ x: p.x + fx * d + (k - 1) * 2.5 * fz, z: p.z + fz * d - (k - 1) * 2.5 * fx })); }
+        sfx('skill_time', 0, 0.7);
+        spots.forEach((s, k) => {
+          FX.ring(s.x, s.z, 4.2, 0xff8040, 0.9, 52); FX.ring(s.x, s.z, 2.2, 0xffd080, 0.9, 30);
+          setTimeout(() => {
+            if (!G.run || G.run !== run0 || G.mode !== 'play') return;
+            FX.explosion(s.x, 1, s.z, 0xff9a40, 4.2); FX.flash(s.x, 3, s.z, 0xffb060, 20, 0.2); G.shake = Math.max(G.shake || 0, 0.45); sfx('explode', 0, 0.8);
+            for (const e of G.enemies) { if (!e.alive || e.isTarget) continue; if (Math.hypot(e.x - s.x, e.z - s.z) < 4.2 + e.rad) { const q = e.sphere('body'); emit('dmgNum', new THREE.Vector3(q.x, q.y + 0.4, q.z), dmg, false, e); if (e.damage(dmg, { ignoreShield: true, stun: 0.5, fromX: s.x, fromZ: s.z })) this.arsenal.onKill(e, null); } }
+          }, 900 + k * 180);
+        });
+        break;
+      }
+      case 'spring': {
+        if (G.run) { G.run.rune = Math.min(100, (G.run.rune || 0) + 60); emit('rune'); }
+        this.heal(this.maxHp * 0.15); sfx('levelup'); FX.pillar(p.x, p.z, 0x80d8ff, 6, 1.2, 1.4, 0.14); FX.ring(p.x, p.z, 2.4, 0x80d8ff, 0.8, 40);
+        break;
+      }
+      case 'freeze': {
+        sfx('skill_time', 0, 0.9); FX.ring(p.x, p.z, 6, 0x90d8ff, 0.9, 60); FX.ring(p.x, p.z, 12, 0xc0f0ff, 1.1, 80); emit('flash');
+        for (const e of G.enemies) { if (!e.alive || e.isTarget || Math.hypot(e.x - p.x, e.z - p.z) > 16) continue; e.slow = Math.max(e.slow, 6); e.stun = Math.max(e.stun, e.isBoss ? 0.8 : 1.8); const q = e.sphere('body'); FX.burst(q.x, q.y, q.z, 0xc0f0ff, 16, 3, 0.3, 0.8); }
+        break;
+      }
       case 'time': G.enemyTimeT = 6; sfx('skill_time'); emit('timeslow', true); break;
       case 'thunder': {
         sfx('thunder'); G.shake = 0.5;
@@ -161,9 +193,9 @@ export class Player {
     const mag = Math.min(1, Math.hypot(mx, my));
     this.moving = mag > 0.1;
     const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw);
-    const speed = (mag > 0.92 ? 7.2 : 6.0) * (1 - this.arsenal.ads * 0.35) * (1 + bn('spd') * 0.06);
+    const speed = (mag > 0.92 ? 7.2 : 6.0) * (1 - this.arsenal.ads * 0.35) * (1 + bn('spd') * 0.06) * (this.galeT > 0 ? 1.35 : 1);
     let wx = (fx * my + rx * mx) * speed, wz = (fz * my + rz * mx) * speed;
-    this.dashCD -= dt; this.dashAge += dt; this.inv -= dt; if (this.hasteT > 0) this.hasteT -= dt;
+    this.dashCD -= dt; this.dashAge += dt; this.inv -= dt; if (this.hasteT > 0) this.hasteT -= dt; if (this.galeT > 0) this.galeT -= dt;
     if (this.dashT > 0) {
       this.dashT -= dt; wx = this.dashVX; wz = this.dashVZ;
       if (Math.random() < 0.7) FX.spawn(this.pos.x + rand(-0.5, 0.5), this.feet + 0.3, this.pos.z + rand(-0.5, 0.5), 0, 0.5, 0, 0x9ad0ff, 0.3, 0.3);

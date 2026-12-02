@@ -20,7 +20,9 @@ export const WEAPONS = {
 };
 export const WEAPON_ORDER = ['bow', 'rifle', 'shotgun', 'lance', 'cannon'];
 // 強化（Lv1→5）。1段ごとに威力が上がる
-export const weaponLevelCost = lv => [0, 60, 140, 260, 420][lv] || 0;
+export const weaponLevelCost = lv => [0, 60, 140, 260, 420, 650, 900][lv] || 0;
+// 武器の強化の上限：周回で伸びる（クリア3回で Lv6、6回で Lv7）
+export const weaponMaxLv = () => 5 + (S.clears >= 3 ? 1 : 0) + (S.clears >= 6 ? 1 : 0);
 export const weaponLevelMul = lv => 1 + (lv - 1) * 0.16;
 
 // ---------- 部品 ----------
@@ -30,28 +32,36 @@ export const PARTS = {
     { id: 'scope0', name: 'なし', desc: '覗き込みは1.2倍。', zoom: 1.2, adsSpeed: 1.2, cost: 0 },
     { id: 'scope1', name: '水晶の照門', desc: '覗き込み1.6倍。素早く構えられる。', zoom: 1.6, adsSpeed: 1.4, cost: 80 },
     { id: 'scope2', name: '鷹目の遠眼鏡', desc: '覗き込み2.8倍。遠くの頭を撃ち抜く。構えは遅い。', zoom: 2.8, adsSpeed: 0.8, critBonus: 0.25, cost: 200 },
+    { id: 'scope3', name: '魔眼の照門', desc: '覗き込み2.2倍で素早く構えられ、頭への一撃がさらに重い（+0.45）。', zoom: 2.2, adsSpeed: 1.6, critBonus: 0.45, cost: 260, unlock: 2 },
   ],
   grip: [
     { id: 'grip0', name: '革巻き', desc: '標準。', recoil: 1, spread: 1, cost: 0 },
     { id: 'grip1', name: '鋼の握り', desc: '反動を35%抑える。', recoil: 0.65, spread: 0.85, cost: 90 },
     { id: 'grip2', name: '竜骨の銃床', desc: '反動とばらつきを大きく抑える。', recoil: 0.45, spread: 0.6, cost: 220 },
+    { id: 'grip3', name: '魔獣の腱', desc: '反動を大きく抑え、ばらつきもほとんど出ない。', recoil: 0.32, spread: 0.5, cost: 320, unlock: 3 },
   ],
   mag: [
     { id: 'mag0', name: '素のルーン', desc: '標準。', magMul: 1, elem: null, cost: 0 },
     { id: 'mag1', name: '大容量の弾倉', desc: '装弾数+50%。', magMul: 1.5, elem: null, cost: 100 },
     { id: 'mag2', name: '炎のルーン', desc: '当てた敵を燃やす（少しずつ傷が増える）。', magMul: 1, elem: 'fire', cost: 160 },
     { id: 'mag3', name: '氷のルーン', desc: '当てた敵の動きを鈍らせる。', magMul: 1, elem: 'ice', cost: 160 },
+    { id: 'mag4', name: '雷のルーン', desc: '当てた敵から、近くの敵へ雷が跳ねる（1発につき1回）。', magMul: 1, elem: 'shock', cost: 300, unlock: 2 },
+    { id: 'mag5', name: '毒のルーン', desc: '当てた敵を毒で蝕む（長く、強く傷が増える）。装弾数+20%。', magMul: 1.2, elem: 'poison', cost: 340, unlock: 4 },
   ],
   barrel: [
     { id: 'barrel0', name: '標準銃身', desc: '標準。', dmg: 1, rate: 1, cost: 0 },
     { id: 'barrel1', name: '長銃身', desc: '威力+18%、連射は少し遅い。', dmg: 1.18, rate: 0.92, cost: 110 },
     { id: 'barrel2', name: '双子の銃身', desc: '連射+25%、威力は少し下がる。', dmg: 0.9, rate: 1.25, cost: 150 },
+    { id: 'barrel3', name: '長銃身・改', desc: '威力+35%、連射はさらに遅くなる。', dmg: 1.35, rate: 0.85, cost: 360, unlock: 3 },
+    { id: 'barrel4', name: '連撃の銃身', desc: '連射+50%、威力は下がる。', dmg: 0.8, rate: 1.5, cost: 380, unlock: 5 },
   ],
   engrave: [
     { id: 'eng0', name: 'なし', desc: '刻印なし。', cost: 0 },
     { id: 'eng1', name: '吸命の刻印', desc: '倒した敵の命を少し吸う（HP+4）。', lifesteal: 4, cost: 180 },
     { id: 'eng2', name: '会心の刻印', desc: '頭への一撃がさらに重くなる（+40%）。', crit: 0.4, cost: 200 },
     { id: 'eng3', name: '連鎖の刻印', desc: '倒した敵が小さく爆ぜ、周りを巻き込む。', burst: true, cost: 260 },
+    { id: 'eng4', name: '追撃の刻印', desc: '頭への一撃がさらに重くなり（+60%）、倒すと少し癒える。', crit: 0.6, lifesteal: 2, cost: 420, unlock: 4 },
+    { id: 'eng5', name: '英雄の刻印', desc: 'すべての威力+15%、倒した敵が爆ぜる。', allDmg: 1.15, burst: true, cost: 600, unlock: 6 },
   ],
 };
 export const PART_SLOTS = [['scope', '照準器'], ['grip', '握り'], ['mag', '弾倉ルーン'], ['barrel', '銃身'], ['engrave', '刻印']];
@@ -63,8 +73,35 @@ export const SKILLS = {
   flash:   { name: '閃光の護符', icon: '✺', cd: 16, desc: '目の前の敵を3秒間ひるませる。', cost: 120 },
   time:    { name: '時の砂時計', icon: '⧗', cd: 30, desc: '6秒間、周りの時の流れを遅くする。', cost: 220 },
   thunder: { name: '雷霆の杖',   icon: 'ϟ', cd: 24, desc: '周りの敵すべてに雷を落とす。', cost: 260 },
+  // 周回で解放される魔道具
+  gale:    { name: '疾風の護符', icon: '≋', cd: 26, desc: '7秒間、動きが速くなり、連射も速くなる。弾倉もすぐ満タンになる。', cost: 160, unlock: 1 },
+  meteor:  { name: '流星の杖',   icon: '☄', cd: 32, desc: '近くの敵の足もとに、すこし遅れて星が降る（広い範囲に大きな傷）。', cost: 300, unlock: 2 },
+  spring:  { name: 'ルーンの泉', icon: '❖', cd: 40, desc: 'ルーンゲージが一気に貯まり、体力も少し戻る。', cost: 360, unlock: 3 },
+  freeze:  { name: '氷結の護符', icon: '❄', cd: 28, desc: '周りの敵を凍らせ、長く動きを止めて、遅くする。', cost: 280, unlock: 4 },
 };
-export const SKILL_ORDER = ['heal', 'shield', 'flash', 'time', 'thunder'];
+export const SKILL_ORDER = ['heal', 'shield', 'flash', 'time', 'thunder', 'gale', 'meteor', 'spring', 'freeze'];
+
+// 周回（クリアの回数）で解放されるもの一覧。解放されたら、ギルドの知らせでも教える
+export const UNLOCKS = [
+  { at: 1, name: '疾風の護符（魔道具）', desc: '武器と魔道具の店に並ぶ' },
+  { at: 1, name: 'ルーンの継承', desc: '出撃の前に、祝福をひとつ持ち込める（◆80）' },
+  { at: 1, name: '酒場の噂', desc: 'ギルドで、噂話や攻略のヒントが聞ける' },
+  { at: 2, name: '魔眼の照門・雷のルーン', desc: '新しい武器の部品' },
+  { at: 2, name: '流星の杖（魔道具）', desc: '敵の足もとに星を降らせる' },
+  { at: 2, name: '精鋭討伐の依頼', desc: 'ギルドの掲示板に、精鋭の依頼が出る' },
+  { at: 3, name: '魔獣の腱・長銃身・改', desc: '新しい武器の部品' },
+  { at: 3, name: '武器の強化 Lv6', desc: '強化の上限が伸びる' },
+  { at: 3, name: '冒険者保険', desc: '倒れても魂晶が全部残る（出撃前に◆60）' },
+  { at: 3, name: 'ルーンの泉（魔道具）', desc: 'ルーンゲージが一気に貯まる' },
+  { at: 4, name: '毒のルーン・追撃の刻印', desc: '新しい武器の部品' },
+  { at: 4, name: '氷結の護符（魔道具）', desc: '周りの敵を凍らせる' },
+  { at: 4, name: '継承の枠が2つに', desc: '祝福を2つ持ち込める' },
+  { at: 5, name: '連撃の銃身', desc: '新しい武器の部品' },
+  { at: 6, name: '英雄の刻印', desc: '新しい武器の部品' },
+  { at: 6, name: '武器の強化 Lv7', desc: '強化の上限がさらに伸びる' },
+  { at: 7, name: '継承の枠が3つに', desc: '祝福を3つ持ち込める' },
+  { at: 8, name: '魔物の顔ぶれが最大に', desc: '章ごとに9組、すべての魔物が出る' },
+];
 
 // ---------- スキルツリー（3系統×5段） ----------
 export const TREE = {
@@ -117,6 +154,7 @@ function fresh() {
     skillLoadout: ['heal', 'shield'],
     fragments: [],                   // 聖印の欠片（0〜6）
     clears: 0, trueClear: false,
+    heirs: [], insured: false,       // 継承の祝福（次の出撃に持ち込む）／冒険者保険
     vows: {},                        // 次の出撃で選んでいる誓約
     runs: 0, deaths: 0, kills: 0, bestChapter: 0, reached: 1,
     seenOpening: false, tutorialDone: false,

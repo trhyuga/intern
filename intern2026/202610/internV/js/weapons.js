@@ -4,15 +4,15 @@
 //  ・手元の銃は別の場面（vmScene）に描いて、壁にめり込まないようにする
 //  ・当たり判定は光線と球（頭・胴）。頭なら会心
 // ============================================================
-import { THREE, G, rand, clamp, emit } from './core.js?v=35';
-import { WEAPONS, PARTS, S, buildOf, partById, weaponLevelMul, has } from './progress.js?v=35';
-import { profBonus } from './guild.js?v=35';
-import { roundBox } from './shapes.js?v=35';
-import { bn } from './boons.js?v=35';
-import * as FX from './fx.js?v=35';
-import { sfx } from './audio.js?v=35';
-import { tex } from './textures.js?v=35';
-import { I, consume } from './input.js?v=35';
+import { THREE, G, rand, clamp, emit } from './core.js?v=36';
+import { WEAPONS, PARTS, S, buildOf, partById, weaponLevelMul, has } from './progress.js?v=36';
+import { profBonus } from './guild.js?v=36';
+import { roundBox } from './shapes.js?v=36';
+import { bn } from './boons.js?v=36';
+import * as FX from './fx.js?v=36';
+import { sfx } from './audio.js?v=36';
+import { tex } from './textures.js?v=36';
+import { I, consume } from './input.js?v=36';
 
 // ---------- 性能の計算 ----------
 export function gunStats(id) {
@@ -21,7 +21,7 @@ export function gunStats(id) {
   const treeRecoil = has('g3') ? 0.8 : 1;
   return {
     id, name: W.name, color: W.color, sfx: W.sfx, auto: W.auto, pellets: W.pellets, range: W.range,
-    dmg: W.dmg * weaponLevelMul(lv) * br.dmg * profBonus().gun * (1 + bn('dmg') * 0.10),
+    dmg: W.dmg * weaponLevelMul(lv) * br.dmg * (en.allDmg || 1) * profBonus().gun * (1 + bn('dmg') * 0.10),
     rate: W.rate * br.rate * (1 + bn('rate') * 0.08),
     mag: Math.round(W.mag * mg.magMul * (1 + bn('mag') * 0.2)),
     reload: W.reload * (has('g1') ? 0.75 : 1),
@@ -294,6 +294,8 @@ export class Arsenal {
     const d = dmg * (crit ? st.crit : 1);
     const o = { crit, head: !!head, shot: this.shotId, base: dmg, mult: st.crit, elem: st.elem, fromX: G.player.pos.x, fromZ: G.player.pos.z, kx: dir.x * 1.5, kz: dir.z * 1.5, weapon: st.id };
     const killed = e.damage(d, o);
+    // 雷のルーン：1発につき1回、近くの敵へ雷が跳ねる
+    if (st.elem === 'shock' && this.lastShock !== this.shotId && !killed) { this.lastShock = this.shotId; this.chain(e, dmg * 0.4, st); }
     // ボスが頭を守っているとき（o.guarded）は、はじかれた音と火花にして、胴を狙うよう気づかせる
     FX.impact(point.x, point.y, point.z, o.guarded ? 0xc8e8ff : crit ? 0xffff60 : e.T.eye, o.guarded ? 14 : crit ? 12 : 7);
     emit('dmgNum', point, o.dealt !== undefined ? o.dealt : d, crit && !o.guarded, e);

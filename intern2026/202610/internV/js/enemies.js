@@ -5,11 +5,11 @@
 //  ・飛行型は高く飛び、急降下してくる
 //  ・ボスは技の組み合わせで戦い、体力が半分を切ると技が増える
 // ============================================================
-import { THREE, G, rand, randi, pick, clamp, angDiff, emit } from './core.js?v=35';
-import * as FX from './fx.js?v=35';
-import { sfx } from './audio.js?v=35';
-import { tex } from './textures.js?v=35';
-import { roundBox, addRim, glowSprite, wingGeo } from './shapes.js?v=35';
+import { THREE, G, rand, randi, pick, clamp, angDiff, emit } from './core.js?v=36';
+import * as FX from './fx.js?v=36';
+import { sfx } from './audio.js?v=36';
+import { tex } from './textures.js?v=36';
+import { roundBox, addRim, glowSprite, wingGeo } from './shapes.js?v=36';
 
 // ---------- 種類 ----------
 // body/head：当たりの球（y：高さ、r：半径、f：前へのずれ）
@@ -446,7 +446,8 @@ export class Enemy {
     o.dealt = d;
     this.lastHitT = this.t;
     this.hp -= d; this.flashT = 0.08;
-    if (o.elem === 'fire') { this.burn = 3; }
+    if (o.elem === 'fire') { this.burn = 3; this.burnDmg = 4; }
+    if (o.elem === 'poison') { this.burn = 5; this.burnDmg = 7; }
     if (o.elem === 'ice') { this.slow = Math.max(this.slow, 2.5); }
     if (o.stun) this.stun = Math.max(this.stun, o.stun);
     if (o.kx && !this.T.heavy && !this.isBoss) { this.vx += o.kx; this.vz += o.kz; }
@@ -618,8 +619,8 @@ export class Enemy {
     if (this.flashT > 0) { this.flashT -= dt; P.skin.emissive.setHex(this.flashT > 0 ? 0xffffff : P.skin.userData.base); P.skin.emissiveIntensity = this.flashT > 0 ? 0.6 : 1; }
     if (this.burn > 0) {
       this.burn -= dt; this.burnT -= dt;
-      if (this.burnT <= 0) { this.burnT = 0.5; this.hp -= 4; this.flashT = 0.04; if (this.hp <= 0) { this.die({ elem: 'fire' }); return true; } }
-      if (Math.random() < dt * 20) FX.spawn(this.x + rand(-0.3, 0.3), this.y + rand(0.5, 1.5) * this.scale, this.z + rand(-0.3, 0.3), 0, 2, 0, 0xff6a20, 0.3, 0.4);
+      if (this.burnT <= 0) { this.burnT = 0.5; this.hp -= (this.burnDmg || 4); this.flashT = 0.04; if (this.hp <= 0) { this.die({ elem: 'fire' }); return true; } }
+      if (Math.random() < dt * 20) FX.spawn(this.x + rand(-0.3, 0.3), this.y + rand(0.5, 1.5) * this.scale, this.z + rand(-0.3, 0.3), 0, 2, 0, (this.burnDmg || 4) > 5 ? 0x70e060 : 0xff6a20, 0.3, 0.4);
     }
     // 激昂：体力が半分を切ると、赤く光って速くなる
     if (this.elite === 'rage' && !this.enraged && this.hp < this.maxHp * 0.5) { this.enraged = true; this.speed *= 1.55; this.flashT = 0.3; if (this.aura) { this.aura.material.color.set(0xff2020); this.aura.material.opacity = 0.9; this.aura.scale.set(4, 4, 1); } sfx('growl', this.pan(), 0.8); FX.burst(this.x, 1.2, this.z, 0xff4030, 24, 5, 0.3, 0.6); }

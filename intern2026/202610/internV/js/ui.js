@@ -1,16 +1,16 @@
 // ============================================================
 //  画面：戦闘中の表示（HUD）、野営地（出撃・武器・スキル・記録・設定）、結果
 // ============================================================
-import { THREE, G, on, emit, clamp } from './core.js?v=35';
-import { S, save, reset, exportCode, importCode, SLOTS, slotData, slotInfo, saveSlot, loadSlot, deleteSlot, WEAPONS, WEAPON_ORDER, PARTS, PART_SLOTS, SKILLS, SKILL_ORDER, TREE, CHAPTERS, xpNeed, buildOf, weaponLevelCost, canLearn, nodeCost } from './progress.js?v=35';
-import { gunStats } from './weapons.js?v=35';
-import { sfx, setVolume, getVolume, setSilentPlay, audioSessionSupported } from './audio.js?v=35';
-import { setWake, wakeSupported } from './wake.js?v=35';
-import { canFullscreen, needsHomeScreen, isStandalone, enterFullscreen } from './fullscreen.js?v=35';
-import { requestGyro } from './input.js?v=35';
-import { LORE, campTalk, FRAGMENTS } from './story.js?v=35';
-import { boonList, BOONS, VOWS, VOW_ORDER } from './boons.js?v=35';
-import { RANKS, HUNTS, DRILLS, ALLIES, ALLY_ORDER, PROF_NEED, DRILL_DAILY, MEDAL, guild, rankIndex, met, profLv, drillsLeftToday, bountyName, BOND_NAMES, bondTier } from './guild.js?v=35';
+import { THREE, G, on, emit, clamp } from './core.js?v=36';
+import { S, save, reset, exportCode, importCode, SLOTS, slotData, slotInfo, saveSlot, loadSlot, deleteSlot, WEAPONS, WEAPON_ORDER, PARTS, PART_SLOTS, SKILLS, SKILL_ORDER, TREE, CHAPTERS, xpNeed, buildOf, weaponLevelCost, weaponMaxLv, canLearn, nodeCost, UNLOCKS } from './progress.js?v=36';
+import { gunStats } from './weapons.js?v=36';
+import { sfx, setVolume, getVolume, setSilentPlay, audioSessionSupported } from './audio.js?v=36';
+import { setWake, wakeSupported } from './wake.js?v=36';
+import { canFullscreen, needsHomeScreen, isStandalone, enterFullscreen } from './fullscreen.js?v=36';
+import { requestGyro } from './input.js?v=36';
+import { LORE, campTalk, FRAGMENTS, receptionTalk, rumorOf } from './story.js?v=36';
+import { boonList, BOONS, BOON_ORDER, VOWS, VOW_ORDER } from './boons.js?v=36';
+import { RANKS, HUNTS, DRILLS, ALLIES, ALLY_ORDER, PROF_NEED, DRILL_DAILY, MEDAL, guild, rankIndex, met, profLv, drillsLeftToday, bountyName, BOND_NAMES, bondTier } from './guild.js?v=36';
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -130,7 +130,7 @@ export function bossBar(b) { bossRef = b; H.bossbar.classList.toggle('on', !!b);
 export function bossIntro(name, line, defeat) {
   H.banner.classList.remove('on'); bannerT = 0;
   H.bossintro.innerHTML = `<div class="bn">${esc(name)}</div><div class="bl">${esc(line)}</div>`;
-  H.bossintro.classList.add('on'); introT = defeat ? 3.6 : 4.5;
+  H.bossintro.classList.add('on'); introT = (defeat ? 3.6 : 4.5) + Math.max(0, String(line).length - 30) * 0.06; // 長いセリフは、長く出す
 }
 export function levelUp(lv) { H.levelup.textContent = 'LEVEL UP  ' + lv; H.levelup.classList.remove('on'); void H.levelup.offsetWidth; H.levelup.classList.add('on'); refreshHUD(); }
 export function crystalPulse() { const c = $('#hud .crys'); c.classList.remove('pulse'); void c.offsetWidth; c.classList.add('pulse'); H['h-cr'].textContent = G.run ? G.run.crystals : 0; }
@@ -179,7 +179,7 @@ export function openCamp() {
 }
 function renderCampHead() {
   $('#c-lv').textContent = S.level; $('#c-xp').style.width = (S.xp / xpNeed(S.level) * 100) + '%'; $('#c-cr').textContent = S.crystals;
-  const talk = campTalk(S); $('#mentor').innerHTML = `<b>老技師オルド</b>${esc(talk[Math.floor(Date.now() / 9000) % Math.min(talk.length, 5)])}`;
+  const talk = campTalk(S); $('#mentor').innerHTML = `<b>老技師オルド</b>${esc(talk[Math.floor(Date.now() / 9000) % talk.length])}`;
   const skillBtn = $('#camp .tabs [data-tab=skill]'); skillBtn.innerHTML = 'スキル' + (S.sp > 0 ? '<span class="dot"></span>' : '');
   const rk = document.getElementById('c-rank'); if (rk) { const r = RANKS[rankIndex()]; rk.textContent = r.id; rk.title = 'ギルドランク ' + r.id + '「' + r.name + '」'; rk.className = 'rk r' + r.id; }
   const gBtn = $('#camp .tabs [data-tab=guild]'); if (gBtn) gBtn.innerHTML = 'ギルド' + (guild().news.length ? '<span class="dot"></span>' : '');
@@ -219,6 +219,19 @@ function sortieHTML() {
       h += `<button class="vow ${act ? 'on' : ''}" data-vow="${id}"><span class="vi">${v.icon}</span><span class="vn">${esc(v.name)}</span><span class="vd">${esc(v.desc)}</span><span class="vr">魂晶・経験値 +${Math.round(v.reward * 100)}%</span></button>`; });
     h += `</div>`;
   }
+  // 出撃前の取引：継承（周回1回〜）・冒険者保険（周回3回〜）
+  if (S.clears >= 1) {
+    const slots = 1 + (S.clears >= 4 ? 1 : 0) + (S.clears >= 7 ? 1 : 0), hs = S.heirs || [];
+    h += `<h3 style="margin-top:14px">ルーンの継承<small>HEIRLOOM</small></h3><div class="stat">祝福を ${slots} つまで預けて、次の主な出撃（第一章〜）に持ち込める。1つ ◆80。預けたものは取り消せば払い戻る。（預け中 ${hs.length}/${slots}）</div><div class="vows">`;
+    BOON_ORDER.filter(id => !BOONS[id].rare || S.clears >= 3).forEach(id => {
+      const b = BOONS[id], on = hs.includes(id);
+      h += `<button class="vow ${on ? 'on' : ''}" data-heir="${id}"><span class="vi">${b.icon}</span><span class="vn">${esc(b.name)}</span><span class="vd">${esc(b.per)}</span><span class="vr">${on ? '預け済み（取り消す）' : '◆80'}</span></button>`;
+    });
+    h += `</div>`;
+  }
+  if (S.clears >= 3) {
+    h += `<h3 style="margin-top:14px">冒険者保険<small>INSURANCE</small></h3><div class="stat">次に倒れる（または退く）とき、持ち帰る魂晶が半分にならず全部残る。一度きり。</div><div class="row" style="margin-top:6px"><button class="sbtn ${S.insured ? 'go' : ''}" data-insure>${S.insured ? '✓ 加入済み（取り消すと ◆60 戻る）' : '加入する ◆60'}</button></div>`;
+  }
   h += `<div class="stat" style="margin-top:10px">クリア <b>${S.clears}</b> 回 ／ 出撃 <b>${S.runs}</b> 回 ／ 聖印の欠片 <b>${S.fragments.length}/7</b>${S.clears ? '　― 周回するほど、魔物は多様に、強くなる' : ''}</div>`;
   return h;
 }
@@ -242,7 +255,7 @@ function armsHTML() {
     if (!own) h += `<button class="sbtn" data-buyw="${id}" ${S.crystals < W.cost ? 'disabled' : ''}>入手 ◆${W.cost}</button>`;
     else {
       h += `<button class="sbtn" data-slot="${id}:0">${slot === 0 ? '✓ ' : ''}一番手</button><button class="sbtn" data-slot="${id}:1">${slot === 1 ? '✓ ' : ''}二番手</button>`;
-      if (lv < 5) h += `<button class="sbtn" data-upw="${id}" ${S.crystals < weaponLevelCost(lv) ? 'disabled' : ''}>強化 ◆${weaponLevelCost(lv)}</button>`;
+      if (lv < weaponMaxLv()) h += `<button class="sbtn" data-upw="${id}" ${S.crystals < weaponLevelCost(lv) ? 'disabled' : ''}>強化 ◆${weaponLevelCost(lv)}</button>`;
       h += `<button class="sbtn" data-arm="${id}">${armSel === id ? '▼ 改造中' : '改造'}</button>`;
     }
     h += `</div></div>`;
@@ -254,9 +267,10 @@ function armsHTML() {
     PART_SLOTS.forEach(([slot, label]) => {
       h += `<div style="margin:10px 0 4px;font-size:13px;color:var(--gold)">${label}</div><div class="cards">`;
       PARTS[slot].forEach(p => {
-        const own = !!S.parts[p.id], eq = b[slot] === p.id;
+        const own = !!S.parts[p.id], eq = b[slot] === p.id, locked = !own && (p.unlock || 0) > S.clears;
         h += `<div class="card ${eq ? 'on' : ''} ${own ? '' : 'lock'}"><div class="nm" style="font-size:13px">${esc(p.name)}</div><div class="ds">${esc(p.desc)}</div><div class="row">`;
-        if (!own) h += `<button class="sbtn" data-buyp="${p.id}" ${S.crystals < p.cost ? 'disabled' : ''}>入手 ◆${p.cost}</button>`;
+        if (locked) h += `<span class="stat">🔒 周回 ${p.unlock} 回で解放</span>`;
+        else if (!own) h += `<button class="sbtn" data-buyp="${p.id}" ${S.crystals < p.cost ? 'disabled' : ''}>入手 ◆${p.cost}</button>`;
         else if (!eq) h += `<button class="sbtn" data-eqp="${slot}:${p.id}">付ける</button>`;
         else h += `<span class="stat">✓ 装着中</span>`;
         h += `</div></div>`;
@@ -280,9 +294,10 @@ function skillHTML() {
   }
   h += `</div><h3 style="margin-top:16px">魔道具<small>ARCANA ― 二つ持ち込める</small></h3><div class="cards">`;
   SKILL_ORDER.forEach(id => {
-    const sk = SKILLS[id], own = !!S.skills[id], slot = S.skillLoadout.indexOf(id);
+    const sk = SKILLS[id], own = !!S.skills[id], slot = S.skillLoadout.indexOf(id), locked = !own && (sk.unlock || 0) > S.clears;
     h += `<div class="card ${slot >= 0 ? 'on' : ''} ${own ? '' : 'lock'}"><div class="nm">${sk.icon} ${esc(sk.name)}</div><div class="ds">${esc(sk.desc)}<br><span class="stat">待ち時間 ${sk.cd}秒</span></div><div class="row">`;
-    if (!own) h += `<button class="sbtn" data-buys="${id}" ${S.crystals < sk.cost ? 'disabled' : ''}>入手 ◆${sk.cost}</button>`;
+    if (locked) h += `<span class="stat">🔒 周回 ${sk.unlock} 回で解放</span>`;
+    else if (!own) h += `<button class="sbtn" data-buys="${id}" ${S.crystals < sk.cost ? 'disabled' : ''}>入手 ◆${sk.cost}</button>`;
     else h += `<button class="sbtn" data-sks="${id}:0">${slot === 0 ? '✓ ' : ''}一つ目</button><button class="sbtn" data-sks="${id}:1">${slot === 1 ? '✓ ' : ''}二つ目</button>`;
     h += `</div></div>`;
   });
@@ -295,6 +310,7 @@ function recordHTML() {
   h += `</div><div class="stat">${FRAGMENTS.map((f, i) => `${S.fragments.includes(i) ? '◆' : '◇'} ${esc(f)}`).join('　')}</div>`;
   h += `<div class="stat" style="margin-top:6px">${S.clears >= 1 ? '脇道の祠は、魔王を一度倒した後の出撃で現れる。' : '魔王を倒すと、何かがわかるかもしれない。'}</div>`;
   h += `<h3 style="margin-top:14px">戦いの記録<small>RECORD</small></h3><div class="res-grid" style="max-width:420px"><span>騎士のレベル</span><b>${S.level}</b><span>出撃</span><b>${S.runs}</b><span>クリア</span><b>${S.clears}${S.trueClear ? '（真の結末）' : ''}</b><span>倒れた回数</span><b>${S.deaths}</b><span>倒した魔物</span><b>${S.kills}</b></div>`;
+  h += `<h3 style="margin-top:14px">周回の解放<small>NEW GAME+</small></h3><div class="stat">魔王を倒して周回を重ねるほど、新しい品や仕組みが増える。</div><div class="stat" style="margin-top:4px">${UNLOCKS.map(u => `${S.clears >= u.at ? '◆' : '◇'} 周回${u.at}回：${esc(u.name)}${S.clears >= u.at ? '' : '（未解放）'}`).join('<br>')}</div>`;
   h += `<h3 style="margin-top:14px">断章<small>FRAGMENTS OF LORE</small></h3>`;
   LORE.forEach(l => {
     const open = l.need === 'frag' ? S.fragments.length > 0 : l.need === 'true' ? S.trueClear : S.clears >= l.need;
@@ -452,10 +468,10 @@ function bindCamp(M) {
     save(); sfx('ui'); rerender();
   });
   M.querySelectorAll('[data-arm]').forEach(b => b.onclick = () => { armSel = b.dataset.arm; sfx('ui'); rerender(); setTimeout(() => { const el = M.querySelector('h3:nth-of-type(2)'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }, 30); });
-  M.querySelectorAll('[data-buyp]').forEach(b => b.onclick = () => { const id = b.dataset.buyp; let p; for (const k in PARTS) { const f = PARTS[k].find(x => x.id === id); if (f) p = [k, f]; } buy(p[1].cost, () => { S.parts[id] = 1; S.build[armSel] = { ...buildOf(armSel), [p[0]]: id }; }); });
+  M.querySelectorAll('[data-buyp]').forEach(b => b.onclick = () => { const id = b.dataset.buyp; let p; for (const k in PARTS) { const f = PARTS[k].find(x => x.id === id); if (f) p = [k, f]; } if ((p[1].unlock || 0) > S.clears) return; buy(p[1].cost, () => { S.parts[id] = 1; S.build[armSel] = { ...buildOf(armSel), [p[0]]: id }; }); });
   M.querySelectorAll('[data-eqp]').forEach(b => b.onclick = () => { const [slot, id] = b.dataset.eqp.split(':'); S.build[armSel] = { ...buildOf(armSel), [slot]: id }; save(); sfx('ui'); rerender(); });
   M.querySelectorAll('[data-learn]').forEach(b => b.onclick = () => { const [k, i] = b.dataset.learn.split(':'); if (!canLearn(k, +i)) return; S.sp -= nodeCost(+i); S.tree[TREE[k].nodes[+i].id] = true; save(); sfx('levelup'); rerender(); });
-  M.querySelectorAll('[data-buys]').forEach(b => b.onclick = () => { const id = b.dataset.buys; buy(SKILLS[id].cost, () => { S.skills[id] = 1; }); });
+  M.querySelectorAll('[data-buys]').forEach(b => b.onclick = () => { const id = b.dataset.buys; if ((SKILLS[id].unlock || 0) > S.clears) return; buy(SKILLS[id].cost, () => { S.skills[id] = 1; }); });
   M.querySelectorAll('[data-sks]').forEach(b => b.onclick = () => {
     const [id, si] = b.dataset.sks.split(':'); const i = +si, other = 1 - i;
     if (S.skillLoadout[other] === id) S.skillLoadout[other] = S.skillLoadout[i];
@@ -463,6 +479,19 @@ function bindCamp(M) {
   });
   M.querySelectorAll('[data-replay]').forEach(b => b.onclick = () => emit('ui', 'replay', b.dataset.replay));
   bindSettings(M, rerender);
+  M.querySelectorAll('[data-heir]').forEach(b => b.onclick = () => {
+    const id = b.dataset.heir, hs = S.heirs || (S.heirs = []), slots = 1 + (S.clears >= 4 ? 1 : 0) + (S.clears >= 7 ? 1 : 0), i = hs.indexOf(id);
+    if (i >= 0) { hs.splice(i, 1); S.crystals += 80; }
+    else if (hs.length < slots && S.crystals >= 80 && (!BOONS[id].rare || S.clears >= 3)) { hs.push(id); S.crystals -= 80; }
+    else return;
+    save(); sfx('ui'); rerender(); renderCampHead && renderCampHead();
+  });
+  M.querySelectorAll('[data-insure]').forEach(b => b.onclick = () => {
+    if (S.insured) { S.insured = false; S.crystals += 60; }
+    else if (S.crystals >= 60 && S.clears >= 3) { S.insured = true; S.crystals -= 60; }
+    else return;
+    save(); sfx('ui'); rerender(); renderCampHead && renderCampHead();
+  });
   M.querySelectorAll('[data-vow]').forEach(b => b.onclick = () => { S.vows = S.vows || {}; const id = b.dataset.vow; S.vows[id] = !S.vows[id]; save(); sfx('ui'); rerender(); });
   M.querySelectorAll('[data-hunt]').forEach(b => b.onclick = () => { sfx('ok'); emit('ui', 'hunt', b.dataset.hunt); });
   M.querySelectorAll('[data-drill]').forEach(b => b.onclick = () => { sfx('ok'); emit('ui', 'drill', b.dataset.drill); });
@@ -477,6 +506,8 @@ function guildHTML() {
   if (g.news.length) { h += `<div class="gnews">${g.news.map(n => `<div>◆ ${esc(n)}</div>`).join('')}</div>`; g.news = []; save(); setTimeout(renderCampHead, 0); }
   // ランク
   const k = N ? (g.pts - R.need) / (N.need - R.need) : 1;
+  h += `<div class="recept"><b>受付嬢セラ</b>${esc(receptionTalk(S.clears || 0, R.id))}</div>`;
+  if (S.clears >= 1) h += `<div class="recept"><b>酒場の噂</b>${rumorOf(S.clears).map(esc).join('<br>')}</div>`;
   h += `<div class="grank"><div class="gbadge r${R.id}"><b>${R.id}</b></div><div class="ginfo">
     <div class="nm">ランク ${R.id}　${esc(R.name)}</div>
     <div class="gbar"><i style="width:${clamp(k, 0, 1) * 100}%"></i></div>

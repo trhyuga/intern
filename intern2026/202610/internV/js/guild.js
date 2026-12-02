@@ -5,8 +5,8 @@
 //  ・訓練場：的当てと剣の稽古。熟練の段は少しずつしか上がらず、上限も小さい（1日に熟練が伸びる回数にも限り）
 //  ・仲間：出会い方はそれぞれ（危ないときに駆けつける・ランクで登録される・狩場の出来事）
 // ============================================================
-import { S, save } from './progress.js?v=35';
-import { TYPES } from './enemies.js?v=35';
+import { S, save } from './progress.js?v=36';
+import { TYPES } from './enemies.js?v=36';
 
 export const RANKS = [
   { id: 'F', name: '見習い',   need: 0,    perk: '狩場「風見の草原」・訓練場が使える' },
@@ -122,18 +122,20 @@ function refillBounties() {
   const types = BOUNTY_TYPES.slice(0, Math.min(4, ri + 1)).flat();
   while (g.bounties.length < 3) {
     const used = g.bounties.map(b => b.type);
-    const cand = types.filter(t => !used.includes(t));
-    const type = (cand.length ? cand : types)[Math.floor(Math.random() * (cand.length || types.length))];
+    const pool = S.clears >= 2 && ri >= 1 ? types.concat(['elite', 'elite']) : types; // 周回2回から、精鋭討伐の依頼が混じる
+    const cand = pool.filter(t => !used.includes(t));
+    const type = (cand.length ? cand : pool)[Math.floor(Math.random() * (cand.length || pool.length))];
     const heavy = type === 'ogre' || type === 'knight';
+    if (type === 'elite') { const need = 3 + Math.floor(Math.random() * 3); g.bounties.push({ type, need, got: 0, pts: Math.round(12 * (ri >= 4 ? 1.5 : 1)), cr: Math.round(75 * (ri >= 4 ? 1.5 : 1)) }); continue; }
     const need = heavy ? 3 + Math.floor(Math.random() * 3) : 8 + Math.floor(Math.random() * 8);
     const mul = ri >= 4 ? 1.5 : 1;
     g.bounties.push({ type, need, got: 0, pts: Math.round((heavy ? 10 : 6 + need * 0.3) * mul), cr: Math.round((heavy ? 50 : 20 + need * 3) * mul) });
   }
 }
 // 倒した魔物を依頼に数える。達成した依頼の一覧を返す
-export function countKill(type) {
+export function countKill(type, elite) {
   const g = guild(), done = [];
-  g.bounties.forEach(b => { if (b.type === type && b.got < b.need) { b.got++; if (b.got >= b.need) done.push(b); } });
+  g.bounties.forEach(b => { if ((b.type === type || (b.type === 'elite' && elite)) && b.got < b.need) { b.got++; if (b.got >= b.need) done.push(b); } });
   done.forEach(b => {
     g.bounties.splice(g.bounties.indexOf(b), 1); g.bountyDone++;
     S.crystals += b.cr;
@@ -141,7 +143,7 @@ export function countKill(type) {
   if (done.length) refillBounties();
   return done;
 }
-export const bountyName = b => `${TYPES[b.type].name}を ${b.need} 体`;
+export const bountyName = b => b.type === 'elite' ? `精鋭の魔物を ${b.need} 体` : `${TYPES[b.type].name}を ${b.need} 体`;
 
 // ---------- 訓練場 ----------
 export const profLv = id => { const d = guild().drills[id]; const p = d ? d.prof : 0; let lv = 0; PROF_NEED.forEach((n, k) => { if (p >= n) lv = k; }); return lv; };

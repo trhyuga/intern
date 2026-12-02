@@ -5,12 +5,13 @@
 //  ・聖女：プレイヤーのそばで祈り、傷を癒す。自分では戦えず、魔物に狙われやすい
 //  魔物は、プレイヤーと仲間のうち、近くて目を引く相手を狙う（focus）。仲間は倒れても、その出撃から退くだけ
 // ============================================================
-import { THREE, G, rand, pick, emit } from './core.js?v=35';
-import * as FX from './fx.js?v=35';
-import { sfx } from './audio.js?v=35';
-import { ALLIES, guild, metList, rankIndex, bondTier, addBond, STAY_ROOMS, LINES } from './guild.js?v=35';
-import { S, save } from './progress.js?v=35';
-import { roundBox, addRim } from './shapes.js?v=35';
+import { THREE, G, rand, pick, emit } from './core.js?v=36';
+import * as FX from './fx.js?v=36';
+import { sfx } from './audio.js?v=36';
+import { ALLIES, guild, metList, rankIndex, bondTier, addBond, STAY_ROOMS, LINES } from './guild.js?v=36';
+import { S, save } from './progress.js?v=36';
+import { roundBox, addRim } from './shapes.js?v=36';
+import { allyJokes } from './story.js?v=36';
 
 // ---------- 見た目（箱と円柱で組んだ人の形） ----------
 function buildModel(id) {
@@ -112,7 +113,7 @@ export class Ally {
     // 戦いの最中のひとこと（絆が深いほど、よく話す）／プレイヤーが危ないとき
     if (this.tier >= 1 && G.enemies.some(e => e.alive && !e.isTarget)) {
       if (this.lowT <= 0 && pl.hp < pl.maxHp * 0.35) { this.lowT = 24; this.say(pick(LINES[this.id].low)); }
-      else if (this.sayT <= 0) { this.sayT = rand(26, 44) - this.tier * 4; const L = LINES[this.id].idle[this.tier]; if (L.length) this.say(pick(L)); }
+      else if (this.sayT <= 0) { this.sayT = rand(26, 44) - this.tier * 4; const L = LINES[this.id].idle[this.tier].concat(allyJokes(this.id, S.clears)); if (L.length) this.say(pick(L)); }
     }
     const dpl = Math.hypot(pl.pos.x - this.pos.x, pl.pos.z - this.pos.z);
     // 離れすぎたら、プレイヤーの後ろへ駆けつける
