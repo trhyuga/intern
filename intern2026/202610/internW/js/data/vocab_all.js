@@ -2,7 +2,7 @@
 //  ・小学校の語（E）と中1の語 → 1年のユニット　／　中2の語 → 2年　／　中3の語 → 3年
 //  ・やさしい語（★）から順に、同じカテゴリがまとまるように並べて、各ユニットにほぼ同数ずつ配る
 //  ・各ユニットに「単語の修行」ステージ（プール wa）を足す。まだ習っていない語を優先して出す
-import { unusedWords, wordQs } from './wordq.js?v=25';
+import { unusedWords, wordQs } from './wordq.js?v=26';
 
 export function addAllVocab(TERMS) {
   const units = TERMS.map(T => T.units.filter(U => !U.stage && U.q && U.nodes.some(n => n.type === 'prep')));
