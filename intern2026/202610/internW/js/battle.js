@@ -48,7 +48,13 @@ export function runBattle(opt) {
     const potBase = potions - (itemOK ? (S.items.potion || 0) : 0);
     let potUsed = 0;
     const ally = opt.ally;
-    const E = { ...opt.enemy, hp: opt.hp || 50, max: opt.hp || 50, atk: opt.atk || (6 + (opt.termIndex || 0) * 2) };
+    // 通常の戦闘は、おおよそ opt.n 問で敵が倒れるように、いまの力から敵のHPを決める（正解 n 問ぶんのダメージ）
+    let enemyHp = opt.hp || 50;
+    if (opt.autoHp && !isBoss && !isTest) {
+      const avg = (stat('VOC') + stat('GRM') + stat('LIS') + stat('RDG') + stat('EXP')) / 5;
+      enemyHp = Math.round(opt.n * 1.0 * (8 + avg * 0.6 + S.level * 0.8) * 1.15);
+    }
+    const E = { ...opt.enemy, hp: enemyHp, max: enemyHp, atk: opt.atk || (6 + (opt.termIndex || 0) * 2) };
     const P = { hp: maxHP(), max: maxHP() };
     const L = { total: 0, ok: 0, combo: 0, maxCombo: 0, gauge: 0, turn: 0, phase: 1, finisher: false, results: [], grow: {}, overcame: 0, fast: 0 };
     const mk = () => opt.customSet ? shuffle(opt.customSet).slice(0, Math.max(opt.n, 8)).map(id => QB[id]) : buildSet(opt.pool, Math.max(opt.n, 8), { review: opt.review || 0, before: opt.before, fresh: !!opt.fresh });

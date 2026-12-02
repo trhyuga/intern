@@ -108,14 +108,14 @@ export async function openNode(id) {
   if (n.type === 'battle') {
     const lk = n.pool && n.pool[0];
     if (lk && LESSONS[lk] && !(S.lessons && S.lessons[lk])) { await playLesson(lk, U); }
-    const r = await runBattle({ ...base, mode: 'battle', enemy: n.enemy, pool: n.pool, n: n.n, hp: n.hp, tutorial: n.tutorial && !replay, fresh: n.fresh });
+    const r = await runBattle({ ...base, mode: 'battle', enemy: n.enemy, pool: n.pool, n: n.tutorial ? 10 : Math.max(n.n || 0, 20), hp: n.hp, autoHp: true, tutorial: n.tutorial && !replay, fresh: n.fresh });
     return showResult(id, r, { kind: 'battle' });
   }
   if (n.type === 'prep') {
     const boss = NODE[n.boss].node;
     const ok = await preview(`🛡️ ${n.title}`, `<b>${esc(boss.title)}</b> に持ちこむ装備を決める試験です（${n.n}問）。<br>正答率で装備のランクが決まります。<br><br>${Object.entries(GEAR).map(([k, g]) => `<span class="gr r${k}">${k}</span> ${g.icon} ${g.name}：${g.ja}`).join('<br>')}<br><small>S：90%以上　A：75%以上　B：60%以上　C：それ未満</small>`, '挑戦する');
     if (!ok) return showMap();
-    const r = await runBattle({ ...base, mode: 'prep', pool: n.pool, n: n.n });
+    const r = await runBattle({ ...base, mode: 'prep', pool: n.pool, n: Math.max(n.n || 0, 15) });
     const rank = rankOf(r.acc);
     const old = S.gear[n.boss];
     if (!old || 'SABC'.indexOf(rank) < 'SABC'.indexOf(old)) S.gear[n.boss] = rank;
