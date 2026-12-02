@@ -4,8 +4,8 @@
 //  （Unit 4 What is important in a homestay?／Unit 5 What design is good for everyone?／Unit 6 How can we make a good presentation?）
 //  例文・会話はすべてこのゲームのオリジナル
 // ============================================================
-import { C, R, O, TF, L, FX, F, RD } from './q.js?v=19';
-import { wordQs } from './wordq.js?v=19';
+import { C, R, O, TF, L, FX, F, RD } from './q.js?v=21';
+import { wordQs } from './wordq.js?v=21';
 
 const MOB = {
   rule:   { name: 'ルールバインダー', shape: 'cube', c1: '#161a24', c2: '#ff5a5a', glyph: 'MUST', seed: 51 },
@@ -16,7 +16,7 @@ const MOB = {
 
 export const T = {
   id: 'g2t2', grade: 2, term: 2, title: '2年2学期', sub: '崩れゆく秩序', color: '#ff9a7f', song: 'town',
-  songs: { map: 'map_g2t2', battle: 'battle_g2t2', boss: 'boss_g2t2', bigboss: 'bigboss_g2t2' },
+  songs: { map: 'g2t2_map', talk: 'g2t2_talk', prep: 'g2t2_prep', battle: 'g2t2_battle', gate: 'g2t2_battle', boss: 'g2t2_boss', bigboss: 'g2t2_big' },
   review: 0.25,
   units: [
     // ======================= Unit 4 =======================

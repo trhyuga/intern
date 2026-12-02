@@ -4,8 +4,8 @@
 //  （Unit 6 What does it mean to be a global citizen?：仮定法 I wish ／ If＋主語＋were ／ If＋過去形 ／ 主語を説明する関係代名詞）
 //  例文・会話はすべてこのゲームのオリジナル
 // ============================================================
-import { C, R, O, TF, L, FX, F, RD } from './q.js?v=19';
-import { wordQs } from './wordq.js?v=19';
+import { C, R, O, TF, L, FX, F, RD } from './q.js?v=21';
+import { wordQs } from './wordq.js?v=21';
 
 const MOB = {
   wishless: { name: 'ウィッシュレス', shape: 'ghost', c1: '#10121a', c2: '#ffe08a', glyph: 'wish', seed: 91 },
@@ -16,7 +16,7 @@ const MOB = {
 
 export const T = {
   id: 'g3t3', grade: 3, term: 3, title: '3年3学期', sub: '願いのことば', color: '#fff0a0', song: 'town',
-  songs: { map: 'map_g3t3', battle: 'battle_g3t3', boss: 'boss_g3t3', bigboss: 'bigboss_g3t3' },
+  songs: { map: 'g3t3_map', talk: 'g3t3_talk', prep: 'g3t3_prep', battle: 'g3t3_battle', gate: 'g3t3_battle', boss: 'g3t3_boss', bigboss: 'g3t3_big' },
   review: 0.32,
   units: [
     // ======================= Unit 6 =======================

@@ -4,8 +4,8 @@
 //  （Unit 0 Discover a New Side of Classmates／Unit 1 What is special about Japanese pop culture?／Unit 2 How do you choose your clothes?／Unit 3 How can we save animals?）
 //  例文・会話はすべてこのゲームのオリジナル
 // ============================================================
-import { C, R, O, TF, L, FX, F, RD } from './q.js?v=19';
-import { wordQs, irregQs } from './wordq.js?v=19';
+import { C, R, O, TF, L, FX, F, RD } from './q.js?v=21';
+import { wordQs, irregQs } from './wordq.js?v=21';
 
 const MOB = {
   trace: { name: 'トレース', shape: 'ghost', c1: '#161c26', c2: '#7fe8ff', glyph: 'ever', seed: 71 },
@@ -16,7 +16,7 @@ const MOB = {
 
 export const T = {
   id: 'g3t1', grade: 3, term: 1, title: '3年1学期', sub: '経験という名の痕', color: '#ffd36a', song: 'town',
-  songs: { map: 'map_g3t1', battle: 'battle_g3t1', boss: 'boss_g3t1', bigboss: 'bigboss_g3t1' },
+  songs: { map: 'g3t1_map', talk: 'g3t1_talk', prep: 'g3t1_prep', battle: 'g3t1_battle', gate: 'g3t1_battle', boss: 'g3t1_boss', bigboss: 'g3t1_big' },
   review: 0.28,
   units: [
     // ======================= Unit 0 =======================

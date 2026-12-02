@@ -102,6 +102,7 @@ internW/
 ├── tools/
 │   ├── import_materials.py   提供資料 → js/data/words.js
 │   ├── check_content.mjs     問題データの機械チェック（node tools/check_content.mjs）
+│   ├── check_pairs.mjs      長いセリフを一文ずつ訳せているかの確認（node tools/check_pairs.mjs）
 │   ├── smoke_all.cjs         全問題を描画して正解できるか確かめる（Playwright）
 │   ├── bump.sh               版の番号をそろえて上げる
 │   └── make_icons.py
@@ -150,6 +151,7 @@ internW/
 
 - 確かめたこと：
   - Playwright（Chromium、390×844 の縦画面）で、自動プレイの bot が、1年・2年・3年の各学期（戦闘・準備クエスト・中ボス・壁・大ボス・エンディング）を進められること。コンソールのエラーは出ませんでした。
+- 長いセリフは一文ずつ「英文→日本語訳」で表示（`js/split.js`、手で組んだ表は `js/data/pairs_override.js`）。学期ごとの BGM（9学期×6場面）は `js/audio.js` の `TERM_MUSIC`。
   - `tools/check_content.mjs` で、全問題（約1,290問）の正解・選択肢・解説タグ・レッスン・台本に抜けがないこと。
   - 全問題の英語を、別の目で一度読み直して、誤りと紛らわしい選択肢を直しました。
 - まだのこと：

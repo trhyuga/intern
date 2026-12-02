@@ -3,8 +3,8 @@
 //  単元の題材と文法の順番は、東京書籍の令和7年度用「NEW HORIZON」年間指導計画（略案）1年 に合わせた
 //  例文・会話はすべてこのゲームのオリジナル。不規則動詞の問題は提供資料の一覧から作る
 // ============================================================
-import { C, R, O, TF, L, FX, F, RD } from './q.js?v=19';
-import { wordQs, irregQs } from './wordq.js?v=19';
+import { C, R, O, TF, L, FX, F, RD } from './q.js?v=21';
+import { wordQs, irregQs } from './wordq.js?v=21';
 
 const MOB = {
   frost:  { name: 'フロスト・エコー', shape: 'blob', c1: '#1a2430', c2: '#bfe8ff', glyph: 'past', seed: 31 },
@@ -15,7 +15,7 @@ const MOB = {
 
 export const T = {
   id: 'g1t3', grade: 1, term: 3, title: '1年3学期', sub: '凍てつく記憶', color: '#9fd8ff', song: 'winter',
-  songs: { map: 'map_g1t3', battle: 'battle_g1t3', boss: 'boss_g1t3', bigboss: 'bigboss_g1t3' },
+  songs: { map: 'g1t3_map', talk: 'g1t3_talk', prep: 'g1t3_prep', battle: 'g1t3_battle', gate: 'g1t3_battle', boss: 'g1t3_boss', bigboss: 'g1t3_big' },
   review: 0.2,
   units: [
     // ======================= Unit 9 =======================

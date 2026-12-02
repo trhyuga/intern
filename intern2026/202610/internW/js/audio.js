@@ -5,8 +5,8 @@
 //  ・効果音：正解・ミス・攻撃・レベルアップなど
 //  ・iPhone で他のアプリから戻った時に音が止まる問題への手当ては internV の audio.js と同じ考え方
 // ============================================================
-import { IOS, seeded } from './core.js?v=19';
-import { S } from './save.js?v=19';
+import { IOS, seeded } from './core.js?v=21';
+import { S } from './save.js?v=21';
 
 const midi = n => 440 * Math.pow(2, (n - 69) / 12);
 let ctx = null, master = null, bgmG = null, seG = null, rev = null, noiseBuf = null, duck = null;
@@ -218,6 +218,7 @@ function tick(t) {
   const st = step % 16, bar = Math.floor(step / 16) % s.prog.length;
   const c = s.prog[bar], six = s.beat / 4, d = bgmG;
   const m = s.mel[bar];
+  if (s.style === 'pal') { tickPal(t, s, st, bar, c, six, d, (i, oct) => { const m2 = s.mel[bar]; const v = m2[i]; if (v === null || v === undefined) return; let L = 1; while (i + L < 8 && m2[i + L] === null) L++; return { n: deg(s, c + v, oct), dur: Math.min(L, 3) * s.beat / 2 * 0.95 }; }); return; }
   const melNote = (i, oct) => { const v = m[i]; if (v === null || v === undefined) return; let L = 1; while (i + L < 8 && m[i + L] === null) L++; return { n: deg(s, c + v, oct), dur: Math.min(L, 3) * s.beat / 2 * 0.95 }; };
   switch (s.style) {
     case 'pop': {
@@ -275,8 +276,75 @@ function tick(t) {
     }
   }
 }
+
+// ============================================================
+//  学期ごとの曲（全9学期 × 6場面：地図・会話・準備・戦闘・ボス・大ボス）
+//  学期ごとに「楽器のえらび方（パレット）」「調」「テンポ」を変え、場面ごとに「ドラムの強さ・アルペジオの細かさ・伴奏の厚み」を変える
+//  英語の聞き取りをじゃましないよう、旋律は中音域、読み上げ中は自動で曲を下げる
+// ============================================================
+const kck = (d, t, v) => kick(d, t, v);
+const PALS = {
+  spring:     { lead: (d, t, n, dur, v) => lead(d, t, n, dur, v * 1.0, 'square', 3), arp: (d, t, n, v, pan) => marimba(d, t, n, v * 1.2, pan), pad: (d, t, ch, dur, v) => pad(d, t, ch, dur, v, 1400), bass: (d, t, n, dur, v) => bass(d, t, n, dur, v, 'triangle'), snareCl: true },
+  autumn:     { lead: (d, t, n, dur, v) => lead(d, t, n, dur * 1.1, v * 0.9, 'triangle', 5), arp: (d, t, n, v, pan) => pluck(d, t, n, v, pan, 'triangle', 0.35), pad: (d, t, ch, dur, v) => ch.forEach(n => strings(d, t, n, dur, v * 0.7)), bass: (d, t, n, dur, v) => bass(d, t, n, dur, v, 'sine'), snareCl: false },
+  winter:     { lead: (d, t, n, dur, v) => { bell(d, t, n + 12, v * 0.9, 0.2); lead(d, t, n, dur, v * 0.45, 'triangle', 4); }, arp: (d, t, n, v, pan) => pluck(d, t, n, v * 1.2, pan, 'triangle', 0.5), pad: (d, t, ch, dur, v) => ch.forEach(n => strings(d, t, n, dur, v * 0.6)), bass: (d, t, n, dur, v) => bass(d, t, n, dur, v * 0.8, 'sine'), snareCl: false },
+  electro:    { lead: (d, t, n, dur, v) => lead(d, t, n, dur, v, 'sawtooth', 5), arp: (d, t, n, v, pan) => pluck(d, t, n, v * 0.8, pan, 'square', 0.08), pad: (d, t, ch, dur, v) => pad(d, t, ch, dur, v, 1900), bass: (d, t, n, dur, v) => bass(d, t, n, dur, v, 'sawtooth'), snareCl: true },
+  tension:    { lead: (d, t, n, dur, v) => strings(d, t, n, dur, v * 1.1), arp: (d, t, n, v, pan) => pluck(d, t, n, v, pan, 'sawtooth', 0.07), pad: (d, t, ch, dur, v) => choir(d, t, ch, dur, v * 0.9), bass: (d, t, n, dur, v) => bass(d, t, n, dur, v, 'sawtooth'), snareCl: false, timp: true },
+  melancholy: { lead: (d, t, n, dur, v) => { pluck(d, t, n, v * 1.5, 0, 'triangle', 0.6); strings(d, t, n, dur, v * 0.5); }, arp: (d, t, n, v, pan) => bell(d, t, n + 12, v * 0.7, pan), pad: (d, t, ch, dur, v) => ch.forEach(n => strings(d, t, n, dur, v * 0.6)), bass: (d, t, n, dur, v) => bass(d, t, n, dur, v * 0.9, 'sine'), snareCl: false },
+  rock:       { lead: (d, t, n, dur, v) => lead(d, t, n, dur, v * 1.15, 'sawtooth', 4), arp: (d, t, n, v, pan) => { pluck(d, t, n, v * 1.1, pan, 'sawtooth', 0.1); pluck(d, t, n + 7, v * 0.8, pan, 'sawtooth', 0.1); }, pad: (d, t, ch, dur, v) => pad(d, t, ch, dur, v * 0.8, 1600), bass: (d, t, n, dur, v) => bass(d, t, n, dur, v * 1.1, 'sawtooth'), snareCl: false, heavy: true },
+  orch:       { lead: (d, t, n, dur, v) => brass(d, t, n, dur, v), arp: (d, t, n, v, pan) => { pluck(d, t, n, v, pan, 'triangle', 0.3); }, pad: (d, t, ch, dur, v) => { ch.forEach(n => strings(d, t, n, dur, v * 0.6)); choir(d, t, ch, dur, v * 0.5); }, bass: (d, t, n, dur, v) => bass(d, t, n, dur, v, 'triangle'), snareCl: false, timp: true },
+  epic:       { lead: (d, t, n, dur, v) => { brass(d, t, n, dur, v * 0.85); choir(d, t, [n], dur, v * 0.4); }, arp: (d, t, n, v, pan) => { bell(d, t, n + 12, v * 0.8, pan); }, pad: (d, t, ch, dur, v) => { ch.forEach(n => strings(d, t, n, dur, v * 0.55)); choir(d, t, ch.map(n => n + 12), dur, v * 0.6); }, bass: (d, t, n, dur, v) => bass(d, t, n, dur, v, 'triangle'), snareCl: false, timp: true },
+};
+const ROLE = { // drum: 0なし 1やわらかい 2ふつう 3重い 4最重、arp：16分の間隔、lead：旋律の音量
+  map:   { drum: 1, arpEvery: 2, lead: 1.0, bpm: 1.0 },
+  talk:  { drum: 0, arpEvery: 4, lead: 0.55, bpm: 0.92 },
+  prep:  { drum: 2, arpEvery: 2, lead: 0.9, bpm: 1.12 },
+  battle:{ drum: 3, arpEvery: 1, lead: 1.0, bpm: 1.32 },
+  boss:  { drum: 4, arpEvery: 1, lead: 1.1, bpm: 1.42 },
+  big:   { drum: 5, arpEvery: 1, lead: 1.15, bpm: 1.5 },
+};
+function tickPal(t, s, st, bar, c, six, d, melNote) {
+  const P = PALS[s.pal], R = ROLE[s.role], dr = R.drum;
+  const dv = 0.2 + dr * 0.06;
+  // ドラム
+  if (dr >= 1 && st % 8 === 0) kick(d, t, 0.16 + dr * 0.03);
+  if (dr >= 2 && st % 4 === 0 && st % 8 !== 0) kick(d, t, 0.2 + dr * 0.03);
+  if (dr >= 3 && (st === 4 || st === 12)) { snare(d, t, 0.06 + dr * 0.012); if (P.snareCl) clap(d, t, 0.03); }
+  if (dr >= 1 && (dr === 1 ? st % 4 === 2 : st % 2 === 0 || dr >= 3)) hat(d, t, 0.008 + dr * 0.004, st % 8 === 6 && dr >= 3);
+  if (dr >= 4 && (st === 14 || st === 15)) snare(d, t, 0.05);
+  if (dr >= 4 && P.heavy && (st === 10)) kick(d, t, 0.3);
+  if (dr >= 3 && P.timp && st === 0) timpani(d, t, deg(s, c, -1), 0.14 + dr * 0.02);
+  if (dr >= 5 && st === 8) timpani(d, t, deg(s, c, -1), 0.14);
+  // 低音
+  if (R.arpEvery >= 2 && dr <= 2) { if (st === 0 || st === 8) P.bass(d, t, deg(s, c, -2), s.beat * 1.8, 0.075); }
+  else { if (st % 2 === 0) P.bass(d, t, deg(s, c, -2) + (st % 8 === 6 || (dr >= 4 && st % 4 === 2) ? 12 : 0), six * 1.8, 0.075 + dr * 0.01); }
+  // 和音
+  if (st === 0) P.pad(d, t, chord(s, c, 0), s.beat * 4, 0.014 + dr * 0.002);
+  // アルペジオ（和音の音を順に）
+  if (st % R.arpEvery === 0) { const k = [0, 2, 4, 7, 4, 2, 0, 2][(st / R.arpEvery) % 8]; P.arp(d, t, deg(s, c + k, 0), 0.034, ((st / R.arpEvery) % 2 ? 0.3 : -0.3)); }
+  // 旋律
+  if (R.arpEvery >= 4 ? st % 4 === 0 : st % 2 === 0) { const mm = melNote(st / 2, 1); if (mm) P.lead(d, t, mm.n, mm.dur, 0.034 * R.lead); }
+  if (s.role === 'map' && st === 0 && bar % 2 === 0) bell(d, t, deg(s, c + 4, 2), 0.012, 0.4);
+}
+// 学期ごとの曲を作る
+const TERM_MUSIC = {
+  g1t1: { pal: 'spring', root: 60, scale: MAJOR, bpm: 108 }, g1t2: { pal: 'autumn', root: 57, scale: DORIAN, bpm: 100 }, g1t3: { pal: 'winter', root: 62, scale: MAJOR, bpm: 90 },
+  g2t1: { pal: 'electro', root: 52, scale: DORIAN, bpm: 112 }, g2t2: { pal: 'tension', root: 50, scale: HARM, bpm: 104 }, g2t3: { pal: 'melancholy', root: 55, scale: MINOR, bpm: 84 },
+  g3t1: { pal: 'rock', root: 52, scale: MINOR, bpm: 118 }, g3t2: { pal: 'orch', root: 50, scale: HARM, bpm: 106 }, g3t3: { pal: 'epic', root: 57, scale: MAJOR, bpm: 96 },
+};
+const ROLE_PROG = { map: [0, 5, 3, 4, 0, 5, 1, 4], talk: [0, 3, 4, 0, 5, 3, 1, 4], prep: [0, 6, 3, 0, 0, 6, 3, 4], battle: [0, 0, 6, 6, 5, 5, 6, 4], boss: [0, 5, 6, 4, 0, 5, 3, 4], big: [0, 5, 3, 6, 0, 5, 4, 4] };
+Object.entries(TERM_MUSIC).forEach(([term, tm], ti) => Object.keys(ROLE).forEach((role, ri) => {
+  const minorish = tm.scale === MINOR || tm.scale === HARM;
+  const rootShift = role === 'big' ? -4 : role === 'boss' ? -2 : 0;
+  SONGS[`${term}_${role}`] = { bpm: Math.round(tm.bpm * ROLE[role].bpm), root: tm.root + rootShift, scale: (role === 'boss' || role === 'big') && !minorish ? HARM : tm.scale, prog: ROLE_PROG[role], style: 'pal', pal: tm.pal, role, seed: 300 + ti * 10 + ri };
+}));
+// いまの学期の曲に読みかえる（talk → その学期の会話曲、など）
+let TERMSONGS = null;
+export function setTermSongs(songs) { TERMSONGS = songs || null; }
+const ALIASES = { talk: 'talk', town: 'map', prep: 'prep', battle: 'battle', gate: 'gate', boss: 'boss', bigboss: 'bigboss' };
+export function resolveSong(name) { if (TERMSONGS && ALIASES[name]) return TERMSONGS[ALIASES[name]] || name; return name; }
 function stopTimer() { if (timer) { clearInterval(timer); timer = null; } }
-export function play(name) {
+export function play(name0) {
+  const name = resolveSong(name0);
   if (!ctx || songName === name) return;
   songName = name; song = compose(SONGS[name] || SONGS.town); step = 0; nextT = ctx.currentTime + 0.12;
   // 曲の変わり目：前の音をすばやく絞る
@@ -286,11 +354,12 @@ export function play(name) {
     if (!ctx || !song) return;
     const six = song.beat / 4;
     if (nextT < ctx.currentTime - 0.2) nextT = ctx.currentTime + 0.05; // 遅れたら飛ばす
-    while (nextT < ctx.currentTime + 0.35) { try { tick(nextT); } catch (e) { } nextT += six; step++; }
+    while (nextT < ctx.currentTime + 0.35) { try { tick(nextT); } catch (e) { if (window.__THZ_DEBUG) console.error('tick', songName, e.message); } nextT += six; step++; }
   }, 30);
 }
 export function stop() { songName = null; song = null; stopTimer(); }
 export const playing = () => songName;
+export const songNames = () => Object.keys(SONGS);
 
 // ---------- 効果音 ----------
 const SE = {

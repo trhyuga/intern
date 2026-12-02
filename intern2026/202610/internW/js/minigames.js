@@ -5,15 +5,15 @@
 //   ・取材ラッシュ（Riko）：答えを見て、合う疑問詞を選ぶ
 //  戦闘のようにダメージはなく、何度でも遊べる。コインは購買部で回復薬・ヒント券に変えられる
 // ============================================================
-import { S, save, grow, addXP, dailyAdd } from './save.js?v=19';
-import { h, btn, layer, hud, toast, face } from './ui.js?v=19';
-import { sfx, play } from './audio.js?v=19';
-import { speak, idle } from './speech.js?v=19';
-import * as stage from './stage.js?v=19';
-import { BANK } from './data/wordq.js?v=19';
-import { ask, explain, afterCorrect, answerText } from './quiz.js?v=19';
-import { QB, NODE, ORDER } from './review.js?v=19';
-import { shuffle, sleep, pick, esc } from './core.js?v=19';
+import { S, save, grow, addXP, dailyAdd } from './save.js?v=21';
+import { h, btn, layer, hud, toast, face } from './ui.js?v=21';
+import { sfx, play } from './audio.js?v=21';
+import { speak, idle } from './speech.js?v=21';
+import * as stage from './stage.js?v=21';
+import { BANK } from './data/wordq.js?v=21';
+import { ask, explain, afterCorrect, answerText } from './quiz.js?v=21';
+import { QB, NODE, ORDER } from './review.js?v=21';
+import { shuffle, sleep, pick, esc } from './core.js?v=21';
 
 const isClear = id => !!(S.nodes[id] && S.nodes[id].clear);
 

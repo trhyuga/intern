@@ -2,25 +2,25 @@
 //  起動：タップ（音を鳴らすため）→ オープニング（初回）→ タイトル → マップ
 //  開発用：?debug=1&node=<ステージID>（そのステージを開く）&open=1（全部開く）&skipop=1
 // ============================================================
-import { S, save, hasSave, reset } from './save.js?v=19';
-import { G } from './core.js?v=19';
-import * as audio from './audio.js?v=19';
-import { h, btn, layer, hud, $, confirmBox } from './ui.js?v=19';
-import * as stage from './stage.js?v=19';
-import { opening, titleOverlay } from './cinema.js?v=19';
-import { showMap, openNode, isClear } from './game.js?v=19';
-import { runTalk } from './talk.js?v=19';
-import { initWake } from './wake.js?v=19';
-import { NODE, ORDER } from './review.js?v=19';
-import { missing } from './data/wordq.js?v=19';
-import { purgeArt } from './art.js?v=19';
-import { unlockSpeech } from './speech.js?v=19';
-import { ask } from './quiz.js?v=19';
-import { QB } from './review.js?v=19';
+import { S, save, hasSave, reset } from './save.js?v=21';
+import { G } from './core.js?v=21';
+import * as audio from './audio.js?v=21';
+import { h, btn, layer, hud, $, confirmBox } from './ui.js?v=21';
+import * as stage from './stage.js?v=21';
+import { opening, titleOverlay } from './cinema.js?v=21';
+import { showMap, openNode, isClear } from './game.js?v=21';
+import { runTalk } from './talk.js?v=21';
+import { initWake } from './wake.js?v=21';
+import { NODE, ORDER } from './review.js?v=21';
+import { missing } from './data/wordq.js?v=21';
+import { purgeArt } from './art.js?v=21';
+import { unlockSpeech } from './speech.js?v=21';
+import { ask } from './quiz.js?v=21';
+import { QB } from './review.js?v=21';
 
 if (G.debug) window.__THZ_DEBUG = true;
 if (G.debug && G.q.get('nospeak') === '1') S.settings.speak = false;
-if (G.debug) window.__THZ = { ask, QB };
+if (G.debug) window.__THZ = { ask, QB, audio };
 if (missing.length) console.warn('単語帳にない語:', missing.join(', '));
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => { });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); purgeArt(); } });
@@ -29,7 +29,7 @@ initWake();
 
 if (G.debug && G.q.get('monsters') === '1') {
   // 敵の絵の見本（開発用）：全種を並べて描く
-  import('./monsters.js?v=19').then(m => {
+  import('./monsters.js?v=21').then(m => {
     const shapes = ['wraith', 'knight', 'wing', 'monolith', 'echo', 'king', 'clock', 'tower', 'mask', 'serpent', 'golem', 'king'];
     const cols = [['#1e2742', '#7fd0ff'], ['#1e222e', '#ff4a4a'], ['#2a1830', '#ff5fb0'], ['#1c2a3a', '#5ff0d0'], ['#2a2346', '#a98bff'], ['#160c26', '#ff3d8a'], ['#0c1018', '#7fd8ff'], ['#1c1410', '#ffd23f'], ['#10121a', '#e8e8ff'], ['#10232a', '#2ef0e0'], ['#241612', '#ffb03d'], ['#06060c', '#ffffff']];
     stage.ST.bg = 'boss'; stage.ST.overlay = (c, w, h, t) => { const sz = Math.min(w / 3.3, h / 4.3); shapes.forEach((sh, i) => { const x = w * (0.17 + (i % 3) * 0.33), y = h * (0.12 + Math.floor(i / 3) * 0.235) + sz * 0.5; m.drawMonster(c, { shape: sh, c1: cols[i][0], c2: cols[i][1], glyph: sh.toUpperCase(), crown: i === 5 || i === 11, horns: i === 5 || i === 1 || i === 10, seed: i + 3 }, x, y, sz, t, {}); }); };

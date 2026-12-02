@@ -3,8 +3,8 @@
 //  単元の題材と文法の順番は、東京書籍の令和7年度用「NEW HORIZON」年間指導計画（略案）1年 に合わせた
 //  例文・会話はすべてこのゲームのオリジナル
 // ============================================================
-import { C, R, O, TF, L, FX, F, RD } from './q.js?v=19';
-import { wordQs } from './wordq.js?v=19';
+import { C, R, O, TF, L, FX, F, RD } from './q.js?v=21';
+import { wordQs } from './wordq.js?v=21';
 
 const MOB = {
   static: { name: 'スタティック', shape: 'blob', c1: '#2a2a2a', c2: '#ffd23f', glyph: 'buzz', seed: 21 },
@@ -15,7 +15,7 @@ const MOB = {
 
 export const T = {
   id: 'g1t2', grade: 1, term: 2, title: '1年2学期', sub: '雑音の秋', color: '#ff9a3d', song: 'town',
-  songs: { map: 'map_g1t2', battle: 'battle_g1t2', boss: 'boss_g1t2', bigboss: 'bigboss_g1t2' },
+  songs: { map: 'g1t2_map', talk: 'g1t2_talk', prep: 'g1t2_prep', battle: 'g1t2_battle', gate: 'g1t2_battle', boss: 'g1t2_boss', bigboss: 'g1t2_big' },
   review: 0.12,
   units: [
     // ======================= Unit 5 =======================

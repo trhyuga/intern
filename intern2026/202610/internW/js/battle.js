@@ -7,15 +7,15 @@
 //    最後は「とどめ」の問題（並べ替え・入力）に正解しないと倒れない
 //  ・装備：準備クエストのランク（S/A/B/C）で、攻撃・守り・ヒント・回復アイテムが決まる
 // ============================================================
-import { S, stat, maxHP, save, dailyAdd } from './save.js?v=19';
-import { h, btn, $, layer, hud, toast, face } from './ui.js?v=19';
-import { ask, explain, afterCorrect, statOf } from './quiz.js?v=19';
-import { record, buildSet, QB, poolIds, unitOrder } from './review.js?v=19';
-import { sfx, play } from './audio.js?v=19';
-import * as stage from './stage.js?v=19';
-import { sleep, clamp, shuffle, vibrate, pick } from './core.js?v=19';
-import { idle, stopSpeak } from './speech.js?v=19';
-import { CHARS } from './data/chars.js?v=19';
+import { S, stat, maxHP, save, dailyAdd } from './save.js?v=21';
+import { h, btn, $, layer, hud, toast, face } from './ui.js?v=21';
+import { ask, explain, afterCorrect, statOf } from './quiz.js?v=21';
+import { record, buildSet, QB, poolIds, unitOrder } from './review.js?v=21';
+import { sfx, play } from './audio.js?v=21';
+import * as stage from './stage.js?v=21';
+import { sleep, clamp, shuffle, vibrate, pick } from './core.js?v=21';
+import { idle, stopSpeak } from './speech.js?v=21';
+import { CHARS } from './data/chars.js?v=21';
 
 export const GEAR = {
   S: { name: 'ホライズン・ギア', atk: 1.5, def: 0.55, hints: 3, potions: 3, icon: '⚜️', ja: '機関の正式装備。攻撃 ×1.5、ヒント3回、回復3個' },
@@ -68,7 +68,7 @@ export function runBattle(opt) {
     if (!isTest) stage.setEnemy(E); else stage.setEnemy(null);
     if (isTest && ally) stage.setActors([{ id: ally, x: 0.5, expr: 'normal' }]);
     const SG = (opt.term && opt.term.songs) || {};
-    play(isBoss ? (opt.big ? (SG.bigboss || 'bigboss') : (SG.boss || 'boss')) : opt.mode === 'gate' ? 'gate' : opt.mode === 'prep' ? 'prep' : (SG.battle || 'battle'));
+    play(isBoss ? (opt.big ? (SG.bigboss || 'bigboss') : (SG.boss || 'boss')) : opt.mode === 'gate' ? (SG.gate || 'gate') : opt.mode === 'prep' ? (SG.prep || 'prep') : (SG.battle || 'battle'));
 
     const top = h('div', { class: 'bhud' });
     const ebar = h('div', { class: 'bar e' }, h('i'));

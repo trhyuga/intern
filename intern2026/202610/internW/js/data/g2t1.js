@@ -4,8 +4,8 @@
 //  （Unit 0 My Spring Vacation／Unit 1 What can we experience on a trip?／Unit 2 What is local food?／Unit 3 What kind of job are you interested in?）
 //  例文・会話はすべてこのゲームのオリジナル
 // ============================================================
-import { C, R, O, TF, L, FX, F, RD } from './q.js?v=19';
-import { wordQs, irregQs } from './wordq.js?v=19';
+import { C, R, O, TF, L, FX, F, RD } from './q.js?v=21';
+import { wordQs, irregQs } from './wordq.js?v=21';
 
 const MOB = {
   drift:  { name: 'ドリフト', shape: 'ghost', c1: '#16202e', c2: '#6fe3ff', glyph: 'drift', seed: 41 },
@@ -16,7 +16,7 @@ const MOB = {
 
 export const T = {
   id: 'g2t1', grade: 2, term: 1, title: '2年1学期', sub: '揺らぐ地平', color: '#7fd0ff', song: 'town',
-  songs: { map: 'map_g2t1', battle: 'battle_g2t1', boss: 'boss_g2t1', bigboss: 'bigboss_g2t1' },
+  songs: { map: 'g2t1_map', talk: 'g2t1_talk', prep: 'g2t1_prep', battle: 'g2t1_battle', gate: 'g2t1_battle', boss: 'g2t1_boss', bigboss: 'g2t1_big' },
   review: 0.22,
   units: [
     // ======================= Unit 0 =======================

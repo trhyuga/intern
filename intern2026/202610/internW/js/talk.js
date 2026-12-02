@@ -4,14 +4,15 @@
 //  ・「スキップ」だけは読み上げを止めて最後まで飛ばす
 //  ・途中に「返事を選ぶ」問題が入る
 // ============================================================
-import { S, save } from './save.js?v=19';
-import { h, btn, layer, hud, typeText } from './ui.js?v=19';
-import { ask, explain, afterCorrect } from './quiz.js?v=19';
-import { sfx, play } from './audio.js?v=19';
-import { speak, stopSpeak, idle } from './speech.js?v=19';
-import * as stage from './stage.js?v=19';
-import { CHARS, speakerName } from './data/chars.js?v=19';
-import { sleep, esc } from './core.js?v=19';
+import { S, save } from './save.js?v=21';
+import { h, btn, layer, hud, typeText } from './ui.js?v=21';
+import { ask, explain, afterCorrect } from './quiz.js?v=21';
+import { sfx, play } from './audio.js?v=21';
+import { speak, stopSpeak, idle } from './speech.js?v=21';
+import * as stage from './stage.js?v=21';
+import { CHARS, speakerName } from './data/chars.js?v=21';
+import { sleep, esc } from './core.js?v=21';
+import { pairs } from './split.js?v=21';
 
 export async function runTalk(script, { mobs = {}, skippable = true } = {}) {
   stage.ST.ground = 0.84;
@@ -53,8 +54,23 @@ export async function runTalk(script, { mobs = {}, skippable = true } = {}) {
       enEl.style.display = en ? '' : 'none'; enEl.textContent = '';
       jaEl.style.display = ja && (S.settings.ja || !en) ? '' : 'none'; jaEl.textContent = '';
       const spoken = en ? speak(en, { who }) : Promise.resolve();
-      if (en) { enEl._typing = true; await typeText(enEl, en, S.settings.textSpeed); enEl._typing = false; }
-      if (ja && (S.settings.ja || !en)) { jaEl._typing = true; await typeText(jaEl, ja, S.settings.textSpeed * 1.4); jaEl._typing = false; }
+      const prs = en && ja && S.settings.ja ? pairs(en, ja) : null;
+      if (prs && prs.length > 1) {
+        // 長いセリフ：一文ずつ、英文のすぐ下にその日本語訳を出す
+        jaEl.style.display = 'none'; enEl.classList.add('multi'); enEl.innerHTML = '';
+        const rows = prs.map(([e, j]) => { const r = h('div', { class: 'pr' }), pe = h('div', { class: 'pe' }), pj = h('div', { class: 'pj' }); r.append(pe, pj); enEl.append(r); return { pe, pj, e, j }; });
+        let fast = false, cur = null;
+        enEl._typing = true; enEl._finish = () => { fast = true; if (cur && cur._finish) cur._finish(); };
+        for (const r of rows) {
+          cur = r.pe; await typeText(r.pe, r.e, S.settings.textSpeed);
+          cur = r.pj; if (fast) r.pj.textContent = r.j; else await typeText(r.pj, r.j, S.settings.textSpeed * 1.6);
+        }
+        enEl._typing = false;
+      } else {
+        enEl.classList.remove('multi');
+        if (en) { enEl._typing = true; await typeText(enEl, en, S.settings.textSpeed); enEl._typing = false; }
+        if (ja && (S.settings.ja || !en)) { jaEl._typing = true; await typeText(jaEl, ja, S.settings.textSpeed * 1.4); jaEl._typing = false; }
+      }
       if (!skipping) await Promise.race([spoken, new Promise(r => { const iv = setInterval(() => { if (skipping) { clearInterval(iv); r(); } }, 100); spoken.then(() => clearInterval(iv)); })]);
       ready = true; next.style.visibility = '';
       if (skipping) continue;

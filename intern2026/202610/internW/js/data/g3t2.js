@@ -4,8 +4,8 @@
 //  （Unit 4 How can we help each other in a disaster?／Unit 5 What makes a good leader?）
 //  例文・会話はすべてこのゲームのオリジナル
 // ============================================================
-import { C, R, O, TF, L, FX, F, RD } from './q.js?v=19';
-import { wordQs, irregQs } from './wordq.js?v=19';
+import { C, R, O, TF, L, FX, F, RD } from './q.js?v=21';
+import { wordQs, irregQs } from './wordq.js?v=21';
 
 const MOB = {
   quake: { name: 'クエイク', shape: 'cube', c1: '#1a1618', c2: '#ffb03d', glyph: 'quake', seed: 81 },
@@ -16,7 +16,7 @@ const MOB = {
 
 export const T = {
   id: 'g3t2', grade: 3, term: 2, title: '3年2学期', sub: 'つながる声', color: '#ff9aa0', song: 'town',
-  songs: { map: 'map_g3t2', battle: 'battle_g3t2', boss: 'boss_g3t2', bigboss: 'bigboss_g3t2' },
+  songs: { map: 'g3t2_map', talk: 'g3t2_talk', prep: 'g3t2_prep', battle: 'g3t2_battle', gate: 'g3t2_battle', boss: 'g3t2_boss', bigboss: 'g3t2_big' },
   review: 0.3,
   units: [
     // ======================= Unit 4 =======================

@@ -3,22 +3,22 @@
 //  ・ステージは順番に開く。クリア済みは何度でも遊べる（周回でも力は伸び続ける）
 //  ・得点が低い／復習の時期が来たステージには「さび」の印
 // ============================================================
-import { S, save, stat, fmt, DAILY, daily, statSum, STATS, STAT_INFO, addXP, grow, xpNeed, maxHP, exportCode, importCode, reset, saveSlot, loadSlot, slotData, SLOTS } from './save.js?v=19';
-import { h, btn, layer, hud, toast, modal, confirmBox, alertBox, face, $ } from './ui.js?v=19';
-import { runBattle, GEAR, rankOf } from './battle.js?v=19';
-import { runTalk } from './talk.js?v=19';
-import { NODE, ORDER, UNIT, poolIds, dueCount, weakTags, unitOrder, QB, unitMastery, CONQ } from './review.js?v=19';
-import { TERMS } from './data/index.js?v=19';
-import { SCRIPTS } from './data/scripts.js?v=19';
-import { LESSONS, lessonScript } from './data/lessons.js?v=19';
-import { EXPL, TAGNAME } from './data/explain.js?v=19';
-import { CHARS } from './data/chars.js?v=19';
-import { sfx, play, applyVolume } from './audio.js?v=19';
-import { speak } from './speech.js?v=19';
-import * as stage from './stage.js?v=19';
-import { G, esc, sleep } from './core.js?v=19';
-import { ending } from './cinema.js?v=19';
-import { teaGame, labGame, reportGame, SHOP, buy } from './minigames.js?v=19';
+import { S, save, stat, fmt, DAILY, daily, statSum, STATS, STAT_INFO, addXP, grow, xpNeed, maxHP, exportCode, importCode, reset, saveSlot, loadSlot, slotData, SLOTS } from './save.js?v=21';
+import { h, btn, layer, hud, toast, modal, confirmBox, alertBox, face, $ } from './ui.js?v=21';
+import { runBattle, GEAR, rankOf } from './battle.js?v=21';
+import { runTalk } from './talk.js?v=21';
+import { NODE, ORDER, UNIT, poolIds, dueCount, weakTags, unitOrder, QB, unitMastery, CONQ } from './review.js?v=21';
+import { TERMS } from './data/index.js?v=21';
+import { SCRIPTS } from './data/scripts.js?v=21';
+import { LESSONS, lessonScript } from './data/lessons.js?v=21';
+import { EXPL, TAGNAME } from './data/explain.js?v=21';
+import { CHARS } from './data/chars.js?v=21';
+import { sfx, play, applyVolume, setTermSongs } from './audio.js?v=21';
+import { speak } from './speech.js?v=21';
+import * as stage from './stage.js?v=21';
+import { G, esc, sleep } from './core.js?v=21';
+import { ending } from './cinema.js?v=21';
+import { teaGame, labGame, reportGame, SHOP, buy } from './minigames.js?v=21';
 
 const ICON = { talk: '💬', battle: '⚔️', prep: '🛡️', boss: '👹', gate: '🧱' };
 const nodeIdx = id => ORDER.indexOf(id);
@@ -40,7 +40,7 @@ export function showMap(keepTab) {
   const cur = currentNode();
   const curTerm = NODE[cur].term;
   const T = (keepTab && viewTerm) || curTerm; viewTerm = T;
-  play((T.songs && T.songs.map) || 'town');
+  setTermSongs(T.songs); play((T.songs && T.songs.map) || 'town');
   const top = h('div', { class: 'mtop' },
     h('div', { class: 'mtitle' }, h('b', { text: `${T.title}` }), h('span', { text: ' ' + T.sub })),
     h('div', { class: 'mstat' }, h('span', { class: 'lv', text: 'Lv ' + S.level }), h('span', { text: `🪙 ${S.coins}` }), h('span', { text: `力 ${statSum()}` })),
@@ -93,7 +93,7 @@ function navBar(on) {
 // ---------- ステージを開く ----------
 export async function openNode(id) {
   const { node: n, unit: U, term: T } = NODE[id];
-  G.mode = n.type;
+  G.mode = n.type; setTermSongs(T.songs);
   const replay = isClear(id);
   const before = unitOrder(U.id);
   const uIndex = T.units.indexOf(U);

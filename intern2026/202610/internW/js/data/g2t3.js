@@ -4,8 +4,8 @@
 //  （Unit 7 What are World Heritage sites and their problems?：受け身の平叙文・疑問文・by つき・助動詞つき）
 //  例文・会話はすべてこのゲームのオリジナル
 // ============================================================
-import { C, R, O, TF, L, FX, F, RD } from './q.js?v=19';
-import { wordQs, irregQs } from './wordq.js?v=19';
+import { C, R, O, TF, L, FX, F, RD } from './q.js?v=21';
+import { wordQs, irregQs } from './wordq.js?v=21';
 
 const MOB = {
   pale:  { name: 'ペイル', shape: 'ghost', c1: '#161a24', c2: '#bfe8ff', glyph: 'was done', seed: 61 },
@@ -16,7 +16,7 @@ const MOB = {
 
 export const T = {
   id: 'g2t3', grade: 2, term: 3, title: '2年3学期', sub: '名のない傷', color: '#c9a7ff', song: 'town',
-  songs: { map: 'map_g2t3', battle: 'battle_g2t3', boss: 'boss_g2t3', bigboss: 'bigboss_g2t3' },
+  songs: { map: 'g2t3_map', talk: 'g2t3_talk', prep: 'g2t3_prep', battle: 'g2t3_battle', gate: 'g2t3_battle', boss: 'g2t3_boss', bigboss: 'g2t3_big' },
   review: 0.28,
   units: [
     // ======================= Unit 7 =======================

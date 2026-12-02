@@ -3,8 +3,8 @@
 //  単元の題材と文法の順番は、東京書籍の令和7年度用「NEW HORIZON」年間指導計画（略案）1年 に合わせた
 //  例文・会話はすべてこのゲームのオリジナル
 // ============================================================
-import { C, R, O, TF, L, FX, F } from './q.js?v=19';
-import { wordQs } from './wordq.js?v=19';
+import { C, R, O, TF, L, FX, F } from './q.js?v=21';
+import { wordQs } from './wordq.js?v=21';
 
 // ---------- 敵 ----------
 const MOB = {
@@ -19,7 +19,7 @@ const MOB = {
 
 export const T = {
   id: 'g1t1', grade: 1, term: 1, title: '1年1学期', sub: '沈黙の春', color: '#ff8fb1', song: 'town',
-  songs: { map: 'town', battle: 'battle', boss: 'boss', bigboss: 'bigboss' },
+  songs: { map: 'g1t1_map', talk: 'g1t1_talk', prep: 'g1t1_prep', battle: 'g1t1_battle', gate: 'g1t1_battle', boss: 'g1t1_boss', bigboss: 'g1t1_big' },
   review: 0.0,          // 前の学期の復習の割合（最初の学期なので 0）
   units: [
     // ======================= Unit 0 =======================

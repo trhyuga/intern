@@ -394,3 +394,10 @@ button{font-family:inherit;color:inherit}
 .ngate{font-size:11px;font-weight:800;padding:2px 7px;border-radius:5px;background:rgba(255,90,90,.18);color:#ffb0b0;border:1px solid rgba(255,90,90,.4)}.ngate.ok{background:rgba(43,227,143,.15);color:#bfffe0;border-color:rgba(43,227,143,.5)}
 
 .cc{flex-direction:row;gap:10px;align-items:flex-start}.cct{display:flex;flex-direction:column;gap:2px;flex:1}
+
+/* 長いセリフ：一文ごとに 英文 → 日本語訳 */
+.ten.multi{font-size:inherit;font-weight:inherit;padding-right:30px}
+.ten.multi .pr{margin-bottom:7px}
+.ten.multi .pe{font-family:var(--en);font-size:18px;font-weight:700;line-height:1.4}
+.ten.multi .pj{font-family:var(--ja,inherit);font-size:13px;font-weight:400;line-height:1.55;color:#b8c0e0}
+.talkbox.narr .ten.multi .pj{color:#e6e8f8}
