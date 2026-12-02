@@ -70,7 +70,7 @@ export function showMap(keepTab) {
         h('span', { class: 'nt', text: n.title }),
         r && r.rank ? h('span', { class: 'nr r' + r.rank, text: r.rank }) : null,
         (n.type === 'gate' && open && !cl) ? h('span', { class: 'ngate' + (statSum() >= n.need.sum ? ' ok' : ''), text: `力 ${statSum()}/${n.need.sum}` }) : null,
-        n.type === 'prep' && S.gear[n.boss] ? h('span', { class: 'ng', text: GEAR[S.gear[n.boss]].icon }) : null,
+        n.type === 'prep' && S.gear[n.boss] ? h('span', { class: 'ng', text: GEAR[S.gear[n.boss]].icon + ((S.gearLock || {})[n.boss] ? '🔒' : '') }) : null,
         rusty(n.id) ? h('span', { class: 'rust', text: 'さび' }) : null,
         (open && n.type === 'battle' && n.pool && LESSONS[n.pool[0]]) ? h('span', { class: 'lessonbtn', text: '📖', title: 'レッスン', onclick: async e => { e.stopPropagation(); sfx('select'); await playLesson(n.pool[0], U); showMap(true); } }) : null);
       b.onclick = () => { if (!open) { sfx('ng'); toast('前のステージをクリアすると開きます'); return; } sfx('select'); openNode(n.id); };
@@ -113,23 +113,26 @@ export async function openNode(id) {
   }
   if (n.type === 'prep') {
     const boss = NODE[n.boss].node;
+    if ((S.gearLock || {})[n.boss]) { toast('準備クエストは、受けたあとボス戦が終わるまで受け直せません'); return showMap(); }
     const ok = await preview(`🛡️ ${n.title}`, `<b>${esc(boss.title)}</b> に持ちこむ装備を決める試験です（${n.n}問）。<br>正答率で装備のランクが決まります。<br><br>${Object.entries(GEAR).map(([k, g]) => `<span class="gr r${k}">${k}</span> ${g.icon} ${g.name}：${g.ja}`).join('<br>')}<br><small>S：90%以上　A：75%以上　B：60%以上　C：それ未満</small>`, '挑戦する');
     if (!ok) return showMap();
     const r = await runBattle({ ...base, mode: 'prep', pool: n.pool, n: Math.max(n.n || 0, 15) });
     const rank = rankOf(r.acc);
     const old = S.gear[n.boss];
     if (!old || 'SABC'.indexOf(rank) < 'SABC'.indexOf(old)) S.gear[n.boss] = rank;
+    (S.gearLock || (S.gearLock = {}))[n.boss] = true; save();   // ボス戦が終わるまで受け直せない
     return showResult(id, r, { kind: 'prep', rank, gearRank: S.gear[n.boss] });
   }
   if (n.type === 'boss') {
     const gr = S.gear[id] || 'C';
     const g = GEAR[gr];
     const ok = await preview(`👹 ${n.title}`, `持ちこむ装備：<span class="gr r${gr}">${gr}</span> ${g.icon} <b>${g.name}</b><br>${g.ja}<br><br>${gr === 'C' ? '⚠️ 準備クエストの点が低いと、ショボ装備で戦うことになります。準備クエストは何度でもやり直せます。<br><br>' : ''}ボスは、正しく答え続けないと倒れません。最後は「とどめ」の問題に正解しよう。`, '戦う', gr === 'C' ? '準備クエストへ' : 'もどる');
-    if (ok === false) { if (gr === 'C') { const pid = n.id.replace(/-x$/, '-pr'); if (NODE[pid]) return openNode(pid); } return showMap(); }
+    if (ok === false) { if (gr === 'C' && !(S.gearLock || {})[id]) { const pid = n.id.replace(/-x$/, '-pr'); if (NODE[pid]) return openNode(pid); } return showMap(); }
     const sc = SCRIPTS[n.script] || {};
     if (sc.pre && !replay) await runTalk(sc.pre, { mobs: mobsOf(T) });
     const r = await runBattle({ ...base, mode: 'boss', enemy: n.enemy, pool: n.pool, hp: Math.round(n.hp * (replay ? 1.1 : 1) * (n.big ? 1 : 1.5)), atk: Math.round(n.atk * (n.big ? 1 : 1.25)), weak: n.weak, gear: gr, big: n.big, n: 12 });
     if (r.win && sc.post && !replay) await runTalk(sc.post, { mobs: mobsOf(T) });
+    if (S.gearLock) { delete S.gearLock[id]; save(); }   // ボス戦が終わったので、準備クエストを受け直せる
     return showResult(id, r, { kind: 'boss', gear: gr });
   }
   if (n.type === 'gate') {

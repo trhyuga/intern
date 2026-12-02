@@ -50,14 +50,20 @@ export function runBattle(opt) {
     const ally = opt.ally;
     // 通常の戦闘は、おおよそ opt.n 問で敵が倒れるように、いまの力から敵のHPを決める（正解 n 問ぶんのダメージ）
     let enemyHp = opt.hp || 50;
-    if (opt.autoHp && !isBoss && !isTest) {
+    // ボス戦：中ボスは最低50問、大ボスは最低100問のやり取りになるように、HPをいまの力から決める（装備には左右されない。弱い装備ほど、同じHPを削るのに多くの問題が要る）
+    const minQ = isBoss ? (opt.big ? 100 : 50) : 0;
+    if (isBoss) {
+      const avg = (stat('VOC') + stat('GRM') + stat('LIS') + stat('RDG') + stat('EXP')) / 5;
+      enemyHp = Math.round(minQ * 1.2 * (8 + avg * 0.6 + S.level * 0.8) * 1.15);
+    } else if (opt.autoHp && !isBoss && !isTest) {
       const avg = (stat('VOC') + stat('GRM') + stat('LIS') + stat('RDG') + stat('EXP')) / 5;
       enemyHp = Math.round(opt.n * 1.0 * (8 + avg * 0.6 + S.level * 0.8) * 1.15);
     }
-    const E = { ...opt.enemy, hp: enemyHp, max: enemyHp, atk: opt.atk || (6 + (opt.termIndex || 0) * 2) };
+    const E = { ...opt.enemy, hp: enemyHp, max: enemyHp, atk: (opt.atk || (6 + (opt.termIndex || 0) * 2)) * (isBoss ? (opt.big ? 0.6 : 0.65) : 1) };   // ボス戦は長いので、1回あたりの攻撃は小さくして、長く戦えるようにする
     const P = { hp: maxHP(), max: maxHP() };
     const L = { total: 0, ok: 0, combo: 0, maxCombo: 0, gauge: 0, turn: 0, phase: 1, finisher: false, results: [], grow: {}, overcame: 0, fast: 0 };
-    const mk = () => opt.customSet ? shuffle(opt.customSet).slice(0, Math.max(opt.n, 8)).map(id => QB[id]) : buildSet(opt.pool, Math.max(opt.n, 8), { review: opt.review || 0, before: opt.before, fresh: !!opt.fresh });
+    const qn = isBoss ? minQ : Math.max(opt.n, 8);
+    const mk = () => opt.customSet ? shuffle(opt.customSet).slice(0, qn).map(id => QB[id]) : buildSet(opt.pool, qn, { review: opt.review || 0, before: opt.before, fresh: !!opt.fresh });
     let queue = mk();
     let qi = 0;
     const weakSet = new Set(opt.weak || []);
@@ -123,7 +129,7 @@ export function runBattle(opt) {
       if (special) {
         // 必殺技：並べ替え・入力で大ダメージ
         q = nextQ(x => x.t === 'order' || x.t === 'fill') || nextQ(); label = '💥 構文バースト：正しい英文で撃ち抜け';
-      } else if (isBoss && E.hp <= E.max * 0.12 && !L.finisher) {
+      } else if (isBoss && E.hp <= E.max * 0.12 && !L.finisher && L.total >= minQ - 2) {
         q = nextQ(x => (x.t === 'order' || x.t === 'fill' || x.t === 'fixit') && weakSet.has(x.g)) || nextQ(x => x.t === 'order'); label = '⚡ とどめ：この一文で終わらせろ';
       } else if (isBoss && L.phase === 2) {
         q = nextQ(x => weakSet.has(x.g) && Math.random() < 0.8) || nextQ(); label = '🔥 弱点フェーズ：主題の文法だけが深く通る';
@@ -153,6 +159,7 @@ export function runBattle(opt) {
           if (special) { dmg *= 2.6 + stat('RDG') * 0.02; tag = 'SPECIAL!!'; L.gauge = 0; special = false; }
           if (isBoss && E.hp - dmg <= 0 && !L.finisher && !label.includes('とどめ')) { dmg = Math.max(1, E.hp - E.max * 0.1); } // とどめの問題までは倒れない
           if (label.includes('とどめ')) { dmg = E.hp; L.finisher = true; tag = 'FINISH!!'; }
+          else if (isBoss && L.total < minQ - 1 && E.hp - dmg <= 1) dmg = Math.max(0, E.hp - 1);   // 最低問数（中ボス50・大ボス100）に届くまでは倒れない
           dmg = Math.round(dmg);
           E.hp = Math.max(0, E.hp - dmg);
           const p = stage.enemyPos();
@@ -165,7 +172,7 @@ export function runBattle(opt) {
           if (charging) { stage.enemyCharge(false); stage.floatText(stage.size().w / 2, stage.size().h * 0.4, 'DODGE!', '#7dffb0', 32); sfx('dodge'); }
           // 中ボスの反撃：正解でも、すばやく（9秒以内に）答えられなかったら受ける
           if (mid && res.ms >= 9000 && E.hp > 0 && !charging && !/^(fill|spell|order|fixit)$/.test(q.t)) {   // 書く問題（入力・つづり・並べ替え・直す）は時間制限なし
-            let cd = Math.round(E.atk * G.def * 0.3 * (enraged ? 1.4 : 1) * (1 - Math.min(0.45, stat('GRM') * 0.008)));
+            let cd = Math.round(E.atk * G.def * 0.2 * (enraged ? 1.4 : 1) * (1 - Math.min(0.45, stat('GRM') * 0.008)));
             cd = Math.max(1, cd); P.hp = Math.max(1, P.hp - cd);
             stage.shake(6); stage.flash('#ff3050', 0.2); sfx('hurt');
             stage.floatText(stage.size().w / 2, stage.size().h * 0.4, '反撃 -' + cd, '#ff6b7a', 30);
