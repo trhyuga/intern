@@ -85,6 +85,9 @@ export function setDuckLevel(v) { duckLevel = v; }
 // iPhone では下げずに少し持ち上げて補う（圧縮器があるので割れにくい）。ほかの環境では今まで通り下げる
 const duckGain = v => IOS ? 1.3 + v * 1.5 : v;
 // 読み上げ中に AudioContext を動かし直すと、読み上げの音の経路を横取りして声が出なくなることがあるので、ここでは音量だけ変える
+// 声を確実に出したい場面（オープニングのタイトルコール）で、音の出力を一時停止／再開する
+export function hush() { try { if (ctx && ctx.state === 'running') ctx.suspend(); } catch (e) { } }
+export function unhush() { try { if (ctx && ctx.state !== 'closed') { const p = ctx.resume(); if (p && p.catch) p.catch(() => { }); } } catch (e) { } }
 export function duckBgm(on) {
   if (ctx && duck) duck.gain.setTargetAtTime(on ? duckGain(duckLevel) : 1, ctx.currentTime, 0.08);
 }

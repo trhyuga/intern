@@ -4,7 +4,7 @@
 // ============================================================
 import * as stage from './stage.js?v=22';
 import { charSprite } from './art.js?v=22';
-import { play, sfx, setDuckLevel } from './audio.js?v=22';
+import { play, sfx, setDuckLevel, hush, unhush } from './audio.js?v=22';
 import { h, btn, layer, hud } from './ui.js?v=22';
 import { seeded, sleep } from './core.js?v=22';
 import { speak, stopSpeak, idle } from './speech.js?v=22';
@@ -112,7 +112,7 @@ export function opening() {
       const cc = CAPS.find(x => T >= x[0] && T < x[1]);
       const txt = cc ? cc[2] : '';
       if (txt !== lastCap) { lastCap = txt; cap.innerHTML = ''; if (cc && cc[3]) cap.append(h('div', { class: 'opcen', text: cc[3] })); cap.append(h('div', { class: 'opja', text: txt })); cap.classList.remove('show'); if (txt) requestAnimationFrame(() => cap.classList.add('show')); }  // オープニングの字幕は読み上げない（BGM だけ）。読み上げは最後のタイトルコールだけ
-      if (T > 28.3 && !end.boom) { end.boom = true; sfx('gate'); stage.flash('#fff2d0', 0.8); setTimeout(async () => { await speak('Transcend.', { rate: 0.6, who: 'narr', force: true }); await new Promise(r => setTimeout(r, 650)); speak('Horizon.', { rate: 0.6, who: 'narr', force: true }); }, 1100); }
+      if (T > 28.3 && !end.boom) { end.boom = true; sfx('gate'); stage.flash('#fff2d0', 0.8); setTimeout(async () => { hush(); await new Promise(r => setTimeout(r, 250)); await speak('Transcend.', { rate: 0.6, who: 'narr', force: true }); await new Promise(r => setTimeout(r, 650)); await speak('Horizon.', { rate: 0.6, who: 'narr', force: true }); unhush(); }, 1100);  // 声を優先：タイトルコールの間だけ BGM を止める }
     };
     function end() { if (done) return; done = true; setDuckLevel(0.22); stopSpeak(); stage.ST.overlay = null; layer().innerHTML = ''; resolve(); }
   });
