@@ -31,7 +31,7 @@ export default {
       CC('___ is the man on the stage? — He\'s Daniel.', 'ステージの上の男の人はだれですか。―ダニエルです。', 'wh-who', 3, 'Who', ['When', 'wh-when'], ['How', 'wh-how'], ['Where', 'wh-where']),
       CC('What do you ___ in the morning? — I drink milk.', 'あなたは朝に何を飲みますか。―牛乳を飲みます。', 'wh-q-order', 0, 'drink', ['drinks', 'wh-q-order'], ['drinking', 'wh-q-order'], ['are drink', 'be-vs-do']),
       RP('eddy', 'Who is that boy over there?', 'むこうのあの男の子はだれ？', 'wh-who', 0, "He's my cousin.", ["It's a skateboard.", 'wh-what'], ["He's in Kyoto.", 'wh-where']),
-      RP('jun', 'What is your favorite anime?', 'いちばん好きなアニメは何？', 'wh-what', 1, "It's a space story.", ["He's my friend.", 'wh-who'], ["It's at the library.", 'wh-where']),
+      RP('jun', 'What is your favorite game?', 'いちばん好きなゲームは何？', 'wh-what', 1, "It's a racing game.", ["He's my friend.", 'wh-who'], ["It's at the library.", 'wh-where']),
       RP('riko', "What's in the box?", '箱の中には何があるの？', 'wh-what', 2, 'Some cookies.', ['Yes, it is.', 'wh-what'], ['At the gym.', 'wh-where']),
       RP('anna', 'Who is your homeroom teacher?', 'あなたの担任はだれ？', 'wh-who', 0, 'Mr. Okada is.', ["It's in Room 3.", 'wh-where'], ["It's Monday.", 'wh-when']),
       O(['Who', 'is', 'your', 'best', 'friend'], 'あなたの親友はだれですか。', 'wh-who', '?'),

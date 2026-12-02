@@ -166,7 +166,7 @@ export default {
       CH('My mother makes lunch for ___ every day. (私)', 'me', ['I', 'my', 'mine'], '母は毎日私にお昼ごはんを作ってくれます。', 'obj-pron'),
       CH('Daniel lives in Singapore. I visit ___ in summer.', 'him', ['he', 'his', "he's"], 'ダニエルはシンガポールに住んでいます。私は夏に彼を訪ねます。', 'obj-pron'),
       CH('The seat is free. Please sit with ___. (私たち)', 'us', ['we', 'our', 'ours'], '席が空いています。私たちといっしょに座ってください。', 'obj-pron'),
-      RP('anna', 'Where is Riko?', 'Look! Jun is talking with her.', ['Look! Jun is talking with she.', 'Look! Jun is talking with hers.'], 'obj-pron', ['obj-pron', 'obj-pron'], '理子はどこ？'),
+      RP('anna', 'Where is Mei?', 'Look! Jun is talking with her.', ['Look! Jun is talking with she.', 'Look! Jun is talking with hers.'], 'obj-pron', ['obj-pron', 'obj-pron'], 'メイはどこ？'),
       RP('jun', 'Do you know the new students?', "No, I don't know them.", ["No, I don't know they.", "No, I don't know their."], 'obj-pron', ['obj-pron', 'obj-pron'], '新入生を知ってるか？'),
       RP('chen', 'Is that Daniel on the screen?', 'Yes! I can see him.', ['Yes! I can see he.', 'Yes! I can see his.'], 'obj-pron', ['obj-pron', 'obj-pron'], 'スクリーンに映っているのはダニエルですか？'),
       RP('eddy', 'Do you like my new bag?', 'Yes, I like it a lot.', ['Yes, I like its a lot.', 'Yes, I like they a lot.'], 'obj-pron', ['obj-pron', 'obj-pron'], '俺の新しいかばん、どう思う？'),
