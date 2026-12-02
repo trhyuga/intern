@@ -1,4 +1,4 @@
-import { C, R, O, TF, L, FX, F, RD } from '../q.js?v=22';
+import { C, R, O, TF, L, FX, F, RD } from '../q.js?v=23';
 // 正解 right を pos の位置に入れて選択肢をつくる（wrong は誤答3つ、xt は誤答タグ：文字列 or 配列）
 const ins = (right, wrong, pos) => { const o = wrong.slice(); o.splice(pos, 0, right); return o; };
 const xmap = (o, right, wrong, xt) => { const x = {}; let k = 0; o.forEach((t, i) => { if (t !== right) { x[i] = Array.isArray(xt) ? xt[k] : xt; k++; } }); return x; };

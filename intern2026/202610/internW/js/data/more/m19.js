@@ -1,4 +1,4 @@
-import { C, R, O, TF, L, FX, F, RD } from '../q.js?v=22';
+import { C, R, O, TF, L, FX, F, RD } from '../q.js?v=23';
 
 // 誤答タグ：正解の位置 a 以外の選択肢すべてに同じタグを付ける
 const X = (g, a, n = 4) => { const r = {}; for (let i = 0; i < n; i++) if (i !== a) r[i] = g; return r; };
