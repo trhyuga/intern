@@ -7,6 +7,7 @@ import { S, save, stat, fmt, DAILY, daily, statSum, STATS, STAT_INFO, addXP, gro
 import { h, btn, layer, hud, toast, modal, confirmBox, alertBox, face, $ } from './ui.js?v=36';
 import { runBattle, GEAR, rankOf } from './battle.js?v=36';
 import { runTalk } from './talk.js?v=36';
+import { bondPerks, bondNext, bondPts, statEffects } from './perks.js?v=36';
 import { NODE, ORDER, UNIT, poolIds, dueCount, weakTags, unitOrder, QB, unitMastery, CONQ, spellTier, spellProgress, weakness } from './review.js?v=36';
 import { TERMS } from './data/index.js?v=36';
 import { SCRIPTS } from './data/scripts.js?v=36';
@@ -269,16 +270,35 @@ export function showStatus() {
   G.mode = 'status'; stage.ST.bg = 'map'; hud().innerHTML = '';
   const rows = STATS.map(k => h('div', { class: 'srow' }, h('span', { class: 'si', text: STAT_INFO[k].icon }), h('span', { class: 'sn', text: `${STAT_INFO[k].ja}（${STAT_INFO[k].role}）` }), h('div', { class: 'sbar' }, h('i', { style: { width: Math.min(100, stat(k) * 1.2) + '%', background: STAT_INFO[k].color } })), h('span', { class: 'sv', text: fmt(stat(k)) })));
   const tags = Object.entries(S.tags).filter(([t, v]) => v.ok + v.ng >= 2).map(([t, v]) => ({ t, acc: v.ok / (v.ok + v.ng), n: v.ok + v.ng })).sort((a, b) => a.acc - b.acc).slice(0, 6);
-  const bonds = Object.keys(CHARS).filter(id => S.bond[id]).map(id => h('div', { class: 'bond' }, face(id, 'happy', 40), h('span', { text: `${CHARS[id].name}　♥ ${S.bond[id]}` })));
+  const bonds = Object.keys(CHARS).filter(id => S.bond[id]).map(id => { const bp = bondPerks(id), nx = bondNext(id); return h('div', { class: 'bond' }, face(id, 'happy', 40), h('div', {}, h('b', { text: `${CHARS[id].name}　💞 Lv${bp.lv}` }), h('div', { class: 'small', text: `${bp.name ? '特技「' + bp.name + '」：' : ''}${bp.text || 'Lv1から効果が出る'}` }), h('div', { class: 'small', text: nx ? `次のレベルまで あと ${nx - bondPts(id)}（戦う・会話で正しく返事をする）` : '親密度 最大' }))); });
   const el = h('div', { class: 'page' },
     h('h2', { text: `話者　Lv ${S.level}` }),
     h('div', { class: 'xpbar big' }, h('i', { style: { width: (S.xp / xpNeed(S.level) * 100) + '%' } })),
     h('div', { class: 'small', text: `次のレベルまで EXP ${xpNeed(S.level) - S.xp}　／　HP ${maxHP()}　／　🪙 ${S.coins}` }),
     h('div', { class: 'card' }, h('b', { text: '5つの力' }), ...rows, h('div', { class: 'small', text: `合計 ${statSum()}。正解するたびに、その問題の種類の力が伸びます。苦手を克服すると大きく伸びます。` })),
+    effectsCard(),
     h('div', { class: 'card' }, h('b', { text: '文法ごとの正答率（低い順）' }), ...(tags.length ? tags.map(x => h('div', { class: 'trow' }, h('span', { text: EXPL[x.t] ? EXPL[x.t].t.slice(0, 28) + '…' : x.t }), h('b', { class: x.acc < 0.6 ? 'bad' : x.acc < 0.8 ? 'mid' : 'good', text: Math.round(x.acc * 100) + '%' }))) : [h('div', { class: 'small', text: 'まだデータがありません' })])),
     h('div', { class: 'card' }, h('b', { text: '仲間との絆' }), ...(bonds.length ? bonds : [h('div', { class: 'small', text: '会話の中で正しい返事をすると絆が深まります' })])),
     h('div', { class: 'card' }, h('b', { text: '記録' }), h('div', { class: 'small', html: `答えた問題 ${S.log.answered}　正解 ${S.log.correct}（${S.log.answered ? Math.round(S.log.correct / S.log.answered * 100) : 0}%）<br>最大コンボ ${S.log.bestCombo}　ボス撃破 ${S.log.bossWins}` })));
   layer().innerHTML = ''; layer().className = 'map'; layer().append(h('div', { class: 'mwrapper' }, el), navBar('status'));
+}
+
+// ---------- 5つの力の効き目 ----------
+function effectsCard() {
+  const e = statEffects(), pc = v => Math.round(v * 100);
+  const L = (icon, name, lines) => h('div', { class: 'trow', style: { alignItems: 'flex-start' } }, h('span', { text: `${icon} ${name}` }), h('span', { class: 'small', style: { textAlign: 'right' }, html: lines.join('<br>') }));
+  return h('div', { class: 'card' }, h('b', { text: '5つの力の効き目' }),
+    L('📘', '語彙力', [`攻撃力（単語の問題） ${Math.round(e.atkBase)} ＋ 語彙ボーナス +${pc(e.vocabBonus)}%`]),
+    L('🧩', '文法力', [`最大HP ${e.hp} ＋ Lv分`, `被ダメージ −${pc(e.reduce)}% ／ 耐えきる確率 ${pc(e.guard)}%`]),
+    L('🎧', '聞く力', [`攻撃をかわす確率 ${pc(e.dodge)}%`, `溜め攻撃の被ダメージ −${pc(e.chargeReduce)}%`]),
+    L('📜', '読む力', [`クリティカル（×1.8）の確率 ${pc(e.crit)}%`, `構文バースト ×${e.burst.toFixed(1)}`]),
+    L('💬', '表現力', [`コンボ1つごとに +${(e.comboStep * 100).toFixed(1)}%`, `必殺ゲージの溜まり ${(e.gauge * 100).toFixed(0)}%／正解`, `LIMIT BREAK は ${e.limitAt} コンボ`]),
+    h('div', { class: 'small', text: '問題の種類の力（単語＝語彙、文法＝文法、聞き取り＝聞く力、長文＝読む力、並べ替え・返事＝表現力）が、その問題での攻撃力になります。' }));
+}
+function bondLine(id) {
+  const bp = bondPerks(id), nx = bondNext(id);
+  if (!bondPts(id)) return null;
+  return h('div', { class: 'small', text: `💞 親密度 Lv${bp.lv}${bp.name ? '「' + bp.name + '」' : ''}：${bp.text || 'Lv1から効果'}${nx ? `（次まで あと ${nx - bondPts(id)}）` : '（最大）'}` });
 }
 
 // ---------- 修行場 ----------
@@ -335,7 +355,7 @@ export function showDex() {
   G.mode = 'dex'; stage.ST.bg = 'map'; hud().innerHTML = '';
   const ws = Object.entries(S.words).sort((a, b) => a[0].localeCompare(b[0]));
   const list = h('div', { class: 'dex' }, ...ws.map(([en, ja]) => { const b = h('button', { class: 'dexw' }, h('b', { text: en }), h('small', { text: ja })); b.onclick = () => speak(en, { force: true }); return b; }));
-  const chars = h('div', {}, ...Object.entries(CHARS).map(([id, c]) => h('div', { class: 'card cc' }, face(id, 'normal', 56), h('div', { class: 'cct' }, h('b', { text: `${c.name}　${c.ja && c.ja !== c.name ? '（' + c.ja + '）' : ''}` }), h('small', { class: 'small', text: [c.role, c.from, c.age ? c.age + '歳' : ''].filter(Boolean).join('　／　') }), h('div', { class: 'small', text: c.bio }), S.bond[id] ? h('div', { class: 'small', text: `♥ ${S.bond[id]}` }) : null))));
+  const chars = h('div', {}, ...Object.entries(CHARS).map(([id, c]) => h('div', { class: 'card cc' }, face(id, 'normal', 56), h('div', { class: 'cct' }, h('b', { text: `${c.name}　${c.ja && c.ja !== c.name ? '（' + c.ja + '）' : ''}` }), h('small', { class: 'small', text: [c.role, c.from, c.age ? c.age + '歳' : ''].filter(Boolean).join('　／　') }), h('div', { class: 'small', text: c.bio }), bondLine(id)))));
   const el = h('div', { class: 'page' }, h('h2', { text: '👥 話者たち' }), chars, h('h2', { text: `📘 ワード図鑑（${ws.length} 語）` }), h('div', { class: 'small', text: '単語の問題に正解すると載ります。タップで発音。' }), list);
   layer().innerHTML = ''; layer().className = 'map'; layer().append(h('div', { class: 'mwrapper' }, el), navBar('dex'));
 }

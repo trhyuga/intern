@@ -9,6 +9,7 @@
 // ============================================================
 import { S, stat, maxHP, save, dailyAdd } from './save.js?v=36';
 import { kitFor, ARCH } from './boss_kit.js?v=36';
+import { bondPerks, bondLv, statEffects, allyName } from './perks.js?v=36';
 import { h, btn, $, layer, hud, toast, face } from './ui.js?v=36';
 import { ask, explain, afterCorrect, statOf } from './quiz.js?v=36';
 import { record, buildSet, QB, UNIT, poolIds, unitOrder } from './review.js?v=36';
@@ -42,8 +43,10 @@ export function runBattle(opt) {
     const isBoss = opt.mode === 'boss';
     const isTest = opt.mode === 'prep' || opt.mode === 'gate';
     const G = isBoss ? GEAR[opt.gear || 'C'] : GEAR.B;
+    const BP = bondPerks(opt.ally || '__none');   // 一緒に戦う仲間の親密度の特技（js/perks.js）
+    const FX = statEffects();                       // 5つの力の効き目
     const itemOK = !isTest;
-    const hints = { n: (isBoss ? G.hints : (isTest ? 0 : 1)) + (itemOK ? (S.items.hint || 0) : 0) };
+    const hints = { n: (isBoss ? G.hints : (isTest ? 0 : 1)) + (isTest ? 0 : BP.hints) + (itemOK ? (S.items.hint || 0) : 0) };
     const hint0 = hints.n, hintBase = hints.n - (itemOK ? (S.items.hint || 0) : 0);
     let potions = (isBoss ? G.potions : 0) + (itemOK ? (S.items.potion || 0) : 0);
     const potBase = potions - (itemOK ? (S.items.potion || 0) : 0);
@@ -65,7 +68,8 @@ export function runBattle(opt) {
       enemyHp = Math.round(opt.n * 1.0 * (8 + avg * 0.6 + S.level * 0.8) * 1.15);
     }
     const E = { ...opt.enemy, hp: enemyHp, max: enemyHp, atk: (opt.atk || (6 + (opt.termIndex || 0) * 2)) * (isBoss ? (opt.big ? 0.45 : 0.5) : 1) };   // ボス戦は長いので、1回あたりの攻撃は小さくして、長く戦えるようにする
-    const P = { hp: maxHP(), max: maxHP() };
+    const mhp = Math.round(maxHP() * (1 + BP.hp));
+    const P = { hp: mhp, max: mhp };
     const L = { total: 0, ok: 0, combo: 0, maxCombo: 0, gauge: 0, turn: 0, phase: 1, finisher: false, results: [], grow: {}, overcame: 0, fast: 0, form: 0, shield: 0, shieldMax: 0, burn: 0, stun: 0, limit: 0, healCd: 0, guardCd: 0 };
     // ボスの特性と変身（js/boss_kit.js）
     const kit = isBoss ? kitFor(E.name, opt.enemy, !!opt.big) : null;
@@ -134,11 +138,12 @@ export function runBattle(opt) {
         if (P.hp < P.max * 0.9) tools.append(btn(L.healCd > 0 ? `🩹 ヒール（あと${L.healCd}）` : '🩹 ヒール', () => { if (L.healCd > 0) return; mode = 'heal'; L.healCd = 7; tools.innerHTML = ''; }, 'sp' + (L.healCd > 0 ? ' dim' : '')));
         tools.append(btn(L.guardCd > 0 ? `🛡 ガード（あと${L.guardCd}）` : '🛡 ガード', () => { if (L.guardCd > 0) return; mode = 'guard'; L.guardCd = 5; tools.innerHTML = ''; }, 'sp' + (L.guardCd > 0 ? ' dim' : '')));
       }
-      if (potions > 0 && P.hp < P.max) tools.append(btn(`🧪 回復（${potions}）`, () => { potions--; potUsed++; const v = Math.round(P.max * 0.45); P.hp = Math.min(P.max, P.hp + v); sfx('heal'); stage.floatText(stage.size().w * 0.5, stage.size().h * 0.38, '+' + v, '#7dffb0'); draw(); }, 'sub'));
+      if (potions > 0 && P.hp < P.max) tools.append(btn(`🧪 回復（${potions}）`, () => { potions--; potUsed++; const v = Math.round(P.max * 0.45 * (1 + BP.heal)); P.hp = Math.min(P.max, P.hp + v); sfx('heal'); stage.floatText(stage.size().w * 0.5, stage.size().h * 0.38, '+' + v, '#7dffb0'); draw(); }, 'sub'));
     };
     let special = false;
     draw();
 
+    if (opt.ally && !isTest && BP.lv >= 1) toast(`💞 ${allyName(opt.ally)}（親密度 Lv${BP.lv}）${BP.parts.length ? '：' + BP.parts.join('・') : ''}`);
     if (opt.tutorial) { await tip('正しく答えた文だけが、刃になる。間違えれば反撃を受けるが、その場で解説が入る。――始めるわよ。'); }
 
     // ---- ボス戦の途中保存（変身のたび・8問ごと）と再開 ----
@@ -178,6 +183,7 @@ export function runBattle(opt) {
       if (isTest && L.total >= opt.n) break;
       L.turn++; L.healCd = Math.max(0, L.healCd - 1); L.guardCd = Math.max(0, L.guardCd - 1);
       if (!isTest) {
+        if (BP.regen && P.hp < P.max) { const rg = Math.max(1, Math.round(P.max * BP.regen)); P.hp = Math.min(P.max, P.hp + rg); stage.floatText(stage.size().w * 0.7, stage.size().h * 0.42, '🌴 +' + rg, '#7dffb0', 24); }
         if (L.burn > 0) { L.burn--; const bd = Math.max(1, Math.round(E.atk * 0.22 * G.def)); P.hp = Math.max(1, P.hp - bd); stage.floatText(stage.size().w * 0.3, stage.size().h * 0.42, '🔥 -' + bd, '#ff8a3d', 28); sfx('hurt'); }
         if (isBoss && has('regen') && L.turn % 4 === 0 && L.combo < 3 && E.hp < E.max) { const rg = Math.round(E.max * 0.03); E.hp = Math.min(E.max, E.hp + rg); const ep = stage.enemyPos(); stage.floatText(ep.x, ep.y - ep.s * 0.5, '+' + rg + ' 再生', '#7dffb0', 26); }
         draw();
@@ -216,21 +222,24 @@ export function runBattle(opt) {
         sfx('ok'); afterCorrect(q);
         if (!isTest && (mode === 'heal' || mode === 'guard')) {
           const wasHeal = mode === 'heal'; mode = null;
-          if (wasHeal) { const hv = Math.round(P.max * 0.28); P.hp = Math.min(P.max, P.hp + hv); sfx('heal'); stage.floatText(stage.size().w * 0.5, stage.size().h * 0.4, '+' + hv, '#7dffb0', 40); stage.burst(stage.size().w * 0.5, stage.size().h * 0.75, '#7dffb0', 24); L.burn = 0; }
+          if (wasHeal) { const hv = Math.round(P.max * 0.28 * (1 + BP.heal)); P.hp = Math.min(P.max, P.hp + hv); sfx('heal'); stage.floatText(stage.size().w * 0.5, stage.size().h * 0.4, '+' + hv, '#7dffb0', 40); stage.burst(stage.size().w * 0.5, stage.size().h * 0.75, '#7dffb0', 24); L.burn = 0; }
           else { guardOn = true; sfx('select'); stage.floatText(stage.size().w * 0.5, stage.size().h * 0.4, 'GUARD READY', '#7fd0ff', 34); stage.burst(stage.size().w * 0.5, stage.size().h * 0.75, '#7fd0ff', 24); }
           draw(); await sleep(700); save(); continue;
         }
         if (!isTest) {
           // ダメージ
           const base = 8 + stat(k) * 0.6 + S.level * 0.8;
-          let dmg = base * G.atk * (1 + Math.min(L.combo - 1, 6) * 0.08) * (fast ? 1.15 : 1);
+          let dmg = base * G.atk * (1 + BP.atk) * (1 + Math.min(L.combo - 1, 6) * FX.comboStep) * (fast ? 1.15 : 1);
           let tag = '';
+          const notes = [];
+          if (q.word || q.t === 'spell' || q.mode === 'e2j' || q.mode === 'j2e') { dmg *= 1 + FX.vocabBonus; if (FX.vocabBonus >= 0.03) notes.push('📘 語彙 +' + Math.round(FX.vocabBonus * 100) + '%'); }
+          if (Math.random() < FX.crit + BP.crit) { dmg *= 1.8; tag = 'CRITICAL!'; notes.push('📜 読む力'); }
           if (isBoss && L.phase === 2) { if (weakSet.has(q.g)) { dmg *= 1.6; tag = 'WEAK!'; } else dmg *= 0.5; }
-          if (special) { dmg *= 2.6 + stat('RDG') * 0.02; tag = 'SPECIAL!!'; L.gauge = 0; special = false; }
+          if (special) { dmg *= FX.burst; tag = 'SPECIAL!!'; L.gauge = 0; special = false; }
           if (isBoss && E.hp - dmg <= 0 && !L.finisher && !label.includes('とどめ')) { dmg = Math.max(1, E.hp - E.max * 0.1); } // とどめの問題までは倒れない
           if (label.includes('とどめ')) { dmg = E.hp; L.finisher = true; tag = 'FINISH!!'; }
           else if (isBoss && L.total < floorQ - 1 && E.hp - dmg <= 1) dmg = Math.max(0, E.hp - 1);   // 最低問数（中ボス50・大ボス100）に届くまでは倒れない（初回のみ）
-          if (L.combo >= 8 && L.limit <= 0) { L.limit = 3; sfx('roar'); stage.flash('#ffd23f', 0.5); stage.floatText(stage.size().w / 2, stage.size().h * 0.28, 'LIMIT BREAK!', '#ffd23f', 44); }
+          if (L.combo >= FX.limitAt && L.limit <= 0) { L.limit = 3; sfx('roar'); stage.flash('#ffd23f', 0.5); stage.floatText(stage.size().w / 2, stage.size().h * 0.28, 'LIMIT BREAK!', '#ffd23f', 44); }
           if (L.limit > 0) { dmg *= 1.8; L.limit--; if (!tag) tag = 'LIMIT!'; }
           if (L.stun > 0) { dmg *= 1.3; L.stun--; }
           dmg *= mdm;
@@ -246,12 +255,13 @@ export function runBattle(opt) {
           sfx(tag ? 'crit' : 'hit'); vibrate(tag ? 40 : 15);
           stage.floatText(p.x, p.y - p.s * 0.3, dmg + (fast ? ' FAST' : ''), tag ? '#ffd23f' : '#fff', tag ? 44 : 34);
           if (tag) stage.floatText(p.x, p.y - p.s * 0.55, tag, '#ff7ad9', 30);
+          if (notes.length) stage.floatText(p.x, p.y + p.s * 0.1, notes.join('  '), '#9fe3ff', 20);
           if (L.combo >= 2) sfx('combo', L.combo);
-          L.gauge = Math.min(1, L.gauge + 0.12 + stat('EXP') * 0.006);
+          L.gauge = Math.min(1, L.gauge + FX.gauge * (1 + BP.gauge));
           if (charging) { stage.enemyCharge(false); stage.floatText(stage.size().w / 2, stage.size().h * 0.4, 'DODGE!', '#7dffb0', 32); sfx('dodge'); }
           // 中ボスの反撃：正解でも、すばやく（9秒以内に）答えられなかったら受ける
           if (mid && res.ms >= 9000 && E.hp > 0 && !charging && !/^(fill|spell|order|fixit)$/.test(q.t)) {   // 書く問題（入力・つづり・並べ替え・直す）は時間制限なし
-            let cd = Math.round(E.atk * G.def * 0.2 * (enraged ? 1.4 : 1) * (1 - Math.min(0.45, stat('GRM') * 0.008)));
+            let cd = Math.round(E.atk * G.def * 0.2 * (enraged ? 1.4 : 1) * (1 - FX.reduce));
             cd = Math.max(1, cd); if (guardOn) { cd = 0; guardOn = false; stage.floatText(stage.size().w / 2, stage.size().h * 0.46, 'GUARD!', '#7fd0ff', 34); }
             P.hp = Math.max(1, P.hp - cd);
             stage.shake(6); stage.flash('#ff3050', 0.2); sfx('hurt');
@@ -271,17 +281,20 @@ export function runBattle(opt) {
         L.combo = 0;
         sfx('ng'); vibrate(60);
         if (!isTest) {
-          let dmg = E.atk * G.def * (1 - Math.min(0.45, stat('GRM') * 0.008)) * (charging ? 1.8 : 1);
-          if (charging) dmg *= 1 - Math.min(0.4, stat('LIS') * 0.008); // 聞く力で少しかわす
+          let dmg = E.atk * G.def * (1 - FX.reduce) * (charging ? 1.8 : 1);
+          if (charging) dmg *= 1 - FX.chargeReduce; // 聞く力で、溜め攻撃を少しかわす
           const at = pickArch();
           if (isBoss && has('swift')) dmg *= 1.25;
           dmg = Math.round(dmg);
+          let avoid = '', avoidCol = '#7fd0ff';
           if (guardOn) { dmg = 0; guardOn = false; }
+          else if (dmg > 0 && Math.random() < FX.dodge) { dmg = 0; avoid = 'DODGE!（聞く力）'; avoidCol = '#7dffb0'; }
+          else if (dmg > 0 && Math.random() < FX.guard) { dmg = 0; avoid = 'GUARD!（文法力）'; avoidCol = '#7fd0ff'; }
           P.hp = Math.max(0, P.hp - dmg);
           const sw = stage.size();
           stage.enemyCharge(false); stage.shake(charging ? 16 : 9); stage.flash(at ? at.col : '#ff3050', 0.35); sfx('hurt');
           if (at) { stage.floatText(sw.w / 2, sw.h * 0.3, '⚠ ' + pick(at.atk) + (charging ? '！！' : ''), at.col, charging ? 38 : 30); stage.burst(sw.w / 2, sw.h * 0.7, at.col, charging ? 34 : 18, 300); }
-          stage.floatText(sw.w / 2, sw.h * 0.4, dmg > 0 ? '-' + dmg : 'GUARD!', dmg > 0 ? '#ff6b7a' : '#7fd0ff', 36);
+          stage.floatText(sw.w / 2, sw.h * 0.4, dmg > 0 ? '-' + dmg : (avoid || 'GUARD!'), dmg > 0 ? '#ff6b7a' : avoidCol, dmg > 0 ? 36 : 30);
           if (dmg > 0 && isBoss) {
             if (has('burn')) { L.burn = 3; stage.floatText(sw.w * 0.3, sw.h * 0.5, '🔥 燃焼', '#ff8a3d', 26); }
             if (has('void')) { L.gauge = Math.max(0, L.gauge - 0.35); stage.floatText(sw.w * 0.7, sw.h * 0.5, 'ゲージ崩壊', '#a98bff', 26); }
@@ -309,6 +322,12 @@ export function runBattle(opt) {
     // 使った分のアイテムだけ減らす（装備ぶんを先に使う）
     if (itemOK) { S.items.potion = Math.max(0, (S.items.potion || 0) - Math.max(0, potUsed - potBase)); S.items.hint = Math.max(0, (S.items.hint || 0) - Math.max(0, (hint0 - hints.n) - hintBase)); save(); }
     if (isBoss) { S.battleSave = null; save(); }
+    // 仲間と戦うと親密度が上がる（勝てば多め）。レベルが上がったら知らせる
+    if (opt.ally) {
+      const b0 = bondLv(opt.ally); S.bond[opt.ally] = (S.bond[opt.ally] || 0) + (isTest ? 1 : (win ? 3 : 1)); const b1 = bondLv(opt.ally);
+      if (b1 > b0) { const np = bondPerks(opt.ally); sfx('level'); toast(`💞 ${allyName(opt.ally)}との親密度が Lv${b1} に！ ${np.parts.join('・')}`); }
+      save();
+    }
     stage.setEnemy(null); hud().innerHTML = '';
     resolve({ win, acc, ok: L.ok, total: L.total, maxCombo: L.maxCombo, grow: L.grow, overcame: L.overcame, results: L.results, fast: L.fast });
   });
@@ -316,7 +335,7 @@ export function runBattle(opt) {
 
 async function allyAssist(id, E, p) {
   const c = CHARS[id]; if (!c) return;
-  const dmg = Math.round(4 + stat('EXP') * 0.3 + (S.bond[id] || 0) * 0.2);
+  const dmg = Math.round((4 + stat('EXP') * 0.3 + (S.bond[id] || 0) * 0.2) * (1 + bondPerks(id).assist));
   E.hp = Math.max(1, E.hp - dmg);
   const el = h('div', { class: 'assist' }, face(id, 'happy', 44), h('span', { text: `${c.name}「${pick(ALLY_LINES[id] || ['Nice!'])}」 +${dmg}` }));
   document.getElementById('hud').append(el);
