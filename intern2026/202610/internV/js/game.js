@@ -4,30 +4,34 @@
 //  ・倒れると、持ち帰った魂晶の半分が残る。経験値はすべて残る
 //  ・序章はチュートリアル（遊びながら操作を覚える）
 // ============================================================
-import { THREE, G, rand, pick, on, emit, clamp } from './core.js?v=34';
-import { Level, CELL } from './level.js?v=34';
-import { Player } from './player.js?v=34';
-import { Enemy, TYPES, updateShots, clearShots, removeEnemy, showcaseModel } from './enemies.js?v=34';
-import * as FX from './fx.js?v=34';
-import { play, setIntensity, sfx } from './audio.js?v=34';
-import { S, save, addXP, tier, CHAPTERS } from './progress.js?v=34';
-import { CHAPTER_INTRO, BOSS_LINE, BOSS_DEFEAT, TUTORIAL } from './story.js?v=34';
-import { I, resetInput } from './input.js?v=34';
-import { tex } from './textures.js?v=34';
-import * as UI from './ui.js?v=34';
-import { HUNTS, HUNT_RATE, DRILLS, ALLIES, guild, addPts, meet, met, metList, rankIndex, countKill, bountyName, recordDrill, addBond, bondTier, LINES } from './guild.js?v=34';
-import { summon, updateAllies, dismissRoomAllies, clearAllies, callAllies } from './allies.js?v=34';
-import { BOONS, bn, rollChoices, vow, vowReward } from './boons.js?v=34';
+import { THREE, G, rand, pick, on, emit, clamp } from './core.js?v=35';
+import { Level, CELL } from './level.js?v=35';
+import { Player } from './player.js?v=35';
+import { Enemy, TYPES, updateShots, clearShots, removeEnemy, showcaseModel } from './enemies.js?v=35';
+import * as FX from './fx.js?v=35';
+import { play, setIntensity, sfx } from './audio.js?v=35';
+import { S, save, addXP, tier, variety, CHAPTERS } from './progress.js?v=35';
+import { CHAPTER_INTRO, BOSS_LINE, BOSS_DEFEAT, TUTORIAL } from './story.js?v=35';
+import { I, resetInput } from './input.js?v=35';
+import { tex } from './textures.js?v=35';
+import * as UI from './ui.js?v=35';
+import { HUNTS, HUNT_RATE, DRILLS, ALLIES, guild, addPts, meet, met, metList, rankIndex, countKill, bountyName, recordDrill, addBond, bondTier, LINES } from './guild.js?v=35';
+import { summon, updateAllies, dismissRoomAllies, clearAllies, callAllies } from './allies.js?v=35';
+import { BOONS, bn, rollChoices, vow, vowReward } from './boons.js?v=35';
 
 // 章ごとの敵の顔ぶれ（周回の段階で増える）
+// 周回（クリア回数）が増えるほど、後ろの組が加わって、出てくる魔物の種類が増える（最大9組）
 const POOLS = {
-  1: [['goblin', 'wolf'], ['imp', 'bomber'], ['skeleton'], ['gargoyle']],
-  2: [['skeleton', 'goblin', 'imp'], ['priest', 'bomber'], ['gargoyle'], ['knight']],
-  3: [['wolf', 'goblin', 'imp'], ['gargoyle', 'bomber'], ['ogre'], ['priest']],
-  4: [['knight', 'skeleton', 'imp', 'gargoyle'], ['ogre', 'bomber'], ['priest'], ['wolf']],
-  5: [['knight', 'gargoyle', 'priest', 'imp'], ['ogre', 'bomber'], ['wolf', 'skeleton'], []],
+  1: [['goblin', 'wolf'], ['imp', 'bomber'], ['skeleton'], ['gargoyle'], ['archer'], ['raider'], ['guardian'], ['wraith'], ['knight', 'priest']],
+  2: [['skeleton', 'goblin', 'imp'], ['priest', 'bomber'], ['gargoyle'], ['knight'], ['archer'], ['wraith'], ['guardian'], ['raider'], ['ogre', 'wolf']],
+  3: [['wolf', 'goblin', 'imp'], ['gargoyle', 'bomber'], ['ogre'], ['priest'], ['raider'], ['archer'], ['wraith'], ['guardian'], ['knight', 'skeleton']],
+  4: [['knight', 'skeleton', 'imp', 'gargoyle'], ['ogre', 'bomber'], ['priest'], ['wolf'], ['guardian'], ['wraith'], ['archer'], ['raider'], ['goblin', 'bomber']],
+  5: [['knight', 'gargoyle', 'priest', 'imp'], ['ogre', 'bomber'], ['wolf', 'skeleton'], ['archer'], ['guardian', 'archer'], ['wraith'], ['raider'], ['ogre'], ['bomber', 'wolf']],
 };
-const ELITES = ['shield', 'split', 'phantom', 'swift', 'volatile', 'rage'];
+// 精鋭の種類も、周回で増える
+const ELITE_ORDER = ['shield', 'swift', 'split', 'phantom', 'volatile', 'rage', 'regen'];
+const eliteKinds = () => ELITE_ORDER.slice(0, Math.min(ELITE_ORDER.length, 2 + variety()));
+const ELITES = ELITE_ORDER; // 祠の試練など、全種から選ぶとき
 
 const drops = [];
 
@@ -92,7 +96,7 @@ export function loadChapter(id, fresh, cp) {
   }
   // 敵の顔ぶれ
   run.pool = ['goblin'];
-  if (id > 0) { run.pool = []; POOLS[id].slice(0, 1 + t).forEach(a => run.pool.push(...a)); if (firstRun) run.pool = POOLS[id][0].slice(0, 2 + (id >= 3 ? 1 : 0)); }
+  if (id > 0) { run.pool = []; POOLS[id].slice(0, 1 + variety()).forEach(a => run.pool.push(...a)); if (firstRun) run.pool = POOLS[id][0].slice(0, 2 + (id >= 3 ? 1 : 0)); }
   const prev = G.player;
   G.player = new Player(startAt);
   if (prev && !fresh) { G.player.hp = Math.max(prev.hp, G.player.maxHp * 0.5); G.player.revived = prev.revived; }
@@ -233,6 +237,40 @@ function rooms(dt) {
 }
 const insideBy = (rm, p, m) => p.x > rm.x0 * CELL + m && p.x < (rm.x1 + 1) * CELL - m && p.z > rm.y0 * CELL + m && p.z < (rm.y1 + 1) * CELL - m;
 
+// ---------- 部屋の編成の型 ----------
+const LIGHT = ['goblin', 'wolf', 'imp', 'bomber', 'skeleton', 'raider', 'archer'];
+const THEME_TOAST = { swarm: '群れが押し寄せる！', archers: '弓兵が狙っている！ 物陰に隠れろ', rush: '突撃だ！', elite: '精鋭が率いている！' };
+function pickTheme(vt, pool) {
+  if (vt < 2) return 'mixed';
+  const opts = ['mixed', 'mixed'];
+  if (pool.some(x => LIGHT.includes(x))) opts.push('swarm');
+  if (pool.includes('archer')) opts.push('archers');
+  if (vt >= 3 && pool.some(x => ['wolf', 'raider', 'bomber'].includes(x))) opts.push('rush');
+  if (vt >= 3) opts.push('elite');
+  return pick(opts);
+}
+function composeWave(theme, n, pool) {
+  const wave = [], P = (arr, fb) => arr.length ? pick(arr) : fb;
+  if (theme === 'swarm') {
+    const t0 = P(pool.filter(x => LIGHT.includes(x)), pool[0]);
+    for (let k = 0, m = Math.round(n * 1.5); k < m; k++) wave.push(Math.random() < 0.8 ? t0 : pick(pool));
+  } else if (theme === 'archers') {
+    const front = pool.filter(x => ['guardian', 'knight', 'ogre', 'goblin', 'skeleton'].includes(x)), m = Math.max(3, Math.round(n * 0.6));
+    for (let k = 0; k < m; k++) wave.push('archer');
+    for (let k = 0; k < n - m + 1; k++) wave.push(P(front, 'goblin'));
+  } else if (theme === 'rush') {
+    const f = pool.filter(x => ['wolf', 'raider', 'bomber'].includes(x));
+    for (let k = 0, m = Math.round(n * 1.2); k < m; k++) wave.push(P(f, pool[0]));
+  } else if (theme === 'elite') {
+    for (let k = 0, m = Math.max(3, Math.round(n * 0.55)); k < m; k++) wave.push(pick(pool));
+    const kinds = eliteKinds();
+    for (let e = 0; e < Math.min(wave.length, variety() >= 5 ? 3 : 2); e++) wave[e] = { type: wave[e], elite: pick(kinds) };
+  } else for (let k = 0; k < n; k++) wave.push(pick(pool));
+  // 重い敵は少なめに
+  const heavy = wave.filter(x => x === 'ogre').length; if (heavy > 1) for (let k = 0, h = 0; k < wave.length; k++) if (wave[k] === 'ogre' && ++h > 1) wave[k] = pool[0];
+  return wave;
+}
+
 function difficulty() {
   if (G.run.diff) { const t = tier(), w0 = G.run.endless ? Math.max(0, (G.run.wave || 1) - 1) : 0, wv = w0 <= 24 ? w0 : 24 + (w0 - 24) * 0.5; return { hpMul: G.run.diff.hpMul * (1 + t * 0.1) * (1 + wv * 0.08), dmgMul: G.run.diff.dmgMul * (1 + t * 0.06) * (1 + wv * 0.04), eliteChance: Math.min(0.5, 0.04 + t * 0.03 + wv * 0.02) }; }
   const ch = G.run.chapter, t = tier();
@@ -258,10 +296,13 @@ function activate(rm) {
     rm.nextAt = 1; setIntensity(1); spawnWave(rm);
     return;
   }
+  // 周回が進むと、部屋ごとに編成の「型」が変わる（群れ・弓兵の一斉射撃・突撃・精鋭が率いる）
+  const theme = ch > 0 ? pickTheme(variety(), run.pool) : 'mixed';
+  if (theme !== 'mixed') setTimeout(() => { if (G.run === run && run.room === rm) UI.toast(THEME_TOAST[theme], 2.6); }, 600);
   for (let w = 0; w < nWaves; w++) {
     const n = 3 + Math.floor(ch * 0.6) + t + w + (first ? -1 : 0);
-    const wave = [];
-    for (let k = 0; k < n + (vow('horde') ? Math.ceil(n * 0.3) : 0); k++) wave.push(pick(run.pool));
+    const wave = composeWave(theme, n, run.pool);
+    if (vow('horde')) for (let k = 0, extra = Math.ceil(wave.length * 0.3); k < extra; k++) wave.push(pick(run.pool));
     // 重い敵は少なめに
     const heavy = wave.filter(x => x === 'ogre').length; if (heavy > 1) for (let k = 0, h = 0; k < wave.length; k++) if (wave[k] === 'ogre' && ++h > 1) wave[k] = run.pool[0];
     run.waveQ.push(wave);
@@ -281,7 +322,7 @@ function spawnWave(rm) {
   const D = difficulty();
   wave.forEach((type, i) => setTimeout(() => {
     if (G.run !== run || G.level !== L) return;
-    if (typeof type === 'object') { // 狩場のヌシ：大きく、しぶとい
+    if (typeof type === 'object' && type.nushi) { // 狩場のヌシ：大きく、しぶとい
       const e = new Enemy(type.type, pts[i].x, pts[i].z, { hpMul: D.hpMul * 4, dmgMul: D.dmgMul * 1.2, scale: 1.4 });
       e.nushi = true; e.T = { ...e.T, name: run.huntDef.nushiName, xp: e.T.xp * 4, cr: e.T.cr * 5 };
       G.enemies.push(e); UI.bossBar(e); setIntensity(2);
@@ -289,7 +330,8 @@ function spawnWave(rm) {
       if (i === wave.length - 1) run.pending--;
       return;
     }
-    const elite = Math.random() < D.eliteChance ? pick(ELITES) : null;
+    const forced = typeof type === 'object' ? type.elite : null; if (typeof type === 'object') type = type.type;
+    const elite = forced || (Math.random() < D.eliteChance ? pick(eliteKinds()) : null);
     const e = new Enemy(type, pts[i].x, pts[i].z, { hpMul: D.hpMul, dmgMul: D.dmgMul, elite, speedMul: D.speedMul || 1 });
     G.enemies.push(e);
     sfx(i % 3 === 0 ? 'growl' : 'estep', e.pan(), 0.6);

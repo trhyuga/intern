@@ -202,3 +202,5 @@ export const nodeCost = i => [1, 1, 2, 2, 3][i];
 
 // 周回の段階（敵の種類・強さが増えていく）
 export const tier = () => Math.min(3, S.clears);
+// 魔物の多様さの段階：周回するほど増え続ける（強さの段階 tier とは別。強さは3で頭打ち、種類と編成は8まで広がる）
+export const variety = () => Math.min(8, S.clears);

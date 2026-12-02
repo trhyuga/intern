@@ -5,11 +5,11 @@
 //  ・飛行型は高く飛び、急降下してくる
 //  ・ボスは技の組み合わせで戦い、体力が半分を切ると技が増える
 // ============================================================
-import { THREE, G, rand, randi, pick, clamp, angDiff, emit } from './core.js?v=34';
-import * as FX from './fx.js?v=34';
-import { sfx } from './audio.js?v=34';
-import { tex } from './textures.js?v=34';
-import { roundBox, addRim, glowSprite, wingGeo } from './shapes.js?v=34';
+import { THREE, G, rand, randi, pick, clamp, angDiff, emit } from './core.js?v=35';
+import * as FX from './fx.js?v=35';
+import { sfx } from './audio.js?v=35';
+import { tex } from './textures.js?v=35';
+import { roundBox, addRim, glowSprite, wingGeo } from './shapes.js?v=35';
 
 // ---------- 種類 ----------
 // body/head：当たりの球（y：高さ、r：半径、f：前へのずれ）
@@ -22,6 +22,11 @@ export const TYPES = {
   ogre:     { name: 'オーガ', hp: 320, speed: 2.3, rad: 1.0, ai: 'brute', dmg: 26, reach: 4.2, wind: 0.9, cd: 2.6, xp: 30, cr: 10, body: { y: 1.5, r: 1.0 }, head: { y: 2.7, r: 0.45 }, color: 0x7a6a48, eye: 0xff8030, heavy: true },
   knight:   { name: '魔族騎士', hp: 170, speed: 4.2, rad: 0.55, ai: 'duelist', dmg: 18, reach: 2.3, wind: 0.5, cd: 1.3, xp: 22, cr: 7, body: { y: 1.1, r: 0.55 }, head: { y: 1.9, r: 0.28 }, color: 0x2a2030, eye: 0xff2a2a },
   bomber:   { name: '爆弾小鬼', hp: 26, speed: 6.4, rad: 0.42, ai: 'bomber', dmg: 24, reach: 2.6, wind: 0.75, cd: 99, xp: 9, cr: 3, body: { y: 0.7, r: 0.42 }, head: { y: 1.15, r: 0.27 }, color: 0x8a3a2a, eye: 0xffe040 },
+  // 周回で現れる魔物：骸骨弓兵（遠くから矢を放つ）・盾兵（正面からの銃弾をほぼ受けつけない）・亡霊（半透明で素早く飛ぶ）・突撃兵（大きなゴブリン、勢いよく飛びかかる）
+  archer:   { name: '骸骨弓兵', hp: 55, speed: 3.4, rad: 0.45, ai: 'ranged', dmg: 10, reach: 22, wind: 0.45, cd: 1.7, xp: 11, cr: 4, shotSpeed: 21, body: { y: 1.0, r: 0.45 }, head: { y: 1.7, r: 0.24 }, color: 0xc8c0a0, eye: 0x80ffb0, shot: 0xe8e8c8 },
+  guardian: { name: '魔族の盾兵', hp: 260, speed: 2.8, rad: 0.6, ai: 'melee', dmg: 20, reach: 2.3, wind: 0.7, cd: 1.8, xp: 24, cr: 8, shield: 0.75, body: { y: 1.1, r: 0.6 }, head: { y: 1.9, r: 0.28 }, color: 0x5a6a7a, eye: 0xffd060 },
+  wraith:   { name: '亡霊', hp: 60, speed: 6.2, rad: 0.55, ai: 'flyer', dmg: 13, reach: 2.0, wind: 0.5, cd: 1.8, xp: 14, cr: 5, fly: 3.0, body: { y: 0.8, r: 0.6 }, head: { y: 1.5, r: 0.3 }, color: 0x6a5aa8, eye: 0x80f0ff },
+  raider:   { name: '突撃ゴブリン', hp: 90, speed: 6.0, rad: 0.5, ai: 'lunge', dmg: 14, reach: 2.4, wind: 0.35, cd: 1.4, xp: 12, cr: 4, size: 1.25, body: { y: 0.8, r: 0.45 }, head: { y: 1.35, r: 0.28 }, color: 0x8a4a2a, eye: 0xff6040 },
   priest:   { name: '呪術司祭', hp: 120, speed: 3.0, rad: 0.5, ai: 'caster', dmg: 11, reach: 20, wind: 0.8, cd: 3.0, xp: 20, cr: 7, body: { y: 0.9, r: 0.5 }, head: { y: 1.7, r: 0.26 }, color: 0x3a1a4a, eye: 0xd060ff, shot: 0xb050ff },
   // ボス
   golem:    { name: '城門の巨像', boss: true, hp: 2400, speed: 2.0, rad: 2.0, ai: 'boss', dmg: 30, reach: 6, xp: 220, cr: 80, body: { y: 3.2, r: 2.0 }, head: { y: 4.0, r: 0.8, f: 1.3 }, color: 0x6e6a60, eye: 0xffa040, shot: 0xffa040, scale: 1 },
@@ -72,7 +77,7 @@ function buildModel(type) {
     P.legR = pivot(body, 0.16 * (sx / 0.36), hipY, 0); mesh(gBox(legW, legLen, legW), skin, 0, -legLen / 2, 0, P.legR);
   };
   switch (type) {
-    case 'goblin': {
+    case 'goblin': case 'raider': {
       mesh(gBox(0.55, 0.6, 0.38), skin, 0, 0.85, 0, body);
       mesh(gBox(0.6, 0.18, 0.42), lam(0x4a3020), 0, 0.6, 0, body);
       const h = P.head = pivot(body, 0, 1.3, 0); mesh(gSph(0.28, 8), skin, 0, 0.05, 0, h);
@@ -96,7 +101,7 @@ function buildModel(type) {
       P.core = mesh(gSph(0.07, 8), glowM(0xffa030), 0, 0.44, 0, bomb);
       break;
     }
-    case 'skeleton': {
+    case 'skeleton': case 'archer': {
       mesh(gBox(0.5, 0.55, 0.28), skin, 0, 1.25, 0, body);
       for (let k = 0; k < 3; k++) mesh(gBox(0.56, 0.05, 0.3), skin, 0, 1.08 + k * 0.14, 0.02, body);
       mesh(gCyl(0.06, 0.06, 0.4, 5), skin, 0, 0.85, 0, body);
@@ -104,9 +109,17 @@ function buildModel(type) {
       const h = P.head = pivot(body, 0, 1.7, 0); mesh(gSph(0.22, 8), skin, 0, 0, 0, h); mesh(gBox(0.2, 0.1, 0.15), skin, 0, -0.15, 0.08, h);
       eyes(h, 0.02, 0.18, 0.08, 0.05);
       limbs(0.34, 1.45, 0.65, 0.7, 0.08, 0.1, 0.7);
+      if (type === 'archer') {
+        // 弓：しなった木の弓と弦
+        const wood = lam(0x6a4a2a, { map: tex('planks') });
+        const bow = mesh(gBox(0.05, 1.0, 0.07), wood, -0.05, -0.5, 0.25, P.armL); bow.rotation.z = 0.08;
+        mesh(gBox(0.015, 0.95, 0.015), glowM(0xf0f0d0), 0.02, -0.5, 0.25, P.armL);
+        mesh(gBox(0.4, 0.05, 0.05), glowM(0xf0f0d0), 0, -0.7, 0.18, P.armR);
+      } else {
       const sh = mesh(gBox(0.7, 0.9, 0.08), lam(0x5a4a3a, { map: tex('planks') }), 0.05, -0.45, 0.2, P.armL); sh.rotation.y = 0.2; P.shield = sh;
       mesh(gSph(0.12, 6), lam(0x9a8a6a), 0.05, -0.45, 0.26, P.armL);
       const sw = mesh(gBox(0.06, 0.9, 0.12), lam(0xa0a0a8), 0, -0.9, 0.15, P.armR); sw.rotation.x = 0.4;
+      }
       break;
     }
     case 'wolf': {
@@ -136,7 +149,7 @@ function buildModel(type) {
       P.orb = mesh(gSph(0.16, 8), glowM(0xffa040), 0, -0.45, 0.1, P.armR);
       break;
     }
-    case 'gargoyle': {
+    case 'gargoyle': case 'wraith': {
       mesh(gBox(0.8, 0.8, 0.6), skin, 0, 0.9, 0, body);
       const h = P.head = pivot(body, 0, 1.45, 0.1); mesh(gBox(0.45, 0.4, 0.45), skin, 0, 0, 0, h);
       mesh(gCone(0.08, 0.45, 4), skin, -0.2, 0.3, -0.05, h).rotation.x = -0.5; mesh(gCone(0.08, 0.45, 4), skin, 0.2, 0.3, -0.05, h).rotation.x = -0.5;
@@ -156,7 +169,7 @@ function buildModel(type) {
       const club = mesh(gCyl(0.25, 0.12, 1.8, 7), lam(0x5a4028), 0, -1.6, 0.4, P.armR); club.rotation.x = 1.3;
       break;
     }
-    case 'knight': {
+    case 'knight': case 'guardian': {
       const arm = lam(0x2a2030, { map: tex('metal'), color: 0x40384a });
       mats.push(arm);
       mesh(gBox(0.7, 0.8, 0.42), arm, 0, 1.35, 0, body);
@@ -170,8 +183,15 @@ function buildModel(type) {
       P.armR = pivot(body, 0.5, 1.7, 0); mesh(gBox(0.2, 0.75, 0.2), arm, 0, -0.37, 0, P.armR);
       P.legL = pivot(body, -0.2, 0.75, 0); mesh(gBox(0.24, 0.75, 0.24), arm, 0, -0.37, 0, P.legL);
       P.legR = pivot(body, 0.2, 0.75, 0); mesh(gBox(0.24, 0.75, 0.24), arm, 0, -0.37, 0, P.legR);
+      if (type === 'guardian') {
+        // 大盾：体の前に構える。正面からの銃弾は、ほとんど通らない（頭を狙うか、横や後ろへ回る）
+        const sh = mesh(gBox(0.16, 1.5, 1.0), lam(0x6a7a8a, { map: tex('metal'), color: 0x7a8a9a }), 0.1, -0.5, 0.45, P.armL); sh.rotation.y = 0.35; P.shield = sh;
+        mesh(gBox(0.06, 1.2, 0.6), glowM(0xffd060), 0.2, -0.5, 0.5, P.armL).rotation.y = 0.35;
+        mesh(gBox(0.12, 0.7, 0.12), lam(0x30303a), 0, -0.9, 0.25, P.armR);
+      } else {
       const bl = mesh(gBox(0.1, 1.4, 0.2), lam(0x30303a), 0, -1.2, 0.2, P.armR); bl.rotation.x = 0.4;
       mesh(gBox(0.05, 1.3, 0.05), glowM(0xff3030), 0, -1.2, 0.27, P.armR).rotation.x = 0.4;
+      }
       break;
     }
     case 'priest': {
@@ -290,6 +310,8 @@ function buildModel(type) {
   }
   // 魔石・核のまわりの光
   for (const o of [P.orb, P.core]) if (o) { const r = o.geometry.parameters.radius || 0.3; o.add(glowSprite(o.material.color.getHex(), r * 6)); }
+  // 亡霊は半透明
+  if (type === 'wraith') root.traverse(o => { if (o.material) { o.material.transparent = true; o.material.opacity = 0.55; o.material.depthWrite = false; } });
   // 地面の影（丸い暗がり）
   const sh = new THREE.Mesh(shadowGeo, shadowMat); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.02; const sr = T.rad * 1.6; sh.scale.set(sr, sr, 1); root.add(sh); P.shadow = sh;
   if (T.scale) body.scale.setScalar(T.scale);
@@ -381,7 +403,7 @@ export class Enemy {
     this.headTier = this.isBoss ? Math.min(4, opt.headTier || 0) : 0;
     this.hg = this.isBoss ? { heat: 0, heatT: 0, streak: 0, streakT: 0, guardT: 0, hardT: 0, exposeT: 0, cd: 5, sideCD: 0, said: 0, fx: null } : null;
     this.phase = 1; this.queue = []; this.patT = 2.5; this.minions = 0;
-    this.scale = (opt.scale || 1) * (this.elite ? 1.22 : 1);
+    this.scale = (opt.scale || 1) * (T.size || 1) * (this.elite ? 1.22 : 1);
     this.mesh.scale.setScalar(this.scale);
     this.rad = T.rad * this.scale;
     this.spawnT = this.isBoss ? 2.2 : 0.7;
@@ -394,7 +416,7 @@ export class Enemy {
   }
 
   decorateElite() {
-    const col = { shield: 0x60c0ff, split: 0x80ff80, phantom: 0xd0d0ff, swift: 0xffd040, volatile: 0xff7020, rage: 0xff3040 }[this.elite];
+    const col = { shield: 0x60c0ff, split: 0x80ff80, phantom: 0xd0d0ff, swift: 0xffd040, volatile: 0xff7020, rage: 0xff3040, regen: 0x60ff90 }[this.elite];
     this.maxHp = this.hp = Math.round(this.hp * 2.4);
     const aura = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex('glow'), color: col, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.55 }));
     aura.scale.set(3, 3, 1); aura.position.y = this.T.body.y; this.mesh.add(aura); this.aura = aura;
@@ -422,6 +444,7 @@ export class Enemy {
     }
     if (this.guard > 0) { d *= 0.35; o.blocked = true; }
     o.dealt = d;
+    this.lastHitT = this.t;
     this.hp -= d; this.flashT = 0.08;
     if (o.elem === 'fire') { this.burn = 3; }
     if (o.elem === 'ice') { this.slow = Math.max(this.slow, 2.5); }
@@ -600,6 +623,8 @@ export class Enemy {
     }
     // 激昂：体力が半分を切ると、赤く光って速くなる
     if (this.elite === 'rage' && !this.enraged && this.hp < this.maxHp * 0.5) { this.enraged = true; this.speed *= 1.55; this.flashT = 0.3; if (this.aura) { this.aura.material.color.set(0xff2020); this.aura.material.opacity = 0.9; this.aura.scale.set(4, 4, 1); } sfx('growl', this.pan(), 0.8); FX.burst(this.x, 1.2, this.z, 0xff4030, 24, 5, 0.3, 0.6); }
+    // 再生：しばらく撃たれていないと、体力がじわじわ戻る（撃ち続けて倒す）
+    if (this.elite === 'regen' && this.t - (this.lastHitT || 0) > 2.2 && this.hp < this.maxHp) { this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.04 * dt); if (Math.random() < dt * 8) FX.spawn(this.x + rand(-0.4, 0.4), 0.3, this.z + rand(-0.4, 0.4), 0, 1.6, 0, 0x60ff90, 0.2, 0.7); }
     if (this.dodgeCD > 0) this.dodgeCD -= dt;
     if (this.guard > 0) this.guard -= dt;
     let tsc = G.enemyTime || 1;
@@ -672,7 +697,7 @@ export class Enemy {
               for (let k = 0; k < n; k++) {
                 const off = (k - (n - 1) / 2) * 1.4;
                 const ox = Math.cos(toYaw) * off, oz = -Math.sin(toYaw) * off;
-                fireShot(s.x, s.y + 0.4, s.z, pl.pos.x + ox, pl.pos.y - 0.2, pl.pos.z + oz, 13, T.dmg * this.dmgMul, T.shot, 1.2, { home: T.ai === 'caster' ? 0.6 : 0, target: pl === G.player ? null : pl });
+                fireShot(s.x, s.y + 0.4, s.z, pl.pos.x + ox, pl.pos.y - 0.2, pl.pos.z + oz, T.shotSpeed || 13, T.dmg * this.dmgMul, T.shot, 1.2, { home: T.ai === 'caster' ? 0.6 : 0, target: pl === G.player ? null : pl });
               }
             }
           }
