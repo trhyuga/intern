@@ -355,3 +355,5 @@ button{font-family:inherit;color:inherit}
 .rl-r{font-size:15px}
 .rl-g{height:30px}
 .opcen{font-family:"Rajdhani",var(--font);font-size:20px;font-weight:700;color:#fff;letter-spacing:.02em;margin-bottom:4px}
+.tg .tgh{display:flex;gap:10px;align-items:center}.tgf{display:flex;justify-content:space-between;align-items:center}
+.shoprow{display:flex;align-items:center;gap:10px}.shopt{flex:1;display:flex;flex-direction:column}.shopt small{color:var(--sub);font-size:11px}

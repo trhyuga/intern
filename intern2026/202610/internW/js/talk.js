@@ -4,14 +4,14 @@
 //  ・「スキップ」だけは読み上げを止めて最後まで飛ばす
 //  ・途中に「返事を選ぶ」問題が入る
 // ============================================================
-import { S, save } from './save.js?v=3';
-import { h, btn, layer, hud, typeText } from './ui.js?v=3';
-import { ask, explain, afterCorrect } from './quiz.js?v=3';
-import { sfx, play } from './audio.js?v=3';
-import { speak, stopSpeak, idle } from './speech.js?v=3';
-import * as stage from './stage.js?v=3';
-import { CHARS, speakerName } from './data/chars.js?v=3';
-import { sleep } from './core.js?v=3';
+import { S, save } from './save.js?v=4';
+import { h, btn, layer, hud, typeText } from './ui.js?v=4';
+import { ask, explain, afterCorrect } from './quiz.js?v=4';
+import { sfx, play } from './audio.js?v=4';
+import { speak, stopSpeak, idle } from './speech.js?v=4';
+import * as stage from './stage.js?v=4';
+import { CHARS, speakerName } from './data/chars.js?v=4';
+import { sleep } from './core.js?v=4';
 
 export async function runTalk(script, { mobs = {}, skippable = true } = {}) {
   stage.ST.ground = 0.84;
@@ -48,10 +48,10 @@ export async function runTalk(script, { mobs = {}, skippable = true } = {}) {
       nameEl.style.display = name ? '' : 'none';
       box.classList.toggle('narr', who === 'narr');
       if (CHARS[who]) { stage.speaking(who); if (expr) stage.actorExpr(who, expr); } else stage.ST.actors.forEach(a => a.speaking = undefined);
-      say.style.display = en ? '' : 'none'; say.onclick = () => speak(en, { force: true, interrupt: true });
+      say.style.display = en ? '' : 'none'; say.onclick = () => speak(en, { force: true, interrupt: true, who });
       enEl.style.display = en ? '' : 'none'; enEl.textContent = '';
       jaEl.style.display = ja && (S.settings.ja || !en) ? '' : 'none'; jaEl.textContent = '';
-      const spoken = en ? speak(en, { rate: who === 'narr' ? S.settings.rate * 0.95 : undefined }) : Promise.resolve();
+      const spoken = en ? speak(en, { who }) : Promise.resolve();
       if (en) { enEl._typing = true; await typeText(enEl, en, S.settings.textSpeed); enEl._typing = false; }
       if (ja && (S.settings.ja || !en)) { jaEl._typing = true; await typeText(jaEl, ja, S.settings.textSpeed * 1.4); jaEl._typing = false; }
       if (!skipping) await Promise.race([spoken, new Promise(r => { const iv = setInterval(() => { if (skipping) { clearInterval(iv); r(); } }, 100); spoken.then(() => clearInterval(iv)); })]);

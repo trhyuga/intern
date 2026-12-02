@@ -4,13 +4,13 @@
 //  形式：choice / listen / reply / order / spell / tf / match / fixit / fill / read
 //  間違えたときの解説は explain()（すぐに出して理解をうながす）
 // ============================================================
-import { h, btn, blanks, face, modal } from './ui.js?v=3';
-import { esc, shuffle, sleep, vibrate } from './core.js?v=3';
-import { sfx } from './audio.js?v=3';
-import { speak, idle } from './speech.js?v=3';
-import { EXPL } from './data/explain.js?v=3';
-import { CHARS } from './data/chars.js?v=3';
-import { S } from './save.js?v=3';
+import { h, btn, blanks, face, modal } from './ui.js?v=4';
+import { esc, shuffle, sleep, vibrate } from './core.js?v=4';
+import { sfx } from './audio.js?v=4';
+import { speak, idle } from './speech.js?v=4';
+import { EXPL } from './data/explain.js?v=4';
+import { CHARS } from './data/chars.js?v=4';
+import { S } from './save.js?v=4';
 
 // 正しい答えの英文（解説や読み上げに使う）
 export function answerText(q) {
@@ -85,7 +85,7 @@ function prompt(box, label, main, sub) {
   if (main) box.append(h('div', { class: 'qmain', html: main }));
   if (sub && S.settings.ja) box.append(h('div', { class: 'qsub', html: esc(sub) }));
 }
-function sayBtn(text, cls = '') { const b = h('button', { class: 'say ' + cls, html: '🔊' }); b.onclick = () => speak(text, { force: true, interrupt: true }); return b; }
+function sayBtn(text, cls = '', who) { const b = h('button', { class: 'say ' + cls, html: '🔊' }); b.onclick = () => speak(text, { force: true, interrupt: true, who }); return b; }
 
 const RENDER = {
   choice(box, q, fin, opt) {
@@ -109,9 +109,9 @@ const RENDER = {
   },
   reply(box, q, fin, opt) {
     const c = CHARS[q.who] || CHARS.chen;
-    const bub = h('div', { class: 'bubble' }, face(q.who || 'chen', q.expr || 'normal', 56), h('div', { class: 'btext' }, h('b', { text: c.name }), h('div', { class: 'en', html: esc(q.line) }), (q.lineJa && S.settings.ja) ? h('div', { class: 'ja', text: q.lineJa }) : null), sayBtn(q.line, 'mini'));
+    const bub = h('div', { class: 'bubble' }, face(q.who || 'chen', q.expr || 'normal', 56), h('div', { class: 'btext' }, h('b', { text: c.name }), h('div', { class: 'en', html: esc(q.line) }), (q.lineJa && S.settings.ja) ? h('div', { class: 'ja', text: q.lineJa }) : null), sayBtn(q.line, 'mini', q.who));
     box.append(h('div', { class: 'qlabel', html: q.p || '💬 Respond ／ 応答せよ' }), bub);
-    if (opt.autoSpeak !== false) speak(q.line);
+    if (opt.autoSpeak !== false) speak(q.line, { who: q.who });
     const bs = choices(box, q.o, (i, b, bs) => { mark(bs, i, q.a); fin(i === q.a, i, q.x && q.x[i]); }, opt);
     hintBtn(box, bs, q.a, opt);
   },

@@ -3,20 +3,21 @@
 //  ・ステージは順番に開く。クリア済みは何度でも遊べる（周回でも力は伸び続ける）
 //  ・得点が低い／復習の時期が来たステージには「さび」の印
 // ============================================================
-import { S, save, stat, fmt, statSum, STATS, STAT_INFO, addXP, grow, xpNeed, maxHP, exportCode, importCode, reset, saveSlot, loadSlot, slotData, SLOTS } from './save.js?v=3';
-import { h, btn, layer, hud, toast, modal, confirmBox, alertBox, face, $ } from './ui.js?v=3';
-import { runBattle, GEAR, rankOf } from './battle.js?v=3';
-import { runTalk } from './talk.js?v=3';
-import { NODE, ORDER, UNIT, poolIds, dueCount, weakTags, unitOrder, QB } from './review.js?v=3';
-import { TERMS } from './data/index.js?v=3';
-import { SCRIPTS } from './data/scripts.js?v=3';
-import { EXPL } from './data/explain.js?v=3';
-import { CHARS } from './data/chars.js?v=3';
-import { sfx, play, applyVolume } from './audio.js?v=3';
-import { speak } from './speech.js?v=3';
-import * as stage from './stage.js?v=3';
-import { G, esc, sleep } from './core.js?v=3';
-import { ending } from './cinema.js?v=3';
+import { S, save, stat, fmt, statSum, STATS, STAT_INFO, addXP, grow, xpNeed, maxHP, exportCode, importCode, reset, saveSlot, loadSlot, slotData, SLOTS } from './save.js?v=4';
+import { h, btn, layer, hud, toast, modal, confirmBox, alertBox, face, $ } from './ui.js?v=4';
+import { runBattle, GEAR, rankOf } from './battle.js?v=4';
+import { runTalk } from './talk.js?v=4';
+import { NODE, ORDER, UNIT, poolIds, dueCount, weakTags, unitOrder, QB } from './review.js?v=4';
+import { TERMS } from './data/index.js?v=4';
+import { SCRIPTS } from './data/scripts.js?v=4';
+import { EXPL } from './data/explain.js?v=4';
+import { CHARS } from './data/chars.js?v=4';
+import { sfx, play, applyVolume } from './audio.js?v=4';
+import { speak } from './speech.js?v=4';
+import * as stage from './stage.js?v=4';
+import { G, esc, sleep } from './core.js?v=4';
+import { ending } from './cinema.js?v=4';
+import { teaGame, labGame, reportGame, SHOP, buy } from './minigames.js?v=4';
 
 const ICON = { talk: '💬', battle: '⚔️', prep: '🛡️', boss: '👹', gate: '🧱' };
 const nodeIdx = id => ORDER.indexOf(id);
@@ -217,21 +218,25 @@ export function showStatus() {
 
 // ---------- 修行場 ----------
 export function showTrain() {
-  G.mode = 'train'; stage.ST.bg = 'map'; hud().innerHTML = '';
+  G.mode = 'train'; stage.ST.bg = 'map'; stage.setActors([]); hud().innerHTML = '';
   const seen = Object.keys(S.mastery).filter(id => QB[id]);
   const due = seen.filter(id => S.clock >= S.mastery[id].due || S.mastery[id].b <= 1);
+  const best = k => (S.mini && S.mini[k]) || 0;
+  const game = (icon, who, title, desc, key, fn) => h('div', { class: 'card tg' }, h('div', { class: 'tgh' }, face(who, 'smug', 44), h('div', {}, h('b', { text: `${icon} ${title}` }), h('div', { class: 'small', text: desc }))), h('div', { class: 'tgf' }, h('span', { class: 'small', text: key ? `ベスト ${best(key)}` : `対象 ${due.length} 問` }), btn('あそぶ', async () => { await fn(); showTrain(); }, 'small')));
+  const shop = h('div', { class: 'card' }, h('b', { text: `🛒 購買部　🪙 ${S.coins}` }), ...SHOP.map(it => h('div', { class: 'shoprow' }, h('span', { class: 'si', text: it.icon }), h('div', { class: 'shopt' }, h('b', { text: `${it.name}（持っている数 ${S.items[it.id] || 0}）` }), h('small', { text: it.desc })), btn(`🪙${it.price}`, () => { if (buy(it.id)) showTrain(); }, 'small'))));
   const el = h('div', { class: 'page' },
     h('h2', { text: '🏋️ 修行場' }),
-    h('div', { class: 'card' }, h('b', { text: '🔁 復習ラッシュ' }), h('div', { class: 'small', text: `苦手な問題・復習の時期が来た問題だけを集めた 10 問。（対象 ${due.length} 問）力が伸びやすい！` }),
-      btn('はじめる', async () => { if (due.length < 3) return toast('まだ復習する問題が少ないよ。ステージを進めよう！'); const r = await runBattle({ mode: 'prep', title: '復習ラッシュ', pool: [], n: 10, unit: { bg: 'school' }, ally: 'chen', customSet: due }); trainResult(r); }, 'wide')),
-    h('div', { class: 'card' }, h('b', { text: '🍵 Eddy の茶道部（単語の早押し）' }), h('div', { class: 'small', text: '次の版で登場予定。' })),
-    h('div', { class: 'card' }, h('b', { text: '🎬 Jun の技名ラボ（文の組み立て）' }), h('div', { class: 'small', text: '次の版で登場予定。' })));
+    game('🔁', 'chen', '復習ラッシュ', '苦手な問題と、復習の時期が来た問題だけを10問。力が伸びやすい。', null, async () => { if (due.length < 3) return toast('まだ復習する問題が少ないよ。ステージを進めよう'); const r = await runBattle({ mode: 'prep', title: '復習ラッシュ', pool: [], n: 10, unit: { bg: 'school' }, ally: 'chen', customSet: due }); trainResult(r); }),
+    game('🍵', 'eddy', '茶道部（50秒）', '単語を名詞・動詞・形容詞に仕分ける早押し。', 'tea', teaGame),
+    game('🎬', 'jun', '技名ラボ（90秒）', 'クリアした範囲の並べ替えを、時間内にいくつ組めるか。', 'lab', labGame),
+    game('📰', 'riko', '取材ラッシュ（60秒）', '答えを見て、合う疑問詞を選ぶ。', 'report', reportGame),
+    shop);
   layer().innerHTML = ''; layer().className = 'map'; layer().append(h('div', { class: 'mwrapper' }, el), navBar('train'));
 }
 function trainResult(r) {
   for (const k in r.grow) grow(k, r.grow[k]);
   const xp = r.ok * 5; const ups = addXP(xp); S.clock++; save();
-  alertBox(`復習ラッシュ 終了！<br>正解 ${r.ok}/${r.total}（${Math.round(r.acc * 100)}%）<br>EXP +${xp}${ups ? '<br><b>LEVEL UP!</b>' : ''}`).then(() => showTrain());
+  alertBox(`復習ラッシュ 終了<br>正解 ${r.ok}/${r.total}（${Math.round(r.acc * 100)}%）<br>EXP +${xp}${ups ? '<br><b>LEVEL UP!</b>' : ''}`).then(() => showTrain());
   if (ups) sfx('level');
 }
 

@@ -4,32 +4,56 @@
 //  ・🔊 ボタンを押したときだけ、今の読み上げを止めて読み直す（interrupt）
 //  ・idle()：いま並んでいる読み上げが全部終わったら resolve（会話や戦闘は、これを待ってから先へ進む）
 // ============================================================
-import { S } from './save.js?v=3';
-import { duckBgm } from './audio.js?v=3';
+import { S } from './save.js?v=4';
+import { duckBgm } from './audio.js?v=4';
 
-let voice = null;
+let voice = null, VM = [], VF = [];
+const FEM = /samantha|ava|allison|susan|victoria|karen|moira|tessa|serena|fiona|kate|zira|aria|jenny|michelle|emma|female|google us english|google uk english female|joanna|amy|salli|kendra|nicky|siri.*female/i;
+const MAL = /alex|tom\b|fred|daniel|aaron|evan|nathan|oliver|arthur|rishi|lee\b|guy|davis|tony|christopher|eric|brian|matthew|joey|justin|male|david|mark|james|ryan|siri.*male/i;
 function pickVoice() {
   try {
-    const vs = speechSynthesis.getVoices().filter(v => /^en(-|_)US/i.test(v.lang));
+    const all = speechSynthesis.getVoices().filter(v => /^en(-|_)/i.test(v.lang));
+    const us = all.filter(v => /^en(-|_)US/i.test(v.lang));
+    const pool = us.length >= 3 ? us : all;
     const pref = ['Samantha', 'Ava', 'Allison', 'Google US English', 'Microsoft Aria', 'Microsoft Jenny', 'Alex'];
-    voice = pref.map(p => vs.find(v => v.name.includes(p))).find(Boolean) || vs.find(v => v.localService) || vs[0] || null;
+    voice = pref.map(p => pool.find(v => v.name.includes(p))).find(Boolean) || pool.find(v => v.localService) || pool[0] || null;
+    VF = pool.filter(v => FEM.test(v.name) && !MAL.test(v.name));
+    VM = pool.filter(v => MAL.test(v.name) && !FEM.test(v.name));
   } catch (e) { voice = null; }
 }
 try { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; } catch (e) { }
+
+// キャラごとの声：性別（その端末にある男声／女声から選ぶ）・高さ・速さ。端末に声が少なくても、高さと速さで聞き分けられる
+const VOICES = {
+  narr:   { g: 'm', i: 0, pitch: 0.78, rate: 0.92 },
+  eddy:   { g: 'm', i: 1, pitch: 1.05, rate: 1.0 },
+  jun:    { g: 'm', i: 2, pitch: 0.88, rate: 0.95 },
+  fumiya: { g: 'm', i: 3, pitch: 0.72, rate: 0.88 },
+  daniel: { g: 'm', i: 0, pitch: 0.92, rate: 1.0 },
+  chen:   { g: 'f', i: 0, pitch: 0.92, rate: 0.95 },
+  anna:   { g: 'f', i: 1, pitch: 1.08, rate: 1.0 },
+  riko:   { g: 'f', i: 2, pitch: 1.28, rate: 1.05 },
+};
+function voiceFor(who) {
+  const c = VOICES[who]; if (!c) return { v: voice, pitch: 1, rate: 1 };
+  const pool = c.g === 'm' ? VM : VF;
+  return { v: pool.length ? pool[c.i % pool.length] : voice, pitch: c.pitch, rate: c.rate };
+}
 
 export const canSpeak = () => 'speechSynthesis' in window;
 let chain = Promise.resolve();
 let busy = 0;
 export const speaking = () => busy > 0;
 
-function say(text, rate) {
+function say(text, rate, who) {
   return new Promise(res => {
     try {
       const clean = String(text).replace(/[（(][^)）]*[^\x00-\x7F][^)）]*[)）]/g, '').replace(/[^\x00-\x7F’—–]/g, '').replace(/_{2,}/g, ' blank ').replace(/[—–]/g, ', ').trim();
       if (!clean) return res();
       const u = new SpeechSynthesisUtterance(clean);
-      u.lang = 'en-US'; if (voice) u.voice = voice;
-      u.rate = rate || S.settings.rate; u.pitch = 1;
+      const vf = voiceFor(who);
+      u.lang = 'en-US'; if (vf.v) u.voice = vf.v;
+      u.rate = (rate || S.settings.rate) * (who ? vf.rate : 1); u.pitch = who ? vf.pitch : 1;
       let done = false; const fin = () => { if (done) return; done = true; res(); };
       u.onend = fin; u.onerror = fin;
       // 読み上げが返ってこない環境の保険（長さに応じて）
@@ -39,11 +63,11 @@ function say(text, rate) {
   });
 }
 // 読み上げ。順番に並べ、終わったら resolve
-export function speak(text, { rate, force, interrupt } = {}) {
+export function speak(text, { rate, force, interrupt, who } = {}) {
   if (!canSpeak() || (!S.settings.speak && !force) || !text) return Promise.resolve();
   if (interrupt) stopSpeak();
   busy++; duckBgm(true);
-  const p = chain.then(() => say(text, rate)).finally(() => { busy = Math.max(0, busy - 1); if (!busy) duckBgm(false); });
+  const p = chain.then(() => say(text, rate, who)).finally(() => { busy = Math.max(0, busy - 1); if (!busy) duckBgm(false); });
   chain = p.catch(() => { });
   return p;
 }

@@ -2,18 +2,18 @@
 //  起動：タップ（音を鳴らすため）→ オープニング（初回）→ タイトル → マップ
 //  開発用：?debug=1&node=<ステージID>（そのステージを開く）&open=1（全部開く）&skipop=1
 // ============================================================
-import { S, save, hasSave, reset } from './save.js?v=3';
-import { G } from './core.js?v=3';
-import * as audio from './audio.js?v=3';
-import { h, btn, layer, hud, $, confirmBox } from './ui.js?v=3';
-import * as stage from './stage.js?v=3';
-import { opening, titleOverlay } from './cinema.js?v=3';
-import { showMap, openNode, isClear } from './game.js?v=3';
-import { runTalk } from './talk.js?v=3';
-import { initWake } from './wake.js?v=3';
-import { NODE, ORDER } from './review.js?v=3';
-import { missing } from './data/wordq.js?v=3';
-import { purgeArt } from './art.js?v=3';
+import { S, save, hasSave, reset } from './save.js?v=4';
+import { G } from './core.js?v=4';
+import * as audio from './audio.js?v=4';
+import { h, btn, layer, hud, $, confirmBox } from './ui.js?v=4';
+import * as stage from './stage.js?v=4';
+import { opening, titleOverlay } from './cinema.js?v=4';
+import { showMap, openNode, isClear } from './game.js?v=4';
+import { runTalk } from './talk.js?v=4';
+import { initWake } from './wake.js?v=4';
+import { NODE, ORDER } from './review.js?v=4';
+import { missing } from './data/wordq.js?v=4';
+import { purgeArt } from './art.js?v=4';
 
 if (G.debug) window.__THZ_DEBUG = true;
 if (missing.length) console.warn('単語帳にない語:', missing.join(', '));

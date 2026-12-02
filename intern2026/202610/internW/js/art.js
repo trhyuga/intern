@@ -5,8 +5,8 @@
 //  ・ミュート（敵）：ぷるぷる動くので毎フレーム描く
 //  ・背景：場面ごとの止まった絵を一度だけ描いてしまい、上に動くもの（花びら・雪・霧）を重ねる
 // ============================================================
-import { CHARS } from './data/chars.js?v=3';
-import { seeded, hash } from './core.js?v=3';
+import { CHARS } from './data/chars.js?v=4';
+import { seeded, hash } from './core.js?v=4';
 
 const cache = new Map();
 const CACHE_MAX = 120;

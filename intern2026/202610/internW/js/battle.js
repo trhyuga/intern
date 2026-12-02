@@ -7,15 +7,15 @@
 //    最後は「とどめ」の問題（並べ替え・入力）に正解しないと倒れない
 //  ・装備：準備クエストのランク（S/A/B/C）で、攻撃・守り・ヒント・回復アイテムが決まる
 // ============================================================
-import { S, stat, maxHP, save } from './save.js?v=3';
-import { h, btn, $, layer, hud, toast, face } from './ui.js?v=3';
-import { ask, explain, afterCorrect, statOf } from './quiz.js?v=3';
-import { record, buildSet, QB, poolIds, unitOrder } from './review.js?v=3';
-import { sfx, play } from './audio.js?v=3';
-import * as stage from './stage.js?v=3';
-import { sleep, clamp, shuffle, vibrate, pick } from './core.js?v=3';
-import { idle, stopSpeak } from './speech.js?v=3';
-import { CHARS } from './data/chars.js?v=3';
+import { S, stat, maxHP, save } from './save.js?v=4';
+import { h, btn, $, layer, hud, toast, face } from './ui.js?v=4';
+import { ask, explain, afterCorrect, statOf } from './quiz.js?v=4';
+import { record, buildSet, QB, poolIds, unitOrder } from './review.js?v=4';
+import { sfx, play } from './audio.js?v=4';
+import * as stage from './stage.js?v=4';
+import { sleep, clamp, shuffle, vibrate, pick } from './core.js?v=4';
+import { idle, stopSpeak } from './speech.js?v=4';
+import { CHARS } from './data/chars.js?v=4';
 
 export const GEAR = {
   S: { name: 'ホライズン・ギア', atk: 1.5, def: 0.55, hints: 3, potions: 3, icon: '⚜️', ja: '機関の正式装備。攻撃 ×1.5、ヒント3回、回復3個' },
@@ -41,8 +41,12 @@ export function runBattle(opt) {
     const isBoss = opt.mode === 'boss';
     const isTest = opt.mode === 'prep' || opt.mode === 'gate';
     const G = isBoss ? GEAR[opt.gear || 'C'] : GEAR.B;
-    const hints = { n: isBoss ? G.hints : (isTest ? 0 : 1) };
-    let potions = isBoss ? G.potions : 0;
+    const itemOK = !isTest;
+    const hints = { n: (isBoss ? G.hints : (isTest ? 0 : 1)) + (itemOK ? (S.items.hint || 0) : 0) };
+    const hint0 = hints.n, hintBase = hints.n - (itemOK ? (S.items.hint || 0) : 0);
+    let potions = (isBoss ? G.potions : 0) + (itemOK ? (S.items.potion || 0) : 0);
+    const potBase = potions - (itemOK ? (S.items.potion || 0) : 0);
+    let potUsed = 0;
     const ally = opt.ally;
     const E = { ...opt.enemy, hp: opt.hp || 50, max: opt.hp || 50, atk: opt.atk || (6 + (opt.termIndex || 0) * 2) };
     const P = { hp: maxHP(), max: maxHP() };
@@ -92,7 +96,7 @@ export function runBattle(opt) {
       comboEl.className = 'combo' + (L.combo >= 2 ? ' on' : '') + (L.combo >= 5 ? ' hot' : '');
       tools.innerHTML = '';
       if (!isTest && L.gauge >= 1 && !L.finisher) tools.append(btn('💥 構文バースト', () => { special = true; tools.innerHTML = ''; }, 'sp'));
-      if (potions > 0 && P.hp < P.max) tools.append(btn(`🧪 回復（${potions}）`, () => { potions--; const v = Math.round(P.max * 0.45); P.hp = Math.min(P.max, P.hp + v); sfx('heal'); stage.floatText(stage.size().w * 0.5, stage.size().h * 0.38, '+' + v, '#7dffb0'); draw(); }, 'sub'));
+      if (potions > 0 && P.hp < P.max) tools.append(btn(`🧪 回復（${potions}）`, () => { potions--; potUsed++; const v = Math.round(P.max * 0.45); P.hp = Math.min(P.max, P.hp + v); sfx('heal'); stage.floatText(stage.size().w * 0.5, stage.size().h * 0.38, '+' + v, '#7dffb0'); draw(); }, 'sub'));
     };
     let special = false;
     draw();
@@ -186,6 +190,8 @@ export function runBattle(opt) {
     const win = isTest ? true : E.hp <= 0;
     if (!isTest && win) { stage.enemyDie(); sfx('kill'); setTimeout(() => sfx('win'), 650); stage.burst(stage.enemyPos().x, stage.enemyPos().y, '#ffd23f', 50, 380); stage.flash('#fff', 0.6); await sleep(1200); }
     if (!isTest && !win) { sfx('lose'); stage.fadeTo(0.5); await sleep(900); stage.fadeTo(0); }
+    // 使った分のアイテムだけ減らす（装備ぶんを先に使う）
+    if (itemOK) { S.items.potion = Math.max(0, (S.items.potion || 0) - Math.max(0, potUsed - potBase)); S.items.hint = Math.max(0, (S.items.hint || 0) - Math.max(0, (hint0 - hints.n) - hintBase)); save(); }
     stage.setEnemy(null); hud().innerHTML = '';
     resolve({ win, acc, ok: L.ok, total: L.total, maxCombo: L.maxCombo, grow: L.grow, overcame: L.overcame, results: L.results, fast: L.fast });
   });
