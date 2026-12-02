@@ -3,10 +3,10 @@
 //  ・ユニットごとに選んだ単語の一覧 → 意味（英→日）・英語（日→英）・つづり・聞き取り・ペアつなぎ
 //  ・まぎらわしい選択肢は、同じ品詞で意味が重ならない語から選ぶ（種を決めた乱数で毎回同じ）
 // ============================================================
-import { W, IRREG } from './words.js?v=30';
-import { seeded, hash } from '../core.js?v=30';
-import { AVOID, JA_FIX } from './word_fix.js?v=30';
-import { SPELL_CORE } from './spell_core.js?v=30';
+import { W, IRREG } from './words.js?v=31';
+import { seeded, hash } from '../core.js?v=31';
+import { AVOID, JA_FIX } from './word_fix.js?v=31';
+import { SPELL_IDX, tierOfIdx } from './spell_core.js?v=31';
 
 export const BANK = {};
 W.forEach(w => { BANK[w[0].toLowerCase()] = { en: w[0], ja: JA_FIX[w[0].toLowerCase()] || w[1], pos: w[2], cat: w[3], lv: w[4], gr: w[5] }; });
@@ -38,10 +38,10 @@ export const unusedWords = () => Object.values(BANK).filter(w => !USED.has(w.en)
 export function wordQs(list, modes = ['e2j', 'j2e', 'spell', 'listen'], { double = false } = {}) {
   const qs = [];
   const ws = list.map(e => { const w = BANK[e.toLowerCase()]; if (!w) missing.push(e); return w; }).filter(w => w && !USED.has(w.en) && USED.add(w.en));
-  // つづり問題は SPELL_CORE の語だけ（ほかの語は、つづりの代わりに 日→英 を出す）。SPELL_CORE の語は、必ず1問つづり問題が入る
+  // つづり問題は js/data/spell_core.js の一覧にある語だけ（ほかの語は、つづりの代わりに 日→英 を出す）。一覧の語には、必ず1問つづり問題が入る。出すかどうかは、段階（spellTier）で決まる
   const forms = [];
   ws.forEach((w, i) => {
-    const core = SPELL_CORE.has(w.en.toLowerCase());
+    const core = SPELL_IDX.has(w.en.toLowerCase());   // つづり問題の対象（順番つきの一覧にある語）
     const ms = [modes[i % modes.length]]; if (double) ms.push(modes[(i + 2) % modes.length]);
     const fixed = ms.map(m => (m === 'spell' && !core ? 'j2e' : m));
     if (core && !fixed.includes('spell')) fixed.push('spell');
@@ -60,7 +60,7 @@ export function wordQs(list, modes = ['e2j', 'j2e', 'spell', 'listen'], { double
       const o = mix(r, [w, ...d]); const a = o.indexOf(w);
       qs.push({ id: 'w.' + w.en + '.j2e', t: 'choice', mode: 'j2e', q: jaMain(w.ja), o: o.map(x => x.en), a, g: 'word', st: 'VOC', word, ja: w.ja !== jaMain(w.ja) ? w.ja : undefined });
     } else if (m === 'spell') {
-      qs.push({ id: 'w.' + w.en + '.sp', t: 'spell', w: w.en, ja: jaMain(w.ja) + (ambiguous(w) ? `（${w.en[0]}で始まる ${w.en.length}文字）` : ''), g: 'spell', st: 'VOC', word });
+      qs.push({ id: 'w.' + w.en + '.sp', t: 'spell', w: w.en, ja: jaMain(w.ja) + (ambiguous(w) ? `（${w.en[0]}で始まる ${w.en.length}文字）` : ''), g: 'spell', st: 'VOC', word, spellTier: tierOfIdx(SPELL_IDX.get(w.en.toLowerCase())) });
     }
   });
   // ペアつなぎ（4語ずつ）

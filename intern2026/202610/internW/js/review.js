@@ -5,9 +5,9 @@
 //    時計（S.clock）はステージを1つ終えるたびに進む
 //  ・ステージの出題には、前のユニット・学期の問題（復習）を一定の割合で混ぜる。苦手なものを優先
 // ============================================================
-import { S } from './save.js?v=30';
-import { shuffle } from './core.js?v=30';
-import { TERMS } from './data/index.js?v=30';
+import { S } from './save.js?v=31';
+import { shuffle } from './core.js?v=31';
+import { TERMS } from './data/index.js?v=31';
 
 export const QB = {};       // id → 問題
 export const POOL = {};     // 'g1u1.p1' → [id]
@@ -57,7 +57,8 @@ export function dueCount(keys) { return poolIds(keys).filter(id => { const m = S
 
 // 出題を組み立てる：pool から n 問、そのうち review 割合を前の範囲の復習に
 export function buildSet(keys, n, { review = 0, before = null, weakFirst = true, fresh = false } = {}) {
-  const main = poolIds(keys);
+  const cur = spellTier();
+  const main = poolIds(keys).filter(id => { const q = QB[id]; return q.t !== 'spell' || q.spellTier == null || q.spellTier <= cur; });
   const nRev = Math.round(n * review);
   // 復習：before（ユニットの通し番号）より前で、一度出会った問題
   let rev = [];
@@ -79,6 +80,25 @@ export function buildSet(keys, n, { review = 0, before = null, weakFirst = true,
 // ---------- ユニット制覇 ----------
 // 問題ごとの「定着」：最近の答えが連続で正解（箱 b ≥ 2）
 const solid = id => { const m = S.mastery[id]; return !!m && m.b >= 2; };
+// ---------- つづりの段階（js/data/spell_core.js）----------
+// 段階0＝最初の120語。その段階のつづり問題がすべて「定着」（連続正解）すると、次の段階（20語）が解禁される
+let _tiers = null;
+export function spellTiers() {
+  if (_tiers) return _tiers;
+  _tiers = {};
+  for (const id in QB) { const q = QB[id]; if (q.t === 'spell' && q.spellTier != null) (_tiers[q.spellTier] = _tiers[q.spellTier] || []).push(id); }
+  return _tiers;
+}
+export function spellTier() {
+  const T = spellTiers(), max = Math.max(0, ...Object.keys(T).map(Number));
+  let cur = 0; while (cur < max && (T[cur] || []).every(solid)) cur++;
+  return cur;
+}
+export const spellOpen = q => q.t !== 'spell' || q.spellTier == null || q.spellTier <= spellTier();
+export function spellProgress() {
+  const T = spellTiers(), cur = spellTier(), ids = [].concat(...Object.keys(T).map(Number).filter(t => t <= cur).map(t => T[t]));
+  return { tier: cur, total: ids.length, solid: ids.filter(solid).length, ids, all: Object.values(T).reduce((a, b) => a + b.length, 0) };
+}
 const VOCAB_TAGS = new Set(['word', 'spell', 'listen', 'read']);
 export const CONQ = { words: 0.7, tags: 0.8 };
 export function unitMastery(U) {

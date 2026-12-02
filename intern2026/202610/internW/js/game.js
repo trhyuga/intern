@@ -3,22 +3,22 @@
 //  ・ステージは順番に開く。クリア済みは何度でも遊べる（周回でも力は伸び続ける）
 //  ・得点が低い／復習の時期が来たステージには「さび」の印
 // ============================================================
-import { S, save, stat, fmt, DAILY, daily, statSum, STATS, STAT_INFO, addXP, grow, xpNeed, maxHP, exportCode, importCode, reset, saveSlot, loadSlot, slotData, SLOTS } from './save.js?v=30';
-import { h, btn, layer, hud, toast, modal, confirmBox, alertBox, face, $ } from './ui.js?v=30';
-import { runBattle, GEAR, rankOf } from './battle.js?v=30';
-import { runTalk } from './talk.js?v=30';
-import { NODE, ORDER, UNIT, poolIds, dueCount, weakTags, unitOrder, QB, unitMastery, CONQ } from './review.js?v=30';
-import { TERMS } from './data/index.js?v=30';
-import { SCRIPTS } from './data/scripts.js?v=30';
-import { LESSONS, lessonScript } from './data/lessons.js?v=30';
-import { EXPL, TAGNAME } from './data/explain.js?v=30';
-import { CHARS } from './data/chars.js?v=30';
-import { sfx, play, applyVolume, setTermSongs } from './audio.js?v=30';
-import { speak } from './speech.js?v=30';
-import * as stage from './stage.js?v=30';
-import { G, esc, sleep } from './core.js?v=30';
-import { ending } from './cinema.js?v=30';
-import { teaGame, labGame, reportGame, SHOP, buy } from './minigames.js?v=30';
+import { S, save, stat, fmt, DAILY, daily, statSum, STATS, STAT_INFO, addXP, grow, xpNeed, maxHP, exportCode, importCode, reset, saveSlot, loadSlot, slotData, SLOTS } from './save.js?v=31';
+import { h, btn, layer, hud, toast, modal, confirmBox, alertBox, face, $ } from './ui.js?v=31';
+import { runBattle, GEAR, rankOf } from './battle.js?v=31';
+import { runTalk } from './talk.js?v=31';
+import { NODE, ORDER, UNIT, poolIds, dueCount, weakTags, unitOrder, QB, unitMastery, CONQ, spellTier, spellProgress, weakness } from './review.js?v=31';
+import { TERMS } from './data/index.js?v=31';
+import { SCRIPTS } from './data/scripts.js?v=31';
+import { LESSONS, lessonScript } from './data/lessons.js?v=31';
+import { EXPL, TAGNAME } from './data/explain.js?v=31';
+import { CHARS } from './data/chars.js?v=31';
+import { sfx, play, applyVolume, setTermSongs } from './audio.js?v=31';
+import { speak } from './speech.js?v=31';
+import * as stage from './stage.js?v=31';
+import { G, esc, sleep } from './core.js?v=31';
+import { ending } from './cinema.js?v=31';
+import { teaGame, labGame, reportGame, SHOP, buy } from './minigames.js?v=31';
 
 const ICON = { talk: '💬', battle: '⚔️', prep: '🛡️', boss: '👹', gate: '🧱' };
 const nodeIdx = id => ORDER.indexOf(id);
@@ -212,6 +212,7 @@ async function checkConquest(U) {
 
 // ---------- 結果 ----------
 async function showResult(id, r, info) {
+  await checkSpellUnlock();
   const { node: n } = NODE[id];
   const before = { lv: S.level, st: Object.fromEntries(STATS.map(k => [k, stat(k)])) };
   let clear = false, title = '', sub = '';
@@ -291,12 +292,29 @@ export function showTrain() {
   const el = h('div', { class: 'page' },
     h('h2', { text: '🏋️ 修行場' }),
     game('🔁', 'chen', '復習ラッシュ', '苦手な問題と、復習の時期が来た問題だけを10問。力が伸びやすい。', null, async () => { if (due.length < 3) return toast('まだ復習する問題が少ないよ。ステージを進めよう'); const r = await runBattle({ mode: 'prep', title: '復習ラッシュ', pool: [], n: 10, unit: { bg: 'school' }, ally: 'chen', customSet: due }); trainResult(r); }),
+    spellCard(),
     game('🍵', 'eddy', '茶道部（50秒）', '単語を名詞・動詞・形容詞に仕分ける早押し。', 'tea', teaGame),
     game('🎬', 'jun', '技名ラボ（90秒）', 'クリアした範囲の並べ替えを、時間内にいくつ組めるか。', 'lab', labGame),
     game('📰', 'riko', '取材ラッシュ（60秒）', '答えを見て、合う疑問詞を選ぶ。', 'report', reportGame),
     daily1(),
     shop);
   layer().innerHTML = ''; layer().className = 'map'; layer().append(h('div', { class: 'mwrapper' }, el), navBar('train'));
+}
+// ---------- つづり特訓（書けるようにする単語を、重要な順に増やしていく）----------
+function spellCard() {
+  const P = spellProgress();
+  const todo = P.ids.filter(id => !(S.mastery[id] && S.mastery[id].b >= 2)).sort((a, b) => weakness(b) - weakness(a));
+  const pickIds = (todo.length ? todo : P.ids).slice(0, 10);
+  const rest = P.all - P.total;
+  return h('div', { class: 'card tg' }, h('div', { class: 'tgh' }, face('anna', 'smug', 44), h('div', {}, h('b', { text: '✍️ つづり特訓' }),
+    h('div', { class: 'small', text: 'まだ書けない単語を10問。いま対象の単語がすべて書けると、次の20語が解禁される（重要・頻出順）。' }))),
+    h('div', { class: 'tgf' }, h('span', { class: 'small', text: `書ける ${P.solid} / ${P.total} 語${rest > 0 ? `（この先 ${rest} 語）` : ''}` }),
+      btn('あそぶ', async () => { if (!pickIds.length) return toast('つづり問題がまだありません'); const r = await runBattle({ mode: 'prep', title: 'つづり特訓', pool: [], n: pickIds.length, unit: { bg: 'school' }, ally: 'anna', customSet: pickIds }); trainResult(r); await checkSpellUnlock(); }, 'small')));
+}
+// つづりの段階が上がったら知らせる
+export async function checkSpellUnlock() {
+  const t = spellTier(); const seen = S.spellSeen || 0;
+  if (t > seen) { S.spellSeen = t; save(); sfx('level'); await alertBox(`✍️ <b>つづり解禁！</b><br>書ける単語がそろったので、つづり問題の対象が<b>次の20語</b>増えました。<br>（いま対象 ${spellProgress().total} 語）`); }
 }
 function daily1() {
   const D = daily();
