@@ -7,15 +7,15 @@
 //    最後は「とどめ」の問題（並べ替え・入力）に正解しないと倒れない
 //  ・装備：準備クエストのランク（S/A/B/C）で、攻撃・守り・ヒント・回復アイテムが決まる
 // ============================================================
-import { S, stat, maxHP, save } from './save.js?v=10';
-import { h, btn, $, layer, hud, toast, face } from './ui.js?v=10';
-import { ask, explain, afterCorrect, statOf } from './quiz.js?v=10';
-import { record, buildSet, QB, poolIds, unitOrder } from './review.js?v=10';
-import { sfx, play } from './audio.js?v=10';
-import * as stage from './stage.js?v=10';
-import { sleep, clamp, shuffle, vibrate, pick } from './core.js?v=10';
-import { idle, stopSpeak } from './speech.js?v=10';
-import { CHARS } from './data/chars.js?v=10';
+import { S, stat, maxHP, save, dailyAdd } from './save.js?v=11';
+import { h, btn, $, layer, hud, toast, face } from './ui.js?v=11';
+import { ask, explain, afterCorrect, statOf } from './quiz.js?v=11';
+import { record, buildSet, QB, poolIds, unitOrder } from './review.js?v=11';
+import { sfx, play } from './audio.js?v=11';
+import * as stage from './stage.js?v=11';
+import { sleep, clamp, shuffle, vibrate, pick } from './core.js?v=11';
+import { idle, stopSpeak } from './speech.js?v=11';
+import { CHARS } from './data/chars.js?v=11';
 
 export const GEAR = {
   S: { name: 'ホライズン・ギア', atk: 1.5, def: 0.55, hints: 3, potions: 3, icon: '⚜️', ja: '機関の正式装備。攻撃 ×1.5、ヒント3回、回復3個' },
@@ -125,7 +125,7 @@ export function runBattle(opt) {
       if (label) qhost.before(h('div', { class: 'blabel', html: label }));
       const res = await ask(qhost, q, { hints, onHint: () => { } });
       document.querySelectorAll('.blabel').forEach(e => e.remove());
-      L.total++; S.log.answered++;
+      L.total++; S.log.answered++; dailyAdd('ans'); if (res.ok) dailyAdd('ok');
       const rec = record(q, res.ok);
       const k = statOf(q);
       L.results.push({ q, ok: res.ok, tag: res.tag });
@@ -189,6 +189,7 @@ export function runBattle(opt) {
     // ---------- 終わり ----------
     const acc = L.total ? L.ok / L.total : 0;
     const win = isTest ? true : E.hp <= 0;
+    if (win && !isTest) dailyAdd('win');
     if (!isTest && win) { stage.enemyDie(); sfx('kill'); setTimeout(() => sfx('win'), 650); stage.burst(stage.enemyPos().x, stage.enemyPos().y, '#ffd23f', 50, 380); stage.flash('#fff', 0.6); await sleep(1200); }
     if (!isTest && !win) { sfx('lose'); stage.fadeTo(0.5); await sleep(900); stage.fadeTo(0); }
     // 使った分のアイテムだけ減らす（装備ぶんを先に使う）

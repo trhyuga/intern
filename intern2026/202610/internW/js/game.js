@@ -3,22 +3,22 @@
 //  ・ステージは順番に開く。クリア済みは何度でも遊べる（周回でも力は伸び続ける）
 //  ・得点が低い／復習の時期が来たステージには「さび」の印
 // ============================================================
-import { S, save, stat, fmt, statSum, STATS, STAT_INFO, addXP, grow, xpNeed, maxHP, exportCode, importCode, reset, saveSlot, loadSlot, slotData, SLOTS } from './save.js?v=10';
-import { h, btn, layer, hud, toast, modal, confirmBox, alertBox, face, $ } from './ui.js?v=10';
-import { runBattle, GEAR, rankOf } from './battle.js?v=10';
-import { runTalk } from './talk.js?v=10';
-import { NODE, ORDER, UNIT, poolIds, dueCount, weakTags, unitOrder, QB, unitMastery, CONQ } from './review.js?v=10';
-import { TERMS } from './data/index.js?v=10';
-import { SCRIPTS } from './data/scripts.js?v=10';
-import { LESSONS, lessonScript } from './data/lessons.js?v=10';
-import { EXPL, TAGNAME } from './data/explain.js?v=10';
-import { CHARS } from './data/chars.js?v=10';
-import { sfx, play, applyVolume } from './audio.js?v=10';
-import { speak } from './speech.js?v=10';
-import * as stage from './stage.js?v=10';
-import { G, esc, sleep } from './core.js?v=10';
-import { ending } from './cinema.js?v=10';
-import { teaGame, labGame, reportGame, SHOP, buy } from './minigames.js?v=10';
+import { S, save, stat, fmt, DAILY, daily, statSum, STATS, STAT_INFO, addXP, grow, xpNeed, maxHP, exportCode, importCode, reset, saveSlot, loadSlot, slotData, SLOTS } from './save.js?v=11';
+import { h, btn, layer, hud, toast, modal, confirmBox, alertBox, face, $ } from './ui.js?v=11';
+import { runBattle, GEAR, rankOf } from './battle.js?v=11';
+import { runTalk } from './talk.js?v=11';
+import { NODE, ORDER, UNIT, poolIds, dueCount, weakTags, unitOrder, QB, unitMastery, CONQ } from './review.js?v=11';
+import { TERMS } from './data/index.js?v=11';
+import { SCRIPTS } from './data/scripts.js?v=11';
+import { LESSONS, lessonScript } from './data/lessons.js?v=11';
+import { EXPL, TAGNAME } from './data/explain.js?v=11';
+import { CHARS } from './data/chars.js?v=11';
+import { sfx, play, applyVolume } from './audio.js?v=11';
+import { speak } from './speech.js?v=11';
+import * as stage from './stage.js?v=11';
+import { G, esc, sleep } from './core.js?v=11';
+import { ending } from './cinema.js?v=11';
+import { teaGame, labGame, reportGame, SHOP, buy } from './minigames.js?v=11';
 
 const ICON = { talk: '💬', battle: '⚔️', prep: '🛡️', boss: '👹', gate: '🧱' };
 const nodeIdx = id => ORDER.indexOf(id);
@@ -273,8 +273,15 @@ export function showTrain() {
     game('🍵', 'eddy', '茶道部（50秒）', '単語を名詞・動詞・形容詞に仕分ける早押し。', 'tea', teaGame),
     game('🎬', 'jun', '技名ラボ（90秒）', 'クリアした範囲の並べ替えを、時間内にいくつ組めるか。', 'lab', labGame),
     game('📰', 'riko', '取材ラッシュ（60秒）', '答えを見て、合う疑問詞を選ぶ。', 'report', reportGame),
+    daily1(),
     shop);
   layer().innerHTML = ''; layer().className = 'map'; layer().append(h('div', { class: 'mwrapper' }, el), navBar('train'));
+}
+function daily1() {
+  const D = daily();
+  const rows = DAILY.map(q => { const v = Math.min(D[q.key], q.need), done = v >= q.need, got = D.claimed[q.id]; return h('div', { class: 'shoprow' }, h('span', { class: 'si', text: q.icon }), h('div', { class: 'shopt' }, h('b', { text: q.name }), h('small', { text: `${v} / ${q.need}　報酬 🪙${q.coins}` })), got ? h('span', { class: 'small', text: '受取済' }) : btn('受け取る', () => { D.claimed[q.id] = 1; S.coins += q.coins; save(); sfx('coin'); showTrain(); }, 'small' + (done ? '' : ' sub'), ), ); });
+  rows.forEach((r, i) => { const b = r.querySelector('button'); if (b && D[DAILY[i].key] < DAILY[i].need) { b.disabled = true; b.style.opacity = .4; } });
+  return h('div', { class: 'card' }, h('b', { text: '📅 デイリー任務（毎日リセット）' }), ...rows);
 }
 function trainResult(r) {
   for (const k in r.grow) grow(k, r.grow[k]);

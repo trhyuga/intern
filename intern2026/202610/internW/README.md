@@ -28,25 +28,30 @@
   - 「学年・品詞・カテゴリ」だけを使い、ゲームの各ユニットに語を選び直しました。
   - 変換は `tools/import_materials.py` で行い、出力が `js/data/words.js` です。生の資料ファイルはリポジトリに入れていません。
 
-## 学期と単元（いまの版で遊べるところ）
+## 学期と単元（3年間を最後まで遊べます）
 
-| 学期 | 単元 | 中ボス | 学期末 |
-|---|---|---|---|
-| 1年1学期「沈黙の春」 | U0 Nice to Meet You／U1 Hello, Everyone!／U2 Our New Teacher／U3 Our School／U4 Friends in New Zealand | 各 Unit に1体 | 壁（SA1 "All about Me" Poster）→ 大ボス「沈黙卿 ハッシュ」 |
-| 1年2学期「雑音の秋」 | U5 My Brother in Hawaii／U6 A Rakugo Performer from the U.K.／U7 An Online Tour of the U.K.／U8 Think Globally, Act Locally | 各 Unit に1体 | 壁（SA2 My Hero）→ 大ボス「雑音公 スタティック」 |
-| 1年3学期「凍てつく記憶」 | U9 Winter Vacation／U10 This Year's Memories | 各 Unit に1体 | 壁（SA3 My Favorite Event This Year）→ 1年の大ボス「沈黙の王」（一段強め・1年全範囲）→ エンディング（実際の成績が流れる） |
+単元の題材と文法の順番は、東京書籍の公開資料「令和7年度用 年間指導計画（略案）」の1〜3年に合わせました。学期の区切りも同じです。
 
-予定（版を重ねて追加）：
+| 学年・学期 | 単元 | 学期末の壁 → 大ボス |
+|---|---|---|
+| 1年1学期「沈黙の春」 | U0 Nice to Meet You／U1 Hello, Everyone!／U2 Our New Teacher／U3 Our School／U4 Friends in New Zealand | SA1 "All about Me" Poster → 沈黙卿 ハッシュ |
+| 1年2学期「雑音の秋」 | U5 My Brother in Hawaii／U6 A Rakugo Performer from the U.K.／U7 An Online Tour of the U.K.／U8 Think Globally, Act Locally | SA2 My Hero → 雑音公 スタティック |
+| 1年3学期「凍てつく記憶」 | U9 Winter Vacation／U10 This Year's Memories | SA3 My Favorite Event This Year → 沈黙の王（1年全範囲）→ 第一部エンディング |
+| 2年1学期「揺らぐ地平」 | U0 My Spring Vacation／U1 What can we experience on a trip?／U2 What is local food?／U3 What kind of job are you interested in? | SA1 My Favorite Japanese Food → 刻喰らい クロノフェイジ |
+| 2年2学期「崩れゆく秩序」 | U4 What is important in a homestay?／U5 What design is good for everyone?／U6 How can we make a good presentation? | SA2 My School and School Life → 序列卿 スーペリア |
+| 2年3学期「名のない傷」 | U7 What are World Heritage sites and their problems? | SA3 Let's Have a Discussion → 受動卿 パシヴ |
+| 3年1学期「経験という名の痕」 | U0 Discover a New Side of Classmates／U1 What is special about Japanese pop culture?／U2 How do you choose your clothes?／U3 How can we save animals? | SA1 Discover Japan → 経験卿 エクスペリエンス |
+| 3年2学期「つながる声」 | U4 How can we help each other in a disaster?／U5 What makes a good leader? | SA2 My Activity Report → 関係卿 リレイティヴ |
+| 3年3学期「願いのことば」 | U6 What does it mean to be a global citizen? | SA3 Let's Have a Mini Debate → 最終ボス 沈黙の本体 → エンディング |
 
-| 学期 | 単元 |
-|---|---|
-| 2年1学期 | U0〜U3、SA1 |
-| 2年2学期 | U4〜U6、SA2 |
+各 Unit に中ボスが1体います。出典は東京書籍の公開資料のみです。教科書本文の転載はありません。
 
 ## ゲームのしくみ
 
+- **レッスン**：各パートの最初に、キャラクターが物語のなかで要点を教えます（黒板に語順の型・例文・「なぜそうなるか」・よくある間違い）。マップの 📖 からいつでも見返せます。
+- **ユニット制覇**：ユニットごとに「単語」と「文法」の定着度ゲージが出ます。どちらも基準（単語70％・文法80％）に届くと「制覇」。周回すると定着した問題が増えます。タップすると、どの単語・どの文法が定着したかが分かります。
 - **マップ**：Unit ごとに「会話 → Part 1〜3 の戦闘 → 準備クエスト → 中ボス」の順に開きます。
-  - 学期の最後は「カベ（関門試験）→ 決戦準備 → 大ボス」です。
+  - 学期の最後は「壁（関門試験）→ 決戦準備 → 大ボス」です。
 - **戦闘**：問題に正しく答えたときだけダメージが入ります。
   - 速く答えると FAST、連続で正解するとコンボになります。
   - 3ターンごとに敵が力をためます。そのとき正解すれば攻撃をかわせます。
@@ -55,6 +60,7 @@
   - 例：「I am like」→ 一般動詞の文に am は入らない。
   - 正しい英文は読み上げます。
   - 間違えた問題は、少しあとの戦闘でもう一度出ます（間隔反復）。
+- **英語の読み上げ**：すべてのセリフと問題を英語で読み上げます（日本語は下に表示）。問題は、先に「Listen.」「Fill in the blank.」などの指示を読みます。キャラごとに声の高さと速さを変えています（端末に男声・女声があれば、それも使い分けます）。
 - **ボス**：HP が半分を切ると「弱点フェーズ」に入ります。
   - 弱点フェーズでは、そのボスの主題の文法だけが大きく効きます。間違えると回復されます。
   - 最後は「とどめ」の問題（並べ替え・入力・誤りさがし）に正解しないと倒れません。
@@ -63,13 +69,13 @@
   - ランクは S／A／B／C で、C は「ショボ装備」です。
   - 低いランクでは攻撃が弱く、守りが薄くなります。ヒントと回復アイテムもなくなります。
   - 何度でもやり直せます。
-- **カベ**：学期末の関門試験です。正答率と「力の合計」が両方足りないと開きません。
+- **壁**：学期末の関門試験です。正答率と「力の合計」が両方足りないと開きません。
 - **5つの力**：語彙・文法・聞く・読む・表現の5つです。
   - 正解した問題の種類に応じて伸びます。周回しても伸び続けます。
   - 苦手だった問題を克服すると、大きく伸びます。
 - **さび**：正答率が低いステージや、復習の時期が来た問題が多いステージに付く印です。周回して振り返るきっかけにしています。
 - **振り返り**：前の Unit・学期の問題が、ステージの一部に混ざって出ます。苦手なものから優先して出ます。
-- **修行場**：「復習ラッシュ」は、苦手な問題と復習の時期が来た問題だけを集めて出します。
+- **修行場**：復習ラッシュ（苦手な問題だけ）／茶道部（品詞の仕分け・50秒）／技名ラボ（並べ替え・90秒）／取材ラッシュ（疑問詞・60秒）／購買部（回復薬・ヒント券）／デイリー任務。
 - **図鑑**：単語の問題に正解すると、その単語が載ります。
 
 ## 回答の形式
@@ -113,10 +119,12 @@ internW/
     ├── game.js        マップ・結果・ステータス・修行場・図鑑・設定
     ├── cinema.js      オープニングとタイトルの演出
     ├── wake.js        画面を消さない
+    ├── minigames.js   修行場（茶道部・技名ラボ・取材ラッシュ・購買部）
     └── data/
         ├── index.js       学期の一覧（学期を足すときはここに加える）
-        ├── g1t1.js        1年1学期の単元・問題・敵
-        ├── script_g1t1.js 1年1学期の会話
+        ├── g1t1.js ～ g3t3.js   各学期の単元・問題・敵
+        ├── script_g1t1.js ～    各学期の会話
+        ├── lessons.js     パート冒頭のレッスン（黒板の内容）
         ├── scripts.js     会話をまとめる
         ├── chars.js       登場人物
         ├── explain.js     つまずきタグごとの解説
@@ -132,13 +140,16 @@ internW/
 - `?debug=1&open=1`：すべてのステージを開きます。
 - `?debug=1&clearto=g1u5-t`：指定したステージより前を、クリア済みにします。
 - `?debug=1&boost=40`：5つの力の合計を、最低でもこの値ぶん上乗せします（壁の確認用）。
-- 版を上げるときは、`index.html` と全ての import の `?v=N`、それに `sw.js` の `CACHE` をそろえて上げます。
+- `?debug=1&nospeak=1`：英語の読み上げを切ります（自動テスト用）。
+- 版を上げるときは、`tools/bump.sh N` で、`index.html` と全ての import の `?v=N`、`sw.js` の `CACHE`、`core.js` の `VER` をそろえて上げます（学期データなど、新しく作ったファイルの `?v=` も必ずそろえる。そろっていないと同じファイルが二重に読み込まれます）。
 
 ## 確かめたこと・まだのこと
 
 - 確かめたこと：
-  - Playwright（Chromium、390×844 の縦画面）で、自動プレイの bot がタイトル → プロローグ → 戦闘 → 準備クエスト → 中ボスまで進めること。コンソールのエラーは出ませんでした。
-  - `tools/check_content.mjs` で、全問題の正解・選択肢・解説タグに抜けがないこと。
+  - Playwright（Chromium、390×844 の縦画面）で、自動プレイの bot が、1年・2年・3年の各学期（戦闘・準備クエスト・中ボス・壁・大ボス・エンディング）を進められること。コンソールのエラーは出ませんでした。
+  - `tools/check_content.mjs` で、全問題（約1,290問）の正解・選択肢・解説タグ・レッスン・台本に抜けがないこと。
+  - 全問題の英語を、別の目で一度読み直して、誤りと紛らわしい選択肢を直しました。
 - まだのこと：
-  - **iPhone の実機では確認していません。** 音声合成の声と、音の鳴り方は端末によって違います。
+  - **iPhone の実機では確認していません。** 音声合成の声と、音の鳴り方、BGM の聞こえ方は端末によって違います。
   - 一部の公開資料（Stage Activity の題名など）は検索結果でしか確認できていません。単元と文法は公式の年間指導計画で確認済みです。
+  - 各壁（関門）の必要な力の数字は、自動プレイでの測定をもとに調整中です。

@@ -4,8 +4,8 @@
 //  （Unit 4 How can we help each other in a disaster?／Unit 5 What makes a good leader?）
 //  例文・会話はすべてこのゲームのオリジナル
 // ============================================================
-import { C, R, O, TF, L, FX, F, RD } from './q.js?v=10';
-import { wordQs, irregQs } from './wordq.js?v=10';
+import { C, R, O, TF, L, FX, F, RD } from './q.js?v=11';
+import { wordQs, irregQs } from './wordq.js?v=11';
 
 const MOB = {
   quake: { name: 'クエイク', shape: 'cube', c1: '#1a1618', c2: '#ffb03d', glyph: 'quake', seed: 81 },
@@ -97,7 +97,7 @@ export const T = {
         ],
         p3: [
           C('The book ___ I bought yesterday is interesting.', ['that', 'who', 'what', 'where'], 0, '私が昨日買った本はおもしろいです。', 'rel-that', { 1: 'rel-that', 2: 'rel-that', 3: 'rel-that' }),
-          C('This is a dog ___ runs very fast.', ['which', 'who', 'what', 'whose'], 0, 'これはとても速く走る犬です。', 'rel-that', { 1: 'rel-that', 2: 'rel-that', 3: 'rel-that' }),
+          C('This is a car ___ runs very fast.', ['which', 'who', 'what', 'whose'], 0, 'これはとても速く走る車です。', 'rel-that', { 1: 'rel-that', 2: 'rel-that', 3: 'rel-that' }),
           C('She has a bag ___ was made in Italy.', ['that', 'who', 'what', 'where'], 0, '彼女はイタリアで作られたバッグを持っています。', 'rel-that', { 1: 'rel-that', 2: 'rel-that', 3: 'rel-that' }),
           O(['This', 'is', 'the', 'house', 'that', 'my', 'father', 'built'], 'これは父が建てた家です。', 'rel-that'),
           O(['I', 'read', 'a', 'story', 'which', 'made', 'me', 'cry'], '私は私を泣かせた物語を読みました。', 'rel-that'),

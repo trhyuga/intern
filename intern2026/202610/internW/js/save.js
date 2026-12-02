@@ -19,6 +19,7 @@ export function fresh() {
     items: { potion: 1, hint: 0 },
     mini: {},
     lessons: {},       // 見たレッスン
+    daily: { d: '', ans: 0, ok: 0, win: 0, mini: 0, claimed: {} },   // デイリー任務
     conq: {},          // 制覇したユニット { unitId: 日時 }
     bond: {},           // 仲間の好感度
     mastery: {},        // 問題ごとの覚え具合 { b:箱, due:次に出す時刻(clock), ok, ng }
@@ -82,3 +83,14 @@ export function addXP(n) {
 }
 // 力を伸ばす。周回でも恒久的に伸びる。苦手を克服したときは大きく
 export function grow(k, amt) { S.pts[k] = Math.round(((S.pts[k] || 0) + amt) * 100) / 100; }
+
+// ---------- デイリー任務（日付が変わると進み具合がリセット） ----------
+export const DAILY = [
+  { id: 'ans', icon: '📝', name: '問題に20問こたえる', key: 'ans', need: 20, coins: 30 },
+  { id: 'ok', icon: '🎯', name: '15問せいかいする', key: 'ok', need: 15, coins: 30 },
+  { id: 'win', icon: '⚔️', name: '戦闘に3回勝つ', key: 'win', need: 3, coins: 40 },
+  { id: 'mini', icon: '🏋️', name: '修行場のゲームを1回あそぶ', key: 'mini', need: 1, coins: 40 },
+];
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+export function daily() { if (!S.daily || S.daily.d !== today()) S.daily = { d: today(), ans: 0, ok: 0, win: 0, mini: 0, claimed: {} }; return S.daily; }
+export function dailyAdd(key, n = 1) { daily()[key] += n; }

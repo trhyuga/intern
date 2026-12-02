@@ -2,21 +2,22 @@
 //  起動：タップ（音を鳴らすため）→ オープニング（初回）→ タイトル → マップ
 //  開発用：?debug=1&node=<ステージID>（そのステージを開く）&open=1（全部開く）&skipop=1
 // ============================================================
-import { S, save, hasSave, reset } from './save.js?v=10';
-import { G } from './core.js?v=10';
-import * as audio from './audio.js?v=10';
-import { h, btn, layer, hud, $, confirmBox } from './ui.js?v=10';
-import * as stage from './stage.js?v=10';
-import { opening, titleOverlay } from './cinema.js?v=10';
-import { showMap, openNode, isClear } from './game.js?v=10';
-import { runTalk } from './talk.js?v=10';
-import { initWake } from './wake.js?v=10';
-import { NODE, ORDER } from './review.js?v=10';
-import { missing } from './data/wordq.js?v=10';
-import { purgeArt } from './art.js?v=10';
-import { unlockSpeech } from './speech.js?v=10';
+import { S, save, hasSave, reset } from './save.js?v=11';
+import { G } from './core.js?v=11';
+import * as audio from './audio.js?v=11';
+import { h, btn, layer, hud, $, confirmBox } from './ui.js?v=11';
+import * as stage from './stage.js?v=11';
+import { opening, titleOverlay } from './cinema.js?v=11';
+import { showMap, openNode, isClear } from './game.js?v=11';
+import { runTalk } from './talk.js?v=11';
+import { initWake } from './wake.js?v=11';
+import { NODE, ORDER } from './review.js?v=11';
+import { missing } from './data/wordq.js?v=11';
+import { purgeArt } from './art.js?v=11';
+import { unlockSpeech } from './speech.js?v=11';
 
 if (G.debug) window.__THZ_DEBUG = true;
+if (G.debug && G.q.get('nospeak') === '1') S.settings.speak = false;
 if (missing.length) console.warn('単語帳にない語:', missing.join(', '));
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => { });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); purgeArt(); } });

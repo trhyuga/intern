@@ -4,13 +4,13 @@
 //  形式：choice / listen / reply / order / spell / tf / match / fixit / fill / read
 //  間違えたときの解説は explain()（すぐに出して理解をうながす）
 // ============================================================
-import { h, btn, blanks, face, modal } from './ui.js?v=10';
-import { esc, shuffle, sleep, vibrate } from './core.js?v=10';
-import { sfx } from './audio.js?v=10';
-import { speak, idle } from './speech.js?v=10';
-import { EXPL } from './data/explain.js?v=10';
-import { CHARS } from './data/chars.js?v=10';
-import { S } from './save.js?v=10';
+import { h, btn, blanks, face, modal } from './ui.js?v=11';
+import { esc, shuffle, sleep, vibrate } from './core.js?v=11';
+import { sfx } from './audio.js?v=11';
+import { speak, idle } from './speech.js?v=11';
+import { EXPL } from './data/explain.js?v=11';
+import { CHARS } from './data/chars.js?v=11';
+import { S } from './save.js?v=11';
 
 // 正しい答えの英文（解説や読み上げに使う）
 export function answerText(q) {
@@ -54,7 +54,7 @@ function announce(q, text, opt = {}) {
 }
 export function ask(host, q0, opt = {}) {
   const q = shuffled(q0);
-  if (window.__THZ_DEBUG) window.__THZ_Q = q;
+  if (window.__THZ_DEBUG) { window.__THZ_Q = q; window.__THZ_N = (window.__THZ_N || 0) + 1; }
   return new Promise(resolve => {
     const t0 = performance.now();
     let done = false;
@@ -171,7 +171,7 @@ const RENDER = {
     const back = h('button', { class: 'tile back', html: '⌫' }); back.onclick = () => { picked.pop(); sfx('tap'); draw(); };
     box.append(slots, pool, h('div', { class: 'row' }, back, sayBtn(q.w))); draw();
   },
-  tf(box, q, fin) {
+  tf(box, q, fin, opt) {
     prompt(box, q.p || '⭕❌ True or false? ／ この英文は正しいか', blanks(q.s), q.ja);
     box.querySelector('.qmain').append(sayBtn(q.s)); announce(q, q.s, opt);
     const row = h('div', { class: 'tfrow' });
@@ -201,7 +201,7 @@ const RENDER = {
     row.append(h('span', { class: 'endmark', text: q.end || '.' }));
     box.append(row);
   },
-  fill(box, q, fin) {
+  fill(box, q, fin, opt) {
     prompt(box, q.p || '⌨️ Type the missing word ／ 空らんに入る語を入力', blanks(q.q), q.ja);
     announce(q, q.q, opt);
     const inp = h('input', { class: 'fillin', autocomplete: 'off', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false', placeholder: q.hint || '' });

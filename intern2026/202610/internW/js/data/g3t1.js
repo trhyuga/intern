@@ -4,8 +4,8 @@
 //  （Unit 0 Discover a New Side of Classmates／Unit 1 What is special about Japanese pop culture?／Unit 2 How do you choose your clothes?／Unit 3 How can we save animals?）
 //  例文・会話はすべてこのゲームのオリジナル
 // ============================================================
-import { C, R, O, TF, L, FX, F, RD } from './q.js?v=10';
-import { wordQs, irregQs } from './wordq.js?v=10';
+import { C, R, O, TF, L, FX, F, RD } from './q.js?v=11';
+import { wordQs, irregQs } from './wordq.js?v=11';
 
 const MOB = {
   trace: { name: 'トレース', shape: 'ghost', c1: '#161c26', c2: '#7fe8ff', glyph: 'ever', seed: 71 },
@@ -44,7 +44,7 @@ export const T = {
           O(['I', 'am', 'sure', 'that', 'you', 'will', 'win'], 'あなたはきっと勝つと思います。', 'sv-adj-that'),
           R('riko', 'Which do you like better, summer or winter?', ['I like summer better.', 'I like summer more best.', 'Yes, I do.'], 0, 'irr-comp', { 1: 'irr-comp', 2: 'irr-comp' }, '夏と冬、どっちが好き？'),
           TF('My brother is as tall as my father.', true, null, '兄は父と同じくらいの背です。', 'as-as'),
-          FX(['This', 'room', 'is', 'more', 'bigger', 'than', 'mine'], 4, 'bigger', 'この部屋は私のより大きいです。', 'comp-more'),
+          FX(['This', 'room', 'is', 'more', 'bigger', 'than', 'mine'], 3, '', 'この部屋は私のより大きいです。', 'comp-more'),
           L('This bridge was built by a famous architect.', ['この橋は有名な建築家によって建てられました。', 'この橋は有名な建築家が好きです。', 'この橋は建築家を建てました。', '建築家が橋を壊しました。'], 0, 'passive-by'),
         ],
         irr: irregQs(['fall', 'fly', 'forget', 'grow', 'hide', 'hold', 'ride', 'sell', 'throw', 'wear', 'feel', 'sleep', 'stand', 'sit', 'draw', 'drive', 'choose', 'show']),
@@ -170,7 +170,7 @@ export const T = {
           C('It is easy ___ him to speak English.', ['for', 'of', 'in', 'at'], 0, '彼にとって英語を話すのは簡単です。', 'it-for-to', { 1: 'it-for-to', 2: 'it-for-to', 3: 'it-for-to' }),
           O(['It', 'is', 'hard', 'for', 'sea', 'otters', 'to', 'live', 'alone'], 'ラッコが一頭で生きるのは難しいです。', 'it-for-to'),
           O(['It', 'is', 'necessary', 'for', 'us', 'to', 'save', 'water'], '私たちが水を節約することは必要です。', 'it-for-to'),
-          FX(['It', 'is', 'important', 'to', 'us', 'protect', 'nature'], 3, 'for us to', '私たちが自然を守ることは大切です。', 'it-for-to'),
+          FX(['It', 'is', 'important', 'to', 'us', 'to', 'protect', 'nature'], 3, 'for', '私たちが自然を守ることは大切です。', 'it-for-to'),
           TF('It is good for you to read every day.', true, null, 'あなたが毎日読書することはよいことです。', 'it-for-to'),
           L('It is important for us to think about the future.', ['私たちが未来について考えることは大切です。', '私たちは未来を考えました。', '未来は私たちにとって大切です。', '私たちは未来について考えたくありません。'], 0, 'it-for-to'),
           F('It is hard ___ me to wake up early.', 'for', '私が早起きするのは難しいです。', 'it-for-to'),

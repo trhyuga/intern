@@ -5,15 +5,15 @@
 //   ・取材ラッシュ（Riko）：答えを見て、合う疑問詞を選ぶ
 //  戦闘のようにダメージはなく、何度でも遊べる。コインは購買部で回復薬・ヒント券に変えられる
 // ============================================================
-import { S, save, grow, addXP } from './save.js?v=10';
-import { h, btn, layer, hud, toast, face } from './ui.js?v=10';
-import { sfx, play } from './audio.js?v=10';
-import { speak, idle } from './speech.js?v=10';
-import * as stage from './stage.js?v=10';
-import { BANK } from './data/wordq.js?v=10';
-import { ask, explain, afterCorrect, answerText } from './quiz.js?v=10';
-import { QB, NODE, ORDER } from './review.js?v=10';
-import { shuffle, sleep, pick, esc } from './core.js?v=10';
+import { S, save, grow, addXP, dailyAdd } from './save.js?v=11';
+import { h, btn, layer, hud, toast, face } from './ui.js?v=11';
+import { sfx, play } from './audio.js?v=11';
+import { speak, idle } from './speech.js?v=11';
+import * as stage from './stage.js?v=11';
+import { BANK } from './data/wordq.js?v=11';
+import { ask, explain, afterCorrect, answerText } from './quiz.js?v=11';
+import { QB, NODE, ORDER } from './review.js?v=11';
+import { shuffle, sleep, pick, esc } from './core.js?v=11';
 
 const isClear = id => !!(S.nodes[id] && S.nodes[id].clear);
 
@@ -39,7 +39,7 @@ function finish(key, title, score, extra = '') {
     S.mini = S.mini || {};
     const isBest = score > best; if (isBest) S.mini[key] = score;
     const coins = Math.round(score * 2.5);
-    S.coins += coins; const ups = addXP(Math.round(score * 2));
+    S.coins += coins; dailyAdd('mini'); const ups = addXP(Math.round(score * 2));
     save();
     hud().innerHTML = '';
     sfx(score >= 10 ? 'level' : 'coin');

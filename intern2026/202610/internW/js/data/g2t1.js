@@ -4,8 +4,8 @@
 //  （Unit 0 My Spring Vacation／Unit 1 What can we experience on a trip?／Unit 2 What is local food?／Unit 3 What kind of job are you interested in?）
 //  例文・会話はすべてこのゲームのオリジナル
 // ============================================================
-import { C, R, O, TF, L, FX, F, RD } from './q.js?v=10';
-import { wordQs, irregQs } from './wordq.js?v=10';
+import { C, R, O, TF, L, FX, F, RD } from './q.js?v=11';
+import { wordQs, irregQs } from './wordq.js?v=11';
 
 const MOB = {
   drift:  { name: 'ドリフト', shape: 'ghost', c1: '#16202e', c2: '#6fe3ff', glyph: 'drift', seed: 41 },
@@ -124,7 +124,7 @@ export const T = {
           C('___ you like spicy food, try this ramen.', ['If', 'When', 'Because', 'That'], 0, '辛いものが好きなら、このラーメンを食べてみて。', 'if', { 1: 'conj-choose', 2: 'conj-choose', 3: 'conj-choose' }),
           O(['When', 'I', 'was', 'young', 'I', 'ate', 'ramen', 'every', 'day'], '若いころ、私は毎日ラーメンを食べていました。', 'when'),
           O(['If', 'you', 'come', 'I', 'will', 'cook', 'dinner'], 'もし来てくれるなら、夕食を作るよ。', 'if'),
-          FX(['If', 'it', 'will', 'rain', 'we', 'will', 'stay', 'home'], 2, 'rains', 'もし雨なら、私たちは家にいます。', 'if'),
+          FX(['If', 'it', 'rain', 'tomorrow', 'we', 'will', 'stay', 'home'], 2, 'rains', 'もし明日雨なら、私たちは家にいます。', 'if'),
           TF('When I get home, I will call you.', true, null, '帰ったら、電話します。', 'when'),
           TF('If it will be sunny tomorrow, I will go out.', false, 'If it is sunny tomorrow, I will go out.', 'もし明日晴れたら、出かけます。', 'if'),
           L('If you are free, come with me.', ['もし暇なら、いっしょに来て。', '暇だったので、来たよ。', '暇なとき、電話して。', 'もし来たら、暇になるよ。'], 0, 'if'),

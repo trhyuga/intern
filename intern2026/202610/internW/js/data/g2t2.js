@@ -4,8 +4,8 @@
 //  （Unit 4 What is important in a homestay?／Unit 5 What design is good for everyone?／Unit 6 How can we make a good presentation?）
 //  例文・会話はすべてこのゲームのオリジナル
 // ============================================================
-import { C, R, O, TF, L, FX, F, RD } from './q.js?v=10';
-import { wordQs } from './wordq.js?v=10';
+import { C, R, O, TF, L, FX, F, RD } from './q.js?v=11';
+import { wordQs } from './wordq.js?v=11';
 
 const MOB = {
   rule:   { name: 'ルールバインダー', shape: 'cube', c1: '#161a24', c2: '#ff5a5a', glyph: 'MUST', seed: 51 },
@@ -56,7 +56,7 @@ export const T = {
           C('Thank you for ___ me.', ['helping', 'help', 'to help', 'helped'], 0, '手伝ってくれてありがとう。', 'ger-obj', { 1: 'ger-obj', 2: 'ger-obj', 3: 'ger-obj' }),
           O(['Reading', 'books', 'is', 'my', 'favorite', 'thing'], '本を読むことは私の大好きなことです。', 'ger-subj'),
           O(['I', 'enjoyed', 'talking', 'with', 'my', 'host', 'family'], '私はホストファミリーと話すのを楽しみました。', 'ger-obj'),
-          FX(['He', 'enjoys', 'to', 'play', 'soccer'], 2, '', '彼はサッカーをして楽しんでいます。', 'ger-obj'),
+          FX(['He', 'enjoys', 'to', 'playing', 'soccer'], 2, '', '彼はサッカーをして楽しんでいます。', 'ger-obj'),
           TF('Swimming is good for your health.', true, null, '泳ぐことは健康によいです。', 'ger-subj'),
           RD("In my homestay, I had to follow some rules. I must not stay out late. I don't have to wash dishes every day, but I enjoy helping my host mother. Talking with her is the best part of my day.", 'What is the best part of the writer\'s day?', ['Talking with the host mother.', 'Washing dishes.', 'Staying out late.'], 0, 'ger-subj'),
           L('I like listening to music.', ['私は音楽を聞くのが好きです。', '私は音楽を聞いていました。', '私は音楽を聞きたいです。', '私は音楽を聞かなければなりません。'], 0, 'ger-obj'),
@@ -106,7 +106,7 @@ export const T = {
           O(['I', 'am', 'afraid', 'that', 'it', 'will', 'rain'], '雨が降るのではないかと心配です。', 'sv-adj-that'),
           O(['We', 'are', 'sure', 'that', 'this', 'design', 'is', 'useful'], '私たちはこのデザインは役に立つと確信しています。', 'sv-adj-that'),
           TF("I'm happy that everyone can use it.", true, null, 'みんなが使えてうれしいです。', 'sv-adj-that'),
-          FX(['I', 'am', 'sure', 'he', 'is', 'right'], 3, 'that he', '彼は正しいと確信しています。', 'sv-adj-that'),
+          FX(['I', 'am', 'sure', 'that', 'he', 'are', 'right'], 5, 'is', '彼は正しいと確信しています。', 'sv-adj-that'),
           RD("Universal design is for everyone. A ramp helps a person in a wheelchair, and it also helps a parent with a baby. Ronald Mace thought that good design should work for all people. I'm sure that his idea made the world better.", 'What did Ronald Mace think?', ['Good design should work for all people.', 'Only some people need design.', 'Ramps are not useful.'], 0, 'sv-adj-that'),
           R('riko', 'Are you sure that this sign is clear?', ["Yes, I'm sure that it is clear.", 'Yes, I sure that.', 'No, I am clear.'], 0, 'sv-adj-that', { 1: 'sv-adj-that', 2: 'sv-adj-that' }, 'この標識がわかりやすいと確信してる？'),
           L("I'm glad that you understand.", ['あなたが理解してくれてうれしいです。', 'あなたは理解したと言いました。', '私は理解してうれしいです。', 'あなたは理解できません。'], 0, 'sv-adj-that'),
@@ -147,7 +147,7 @@ export const T = {
           R('anna', 'Which is more useful, a map or a phone?', ['A phone is more useful.', 'A phone is usefuler.', 'A phone is most useful than a map.'], 0, 'comp-more', { 1: 'comp-more', 2: 'comp-more' }, '地図と携帯、どちらが便利？'),
           O(['This', 'game', 'is', 'more', 'exciting', 'than', 'that', 'one'], 'このゲームはあれよりわくわくします。', 'comp-more'),
           O(['She', 'is', 'the', 'most', 'popular', 'singer', 'in', 'Japan'], '彼女は日本でいちばん人気のある歌手です。', 'comp-more'),
-          FX(['This', 'is', 'more', 'cheaper', 'than', 'that'], 3, 'cheaper', 'これはあれより安いです。', 'comp-more'),
+          FX(['This', 'is', 'more', 'cheaper', 'than', 'that'], 2, '', 'これはあれより安いです。', 'comp-more'),
           TF('This is the most important point.', true, null, 'これはいちばん大切な点です。', 'comp-more'),
           L('Which is the most popular sport?', ['どのスポーツがいちばん人気ですか。', 'どのスポーツがいちばん難しいですか。', 'どのスポーツが好きですか。', 'そのスポーツはもっと人気です。'], 0, 'comp-more'),
         ],
