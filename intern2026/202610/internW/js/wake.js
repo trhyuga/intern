@@ -1,5 +1,5 @@
 // 画面を消さない（Screen Wake Lock API）。internV の wake.js と同じ考え方
-import { S } from './save.js?v=9';
+import { S } from './save.js?v=10';
 let lock = null, pending = false;
 export async function acquireWake() {
   if (!S.settings.wake || !('wakeLock' in navigator) || lock || pending || document.visibilityState !== 'visible') return;

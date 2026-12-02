@@ -5,8 +5,8 @@
 //  ・ミュート（敵）：ぷるぷる動くので毎フレーム描く
 //  ・背景：場面ごとの止まった絵を一度だけ描いてしまい、上に動くもの（花びら・雪・霧）を重ねる
 // ============================================================
-import { CHARS } from './data/chars.js?v=9';
-import { seeded, hash } from './core.js?v=9';
+import { CHARS } from './data/chars.js?v=10';
+import { seeded, hash } from './core.js?v=10';
 
 const cache = new Map();
 const CACHE_MAX = 120;
@@ -144,7 +144,7 @@ function face2(c, cx, y, u, L, expr, blink) {
     case 'sad': c.moveTo(cx - 1.5 * u, my + 0.6 * u); c.quadraticCurveTo(cx, my - 0.3 * u, cx + 1.5 * u, my + 0.6 * u); c.stroke(); break;
     case 'angry': c.moveTo(cx - 1.8 * u, my + 0.4 * u); c.lineTo(cx + 1.8 * u, my + 0.1 * u); c.stroke(); break;
     case 'smug': c.moveTo(cx - 1.6 * u, my + 0.2 * u); c.quadraticCurveTo(cx + 0.6 * u, my + 0.8 * u, cx + 2.2 * u, my - 0.7 * u); c.stroke(); break;
-    default: c.moveTo(cx - 1.3 * u, my); c.lineTo(cx + 1.3 * u, my); c.stroke();
+    default: c.moveTo(cx - 1.5 * u, my); c.quadraticCurveTo(cx, my + 0.5 * u, cx + 1.5 * u, my - 0.1 * u); c.stroke();
   }
 }
 const F_lash = L => L.g === 'f';

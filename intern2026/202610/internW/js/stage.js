@@ -2,8 +2,8 @@
 //  舞台（画面の奥の canvas）：背景・人物・敵・演出をまとめて毎フレーム描く
 //  画面の手前の文字やボタンは DOM（ui.js）。舞台は「どこまでが見えるか」(ground) を場面ごとに変える
 // ============================================================
-import { drawBg, charSprite, charSpriteDim, drawMonster, star } from './art.js?v=9';
-import { rand } from './core.js?v=9';
+import { drawBg, charSprite, charSpriteDim, drawMonster, star } from './art.js?v=10';
+import { rand } from './core.js?v=10';
 
 const cv = document.getElementById('cv');
 const c = cv.getContext('2d');
@@ -43,7 +43,7 @@ export function setEnemy(spec) { ST.enemy = spec ? { spec, hurt: 0, flash: 0, al
 export function enemyHurt(power = 1) { const e = ST.enemy; if (!e) return; e.hurt = Math.min(1, 0.5 + power * 0.3); e.flash = 0.12; }
 export function enemyCharge(on) { if (ST.enemy) ST.enemy.charge = on; }
 export function enemyDie() { if (ST.enemy) ST.enemy.dead = true; }
-export function enemyPos() { return { x: W / 2, y: H * ST.ground * 0.56, s: Math.min(W * 0.5, H * ST.ground * 0.6) * (ST.enemy ? (ST.enemy.spec.size || 1) : 1) }; }
+export function enemyPos() { return { x: W / 2, y: H * ST.ground * 0.72, s: Math.min(W * 0.46, H * ST.ground * 0.52) * (ST.enemy ? Math.min(ST.enemy.spec.size || 1, 1.12) : 1) }; }
 
 // ---------- 演出 ----------
 export function burst(x, y, col = '#ffd23f', n = 18, spd = 260) {
@@ -80,12 +80,13 @@ function frame(now) {
   // 人物
   const gy = H * ST.ground;
   const ch = Math.min(H * ST.ground * 0.86, W * 1.25);
+  const crowd = ST.actors.length >= 5 ? 0.56 : ST.actors.length === 4 ? 0.64 : ST.actors.length === 3 ? 0.76 : ST.actors.length === 2 ? 0.9 : 1;
   ST.actors.forEach(a => {
     a.jump = Math.max(0, (a.jump || 0) - dt * 3);
     a.xs = a.xs + (a.x - a.xs) * Math.min(1, dt * 8);
     const blink = (Math.sin(t * 0.9 + a.id.length * 1.7) > 0.985);
     const dim = ST.actors.some(o => o.speaking) && !a.speaking;
-    const sp = (dim ? charSpriteDim : charSprite)(a.id, a.expr, Math.round(ch * (a.scale || 1)), blink);
+    const sp = (dim ? charSpriteDim : charSprite)(a.id, a.expr, Math.round(ch * (a.scale || 1) * crowd), blink);
     const enter = Math.min(1, (t - a.born) * 4);
     const hop = Math.sin(a.jump * Math.PI) * ch * 0.04;
     const breath = Math.sin(t * 2 + a.x * 5) * ch * 0.006;
