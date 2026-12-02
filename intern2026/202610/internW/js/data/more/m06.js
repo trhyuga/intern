@@ -1,4 +1,4 @@
-import { C, R, O, TF, L, FX, F, RD } from '../q.js?v=27';
+import { C, R, O, TF, L, FX, F, RD } from '../q.js?v=28';
 
 // 正解を pos 番目に差し込む（arr[0] が正解、残りが誤答）
 const place = (arr, pos) => { const [c, ...w] = arr; const o = w.slice(); o.splice(pos, 0, c); return o; };

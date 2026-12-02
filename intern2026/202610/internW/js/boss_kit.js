@@ -27,9 +27,9 @@ function shiftHex(hex, deg) {
 const SUFFIX = ['', '・変異体', '・終端形態', '・真なる姿'];
 const LABEL = ['', 'SECOND FORM', 'FINAL FORM', 'TRUE FORM'];
 export function kitFor(seed, enemy, big) {
-  const h0 = hash(seed), step = 1 + (h0 >> 4) % 3;
+  const h0 = hash(seed), step = (h0 >> 4) % 2 ? 1 : 5;   // 6種類すべてを巡れるように、6と互いに素な刻み幅だけを使う
   const A = []; let i = h0 % KEYS.length;
-  while (A.length < (big ? 3 : 2)) { if (!A.includes(KEYS[i])) A.push(KEYS[i]); i = (i + step) % KEYS.length; }
+  for (let guard = 0; A.length < (big ? 3 : 2) && guard < 50; guard++) { if (!A.includes(KEYS[i])) A.push(KEYS[i]); i = (i + step) % KEYS.length; }
   const nf = big ? 4 : 3;
   const forms = [];
   let prev = enemy && enemy.shape;
