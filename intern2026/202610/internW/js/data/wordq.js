@@ -1,0 +1,58 @@
+// ============================================================
+//  単語の問題を、単語帳（words.js：ユーザー提供の資料を再編成したもの）から作る
+//  ・ユニットごとに選んだ単語の一覧 → 意味（英→日）・英語（日→英）・つづり・聞き取り・ペアつなぎ
+//  ・まぎらわしい選択肢は、同じ品詞で意味が重ならない語から選ぶ（種を決めた乱数で毎回同じ）
+// ============================================================
+import { W } from './words.js?v=1';
+import { seeded, hash } from '../core.js?v=1';
+
+export const BANK = {};
+W.forEach(w => { BANK[w[0].toLowerCase()] = { en: w[0], ja: w[1], pos: w[2], cat: w[3], lv: w[4], gr: w[5] }; });
+export const missing = [];
+const USED = new Set(); // 同じ単語を別のユニットで二重に出さない
+
+const seg = ja => ja.replace(/（.*?）|\(.*?\)/g, '').split(/[・、]/).map(s => s.trim()).filter(Boolean);
+const overlap = (a, b) => { const A = seg(a), B = seg(b); return A.some(x => B.some(y => x === y || x.includes(y) || y.includes(x))); };
+
+function distract(w, n, r, field) {
+  const pool = W.map(x => BANK[x[0].toLowerCase()]).filter(x => x.en !== w.en && x.pos === w.pos && !overlap(x.ja, w.ja) && x.en.toLowerCase() !== w.en.toLowerCase());
+  const near = pool.filter(x => x.cat === w.cat);
+  const src = near.length >= n + 2 ? near : pool;
+  const out = [];
+  const used = new Set([w[field]]);
+  let guard = 0;
+  while (out.length < n && guard++ < 200) { const x = src[Math.floor(r() * src.length)]; if (!x || used.has(x[field]) || out.some(o => overlap(o.ja, x.ja))) continue; used.add(x[field]); out.push(x); }
+  return out;
+}
+const mix = (r, arr) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const jaMain = ja => seg(ja)[0] || ja;
+
+// list：英単語の配列。modes：作る形式
+export function wordQs(list, modes = ['e2j', 'j2e', 'spell', 'listen']) {
+  const qs = [];
+  const ws = list.map(e => { const w = BANK[e.toLowerCase()]; if (!w) missing.push(e); return w; }).filter(w => w && !USED.has(w.en) && USED.add(w.en));
+  ws.forEach((w, i) => {
+    const m = modes[i % modes.length];
+    const r = seeded(hash(w.en + m));
+    const word = { en: w.en, ja: w.ja };
+    if (m === 'e2j' || m === 'listen') {
+      const d = distract(w, 3, r, 'ja');
+      const o = mix(r, [w, ...d]); const a = o.indexOf(w);
+      if (m === 'e2j') qs.push({ id: 'w.' + w.en + '.e2j', t: 'choice', mode: 'e2j', q: w.en, o: o.map(x => x.ja), a, g: 'word', st: 'VOC', word });
+      else qs.push({ id: 'w.' + w.en + '.lis', t: 'listen', say: w.en, p: '🎧 聞こえた単語の意味は？', o: o.map(x => x.ja), a, g: 'listen', st: 'LIS', word });
+    } else if (m === 'j2e' || (m === 'spell' && !/^[a-z]{3,9}$/.test(w.en))) {
+      const d = distract(w, 3, r, 'en');
+      const o = mix(r, [w, ...d]); const a = o.indexOf(w);
+      qs.push({ id: 'w.' + w.en + '.j2e', t: 'choice', mode: 'j2e', q: jaMain(w.ja), o: o.map(x => x.en), a, g: 'word', st: 'VOC', word, ja: w.ja !== jaMain(w.ja) ? w.ja : undefined });
+    } else if (m === 'spell') {
+      qs.push({ id: 'w.' + w.en + '.sp', t: 'spell', w: w.en, ja: jaMain(w.ja), g: 'spell', st: 'VOC', word });
+    }
+  });
+  // ペアつなぎ（4語ずつ）
+  for (let i = 0; i + 4 <= ws.length; i += 4) {
+    const g4 = ws.slice(i, i + 4);
+    if (g4.some((x, k) => g4.some((y, j) => j !== k && overlap(x.ja, y.ja)))) continue;
+    qs.push({ id: 'w.match.' + g4.map(x => x.en).join('.'), t: 'match', pairs: g4.map(x => [x.en, jaMain(x.ja)]), g: 'word', st: 'VOC' });
+  }
+  return qs;
+}

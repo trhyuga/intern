@@ -1,0 +1,232 @@
+// ============================================================
+//  問題を出して答えを受け取る（回答の形式ごとの画面）
+//  ask(host, q, opt) → Promise<{ ok, tag, ms, picked }>
+//  形式：choice / listen / reply / order / spell / tf / match / fixit / fill / read
+//  間違えたときの解説は explain()（すぐに出して理解をうながす）
+// ============================================================
+import { h, btn, blanks, face, modal } from './ui.js?v=1';
+import { esc, shuffle, sleep, vibrate } from './core.js?v=1';
+import { sfx } from './audio.js?v=1';
+import { speak } from './speech.js?v=1';
+import { EXPL } from './data/explain.js?v=1';
+import { CHARS } from './data/chars.js?v=1';
+import { S } from './save.js?v=1';
+
+// 正しい答えの英文（解説や読み上げに使う）
+export function answerText(q) {
+  switch (q.t) {
+    case 'choice': return q.q && /_{2,}/.test(q.q) ? q.q.replace(/_{2,}/, q.o[q.a]) : q.o[q.a];
+    case 'listen': return q.say;
+    case 'reply': return q.o[q.a];
+    case 'order': return q.w.join(' ') + (q.end || '.');
+    case 'spell': return q.w;
+    case 'tf': return q.a ? q.s : q.fix;
+    case 'fixit': return q.w.map((w, i) => i === q.bad ? q.fix : w).join(' ') + (q.end || '.');
+    case 'fill': return q.q.replace(/_{2,}/, q.a[0]);
+    case 'read': return q.sub.o[q.sub.a];
+    case 'match': return q.pairs.map(p => p[0] + ' = ' + p[1]).join(' / ');
+  }
+  return '';
+}
+// 英語として読み上げてよい答えか
+const speakable = q => !['match'].includes(q.t) && !(q.t === 'choice' && q.mode === 'e2j') && !(q.t === 'read');
+// その問題で伸びる力
+export function statOf(q) {
+  if (q.st) return q.st;
+  return { choice: q.mode ? 'VOC' : 'GRM', listen: 'LIS', reply: 'EXP', order: 'EXP', spell: 'VOC', tf: 'GRM', match: 'VOC', fixit: 'GRM', fill: 'GRM', read: 'RDG' }[q.t] || 'GRM';
+}
+
+// 選択肢の並びを毎回入れかえる（正解の位置と、誤答に付いたタグを付けかえる）
+function shuffled(q) {
+  const mix = (o, a, x) => { const idx = shuffle(o.map((_, i) => i)); return { o: idx.map(i => o[i]), a: idx.indexOf(a), x: x ? Object.fromEntries(idx.map((oi, ni) => [ni, x[oi]]).filter(e => e[1])) : x }; };
+  if (q.t === 'read') return { ...q, sub: { ...q.sub, ...mix(q.sub.o, q.sub.a, q.sub.x) } };
+  if (q.o && typeof q.a === 'number') return { ...q, ...mix(q.o, q.a, q.x) };
+  return q;
+}
+export function ask(host, q0, opt = {}) {
+  const q = shuffled(q0);
+  if (window.__THZ_DEBUG) window.__THZ_Q = q;
+  return new Promise(resolve => {
+    const t0 = performance.now();
+    let done = false;
+    const finish = (ok, picked, tag) => {
+      if (done) return; done = true;
+      resolve({ ok, picked, tag: ok ? (q.g || '') : (tag || q.g || 'word'), ms: performance.now() - t0 });
+    };
+    host.innerHTML = '';
+    const box = h('div', { class: 'quiz q-' + q.t });
+    host.append(box);
+    const R = RENDER[q.t] || RENDER.choice;
+    R(box, q, finish, opt);
+  });
+}
+
+// ---------- 形式ごとの描き方 ----------
+function choices(box, list, onPick, opt) {
+  const wrap = h('div', { class: 'choices' + (list.some(s => s.length > 18) ? ' long' : '') });
+  const bs = list.map((s, i) => { const b = h('button', { class: 'choice', html: esc(s) }); b.onclick = () => { if (wrap.dataset.lock) return; wrap.dataset.lock = 1; onPick(i, b, bs); }; wrap.append(b); return b; });
+  box.append(wrap);
+  return bs;
+}
+function hintBtn(box, bs, correct, opt) {
+  if (!opt.hints || opt.hints.n <= 0 || bs.length < 3) return;
+  const b = h('button', { class: 'hint', html: `💡 ヒント（のこり ${opt.hints.n}）` });
+  b.onclick = () => {
+    if (opt.hints.n <= 0) return; opt.hints.n--; sfx('select');
+    const wrong = shuffle(bs.map((x, i) => i).filter(i => i !== correct)).slice(0, bs.length - 2);
+    wrong.forEach(i => { bs[i].disabled = true; bs[i].classList.add('gone'); });
+    b.remove(); opt.onHint && opt.onHint();
+  };
+  box.append(b);
+}
+function mark(bs, i, a) { bs.forEach((b, k) => { b.disabled = true; if (k === a) b.classList.add('ok'); else if (k === i) b.classList.add('ng'); }); }
+function prompt(box, label, main, sub) {
+  box.append(h('div', { class: 'qlabel', html: label }));
+  if (main) box.append(h('div', { class: 'qmain', html: main }));
+  if (sub && S.settings.ja) box.append(h('div', { class: 'qsub', html: esc(sub) }));
+}
+function sayBtn(text, cls = '') { const b = h('button', { class: 'say ' + cls, html: '🔊' }); b.onclick = () => speak(text, { force: true }); return b; }
+
+const RENDER = {
+  choice(box, q, fin, opt) {
+    const label = q.p || (q.mode === 'e2j' ? '意味は？' : q.mode === 'j2e' ? '英語では？' : '空らんを埋めろ');
+    const main = h('div', { class: 'qmain', html: blanks(q.q) });
+    box.append(h('div', { class: 'qlabel', html: label }));
+    if (q.mode === 'e2j') main.append(sayBtn(q.q));
+    box.append(main);
+    if (q.ja && S.settings.ja) box.append(h('div', { class: 'qsub', html: esc(q.ja) }));
+    if (q.mode === 'e2j' && opt.autoSpeak !== false) speak(q.q);
+    const bs = choices(box, q.o, (i, b, bs) => { mark(bs, i, q.a); fin(i === q.a, i, q.x && q.x[i]); }, opt);
+    hintBtn(box, bs, q.a, opt);
+  },
+  listen(box, q, fin, opt) {
+    box.append(h('div', { class: 'qlabel', html: q.p || '🎧 聞き取れ' }));
+    const big = h('button', { class: 'bigsay', html: '🔊<small>もう一度</small>' }); big.onclick = () => speak(q.say, { force: true });
+    box.append(big);
+    setTimeout(() => speak(q.say, { force: true }), 250);
+    const bs = choices(box, q.o, (i, b, bs) => { mark(bs, i, q.a); fin(i === q.a, i, q.x && q.x[i]); }, opt);
+    hintBtn(box, bs, q.a, opt);
+  },
+  reply(box, q, fin, opt) {
+    const c = CHARS[q.who] || CHARS.chen;
+    const bub = h('div', { class: 'bubble' }, face(q.who || 'chen', q.expr || 'normal', 56), h('div', { class: 'btext' }, h('b', { text: c.name }), h('div', { class: 'en', html: esc(q.line) }), (q.lineJa && S.settings.ja) ? h('div', { class: 'ja', text: q.lineJa }) : null), sayBtn(q.line, 'mini'));
+    box.append(h('div', { class: 'qlabel', html: q.p || '💬 応答せよ' }), bub);
+    if (opt.autoSpeak !== false) speak(q.line);
+    const bs = choices(box, q.o, (i, b, bs) => { mark(bs, i, q.a); fin(i === q.a, i, q.x && q.x[i]); }, opt);
+    hintBtn(box, bs, q.a, opt);
+  },
+  order(box, q, fin) {
+    prompt(box, q.p || '🧩 構文を組み上げろ', null, q.ja);
+    const ans = h('div', { class: 'tiles ans' }), pool = h('div', { class: 'tiles pool' });
+    const picked = [];
+    const words = q.w.map((w, i) => ({ w, i }));
+    let order = shuffle(words); if (order.every((o, k) => o.i === k) && order.length > 1) order = order.slice(1).concat(order[0]);
+    const go = h('button', { class: 'go', html: 'けってい', disabled: true });
+    const draw = () => {
+      ans.innerHTML = ''; picked.forEach((o, k) => { const b = h('button', { class: 'tile in', text: o.w }); b.onclick = () => { picked.splice(k, 1); sfx('tap'); draw(); }; ans.append(b); });
+      ans.append(h('span', { class: 'endmark', text: q.end || '.' }));
+      [...pool.children].forEach(b => b.classList.toggle('used', picked.some(p => p.i === +b.dataset.i)));
+      go.disabled = picked.length !== q.w.length;
+    };
+    order.forEach(o => { const b = h('button', { class: 'tile', text: o.w, 'data-i': o.i }); b.onclick = () => { if (picked.some(p => p.i === o.i)) return; picked.push(o); sfx('tap'); draw(); }; pool.append(b); });
+    go.onclick = () => {
+      const built = picked.map(p => p.w).join(' ');
+      const ok = built === q.w.join(' ');
+      go.disabled = true; [...pool.children, ...ans.children].forEach(b => b.disabled = true);
+      ans.classList.add(ok ? 'ok' : 'ng');
+      fin(ok, built, q.x);
+    };
+    box.append(ans, pool, go); draw();
+  },
+  spell(box, q, fin) {
+    prompt(box, q.p || '✍️ つづりを刻め', `<span class="spj">${esc(q.ja)}</span>`, null);
+    const slots = h('div', { class: 'slots' });
+    const letters = q.w.split('');
+    const decoy = 'aeioustrnlm'.split('').filter(x => !letters.includes(x));
+    const pool = h('div', { class: 'tiles pool letters' });
+    const picked = [];
+    const all = shuffle(letters.map((l, i) => ({ l, i })).concat(shuffle(decoy).slice(0, Math.min(3, Math.max(1, 8 - letters.length))).map((l, k) => ({ l, i: 100 + k }))));
+    const draw = () => {
+      slots.innerHTML = '';
+      letters.forEach((l, k) => slots.append(h('span', { class: 'slot' + (picked[k] ? ' on' : ''), text: picked[k] ? picked[k].l : '' })));
+      [...pool.children].forEach(b => b.classList.toggle('used', picked.some(p => p.i === +b.dataset.i)));
+      if (picked.length === letters.length) {
+        const word = picked.map(p => p.l).join(''); const ok = word === q.w;
+        [...pool.children].forEach(b => b.disabled = true); back.disabled = true;
+        slots.classList.add(ok ? 'ok' : 'ng'); fin(ok, word, q.x);
+      }
+    };
+    all.forEach(o => { const b = h('button', { class: 'tile', text: o.l, 'data-i': o.i }); b.onclick = () => { if (picked.some(p => p.i === o.i)) return; picked.push(o); sfx('tap'); draw(); }; pool.append(b); });
+    const back = h('button', { class: 'tile back', html: '⌫' }); back.onclick = () => { picked.pop(); sfx('tap'); draw(); };
+    box.append(slots, pool, h('div', { class: 'row' }, back, sayBtn(q.w))); draw();
+  },
+  tf(box, q, fin) {
+    prompt(box, q.p || '⭕❌ この英文は正しいか', blanks(q.s), q.ja);
+    const row = h('div', { class: 'tfrow' });
+    const mk = (v, l) => { const b = h('button', { class: 'choice tf', html: l }); b.onclick = () => { [...row.children].forEach(x => x.disabled = true); const ok = v === q.a; b.classList.add(ok ? 'ok' : 'ng'); if (!ok) [...row.children].find(x => x !== b).classList.add('ok'); fin(ok, v, q.x); }; return b; };
+    row.append(mk(true, '⭕ 正しい'), mk(false, '❌ まちがい'));
+    box.append(row);
+  },
+  match(box, q, fin) {
+    prompt(box, q.p || '🔗 対応をつなげ', null, null);
+    const L = h('div', { class: 'mcol' }), Rr = h('div', { class: 'mcol' });
+    const pairs = q.pairs.map((p, i) => ({ en: p[0], ja: p[1], i }));
+    let sel = null, miss = 0, left = pairs.length;
+    const lb = shuffle(pairs).map(p => { const b = h('button', { class: 'mitem', text: p.en }); b.onclick = () => { if (b.disabled) return; lb.forEach(x => x.classList.remove('sel')); b.classList.add('sel'); sel = p; sfx('tap'); speak(p.en); }; b._p = p; L.append(b); return b; });
+    const rb = shuffle(pairs).map(p => { const b = h('button', { class: 'mitem', text: p.ja }); b.onclick = () => {
+      if (!sel || b.disabled) return;
+      if (sel.i === p.i) { sfx('combo', pairs.length - left + 1); b.disabled = true; b.classList.add('ok'); const l = lb.find(x => x._p === sel); l.disabled = true; l.classList.add('ok'); l.classList.remove('sel'); sel = null; left--; if (!left) fin(miss === 0, miss, q.x); }
+      else { miss++; sfx('ng'); b.classList.add('shake'); setTimeout(() => b.classList.remove('shake'), 400); }
+    }; Rr.append(b); return b; });
+    box.append(h('div', { class: 'mgrid' }, L, Rr));
+  },
+  fixit(box, q, fin) {
+    prompt(box, q.p || '🔍 こわれた語を見抜け', null, q.ja);
+    const row = h('div', { class: 'fixrow' });
+    const ws = q.w.map((w, i) => { const b = h('button', { class: 'fword', text: w }); b.onclick = () => { ws.forEach(x => x.disabled = true); const ok = i === q.bad; b.classList.add(ok ? 'ok' : 'ng'); if (!ok) ws[q.bad].classList.add('ok'); fin(ok, i, q.x); }; row.append(b); return b; });
+    row.append(h('span', { class: 'endmark', text: q.end || '.' }));
+    box.append(row);
+  },
+  fill(box, q, fin) {
+    prompt(box, q.p || '⌨️ 空らんに入る語を入力', blanks(q.q), q.ja);
+    const inp = h('input', { class: 'fillin', autocomplete: 'off', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false', placeholder: q.hint || '' });
+    const go = h('button', { class: 'go', html: 'けってい' });
+    const check = () => { const v = inp.value.trim().toLowerCase().replace(/’/g, "'"); if (!v) return; inp.disabled = true; go.disabled = true; const ok = q.a.some(a => a.toLowerCase() === v); inp.classList.add(ok ? 'ok' : 'ng'); fin(ok, v, q.x); };
+    go.onclick = check; inp.onkeydown = e => { if (e.key === 'Enter') check(); };
+    box.append(inp, go); setTimeout(() => inp.focus(), 100);
+  },
+  read(box, q, fin, opt) {
+    box.append(h('div', { class: 'qlabel', html: q.p || '📜 読み解け' }));
+    const pass = h('div', { class: 'passage', html: esc(q.text).replace(/\n/g, '<br>') }); pass.append(sayBtn(q.text, 'mini'));
+    box.append(pass);
+    box.append(h('div', { class: 'qmain small', html: esc(q.sub.q) }));
+    const bs = choices(box, q.sub.o, (i, b, bs) => { mark(bs, i, q.sub.a); fin(i === q.sub.a, i, q.sub.x && q.sub.x[i]); }, opt);
+    hintBtn(box, bs, q.sub.a, opt);
+  },
+};
+
+// ---------- 正解・不正解のあと ----------
+// 正解：答えの英文を読み上げる（短く）。不正解：解説をすぐに出す
+export async function afterCorrect(q) { if (speakable(q)) speak(answerText(q)); }
+
+export function explain(q, res) {
+  const tag = res.tag || q.g || 'word';
+  const E = EXPL[tag] || EXPL[q.g] || EXPL.word;
+  const who = E.who || 'chen';
+  const ans = answerText(q);
+  const wrap = h('div', { class: 'explain' });
+  const head = h('div', { class: 'exhead' }, face(who, 'think', 72), h('div', {}, h('div', { class: 'exwho', text: (CHARS[who] || CHARS.chen).name + (who === 'chen' ? '「Again.」' : '') }), h('div', { class: 'ext', text: E.t })));
+  wrap.append(head);
+  const ansRow = h('div', { class: 'exans' }, h('span', { class: 'exk', text: '正解' }), h('span', { class: 'exv', html: esc(ans) }));
+  if (speakable(q)) ansRow.append(sayBtn(ans, 'mini'));
+  wrap.append(ansRow);
+  if (q.ja && q.t !== 'spell') wrap.append(h('div', { class: 'exja', text: '（' + q.ja + '）' }));
+  if (q.e) wrap.append(h('div', { class: 'exnote', html: '📝 ' + esc(q.e) }));
+  if (E.ex) wrap.append(h('div', { class: 'exex', html: '例：' + esc(E.ex) }));
+  let box;
+  wrap.append(btn('わかった！', () => box.close(), 'wide'));
+  const p = modal(wrap, { cls: 'exbox' }); box = wrap.parentElement;
+  if (speakable(q)) setTimeout(() => speak(ans), 350);
+  return p;
+}
+export { speakable };
