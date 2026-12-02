@@ -3,22 +3,22 @@
 //  ・ステージは順番に開く。クリア済みは何度でも遊べる（周回でも力は伸び続ける）
 //  ・得点が低い／復習の時期が来たステージには「さび」の印
 // ============================================================
-import { S, save, stat, fmt, DAILY, daily, statSum, STATS, STAT_INFO, addXP, grow, xpNeed, maxHP, exportCode, importCode, reset, saveSlot, loadSlot, slotData, SLOTS } from './save.js?v=16';
-import { h, btn, layer, hud, toast, modal, confirmBox, alertBox, face, $ } from './ui.js?v=16';
-import { runBattle, GEAR, rankOf } from './battle.js?v=16';
-import { runTalk } from './talk.js?v=16';
-import { NODE, ORDER, UNIT, poolIds, dueCount, weakTags, unitOrder, QB, unitMastery, CONQ } from './review.js?v=16';
-import { TERMS } from './data/index.js?v=16';
-import { SCRIPTS } from './data/scripts.js?v=16';
-import { LESSONS, lessonScript } from './data/lessons.js?v=16';
-import { EXPL, TAGNAME } from './data/explain.js?v=16';
-import { CHARS } from './data/chars.js?v=16';
-import { sfx, play, applyVolume } from './audio.js?v=16';
-import { speak } from './speech.js?v=16';
-import * as stage from './stage.js?v=16';
-import { G, esc, sleep } from './core.js?v=16';
-import { ending } from './cinema.js?v=16';
-import { teaGame, labGame, reportGame, SHOP, buy } from './minigames.js?v=16';
+import { S, save, stat, fmt, DAILY, daily, statSum, STATS, STAT_INFO, addXP, grow, xpNeed, maxHP, exportCode, importCode, reset, saveSlot, loadSlot, slotData, SLOTS } from './save.js?v=17';
+import { h, btn, layer, hud, toast, modal, confirmBox, alertBox, face, $ } from './ui.js?v=17';
+import { runBattle, GEAR, rankOf } from './battle.js?v=17';
+import { runTalk } from './talk.js?v=17';
+import { NODE, ORDER, UNIT, poolIds, dueCount, weakTags, unitOrder, QB, unitMastery, CONQ } from './review.js?v=17';
+import { TERMS } from './data/index.js?v=17';
+import { SCRIPTS } from './data/scripts.js?v=17';
+import { LESSONS, lessonScript } from './data/lessons.js?v=17';
+import { EXPL, TAGNAME } from './data/explain.js?v=17';
+import { CHARS } from './data/chars.js?v=17';
+import { sfx, play, applyVolume } from './audio.js?v=17';
+import { speak } from './speech.js?v=17';
+import * as stage from './stage.js?v=17';
+import { G, esc, sleep } from './core.js?v=17';
+import { ending } from './cinema.js?v=17';
+import { teaGame, labGame, reportGame, SHOP, buy } from './minigames.js?v=17';
 
 const ICON = { talk: '💬', battle: '⚔️', prep: '🛡️', boss: '👹', gate: '🧱' };
 const nodeIdx = id => ORDER.indexOf(id);
@@ -81,6 +81,7 @@ export function showMap(keepTab) {
   const nav = navBar('map');
   layer().innerHTML = ''; layer().className = 'map';
   layer().append(h('div', { class: 'mwrapper' }, top, tabs, list), nav);
+  const ton = layer().querySelector('.ttab.on'); if (ton) setTimeout(() => { try { ton.scrollIntoView({ inline: 'center', block: 'nearest' }); } catch (e) { } }, 0);
   const el = layer().querySelector('.node.cur') || layer().querySelector(`.node.t-${'talk'}`);
   if (el) setTimeout(() => el.scrollIntoView({ block: 'center', behavior: 'smooth' }), 80);
 }
@@ -302,7 +303,8 @@ export function showDex() {
   G.mode = 'dex'; stage.ST.bg = 'map'; hud().innerHTML = '';
   const ws = Object.entries(S.words).sort((a, b) => a[0].localeCompare(b[0]));
   const list = h('div', { class: 'dex' }, ...ws.map(([en, ja]) => { const b = h('button', { class: 'dexw' }, h('b', { text: en }), h('small', { text: ja })); b.onclick = () => speak(en, { force: true }); return b; }));
-  const el = h('div', { class: 'page' }, h('h2', { text: `📘 ワード図鑑（${ws.length} 語）` }), h('div', { class: 'small', text: '単語の問題に正解すると載ります。タップで発音。' }), list);
+  const chars = h('div', {}, ...Object.entries(CHARS).map(([id, c]) => h('div', { class: 'card cc' }, face(id, 'normal', 56), h('div', { class: 'cct' }, h('b', { text: `${c.name}　${c.ja && c.ja !== c.name ? '（' + c.ja + '）' : ''}` }), h('small', { class: 'small', text: [c.role, c.from, c.age ? c.age + '歳' : ''].filter(Boolean).join('　／　') }), h('div', { class: 'small', text: c.bio }), S.bond[id] ? h('div', { class: 'small', text: `♥ ${S.bond[id]}` }) : null))));
+  const el = h('div', { class: 'page' }, h('h2', { text: '👥 話者たち' }), chars, h('h2', { text: `📘 ワード図鑑（${ws.length} 語）` }), h('div', { class: 'small', text: '単語の問題に正解すると載ります。タップで発音。' }), list);
   layer().innerHTML = ''; layer().className = 'map'; layer().append(h('div', { class: 'mwrapper' }, el), navBar('dex'));
 }
 
