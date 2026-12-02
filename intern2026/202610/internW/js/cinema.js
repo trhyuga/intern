@@ -111,7 +111,7 @@ export function opening() {
       // 字幕
       const cc = CAPS.find(x => T >= x[0] && T < x[1]);
       const txt = cc ? cc[2] : '';
-      if (txt !== lastCap) { lastCap = txt; cap.innerHTML = ''; if (cc && cc[3]) cap.append(h('div', { class: 'opcen', text: cc[3] })); cap.append(h('div', { class: 'opja', text: txt })); cap.classList.remove('show'); if (txt) requestAnimationFrame(() => cap.classList.add('show')); if (cc && cc[3]) speak(cc[3].replace(/\n/g, ' '), { rate: 0.95, who: 'narr', force: true }); if (cc && cc[4]) speak(cc[4], { rate: 0.85, who: cc[5], force: true }); }
+      if (txt !== lastCap) { lastCap = txt; cap.innerHTML = ''; if (cc && cc[3]) cap.append(h('div', { class: 'opcen', text: cc[3] })); cap.append(h('div', { class: 'opja', text: txt })); cap.classList.remove('show'); if (txt) requestAnimationFrame(() => cap.classList.add('show')); }  // オープニングの字幕は読み上げない（BGM だけ）。読み上げは最後のタイトルコールだけ
       if (T > 28.3 && !end.boom) { end.boom = true; sfx('gate'); stage.flash('#fff2d0', 0.8); setTimeout(async () => { await speak('Transcend.', { rate: 0.6, who: 'narr', force: true }); await new Promise(r => setTimeout(r, 650)); speak('Horizon.', { rate: 0.6, who: 'narr', force: true }); }, 1100); }
     };
     function end() { if (done) return; done = true; setDuckLevel(0.22); stopSpeak(); stage.ST.overlay = null; layer().innerHTML = ''; resolve(); }
