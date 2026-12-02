@@ -6,6 +6,7 @@
 import { W, IRREG } from './words.js?v=29';
 import { seeded, hash } from '../core.js?v=29';
 import { AVOID, JA_FIX } from './word_fix.js?v=29';
+import { SPELL_CORE } from './spell_core.js?v=29';
 
 export const BANK = {};
 W.forEach(w => { BANK[w[0].toLowerCase()] = { en: w[0], ja: JA_FIX[w[0].toLowerCase()] || w[1], pos: w[2], cat: w[3], lv: w[4], gr: w[5] }; });
@@ -37,8 +38,15 @@ export const unusedWords = () => Object.values(BANK).filter(w => !USED.has(w.en)
 export function wordQs(list, modes = ['e2j', 'j2e', 'spell', 'listen'], { double = false } = {}) {
   const qs = [];
   const ws = list.map(e => { const w = BANK[e.toLowerCase()]; if (!w) missing.push(e); return w; }).filter(w => w && !USED.has(w.en) && USED.add(w.en));
+  // つづり問題は SPELL_CORE の語だけ（ほかの語は、つづりの代わりに 日→英 を出す）。SPELL_CORE の語は、必ず1問つづり問題が入る
   const forms = [];
-  ws.forEach((w, i) => { forms.push([w, modes[i % modes.length]]); if (double) forms.push([w, modes[(i + 2) % modes.length]]); });
+  ws.forEach((w, i) => {
+    const core = SPELL_CORE.has(w.en.toLowerCase());
+    const ms = [modes[i % modes.length]]; if (double) ms.push(modes[(i + 2) % modes.length]);
+    const fixed = ms.map(m => (m === 'spell' && !core ? 'j2e' : m));
+    if (core && !fixed.includes('spell')) fixed.push('spell');
+    [...new Set(fixed)].forEach(m => forms.push([w, m]));
+  });
   forms.forEach(([w, m]) => {
     const r = seeded(hash(w.en + m));
     const word = { en: w.en, ja: w.ja };
@@ -47,7 +55,7 @@ export function wordQs(list, modes = ['e2j', 'j2e', 'spell', 'listen'], { double
       const o = mix(r, [w, ...d]); const a = o.indexOf(w);
       if (m === 'e2j') qs.push({ id: 'w.' + w.en + '.e2j', t: 'choice', mode: 'e2j', q: w.en, o: o.map(x => x.ja), a, g: 'word', st: 'VOC', word });
       else qs.push({ id: 'w.' + w.en + '.lis', t: 'listen', say: w.en, p: '🎧 聞こえた単語の意味は？', o: o.map(x => x.ja), a, g: 'listen', st: 'LIS', word });
-    } else if (m === 'j2e' || (m === 'spell' && !/^[a-z]{3,9}$/.test(w.en))) {
+    } else if (m === 'j2e' || (m === 'spell' && !/^[A-Za-z]{3,12}$/.test(w.en))) {
       const d = distract(w, 3, r, 'en');
       const o = mix(r, [w, ...d]); const a = o.indexOf(w);
       qs.push({ id: 'w.' + w.en + '.j2e', t: 'choice', mode: 'j2e', q: jaMain(w.ja), o: o.map(x => x.en), a, g: 'word', st: 'VOC', word, ja: w.ja !== jaMain(w.ja) ? w.ja : undefined });
