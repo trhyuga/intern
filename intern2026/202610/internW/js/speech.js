@@ -1,10 +1,11 @@
 // ============================================================
 //  英語の読み上げ（ブラウザの speechSynthesis、en-US）
-//  ・iPhone では最初のタップのあとでないと鳴らないことがある
-//  ・声は英語（米）のうち、質の良さそうなものを選ぶ
+//  ・読み上げは順番待ち（キュー）にする。次のセリフや問題が来ても、今の読み上げを途中で切らない
+//  ・🔊 ボタンを押したときだけ、今の読み上げを止めて読み直す（interrupt）
+//  ・idle()：いま並んでいる読み上げが全部終わったら resolve（会話や戦闘は、これを待ってから先へ進む）
 // ============================================================
-import { S } from './save.js?v=2';
-import { duckBgm } from './audio.js?v=2';
+import { S } from './save.js?v=3';
+import { duckBgm } from './audio.js?v=3';
 
 let voice = null;
 function pickVoice() {
@@ -17,21 +18,35 @@ function pickVoice() {
 try { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; } catch (e) { }
 
 export const canSpeak = () => 'speechSynthesis' in window;
-// 読み上げ。終わったら resolve（読めない環境でもすぐ resolve して止まらない）
-export function speak(text, { rate, force } = {}) {
+let chain = Promise.resolve();
+let busy = 0;
+export const speaking = () => busy > 0;
+
+function say(text, rate) {
   return new Promise(res => {
-    if (!canSpeak() || (!S.settings.speak && !force) || !text) return res();
     try {
-      speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(String(text).replace(/_+/g, ' blank '));
+      const clean = String(text).replace(/[（(][^)）]*[^\x00-\x7F][^)）]*[)）]/g, '').replace(/[^\x00-\x7F’—–]/g, '').replace(/_{2,}/g, ' blank ').replace(/[—–]/g, ', ').trim();
+      if (!clean) return res();
+      const u = new SpeechSynthesisUtterance(clean);
       u.lang = 'en-US'; if (voice) u.voice = voice;
       u.rate = rate || S.settings.rate; u.pitch = 1;
-      let done = false; const fin = () => { if (done) return; done = true; duckBgm(false); res(); };
+      let done = false; const fin = () => { if (done) return; done = true; res(); };
       u.onend = fin; u.onerror = fin;
-      setTimeout(fin, 1500 + String(text).length * 120); // 読み上げが返ってこない場合の保険
-      duckBgm(true);
+      // 読み上げが返ってこない環境の保険（長さに応じて）
+      setTimeout(fin, 1800 + String(text).length * 95 / (u.rate || 1));
       speechSynthesis.speak(u);
     } catch (e) { res(); }
   });
 }
-export function stopSpeak() { try { speechSynthesis.cancel(); } catch (e) { } duckBgm(false); }
+// 読み上げ。順番に並べ、終わったら resolve
+export function speak(text, { rate, force, interrupt } = {}) {
+  if (!canSpeak() || (!S.settings.speak && !force) || !text) return Promise.resolve();
+  if (interrupt) stopSpeak();
+  busy++; duckBgm(true);
+  const p = chain.then(() => say(text, rate)).finally(() => { busy = Math.max(0, busy - 1); if (!busy) duckBgm(false); });
+  chain = p.catch(() => { });
+  return p;
+}
+// 並んでいる読み上げが終わるまで待つ（max ミリ秒で打ち切り）
+export function idle(max = 9000) { return Promise.race([chain, new Promise(r => setTimeout(r, max))]); }
+export function stopSpeak() { try { speechSynthesis.cancel(); } catch (e) { } chain = Promise.resolve(); busy = 0; duckBgm(false); }

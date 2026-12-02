@@ -1,5 +1,5 @@
 // 学期の一覧（順番どおり）。学期を足すときはここに加える
-import { T as g1t1 } from './g1t1.js?v=2';
-import { T as g1t2 } from './g1t2.js?v=2';
-import { T as g1t3 } from './g1t3.js?v=2';
+import { T as g1t1 } from './g1t1.js?v=3';
+import { T as g1t2 } from './g1t2.js?v=3';
+import { T as g1t3 } from './g1t3.js?v=3';
 export const TERMS = [g1t1, g1t2, g1t3];

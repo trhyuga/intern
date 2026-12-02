@@ -5,8 +5,8 @@
 //  ・効果音：正解・ミス・攻撃・レベルアップなど
 //  ・iPhone で他のアプリから戻った時に音が止まる問題への手当ては internV の audio.js と同じ考え方
 // ============================================================
-import { IOS, seeded } from './core.js?v=2';
-import { S } from './save.js?v=2';
+import { IOS, seeded } from './core.js?v=3';
+import { S } from './save.js?v=3';
 
 const midi = n => 440 * Math.pow(2, (n - 69) / 12);
 let ctx = null, master = null, bgmG = null, seG = null, rev = null, noiseBuf = null, duck = null;
@@ -44,7 +44,7 @@ export function init(gesture) {
   master = ctx.createGain(); master.gain.value = 0.9; master.connect(comp);
   duck = ctx.createGain(); duck.gain.value = 1; duck.connect(master);
   bgmG = ctx.createGain(); bgmG.gain.value = 0.34 * S.settings.bgm; bgmG.connect(duck);
-  seG = ctx.createGain(); seG.gain.value = 0.55 * S.settings.se; seG.connect(master);
+  seG = ctx.createGain(); seG.gain.value = 0.85 * S.settings.se; seG.connect(master);
   rev = ctx.createConvolver();
   const len = ctx.sampleRate * 2.2, b = ctx.createBuffer(2, len, ctx.sampleRate);
   for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.8); }
@@ -58,7 +58,7 @@ export function init(gesture) {
 export function applyVolume() {
   if (!ctx) return;
   bgmG.gain.setTargetAtTime(0.34 * S.settings.bgm, ctx.currentTime, 0.1);
-  seG.gain.setTargetAtTime(0.55 * S.settings.se, ctx.currentTime, 0.1);
+  seG.gain.setTargetAtTime(0.85 * S.settings.se, ctx.currentTime, 0.1);
 }
 // 英語の読み上げ中は曲を小さくする
 export function duckBgm(on) { if (ctx && duck) duck.gain.setTargetAtTime(on ? 0.35 : 1, ctx.currentTime, 0.08); }
@@ -260,8 +260,12 @@ export const playing = () => songName;
 const SE = {
   tap() { const t = ctx.currentTime; pluck(seG, t, 84, 0.05, 0, 'triangle', 0.06); },
   select() { const t = ctx.currentTime; pluck(seG, t, 79, 0.05, 0, 'square', 0.05); pluck(seG, t + 0.04, 86, 0.04, 0, 'square', 0.06); },
-  ok() { const t = ctx.currentTime; [76, 81, 88].forEach((n, i) => bell(seG, t + i * 0.06, n, 0.06)); },
-  ng() { const t = ctx.currentTime; const g = ctx.createGain(); env(g, t, 0.005, 0.09, 0.3); g.connect(seG); osc('square', 180, t, t + 0.32, g); osc('square', 172, t, t + 0.32, g); },
+  // 正解：明るく上がる2音＋きらめき
+  ok() { const t = ctx.currentTime; pluck(seG, t, 84, 0.13, 0, 'square', 0.12); pluck(seG, t + 0.08, 91, 0.14, 0, 'square', 0.28); [96, 100, 103].forEach((n, i) => bell(seG, t + 0.12 + i * 0.04, n, 0.07, (i - 1) * 0.4)); },
+  // 不正解：低いブザーと鈍い衝撃
+  ng() { const t = ctx.currentTime; const g = ctx.createGain(); env(g, t, 0.005, 0.2, 0.42); g.connect(seG); const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900; f.connect(g); osc('sawtooth', 110, t, t + 0.45, f); osc('sawtooth', 116.5, t, t + 0.45, f); kick(seG, t, 0.35); },
+  // 撃破：爆発（ノイズ）＋上昇音
+  kill() { const t = ctx.currentTime; const nz = noiseSrc(t, 1.2), f = ctx.createBiquadFilter(), g = ctx.createGain(); f.type = 'lowpass'; f.frequency.setValueAtTime(3000, t); f.frequency.exponentialRampToValueAtTime(120, t + 1.1); env(g, t, 0.005, 0.45, 1.1); nz.connect(f); f.connect(g); g.connect(seG); kick(seG, t, 0.6); kick(seG, t + 0.09, 0.4); const o = ctx.createOscillator(), og = ctx.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(220, t + 0.15); o.frequency.exponentialRampToValueAtTime(1760, t + 0.7); env(og, t + 0.15, 0.02, 0.06, 0.6); o.connect(og); og.connect(seG); o.start(t + 0.15); o.stop(t + 0.8); },
   hit() { const t = ctx.currentTime; kick(seG, t, 0.4); const nz = noiseSrc(t, 0.15), f = ctx.createBiquadFilter(), g = ctx.createGain(); f.type = 'highpass'; f.frequency.value = 1500; env(g, t, 0.001, 0.12, 0.1); nz.connect(f); f.connect(g); g.connect(seG); },
   crit() { SE.hit(); const t = ctx.currentTime; [88, 95, 100].forEach((n, i) => pluck(seG, t + i * 0.04, n, 0.05, 0, 'square', 0.12)); },
   hurt() { const t = ctx.currentTime; const g = ctx.createGain(); env(g, t, 0.003, 0.18, 0.25); g.connect(seG); const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(220, t); o.frequency.exponentialRampToValueAtTime(60, t + 0.25); o.connect(g); o.start(t); o.stop(t + 0.3); },

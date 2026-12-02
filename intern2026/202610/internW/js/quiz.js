@@ -4,13 +4,13 @@
 //  形式：choice / listen / reply / order / spell / tf / match / fixit / fill / read
 //  間違えたときの解説は explain()（すぐに出して理解をうながす）
 // ============================================================
-import { h, btn, blanks, face, modal } from './ui.js?v=2';
-import { esc, shuffle, sleep, vibrate } from './core.js?v=2';
-import { sfx } from './audio.js?v=2';
-import { speak } from './speech.js?v=2';
-import { EXPL } from './data/explain.js?v=2';
-import { CHARS } from './data/chars.js?v=2';
-import { S } from './save.js?v=2';
+import { h, btn, blanks, face, modal } from './ui.js?v=3';
+import { esc, shuffle, sleep, vibrate } from './core.js?v=3';
+import { sfx } from './audio.js?v=3';
+import { speak, idle } from './speech.js?v=3';
+import { EXPL } from './data/explain.js?v=3';
+import { CHARS } from './data/chars.js?v=3';
+import { S } from './save.js?v=3';
 
 // 正しい答えの英文（解説や読み上げに使う）
 export function answerText(q) {
@@ -85,23 +85,23 @@ function prompt(box, label, main, sub) {
   if (main) box.append(h('div', { class: 'qmain', html: main }));
   if (sub && S.settings.ja) box.append(h('div', { class: 'qsub', html: esc(sub) }));
 }
-function sayBtn(text, cls = '') { const b = h('button', { class: 'say ' + cls, html: '🔊' }); b.onclick = () => speak(text, { force: true }); return b; }
+function sayBtn(text, cls = '') { const b = h('button', { class: 'say ' + cls, html: '🔊' }); b.onclick = () => speak(text, { force: true, interrupt: true }); return b; }
 
 const RENDER = {
   choice(box, q, fin, opt) {
-    const label = q.p || (q.mode === 'e2j' ? '意味は？' : q.mode === 'j2e' ? '英語では？' : '空らんを埋めろ');
+    const label = q.p || (q.mode === 'e2j' ? 'What does it mean? ／ 意味は？' : q.mode === 'j2e' ? 'In English? ／ 英語では？' : 'Fill in the blank ／ 空らんを埋めろ');
     const main = h('div', { class: 'qmain', html: blanks(q.q) });
     box.append(h('div', { class: 'qlabel', html: label }));
-    if (q.mode === 'e2j') main.append(sayBtn(q.q));
+    if (q.mode !== 'j2e') main.append(sayBtn(q.q));
     box.append(main);
     if (q.ja && S.settings.ja) box.append(h('div', { class: 'qsub', html: esc(q.ja) }));
-    if (q.mode === 'e2j' && opt.autoSpeak !== false) speak(q.q);
+    if (opt.autoSpeak !== false && q.mode !== 'j2e') speak(q.q);
     const bs = choices(box, q.o, (i, b, bs) => { mark(bs, i, q.a); fin(i === q.a, i, q.x && q.x[i]); }, opt);
     hintBtn(box, bs, q.a, opt);
   },
   listen(box, q, fin, opt) {
-    box.append(h('div', { class: 'qlabel', html: q.p || '🎧 聞き取れ' }));
-    const big = h('button', { class: 'bigsay', html: '🔊<small>もう一度</small>' }); big.onclick = () => speak(q.say, { force: true });
+    box.append(h('div', { class: 'qlabel', html: q.p || '🎧 Listen ／ 聞き取れ' }));
+    const big = h('button', { class: 'bigsay', html: '🔊<small>もう一度</small>' }); big.onclick = () => speak(q.say, { force: true, interrupt: true });
     box.append(big);
     setTimeout(() => speak(q.say, { force: true }), 250);
     const bs = choices(box, q.o, (i, b, bs) => { mark(bs, i, q.a); fin(i === q.a, i, q.x && q.x[i]); }, opt);
@@ -110,13 +110,13 @@ const RENDER = {
   reply(box, q, fin, opt) {
     const c = CHARS[q.who] || CHARS.chen;
     const bub = h('div', { class: 'bubble' }, face(q.who || 'chen', q.expr || 'normal', 56), h('div', { class: 'btext' }, h('b', { text: c.name }), h('div', { class: 'en', html: esc(q.line) }), (q.lineJa && S.settings.ja) ? h('div', { class: 'ja', text: q.lineJa }) : null), sayBtn(q.line, 'mini'));
-    box.append(h('div', { class: 'qlabel', html: q.p || '💬 応答せよ' }), bub);
+    box.append(h('div', { class: 'qlabel', html: q.p || '💬 Respond ／ 応答せよ' }), bub);
     if (opt.autoSpeak !== false) speak(q.line);
     const bs = choices(box, q.o, (i, b, bs) => { mark(bs, i, q.a); fin(i === q.a, i, q.x && q.x[i]); }, opt);
     hintBtn(box, bs, q.a, opt);
   },
   order(box, q, fin) {
-    prompt(box, q.p || '🧩 構文を組み上げろ', null, q.ja);
+    prompt(box, q.p || '🧩 Build the sentence ／ 構文を組み上げろ', null, q.ja);
     const ans = h('div', { class: 'tiles ans' }), pool = h('div', { class: 'tiles pool' });
     const picked = [];
     const words = q.w.map((w, i) => ({ w, i }));
@@ -139,7 +139,7 @@ const RENDER = {
     box.append(ans, pool, go); draw();
   },
   spell(box, q, fin) {
-    prompt(box, q.p || '✍️ つづりを刻め', `<span class="spj">${esc(q.ja)}</span>`, null);
+    prompt(box, q.p || '✍️ Spell it ／ つづりを刻め', `<span class="spj">${esc(q.ja)}</span>`, null);
     const slots = h('div', { class: 'slots' });
     const letters = q.w.split('');
     const decoy = 'aeioustrnlm'.split('').filter(x => !letters.includes(x));
@@ -161,18 +161,19 @@ const RENDER = {
     box.append(slots, pool, h('div', { class: 'row' }, back, sayBtn(q.w))); draw();
   },
   tf(box, q, fin) {
-    prompt(box, q.p || '⭕❌ この英文は正しいか', blanks(q.s), q.ja);
+    prompt(box, q.p || '⭕❌ True or false? ／ この英文は正しいか', blanks(q.s), q.ja);
+    box.querySelector('.qmain').append(sayBtn(q.s)); speak(q.s);
     const row = h('div', { class: 'tfrow' });
     const mk = (v, l) => { const b = h('button', { class: 'choice tf', html: l }); b.onclick = () => { [...row.children].forEach(x => x.disabled = true); const ok = v === q.a; b.classList.add(ok ? 'ok' : 'ng'); if (!ok) [...row.children].find(x => x !== b).classList.add('ok'); fin(ok, v, q.x); }; return b; };
     row.append(mk(true, '⭕ 正しい'), mk(false, '❌ まちがい'));
     box.append(row);
   },
   match(box, q, fin) {
-    prompt(box, q.p || '🔗 対応をつなげ', null, null);
+    prompt(box, q.p || '🔗 Match them ／ 対応をつなげ', null, null);
     const L = h('div', { class: 'mcol' }), Rr = h('div', { class: 'mcol' });
     const pairs = q.pairs.map((p, i) => ({ en: p[0], ja: p[1], i }));
     let sel = null, miss = 0, left = pairs.length;
-    const lb = shuffle(pairs).map(p => { const b = h('button', { class: 'mitem', text: p.en }); b.onclick = () => { if (b.disabled) return; lb.forEach(x => x.classList.remove('sel')); b.classList.add('sel'); sel = p; sfx('tap'); speak(p.en); }; b._p = p; L.append(b); return b; });
+    const lb = shuffle(pairs).map(p => { const b = h('button', { class: 'mitem', text: p.en }); b.onclick = () => { if (b.disabled) return; lb.forEach(x => x.classList.remove('sel')); b.classList.add('sel'); sel = p; sfx('tap'); speak(p.en, { interrupt: true }); }; b._p = p; L.append(b); return b; });
     const rb = shuffle(pairs).map(p => { const b = h('button', { class: 'mitem', text: p.ja }); b.onclick = () => {
       if (!sel || b.disabled) return;
       if (sel.i === p.i) { sfx('combo', pairs.length - left + 1); b.disabled = true; b.classList.add('ok'); const l = lb.find(x => x._p === sel); l.disabled = true; l.classList.add('ok'); l.classList.remove('sel'); sel = null; left--; if (!left) fin(miss === 0, miss, q.x); }
@@ -181,14 +182,15 @@ const RENDER = {
     box.append(h('div', { class: 'mgrid' }, L, Rr));
   },
   fixit(box, q, fin) {
-    prompt(box, q.p || '🔍 こわれた語を見抜け', null, q.ja);
+    prompt(box, q.p || '🔍 Find the broken word ／ こわれた語を見抜け', null, q.ja);
     const row = h('div', { class: 'fixrow' });
     const ws = q.w.map((w, i) => { const b = h('button', { class: 'fword', text: w }); b.onclick = () => { ws.forEach(x => x.disabled = true); const ok = i === q.bad; b.classList.add(ok ? 'ok' : 'ng'); if (!ok) ws[q.bad].classList.add('ok'); fin(ok, i, q.x); }; row.append(b); return b; });
     row.append(h('span', { class: 'endmark', text: q.end || '.' }));
     box.append(row);
   },
   fill(box, q, fin) {
-    prompt(box, q.p || '⌨️ 空らんに入る語を入力', blanks(q.q), q.ja);
+    prompt(box, q.p || '⌨️ Type the missing word ／ 空らんに入る語を入力', blanks(q.q), q.ja);
+    speak(q.q);
     const inp = h('input', { class: 'fillin', autocomplete: 'off', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false', placeholder: q.hint || '' });
     const go = h('button', { class: 'go', html: 'けってい' });
     const check = () => { const v = inp.value.trim().toLowerCase().replace(/’/g, "'"); if (!v) return; inp.disabled = true; go.disabled = true; const ok = q.a.some(a => a.toLowerCase() === v); inp.classList.add(ok ? 'ok' : 'ng'); fin(ok, v, q.x); };
@@ -196,10 +198,11 @@ const RENDER = {
     box.append(inp, go); setTimeout(() => inp.focus(), 100);
   },
   read(box, q, fin, opt) {
-    box.append(h('div', { class: 'qlabel', html: q.p || '📜 読み解け' }));
+    box.append(h('div', { class: 'qlabel', html: q.p || '📜 Read ／ 読み解け' }));
     const pass = h('div', { class: 'passage', html: esc(q.text).replace(/\n/g, '<br>') }); pass.append(sayBtn(q.text, 'mini'));
     box.append(pass);
     box.append(h('div', { class: 'qmain small', html: esc(q.sub.q) }));
+    speak(q.sub.q);
     const bs = choices(box, q.sub.o, (i, b, bs) => { mark(bs, i, q.sub.a); fin(i === q.sub.a, i, q.sub.x && q.sub.x[i]); }, opt);
     hintBtn(box, bs, q.sub.a, opt);
   },
@@ -207,7 +210,7 @@ const RENDER = {
 
 // ---------- 正解・不正解のあと ----------
 // 正解：答えの英文を読み上げる（短く）。不正解：解説をすぐに出す
-export async function afterCorrect(q) { if (speakable(q)) speak(answerText(q)); }
+export function afterCorrect(q) { if (speakable(q)) return new Promise(r => setTimeout(() => r(speak(answerText(q))), 380)); return Promise.resolve(); }
 
 export function explain(q, res) {
   const tag = res.tag || q.g || 'word';

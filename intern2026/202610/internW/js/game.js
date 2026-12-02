@@ -3,20 +3,20 @@
 //  ・ステージは順番に開く。クリア済みは何度でも遊べる（周回でも力は伸び続ける）
 //  ・得点が低い／復習の時期が来たステージには「さび」の印
 // ============================================================
-import { S, save, stat, fmt, statSum, STATS, STAT_INFO, addXP, grow, xpNeed, maxHP, exportCode, importCode, reset, saveSlot, loadSlot, slotData, SLOTS } from './save.js?v=2';
-import { h, btn, layer, hud, toast, modal, confirmBox, alertBox, face, $ } from './ui.js?v=2';
-import { runBattle, GEAR, rankOf } from './battle.js?v=2';
-import { runTalk } from './talk.js?v=2';
-import { NODE, ORDER, UNIT, poolIds, dueCount, weakTags, unitOrder, QB } from './review.js?v=2';
-import { TERMS } from './data/index.js?v=2';
-import { SCRIPTS } from './data/scripts.js?v=2';
-import { EXPL } from './data/explain.js?v=2';
-import { CHARS } from './data/chars.js?v=2';
-import { sfx, play, applyVolume } from './audio.js?v=2';
-import { speak } from './speech.js?v=2';
-import * as stage from './stage.js?v=2';
-import { G, esc, sleep } from './core.js?v=2';
-import { ending } from './cinema.js?v=2';
+import { S, save, stat, fmt, statSum, STATS, STAT_INFO, addXP, grow, xpNeed, maxHP, exportCode, importCode, reset, saveSlot, loadSlot, slotData, SLOTS } from './save.js?v=3';
+import { h, btn, layer, hud, toast, modal, confirmBox, alertBox, face, $ } from './ui.js?v=3';
+import { runBattle, GEAR, rankOf } from './battle.js?v=3';
+import { runTalk } from './talk.js?v=3';
+import { NODE, ORDER, UNIT, poolIds, dueCount, weakTags, unitOrder, QB } from './review.js?v=3';
+import { TERMS } from './data/index.js?v=3';
+import { SCRIPTS } from './data/scripts.js?v=3';
+import { EXPL } from './data/explain.js?v=3';
+import { CHARS } from './data/chars.js?v=3';
+import { sfx, play, applyVolume } from './audio.js?v=3';
+import { speak } from './speech.js?v=3';
+import * as stage from './stage.js?v=3';
+import { G, esc, sleep } from './core.js?v=3';
+import { ending } from './cinema.js?v=3';
 
 const ICON = { talk: '💬', battle: '⚔️', prep: '🛡️', boss: '👹', gate: '🧱' };
 const nodeIdx = id => ORDER.indexOf(id);
@@ -205,7 +205,7 @@ export function showStatus() {
   const tags = Object.entries(S.tags).filter(([t, v]) => v.ok + v.ng >= 2).map(([t, v]) => ({ t, acc: v.ok / (v.ok + v.ng), n: v.ok + v.ng })).sort((a, b) => a.acc - b.acc).slice(0, 6);
   const bonds = Object.keys(CHARS).filter(id => S.bond[id]).map(id => h('div', { class: 'bond' }, face(id, 'happy', 40), h('span', { text: `${CHARS[id].name}　♥ ${S.bond[id]}` })));
   const el = h('div', { class: 'page' },
-    h('h2', { text: `${S.name || 'あなた'}　Lv ${S.level}` }),
+    h('h2', { text: `話者　Lv ${S.level}` }),
     h('div', { class: 'xpbar big' }, h('i', { style: { width: (S.xp / xpNeed(S.level) * 100) + '%' } })),
     h('div', { class: 'small', text: `次のレベルまで EXP ${xpNeed(S.level) - S.xp}　／　HP ${maxHP()}　／　🪙 ${S.coins}` }),
     h('div', { class: 'card' }, h('b', { text: '5つの力' }), ...rows, h('div', { class: 'small', text: `合計 ${statSum()}。正解するたびに、その問題の種類の力が伸びます。苦手を克服すると大きく伸びます。` })),

@@ -2,8 +2,8 @@
 //  舞台（画面の奥の canvas）：背景・人物・敵・演出をまとめて毎フレーム描く
 //  画面の手前の文字やボタンは DOM（ui.js）。舞台は「どこまでが見えるか」(ground) を場面ごとに変える
 // ============================================================
-import { drawBg, charSprite, drawMonster, star } from './art.js?v=2';
-import { rand } from './core.js?v=2';
+import { drawBg, charSprite, charSpriteDim, drawMonster, star } from './art.js?v=3';
+import { rand } from './core.js?v=3';
 
 const cv = document.getElementById('cv');
 const c = cv.getContext('2d');
@@ -84,15 +84,15 @@ function frame(now) {
     a.jump = Math.max(0, (a.jump || 0) - dt * 3);
     a.xs = a.xs + (a.x - a.xs) * Math.min(1, dt * 8);
     const blink = (Math.sin(t * 0.9 + a.id.length * 1.7) > 0.985);
-    const sp = charSprite(a.id, a.expr, Math.round(ch * (a.scale || 1)), blink);
+    const dim = ST.actors.some(o => o.speaking) && !a.speaking;
+    const sp = (dim ? charSpriteDim : charSprite)(a.id, a.expr, Math.round(ch * (a.scale || 1)), blink);
     const enter = Math.min(1, (t - a.born) * 4);
     const hop = Math.sin(a.jump * Math.PI) * ch * 0.04;
     const breath = Math.sin(t * 2 + a.x * 5) * ch * 0.006;
     c.save();
-    c.globalAlpha = enter * (a.speaking === false && ST.actors.some(o => o.speaking) ? 0.7 : 1);
-    const x = a.xs * W, y = gy - hop + breath + (1 - enter) * 30;
+    // 透けさせない：登場はすべりこみだけで表す
+    const x = a.xs * W + (1 - enter) * (a.x < 0.5 ? -40 : 40), y = gy - hop + breath;
     c.translate(x, y); if (a.flip) c.scale(-1, 1);
-    if (ST.actors.some(o => o.speaking) && !a.speaking) c.filter = 'brightness(0.75) saturate(0.8)';
     c.drawImage(sp, -sp.width / 2, -sp.height, sp.width, sp.height * (1 + breath / ch));
     c.restore();
   });

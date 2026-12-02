@@ -5,11 +5,11 @@
 //  ・ミュート（敵）：ぷるぷる動くので毎フレーム描く
 //  ・背景：場面ごとの止まった絵を一度だけ描いてしまい、上に動くもの（花びら・雪・霧）を重ねる
 // ============================================================
-import { CHARS } from './data/chars.js?v=2';
-import { seeded, hash } from './core.js?v=2';
+import { CHARS } from './data/chars.js?v=3';
+import { seeded, hash } from './core.js?v=3';
 
 const cache = new Map();
-const CACHE_MAX = 80;
+const CACHE_MAX = 120;
 function remember(key, c) { cache.set(key, c); if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value); return c; }
 export function purgeArt() { cache.clear(); bgCache.clear(); }
 
@@ -23,6 +23,16 @@ const ell = (c, x, y, rx, ry, rot = 0) => { c.beginPath(); c.ellipse(x, y, Math.
 // ---------- 人物 ----------
 // 約4.5頭身。返すのは canvas（幅 = h*0.56、高さ = h）。足もとが下端
 // 表情：normal / happy / surprised / sad / angry / smug / think
+// 話していない人物用：暗くした絵（透けさせずに目立たなくする）
+export function charSpriteDim(id, expr = 'normal', h = 300, blink = false) {
+  const key = id + '|' + expr + '|' + Math.round(h) + '|' + (blink ? 1 : 0) + '|dim';
+  if (cache.has(key)) return cache.get(key);
+  const src = charSprite(id, expr, h, blink);
+  const cv = document.createElement('canvas'); cv.width = src.width; cv.height = src.height;
+  const c = cv.getContext('2d'); c.drawImage(src, 0, 0);
+  c.globalCompositeOperation = 'source-atop'; c.fillStyle = 'rgba(8,10,26,.42)'; c.fillRect(0, 0, cv.width, cv.height);
+  return remember(key, cv);
+}
 export function charSprite(id, expr = 'normal', h = 300, blink = false) {
   const key = id + '|' + expr + '|' + Math.round(h) + '|' + (blink ? 1 : 0);
   if (cache.has(key)) return cache.get(key);

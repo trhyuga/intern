@@ -7,14 +7,15 @@
 //    最後は「とどめ」の問題（並べ替え・入力）に正解しないと倒れない
 //  ・装備：準備クエストのランク（S/A/B/C）で、攻撃・守り・ヒント・回復アイテムが決まる
 // ============================================================
-import { S, stat, maxHP, save } from './save.js?v=2';
-import { h, btn, $, layer, hud, toast, face } from './ui.js?v=2';
-import { ask, explain, afterCorrect, statOf } from './quiz.js?v=2';
-import { record, buildSet, QB, poolIds, unitOrder } from './review.js?v=2';
-import { sfx, play } from './audio.js?v=2';
-import * as stage from './stage.js?v=2';
-import { sleep, clamp, shuffle, vibrate, pick } from './core.js?v=2';
-import { CHARS } from './data/chars.js?v=2';
+import { S, stat, maxHP, save } from './save.js?v=3';
+import { h, btn, $, layer, hud, toast, face } from './ui.js?v=3';
+import { ask, explain, afterCorrect, statOf } from './quiz.js?v=3';
+import { record, buildSet, QB, poolIds, unitOrder } from './review.js?v=3';
+import { sfx, play } from './audio.js?v=3';
+import * as stage from './stage.js?v=3';
+import { sleep, clamp, shuffle, vibrate, pick } from './core.js?v=3';
+import { idle, stopSpeak } from './speech.js?v=3';
+import { CHARS } from './data/chars.js?v=3';
 
 export const GEAR = {
   S: { name: 'ホライズン・ギア', atk: 1.5, def: 0.55, hints: 3, potions: 3, icon: '⚜️', ja: '機関の正式装備。攻撃 ×1.5、ヒント3回、回復3個' },
@@ -73,7 +74,7 @@ export function runBattle(opt) {
     const comboEl = h('div', { class: 'combo' });
     const pinfo = h('div', { class: 'pinfo' });
     if (!isTest) top.append(ename, ebar); else top.append(ename, prog);
-    const bottomInfo = h('div', { class: 'pbox' }, h('div', { class: 'prow' }, h('span', { class: 'pname', text: (S.name || 'あなた') + (isBoss ? ` ${G.icon}` : '') }), pinfo), !isTest ? pbar : null, !isTest ? gbar : null);
+    const bottomInfo = h('div', { class: 'pbox' }, h('div', { class: 'prow' }, h('span', { class: 'pname', text: 'YOU' + (isBoss ? ` ${G.icon}` : '') }), pinfo), !isTest ? pbar : null, !isTest ? gbar : null);
     hud().innerHTML = ''; hud().append(top, comboEl);
     const qhost = h('div', { class: 'qhost' });
     const tools = h('div', { class: 'btools' });
@@ -115,6 +116,7 @@ export function runBattle(opt) {
         q = nextQ(x => weakSet.has(x.g) && Math.random() < 0.8) || nextQ(); label = '🔥 弱点フェーズ：主題の文法だけが深く通る';
       } else q = nextQ();
       if (charging) { stage.enemyCharge(true); sfx('charge'); label = label || '⚠️ 敵が力をためている――正解でかわせ'; }
+      await idle(7000); // 前の読み上げが終わってから次の問題へ
       if (label) qhost.before(h('div', { class: 'blabel', html: label }));
       const res = await ask(qhost, q, { hints, onHint: () => { } });
       document.querySelectorAll('.blabel').forEach(e => e.remove());
@@ -182,7 +184,7 @@ export function runBattle(opt) {
     // ---------- 終わり ----------
     const acc = L.total ? L.ok / L.total : 0;
     const win = isTest ? true : E.hp <= 0;
-    if (!isTest && win) { stage.enemyDie(); sfx('win'); stage.burst(stage.enemyPos().x, stage.enemyPos().y, '#ffd23f', 50, 380); stage.flash('#fff', 0.6); await sleep(1200); }
+    if (!isTest && win) { stage.enemyDie(); sfx('kill'); setTimeout(() => sfx('win'), 650); stage.burst(stage.enemyPos().x, stage.enemyPos().y, '#ffd23f', 50, 380); stage.flash('#fff', 0.6); await sleep(1200); }
     if (!isTest && !win) { sfx('lose'); stage.fadeTo(0.5); await sleep(900); stage.fadeTo(0); }
     stage.setEnemy(null); hud().innerHTML = '';
     resolve({ win, acc, ok: L.ok, total: L.total, maxCombo: L.maxCombo, grow: L.grow, overcame: L.overcame, results: L.results, fast: L.fast });

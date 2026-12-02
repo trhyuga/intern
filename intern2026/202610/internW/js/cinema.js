@@ -2,21 +2,22 @@
 //  オープニングとタイトル（Canvas で描く。約40秒、スキップできる）
 //  夜の町 → ことばの光 → 霧（ミュート）がことばをのみこむ → 仲間たち → 夜明け → 題字
 // ============================================================
-import * as stage from './stage.js?v=2';
-import { charSprite } from './art.js?v=2';
-import { play, sfx } from './audio.js?v=2';
-import { h, btn, layer, hud } from './ui.js?v=2';
-import { seeded, sleep } from './core.js?v=2';
+import * as stage from './stage.js?v=3';
+import { charSprite } from './art.js?v=3';
+import { play, sfx } from './audio.js?v=3';
+import { h, btn, layer, hud } from './ui.js?v=3';
+import { seeded, sleep } from './core.js?v=3';
+import { speak, stopSpeak } from './speech.js?v=3';
 
 const CAPS = [
-  [0.5, 5.5, 'ことばは、人と人のあいだに引かれた地平線（ホライズン）。'],
-  [6, 11, 'その線を喰らう沈黙――〈ミュート〉が、ふたたび目を覚ます。'],
+  [0.5, 5.5, 'ことばは、人と人のあいだに引かれた地平線（ホライズン）。', 'Words are the horizon drawn between people.'],
+  [6, 11, 'その線を喰らう沈黙――〈ミュート〉が、ふたたび目を覚ます。', 'And the Silence that devours it, the Mute, is waking again.'],
   [11.5, 13.6, 'EDDY ― 前衛'],
   [13.8, 15.9, 'MS. CHEN ― 教官'],
   [16.1, 18.2, 'JUN ― 解析'],
   [18.4, 20.5, 'RIKO ― 調査'],
   [20.7, 22.8, 'ANNA ― 指揮'],
-  [23.5, 29, '正しい一文が、沈黙を断つ。'],
+  [23.5, 29, '正しい一文が、沈黙を断つ。', 'One true sentence can cut through the silence.'],
 ];
 const CAST = ['eddy', 'chen', 'jun', 'riko', 'anna'];
 export const OP_LEN = 38;
@@ -109,10 +110,10 @@ export function opening() {
       // 字幕
       const cc = CAPS.find(x => T >= x[0] && T < x[1]);
       const txt = cc ? cc[2] : '';
-      if (txt !== lastCap) { lastCap = txt; cap.textContent = txt; cap.classList.remove('show'); if (txt) requestAnimationFrame(() => cap.classList.add('show')); }
+      if (txt !== lastCap) { lastCap = txt; cap.innerHTML = ''; if (cc && cc[3]) cap.append(h('div', { class: 'opcen', text: cc[3] })); cap.append(h('div', { text: txt })); cap.classList.remove('show'); if (txt) requestAnimationFrame(() => cap.classList.add('show')); if (cc && cc[3]) speak(cc[3], { rate: 0.85 }); }
       if (T > 28.3 && !end.boom) { end.boom = true; sfx('gate'); stage.flash('#fff2d0', 0.8); }
     };
-    function end() { if (done) return; done = true; stage.ST.overlay = null; layer().innerHTML = ''; resolve(); }
+    function end() { if (done) return; done = true; stopSpeak(); stage.ST.overlay = null; layer().innerHTML = ''; resolve(); }
   });
 }
 
@@ -151,7 +152,7 @@ export function ending(S, stats) {
       ['r', `答えた問題　${S.log.answered}`], ['r', `正答率　${acc}%`], ['r', `最大コンボ　${S.log.bestCombo}`], ['r', `撃破したボス　${S.log.bossWins}`], ['r', `話者レベル　${S.level}`],
       ...stats.map(x => ['r', x]), ['r', `図鑑の単語　${Object.keys(S.words).length}`], ['g', ''],
       ['k', '― 話者たち ―'],
-      ['r', `${S.name || 'あなた'}　……　話者`], ['r', 'Eddy　……　前衛'], ['r', 'Ms. Chen　……　教官'], ['r', 'Jun　……　解析'], ['r', 'Riko　……　調査'], ['r', 'Anna　……　指揮'], ['r', 'Fumiya　……　先輩の話者'], ['g', ''],
+      ['r', 'あなた　……　話者'], ['r', 'Eddy　……　前衛'], ['r', 'Ms. Chen　……　教官'], ['r', 'Jun　……　解析'], ['r', 'Riko　……　調査'], ['r', 'Anna　……　指揮'], ['r', 'Fumiya　……　先輩の話者'], ['g', ''],
       ['k', '― 敵 ―'], ['r', '沈黙卿 ハッシュ'], ['r', '雑音公 スタティック'], ['r', '沈黙の王'], ['g', ''],
       ['s', '春が来れば、真の沈黙が目を覚ます。'], ['g', ''], ['h', 'To be continued'], ['s', '第二部「二年」へ'],
     ];

@@ -48,5 +48,5 @@ export const CHARS = {
     look: { g: 'm', skin: '#e6be98', hair: '#2b221b', hairDark: '#15100c', eye: '#3a2a20', style: 'short', outfit: '#1b5f60', accent: '#ffd36a', extra: 'beard', pants: '#2a2d3c' },
   },
 };
-// 話し手の表示名（プレイヤーは S.name）
-export const speakerName = (id, S) => id === 'me' ? (S.name || 'あなた') : id === 'narr' ? '' : (CHARS[id] ? CHARS[id].name : id);
+// 話し手の表示名
+export const speakerName = (id, S) => id === 'me' ? 'YOU' : id === 'narr' ? '' : (CHARS[id] ? CHARS[id].name : id);
