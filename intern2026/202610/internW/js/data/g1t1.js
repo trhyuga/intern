@@ -3,8 +3,8 @@
 //  単元の題材と文法の順番は、東京書籍の令和7年度用「NEW HORIZON」年間指導計画（略案）1年 に合わせた
 //  例文・会話はすべてこのゲームのオリジナル
 // ============================================================
-import { C, R, O, TF, L, FX, F } from './q.js?v=1';
-import { wordQs } from './wordq.js?v=1';
+import { C, R, O, TF, L, FX, F } from './q.js?v=2';
+import { wordQs } from './wordq.js?v=2';
 
 // ---------- 敵 ----------
 const MOB = {
@@ -270,7 +270,7 @@ export const T = {
       q: {},
       nodes: [
         { id: 'g1s1-t', type: 'talk', title: '壁', script: 'sa1intro' },
-        { id: 'g1s1-g', type: 'gate', title: '壁：自己紹介ポスター（All about Me）', pool: ['g1u0.*', 'g1u1.*', 'g1u2.*', 'g1u3.*', 'g1u4.*'], n: 12, need: { acc: 0.7, sum: 60 } },
+        { id: 'g1s1-g', type: 'gate', title: '壁：自己紹介ポスター（All about Me）', pool: ['g1u0.*', 'g1u1.*', 'g1u2.*', 'g1u3.*', 'g1u4.*'], n: 12, need: { acc: 0.7, sum: 62 } },
         { id: 'g1s1-pr', type: 'prep', title: '決戦準備', boss: 'g1s1-x', pool: ['g1u1.*', 'g1u2.*', 'g1u3.*', 'g1u4.*'], n: 10 },
         { id: 'g1s1-x', type: 'boss', big: true, title: '大ボス：沈黙卿 ハッシュ', pool: ['g1u1.p1', 'g1u1.p2', 'g1u1.p3', 'g1u2.p1', 'g1u2.p2', 'g1u2.p3', 'g1u3.p1', 'g1u3.p2', 'g1u3.p3', 'g1u4.p1', 'g1u4.p2', 'g1u4.p3'],
           weak: ['be-vs-do', 'do-q', 'be-q', 'can', 'he-she', 'wh-q-order', 'imp', 'plural'], hp: 380, atk: 15, script: 'bigboss1',

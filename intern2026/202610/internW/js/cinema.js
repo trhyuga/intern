@@ -2,11 +2,11 @@
 //  オープニングとタイトル（Canvas で描く。約40秒、スキップできる）
 //  夜の町 → ことばの光 → 霧（ミュート）がことばをのみこむ → 仲間たち → 夜明け → 題字
 // ============================================================
-import * as stage from './stage.js?v=1';
-import { charSprite } from './art.js?v=1';
-import { play, sfx } from './audio.js?v=1';
-import { h, btn, layer, hud } from './ui.js?v=1';
-import { seeded, sleep } from './core.js?v=1';
+import * as stage from './stage.js?v=2';
+import { charSprite } from './art.js?v=2';
+import { play, sfx } from './audio.js?v=2';
+import { h, btn, layer, hud } from './ui.js?v=2';
+import { seeded, sleep } from './core.js?v=2';
 
 const CAPS = [
   [0.5, 5.5, 'ことばは、人と人のあいだに引かれた地平線（ホライズン）。'],
@@ -136,4 +136,35 @@ export function titleOverlay() {
     });
     const vg = c.createLinearGradient(0, H * 0.7, 0, H); vg.addColorStop(0, 'rgba(10,10,30,0)'); vg.addColorStop(1, 'rgba(10,10,30,.85)'); c.fillStyle = vg; c.fillRect(0, H * 0.7, w, H * 0.3);
   };
+}
+
+// エンディング：一年の記録（実際の成績）と登場人物が流れる
+export function ending(S, stats) {
+  return new Promise(resolve => {
+    stage.ST.bg = 'dawn'; stage.setActors([]); stage.setEnemy(null);
+    play('ending');
+    hud().innerHTML = '';
+    const acc = S.log.answered ? Math.round(S.log.correct / S.log.answered * 100) : 0;
+    const lines = [
+      ['h', 'TRANSCEND HORIZON'], ['s', '第一部「一年」'], ['g', ''],
+      ['k', '― 記録 ―'],
+      ['r', `答えた問題　${S.log.answered}`], ['r', `正答率　${acc}%`], ['r', `最大コンボ　${S.log.bestCombo}`], ['r', `撃破したボス　${S.log.bossWins}`], ['r', `話者レベル　${S.level}`],
+      ...stats.map(x => ['r', x]), ['r', `図鑑の単語　${Object.keys(S.words).length}`], ['g', ''],
+      ['k', '― 話者たち ―'],
+      ['r', `${S.name || 'あなた'}　……　話者`], ['r', 'Eddy　……　前衛'], ['r', 'Ms. Chen　……　教官'], ['r', 'Jun　……　解析'], ['r', 'Riko　……　調査'], ['r', 'Anna　……　指揮'], ['r', 'Fumiya　……　先輩の話者'], ['g', ''],
+      ['k', '― 敵 ―'], ['r', '沈黙卿 ハッシュ'], ['r', '雑音公 スタティック'], ['r', '沈黙の王'], ['g', ''],
+      ['s', '春が来れば、真の沈黙が目を覚ます。'], ['g', ''], ['h', 'To be continued'], ['s', '第二部「二年」へ'],
+    ];
+    const roll = h('div', { class: 'roll' }, ...lines.map(([k, t]) => h('div', { class: 'rl rl-' + k, text: t })));
+    const skip = btn('とじる ▶', () => end(), 'skipbtn');
+    layer().innerHTML = ''; layer().className = 'cinema ending'; layer().append(roll, skip);
+    const t0 = performance.now() / 1000;
+    stage.ST.overlay = (c, w, H, t) => {
+      const T = t - t0;
+      const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(10,12,30,.55)'); g.addColorStop(1, 'rgba(10,12,30,.85)'); c.fillStyle = g; c.fillRect(0, 0, w, H);
+      roll.style.transform = `translateY(${H - T * 38}px)`;
+      if (T * 38 > roll.offsetHeight + H * 0.6) end();
+    };
+    function end() { stage.ST.overlay = null; layer().innerHTML = ''; resolve(); }
+  });
 }

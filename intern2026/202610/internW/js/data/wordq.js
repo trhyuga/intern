@@ -3,8 +3,8 @@
 //  ・ユニットごとに選んだ単語の一覧 → 意味（英→日）・英語（日→英）・つづり・聞き取り・ペアつなぎ
 //  ・まぎらわしい選択肢は、同じ品詞で意味が重ならない語から選ぶ（種を決めた乱数で毎回同じ）
 // ============================================================
-import { W } from './words.js?v=1';
-import { seeded, hash } from '../core.js?v=1';
+import { W, IRREG } from './words.js?v=2';
+import { seeded, hash } from '../core.js?v=2';
 
 export const BANK = {};
 W.forEach(w => { BANK[w[0].toLowerCase()] = { en: w[0], ja: w[1], pos: w[2], cat: w[3], lv: w[4], gr: w[5] }; });
@@ -54,5 +54,22 @@ export function wordQs(list, modes = ['e2j', 'j2e', 'spell', 'listen']) {
     if (g4.some((x, k) => g4.some((y, j) => j !== k && overlap(x.ja, y.ja)))) continue;
     qs.push({ id: 'w.match.' + g4.map(x => x.en).join('.'), t: 'match', pairs: g4.map(x => [x.en, jaMain(x.ja)]), g: 'word', st: 'VOC' });
   }
+  return qs;
+}
+
+// 不規則動詞の過去形（提供資料の不規則動詞の一覧から）
+const IR = {}; IRREG.forEach(r => { IR[r[0]] = { base: r[0], past: r[1], pp: r[2], ja: r[3] }; });
+export function irregQs(bases, { pp = false } = {}) {
+  const qs = [];
+  bases.forEach((b, i) => {
+    const v = IR[b]; if (!v) { missing.push('irregular:' + b); return; }
+    const past = v.past.split(' / ')[0];
+    const wrong = [b.endsWith('e') ? b + 'd' : b + 'ed', b + 'ing', b + 's'];
+    if (!pp && v.pp !== past && !wrong.includes(v.pp)) wrong[1] = v.pp;
+    const r = seeded(hash(b + 'irr'));
+    const opts = mix(r, [past, ...wrong.filter(x => x !== past).slice(0, 3)]);
+    if (i % 2 === 0) qs.push({ id: 'irr.' + b, t: 'choice', mode: 'irr', q: b, p: `「${v.ja}」${b} の過去形は？`, o: opts, a: opts.indexOf(past), g: 'past-irr', st: 'GRM', word: { en: `${b} → ${past}`, ja: v.ja } });
+    else if (/^[a-z]{3,8}$/.test(past)) qs.push({ id: 'irr.sp.' + b, t: 'spell', w: past, ja: `${b} の過去形（${v.ja.split('・')[0]}）`, p: '✍️ 過去形をつづれ', g: 'past-irr', st: 'GRM', word: { en: `${b} → ${past}`, ja: v.ja } });
+  });
   return qs;
 }

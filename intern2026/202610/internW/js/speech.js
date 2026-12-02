@@ -3,8 +3,8 @@
 //  ・iPhone では最初のタップのあとでないと鳴らないことがある
 //  ・声は英語（米）のうち、質の良さそうなものを選ぶ
 // ============================================================
-import { S } from './save.js?v=1';
-import { duckBgm } from './audio.js?v=1';
+import { S } from './save.js?v=2';
+import { duckBgm } from './audio.js?v=2';
 
 let voice = null;
 function pickVoice() {

@@ -3,19 +3,20 @@
 //  ・ステージは順番に開く。クリア済みは何度でも遊べる（周回でも力は伸び続ける）
 //  ・得点が低い／復習の時期が来たステージには「さび」の印
 // ============================================================
-import { S, save, stat, fmt, statSum, STATS, STAT_INFO, addXP, grow, xpNeed, maxHP, exportCode, importCode, reset, saveSlot, loadSlot, slotData, SLOTS } from './save.js?v=1';
-import { h, btn, layer, hud, toast, modal, confirmBox, alertBox, face, $ } from './ui.js?v=1';
-import { runBattle, GEAR, rankOf } from './battle.js?v=1';
-import { runTalk } from './talk.js?v=1';
-import { NODE, ORDER, UNIT, poolIds, dueCount, weakTags, unitOrder, QB } from './review.js?v=1';
-import { TERMS } from './data/index.js?v=1';
-import { SCRIPTS } from './data/scripts.js?v=1';
-import { EXPL } from './data/explain.js?v=1';
-import { CHARS } from './data/chars.js?v=1';
-import { sfx, play, applyVolume } from './audio.js?v=1';
-import { speak } from './speech.js?v=1';
-import * as stage from './stage.js?v=1';
-import { G, esc, sleep } from './core.js?v=1';
+import { S, save, stat, fmt, statSum, STATS, STAT_INFO, addXP, grow, xpNeed, maxHP, exportCode, importCode, reset, saveSlot, loadSlot, slotData, SLOTS } from './save.js?v=2';
+import { h, btn, layer, hud, toast, modal, confirmBox, alertBox, face, $ } from './ui.js?v=2';
+import { runBattle, GEAR, rankOf } from './battle.js?v=2';
+import { runTalk } from './talk.js?v=2';
+import { NODE, ORDER, UNIT, poolIds, dueCount, weakTags, unitOrder, QB } from './review.js?v=2';
+import { TERMS } from './data/index.js?v=2';
+import { SCRIPTS } from './data/scripts.js?v=2';
+import { EXPL } from './data/explain.js?v=2';
+import { CHARS } from './data/chars.js?v=2';
+import { sfx, play, applyVolume } from './audio.js?v=2';
+import { speak } from './speech.js?v=2';
+import * as stage from './stage.js?v=2';
+import { G, esc, sleep } from './core.js?v=2';
+import { ending } from './cinema.js?v=2';
 
 const ICON = { talk: '💬', battle: '⚔️', prep: '🛡️', boss: '👹', gate: '🧱' };
 const nodeIdx = id => ORDER.indexOf(id);
@@ -30,21 +31,21 @@ function rusty(id) {
 let viewTerm = null;
 
 // ---------- マップ ----------
-export function showMap(scrollTo) {
+export function showMap(keepTab) {
   G.mode = 'map';
   stage.ST.bg = 'map'; stage.setActors([]); stage.setEnemy(null); stage.ST.ground = 0.62;
-  play(TERMS[0].song || 'town');
+  play('town');
   hud().innerHTML = '';
   const cur = currentNode();
   const curTerm = NODE[cur].term;
-  const T = viewTerm || curTerm; viewTerm = T;
+  const T = (keepTab && viewTerm) || curTerm; viewTerm = T;
   const top = h('div', { class: 'mtop' },
     h('div', { class: 'mtitle' }, h('b', { text: `${T.title}` }), h('span', { text: ' ' + T.sub })),
     h('div', { class: 'mstat' }, h('span', { class: 'lv', text: 'Lv ' + S.level }), h('span', { text: `🪙 ${S.coins}` }), h('span', { text: `力 ${statSum()}` })),
     h('div', { class: 'xpbar' }, h('i', { style: { width: (S.xp / xpNeed(S.level) * 100) + '%' } })));
   // 学期タブ
   const tabs = h('div', { class: 'ttabs' });
-  TERMS.forEach(t => { const open = isOpen(t.units[0].nodes[0].id); const b = btn(`${t.grade}年${t.term}学期`, () => { if (!open) return toast('まだ行けない学期です'); viewTerm = t; showMap(); }, 'ttab' + (t === T ? ' on' : '') + (open ? '' : ' lock')); tabs.append(b); });
+  TERMS.forEach(t => { const open = isOpen(t.units[0].nodes[0].id); const b = btn(`${t.grade}年${t.term}学期`, () => { if (!open) return toast('まだ行けない学期です'); viewTerm = t; showMap(true); }, 'ttab' + (t === T ? ' on' : '') + (open ? '' : ' lock')); tabs.append(b); });
   const list = h('div', { class: 'mlist' });
   T.units.forEach(U => {
     const card = h('div', { class: 'ucard' + (U.stage ? ' stage' : '') });
@@ -87,7 +88,7 @@ export async function openNode(id) {
   if (n.type === 'talk') {
     await runTalk(SCRIPTS[n.script] || [], { mobs: mobsOf(T) });
     finishNode(id, { clear: true });
-    if (n.script === 'term1end' && !replay) { /* 学期の終わり */ }
+    if (n.ending) await ending(S, STATS.map(k => `${STAT_INFO[k].ja}　${fmt(stat(k))}`));
     return showMap();
   }
   if (n.type === 'battle') {
@@ -121,9 +122,9 @@ export async function openNode(id) {
       await alertBox(`🧱 壁はびくともしない。<br><br>力の合計 <b>${sum}</b> ／ 必要 <b>${n.need.sum}</b><br><br>前のステージを周回すると力が伸びます（「さび」の付いたステージがおすすめ）。修行場の「復習ラッシュ」も効果的！`);
       return showMap();
     }
-    const ok = await preview(`🧱 ${n.title}`, `1学期のすべての範囲から ${n.n} 問。<br>正答率 <b>${Math.round(n.need.acc * 100)}%</b> 以上でカベが開きます。<br><br>力の合計：${sum}（必要 ${n.need.sum}）✅`, '挑戦する');
+    const ok = await preview(`🧱 ${n.title}`, `この学期のすべての範囲から ${n.n} 問${T.review ? '（前の学期の振り返りも混ざる）' : ''}。<br>正答率 <b>${Math.round(n.need.acc * 100)}%</b> 以上でカベが開きます。<br><br>力の合計：${sum}（必要 ${n.need.sum}）✅`, '挑戦する');
     if (!ok) return showMap();
-    const r = await runBattle({ ...base, mode: 'gate', pool: n.pool, n: n.n, review: 0 });
+    const r = await runBattle({ ...base, mode: 'gate', pool: n.pool, n: n.n, review: T.review ? T.review + 0.08 : 0 });
     return showResult(id, r, { kind: 'gate', pass: r.acc >= n.need.acc, need: n.need.acc });
   }
 }

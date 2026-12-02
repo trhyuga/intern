@@ -346,3 +346,11 @@ button{font-family:inherit;color:inherit}
 .tnote{color:#cfd6ff}
 #tap{background:radial-gradient(ellipse at 50% 70%,#1d1840,#05050c 70%)}
 .tlogo span{color:#9fdcff}.tlogo b{color:#fff3dc}
+#layer.ending{overflow:hidden;justify-content:flex-start}
+.roll{position:absolute;left:0;right:0;top:0;text-align:center;color:#e9ecff;will-change:transform}
+.rl{line-height:2.1}
+.rl-h{font-family:"Cinzel",serif;font-size:30px;color:#ffe2a0;letter-spacing:.12em;text-shadow:0 0 16px rgba(255,190,110,.6)}
+.rl-s{font-family:"Shippori Mincho B1",serif;font-size:17px;color:#cfd6ff}
+.rl-k{margin-top:18px;font-size:14px;color:var(--main);letter-spacing:.2em}
+.rl-r{font-size:15px}
+.rl-g{height:30px}

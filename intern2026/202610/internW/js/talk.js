@@ -2,15 +2,15 @@
 //  会話シーン：人物が並び、下の窓に名前・英語・日本語。タップで次へ
 //  英語のセリフは自動で読み上げ（設定で切りかえ）。途中に「返事を選ぶ」問題が入る
 // ============================================================
-import { S, save } from './save.js?v=1';
-import { h, btn, layer, hud, typeText, modal } from './ui.js?v=1';
-import { ask, explain, afterCorrect } from './quiz.js?v=1';
-import { record } from './review.js?v=1';
-import { sfx, play } from './audio.js?v=1';
-import { speak, stopSpeak } from './speech.js?v=1';
-import * as stage from './stage.js?v=1';
-import { CHARS, speakerName } from './data/chars.js?v=1';
-import { sleep, esc } from './core.js?v=1';
+import { S, save } from './save.js?v=2';
+import { h, btn, layer, hud, typeText, modal } from './ui.js?v=2';
+import { ask, explain, afterCorrect } from './quiz.js?v=2';
+import { record } from './review.js?v=2';
+import { sfx, play } from './audio.js?v=2';
+import { speak, stopSpeak } from './speech.js?v=2';
+import * as stage from './stage.js?v=2';
+import { CHARS, speakerName } from './data/chars.js?v=2';
+import { sleep, esc } from './core.js?v=2';
 
 const fill = s => String(s || '').replace(/\{name\}/g, S.name || 'あなた');
 

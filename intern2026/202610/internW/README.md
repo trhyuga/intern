@@ -1,7 +1,8 @@
 # TRANSCEND HORIZON（internW）
 
-英語で話して、ことばを食べる霧「ミュート」を晴らしていく、中学英語の物語 RPG です。
-遊んでいるうちに、教科書の単元を順番に「履修」していく作りにしています。
+ことばを喰う沈黙〈ミュート〉に、正しい英文を刃にして挑む「話者（スピーカー）」たちの物語です。
+戦い、仲間と言葉を交わし、ボスを倒していくうちに、教科書の単元を順番に「履修」していく作りにしています。
+雰囲気は中学生向けに、ほのぼのより「かっこよさ」と没入感を優先しています。
 
 - 遊ぶ（main に反映後）: https://intern-xi-lilac.vercel.app/intern2026/202610/internW/
 - **iPhone の縦持ち向け**です。PC のブラウザでも遊べます。
@@ -22,7 +23,7 @@
   - Fumiya：Riko の兄。ハワイのホノルル在住の20歳
   - Daniel：Riko のおじ。シンガポール在住
 - 性格・口ぐせ・見た目は、このゲーム独自のデフォルメです。
-- 単語は、ユーザーから提供された英語資料（語彙約1,600語・熟語50・不規則動詞54）を作り直して使っています。
+- 単語と不規則動詞は、ユーザーから提供された英語資料（語彙約1,600語・熟語50・不規則動詞54）を作り直して使っています。
   - 資料のユニット割り当ては教科書の順番と違ったため、そのまま使っていません。
   - 「学年・品詞・カテゴリ」だけを使い、ゲームの各ユニットに語を選び直しました。
   - 変換は `tools/import_materials.py` で行い、出力が `js/data/words.js` です。生の資料ファイルはリポジトリに入れていません。
@@ -31,14 +32,14 @@
 
 | 学期 | 単元 | 中ボス | 学期末 |
 |---|---|---|---|
-| 1年1学期 | U0 Nice to Meet You／U1 Hello, Everyone!／U2 Our New Teacher／U3 Our School／U4 Friends in New Zealand | 各 Unit に1体 | カベ（SA1 "All about Me" Poster）→ 大ボス「静寂伯爵ハッシュ」 |
+| 1年1学期「沈黙の春」 | U0 Nice to Meet You／U1 Hello, Everyone!／U2 Our New Teacher／U3 Our School／U4 Friends in New Zealand | 各 Unit に1体 | 壁（SA1 "All about Me" Poster）→ 大ボス「沈黙卿 ハッシュ」 |
+| 1年2学期「雑音の秋」 | U5 My Brother in Hawaii／U6 A Rakugo Performer from the U.K.／U7 An Online Tour of the U.K.／U8 Think Globally, Act Locally | 各 Unit に1体 | 壁（SA2 My Hero）→ 大ボス「雑音公 スタティック」 |
+| 1年3学期「凍てつく記憶」 | U9 Winter Vacation／U10 This Year's Memories | 各 Unit に1体 | 壁（SA3 My Favorite Event This Year）→ 1年の大ボス「沈黙の王」（一段強め・1年全範囲）→ エンディング（実際の成績が流れる） |
 
 予定（版を重ねて追加）：
 
 | 学期 | 単元 |
 |---|---|
-| 1年2学期 | U5〜U8、SA2 My Hero |
-| 1年3学期 | U9〜U10、SA3。1年の大ボスは一段強め |
 | 2年1学期 | U0〜U3、SA1 |
 | 2年2学期 | U4〜U6、SA2 |
 
@@ -129,6 +130,8 @@ internW/
 - `?debug=1&skipop=1`：オープニングを飛ばします。
 - `?debug=1&node=g1u2-x`：指定したステージを直接開きます。
 - `?debug=1&open=1`：すべてのステージを開きます。
+- `?debug=1&clearto=g1u5-t`：指定したステージより前を、クリア済みにします。
+- `?debug=1&boost=40`：5つの力の合計を、最低でもこの値ぶん上乗せします（壁の確認用）。
 - 版を上げるときは、`index.html` と全ての import の `?v=N`、それに `sw.js` の `CACHE` をそろえて上げます。
 
 ## 確かめたこと・まだのこと
