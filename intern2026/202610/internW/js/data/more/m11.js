@@ -1,4 +1,4 @@
-import { C, R, O, TF, L, FX, F, RD } from '../q.js?v=37';
+import { C, R, O, TF, L, FX, F, RD } from '../q.js?v=38';
 // 誤答タグ x を全部の誤答に同じタグで付けるための小道具（a=正解の番号, t=タグ, n=選択肢の数）
 const X = (a, t, n = 4) => Object.fromEntries([...Array(n).keys()].filter(i => i !== a).map(i => [i, t]));
 // 正解の位置を散らすための小道具（実際に生成された o / a は node で確認する）

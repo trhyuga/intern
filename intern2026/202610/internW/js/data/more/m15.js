@@ -1,4 +1,4 @@
-import { C, R, O, TF, L, FX, F, RD } from '../q.js?v=37';
+import { C, R, O, TF, L, FX, F, RD } from '../q.js?v=38';
 // 先頭が正解の選択肢配列を、位置 pos に正解が来るように並べる
 const put = (opts, pos) => { const w = opts.slice(1); w.splice(pos, 0, opts[0]); return w; };
 // 誤答タグ：文字列／配列／関数（選択肢の文字列 → タグ）

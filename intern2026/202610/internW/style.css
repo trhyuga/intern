@@ -418,3 +418,9 @@ button{font-family:inherit;color:inherit}
   .bpanel{max-height:72%;padding-top:8px}
   .choice{padding-top:9px;padding-bottom:9px}
 }
+
+/* ヒントのメモ（要点・使い方・次の語・次の文字…）*/
+.hintnote{display:flex;flex-direction:column;gap:4px;margin:2px 0 6px}
+.hintnote:empty{display:none}
+.hintnote>div{font-size:12.5px;line-height:1.55;padding:6px 9px;border-radius:9px;background:rgba(255,200,60,.13);color:#ffd98a;border:1px solid rgba(255,200,60,.28)}
+.fword.gone,.choice.gone{opacity:.25;pointer-events:none}
