@@ -3,22 +3,22 @@
 //  ・ステージは順番に開く。クリア済みは何度でも遊べる（周回でも力は伸び続ける）
 //  ・得点が低い／復習の時期が来たステージには「さび」の印
 // ============================================================
-import { S, save, stat, fmt, DAILY, daily, statSum, STATS, STAT_INFO, addXP, grow, xpNeed, maxHP, exportCode, importCode, reset, saveSlot, loadSlot, slotData, SLOTS } from './save.js?v=29';
-import { h, btn, layer, hud, toast, modal, confirmBox, alertBox, face, $ } from './ui.js?v=29';
-import { runBattle, GEAR, rankOf } from './battle.js?v=29';
-import { runTalk } from './talk.js?v=29';
-import { NODE, ORDER, UNIT, poolIds, dueCount, weakTags, unitOrder, QB, unitMastery, CONQ } from './review.js?v=29';
-import { TERMS } from './data/index.js?v=29';
-import { SCRIPTS } from './data/scripts.js?v=29';
-import { LESSONS, lessonScript } from './data/lessons.js?v=29';
-import { EXPL, TAGNAME } from './data/explain.js?v=29';
-import { CHARS } from './data/chars.js?v=29';
-import { sfx, play, applyVolume, setTermSongs } from './audio.js?v=29';
-import { speak } from './speech.js?v=29';
-import * as stage from './stage.js?v=29';
-import { G, esc, sleep } from './core.js?v=29';
-import { ending } from './cinema.js?v=29';
-import { teaGame, labGame, reportGame, SHOP, buy } from './minigames.js?v=29';
+import { S, save, stat, fmt, DAILY, daily, statSum, STATS, STAT_INFO, addXP, grow, xpNeed, maxHP, exportCode, importCode, reset, saveSlot, loadSlot, slotData, SLOTS } from './save.js?v=30';
+import { h, btn, layer, hud, toast, modal, confirmBox, alertBox, face, $ } from './ui.js?v=30';
+import { runBattle, GEAR, rankOf } from './battle.js?v=30';
+import { runTalk } from './talk.js?v=30';
+import { NODE, ORDER, UNIT, poolIds, dueCount, weakTags, unitOrder, QB, unitMastery, CONQ } from './review.js?v=30';
+import { TERMS } from './data/index.js?v=30';
+import { SCRIPTS } from './data/scripts.js?v=30';
+import { LESSONS, lessonScript } from './data/lessons.js?v=30';
+import { EXPL, TAGNAME } from './data/explain.js?v=30';
+import { CHARS } from './data/chars.js?v=30';
+import { sfx, play, applyVolume, setTermSongs } from './audio.js?v=30';
+import { speak } from './speech.js?v=30';
+import * as stage from './stage.js?v=30';
+import { G, esc, sleep } from './core.js?v=30';
+import { ending } from './cinema.js?v=30';
+import { teaGame, labGame, reportGame, SHOP, buy } from './minigames.js?v=30';
 
 const ICON = { talk: '💬', battle: '⚔️', prep: '🛡️', boss: '👹', gate: '🧱' };
 const nodeIdx = id => ORDER.indexOf(id);
