@@ -1,4 +1,4 @@
-import { C, R, O, TF, L, FX, F, RD } from '../q.js?v=36';
+import { C, R, O, TF, L, FX, F, RD } from '../q.js?v=37';
 // 誤答タグ：正解以外の選択肢の番号 → タグ
 const X = (a, t) => { const o = {}; let k = 0; for (let i = 0; i < 4; i++) { if (i === a) continue; const tg = t[k++]; if (tg === undefined) break; o[i] = tg; } return o; };
 const X3 = (a, t) => { const o = {}; let k = 0; for (let i = 0; i < 3; i++) { if (i === a) continue; const tg = t[k++]; if (tg === undefined) break; o[i] = tg; } return o; };
