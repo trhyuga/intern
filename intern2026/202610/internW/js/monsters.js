@@ -4,7 +4,7 @@
 //  spec: { shape, c1(体の暗い色), c2(光の色), glyph, size, crown, horns, seed }
 //  shape: wraith / knight / wing / monolith / echo / king / clock / tower / mask / serpent / golem（ghost・bat・cube・blob は別名）
 // ============================================================
-import { seeded } from './core.js?v=24';
+import { seeded } from './core.js?v=25';
 
 const ALIAS = { ghost: 'wraith', bat: 'wing', cube: 'monolith', blob: 'echo' };
 const mix = (hex, k) => { const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255; if (k < 0) { r *= 1 + k; g *= 1 + k; b *= 1 + k; } else { r += (255 - r) * k; g += (255 - g) * k; b += (255 - b) * k; } return `rgb(${r | 0},${g | 0},${b | 0})`; };

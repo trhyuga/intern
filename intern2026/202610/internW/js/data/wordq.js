@@ -3,14 +3,16 @@
 //  ・ユニットごとに選んだ単語の一覧 → 意味（英→日）・英語（日→英）・つづり・聞き取り・ペアつなぎ
 //  ・まぎらわしい選択肢は、同じ品詞で意味が重ならない語から選ぶ（種を決めた乱数で毎回同じ）
 // ============================================================
-import { W, IRREG } from './words.js?v=24';
-import { seeded, hash } from '../core.js?v=24';
-import { AVOID, JA_FIX } from './word_fix.js?v=24';
+import { W, IRREG } from './words.js?v=25';
+import { seeded, hash } from '../core.js?v=25';
+import { AVOID, JA_FIX } from './word_fix.js?v=25';
 
 export const BANK = {};
 W.forEach(w => { BANK[w[0].toLowerCase()] = { en: w[0], ja: JA_FIX[w[0].toLowerCase()] || w[1], pos: w[2], cat: w[3], lv: w[4], gr: w[5] }; });
 const AV = new Set(AVOID.flatMap(([a, b]) => [a.toLowerCase() + '|' + b.toLowerCase(), b.toLowerCase() + '|' + a.toLowerCase()]));
 const avoid = (a, b) => AV.has(a.toLowerCase() + '|' + b.toLowerCase());
+// 同じ日本語の意味で別の英単語も答えになりうるか（つづり問題で、頭文字と文字数のヒントを出すかの判定に使う）
+const ambiguous = w => AVOID.some(([a, b]) => { const o = a.toLowerCase() === w.en.toLowerCase() ? b : b.toLowerCase() === w.en.toLowerCase() ? a : null; const x = o && BANK[o.toLowerCase()]; return x && overlap(x.ja, w.ja); });
 export const missing = [];
 const USED = new Set(); // 同じ単語を別のユニットで二重に出さない
 
@@ -50,7 +52,7 @@ export function wordQs(list, modes = ['e2j', 'j2e', 'spell', 'listen'], { double
       const o = mix(r, [w, ...d]); const a = o.indexOf(w);
       qs.push({ id: 'w.' + w.en + '.j2e', t: 'choice', mode: 'j2e', q: jaMain(w.ja), o: o.map(x => x.en), a, g: 'word', st: 'VOC', word, ja: w.ja !== jaMain(w.ja) ? w.ja : undefined });
     } else if (m === 'spell') {
-      qs.push({ id: 'w.' + w.en + '.sp', t: 'spell', w: w.en, ja: jaMain(w.ja), g: 'spell', st: 'VOC', word });
+      qs.push({ id: 'w.' + w.en + '.sp', t: 'spell', w: w.en, ja: jaMain(w.ja) + (ambiguous(w) ? `（${w.en[0]}で始まる ${w.en.length}文字）` : ''), g: 'spell', st: 'VOC', word });
     }
   });
   // ペアつなぎ（4語ずつ）
