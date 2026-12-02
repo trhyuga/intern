@@ -175,7 +175,13 @@ export function ending(S, stats, kind = 'part1') {
     const t0 = performance.now() / 1000;
     stage.ST.overlay = (c, w, H, t) => {
       const T = t - t0;
-      const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(10,12,30,.55)'); g.addColorStop(1, 'rgba(10,12,30,.85)'); c.fillStyle = g; c.fillRect(0, 0, w, H);
+      // 夜明け：太陽がゆっくり昇り、5人が地平線に立つ
+      const rise = Math.min(1, T / 60);
+      const sg = c.createLinearGradient(0, 0, 0, H * 0.8); sg.addColorStop(0, `rgba(30,40,110,${0.5 - rise * 0.3})`); sg.addColorStop(1, `rgba(255,170,100,${0.15 + rise * 0.35})`); c.fillStyle = sg; c.fillRect(0, 0, w, H);
+      const sy = H * (0.84 - rise * 0.14), sr = Math.min(w, H) * 0.16;
+      const sgl = c.createRadialGradient(w / 2, sy, sr * 0.2, w / 2, sy, sr * 3.4); sgl.addColorStop(0, 'rgba(255,250,225,1)'); sgl.addColorStop(0.2, 'rgba(255,215,150,.75)'); sgl.addColorStop(1, 'rgba(255,150,90,0)'); c.fillStyle = sgl; c.fillRect(0, 0, w, H);
+      ['jun', 'anna', 'chen', 'riko', 'eddy'].forEach((id, i) => { const sp = charSprite(id, 'happy', Math.round(H * 0.26)); const x = w * (0.16 + i * 0.17); c.save(); c.globalAlpha = 0.95; c.filter = 'brightness(.55)'; c.drawImage(sp, x - sp.width / 2, H * 0.97 - sp.height + Math.sin(t * 1.2 + i) * 2); c.restore(); });
+      const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(10,12,30,.45)'); g.addColorStop(1, 'rgba(10,12,30,.55)'); c.fillStyle = g; c.fillRect(0, 0, w, H);
       roll.style.transform = `translateY(${H - T * 38}px)`;
       if (T * 38 > roll.offsetHeight + H * 0.6) end();
     };
