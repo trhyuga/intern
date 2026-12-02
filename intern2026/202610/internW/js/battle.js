@@ -53,9 +53,12 @@ export function runBattle(opt) {
     let enemyHp = opt.hp || 50;
     // ボス戦：中ボスは最低50問、大ボスは最低100問のやり取りになるように、HPをいまの力から決める（装備には左右されない。弱い装備ほど、同じHPを削るのに多くの問題が要る）
     const minQ = isBoss ? (opt.big ? 100 : 50) : 0;
+    // 最低問数は初回の撃破だけ。周回（一度倒したボス）では、履修が進むほど攻撃力が増して、少ない問題数でも倒せる
+    const floorQ = opt.replay ? 0 : minQ;
+    const mastery = clamp(opt.mastery || 0, 0, 1), mdm = isBoss ? 1 + (opt.replay ? 1.2 : 0.6) * mastery : 1;   // 履修度による攻撃力の倍率（初回は最大 ×1.6、周回は最大 ×2.2）
     if (isBoss) {
       const avg = (stat('VOC') + stat('GRM') + stat('LIS') + stat('RDG') + stat('EXP')) / 5;
-      enemyHp = Math.round(minQ * 1.2 * (8 + avg * 0.6 + S.level * 0.8) * 1.15);
+      enemyHp = Math.round(minQ * 1.2 * 1.6 * (8 + avg * 0.6 + S.level * 0.8) * 1.15);   // 履修度0%なら最低問数の約1.6倍の問題が要る。履修度が上がるほど攻撃力が増え、最低問数に近づく
     } else if (opt.autoHp && !isBoss && !isTest) {
       const avg = (stat('VOC') + stat('GRM') + stat('LIS') + stat('RDG') + stat('EXP')) / 5;
       enemyHp = Math.round(opt.n * 1.0 * (8 + avg * 0.6 + S.level * 0.8) * 1.15);
@@ -153,7 +156,7 @@ export function runBattle(opt) {
       await tip(`<b>${esc(E.name)}</b> が変貌した。<br>【${newA.ja}】${newA.tip}${L.form === 1 ? '<br>ここからは、主題の文法だけが深く通る。' : ''}${lastForm() ? '<br>攻撃が激しくなる。ここが正念場だ。' : ''}`);
       draw();
     }
-    if (isBoss) { setShield(); draw(); await tip(`<b>${esc(E.name)}</b><br>${arch().map(a => `【${ARCH[a].ja}】${ARCH[a].tip}`).join('<br>')}<br><br>🩹 ヒール／🛡 ガードも使える。連続8コンボで LIMIT BREAK。`); }
+    if (isBoss) { setShield(); draw(); await tip(`<b>${esc(E.name)}</b><br>${arch().map(a => `【${ARCH[a].ja}】${ARCH[a].tip}`).join('<br>')}<br><br>📚 履修度 ${Math.round(mastery * 100)}%：攻撃力 ×${mdm.toFixed(2)}（学びが進むほど、少ない問題で倒せる${opt.replay ? '。周回なら最低問数の縛りもなし' : ''}）<br>🩹 ヒール／🛡 ガードも使える。連続8コンボで LIMIT BREAK。`); }
 
     // ---------- ターン ----------
     while (true) {
@@ -177,7 +180,7 @@ export function runBattle(opt) {
         q = nextQ(); label = '🩹 ヒール：正解すれば体力が回復する（攻撃はできない）';
       } else if (mode === 'guard') {
         q = nextQ(); label = '🛡 ガード：正解すれば、次の敵の攻撃を防ぐ（攻撃はできない）';
-      } else if (isBoss && E.hp <= E.max * 0.12 && !L.finisher && L.total >= minQ - 2) {
+      } else if (isBoss && E.hp <= E.max * 0.12 && !L.finisher && L.total >= floorQ - 2) {
         q = nextQ(x => (x.t === 'order' || x.t === 'fill' || x.t === 'fixit') && weakSet.has(x.g)) || nextQ(x => x.t === 'order'); label = '⚡ とどめ：この一文で終わらせろ';
       } else if (isBoss && L.phase === 2) {
         q = nextQ(x => weakSet.has(x.g) && Math.random() < 0.8) || nextQ(); label = '🔥 弱点フェーズ：主題の文法だけが深く通る';
@@ -213,10 +216,11 @@ export function runBattle(opt) {
           if (special) { dmg *= 2.6 + stat('RDG') * 0.02; tag = 'SPECIAL!!'; L.gauge = 0; special = false; }
           if (isBoss && E.hp - dmg <= 0 && !L.finisher && !label.includes('とどめ')) { dmg = Math.max(1, E.hp - E.max * 0.1); } // とどめの問題までは倒れない
           if (label.includes('とどめ')) { dmg = E.hp; L.finisher = true; tag = 'FINISH!!'; }
-          else if (isBoss && L.total < minQ - 1 && E.hp - dmg <= 1) dmg = Math.max(0, E.hp - 1);   // 最低問数（中ボス50・大ボス100）に届くまでは倒れない
+          else if (isBoss && L.total < floorQ - 1 && E.hp - dmg <= 1) dmg = Math.max(0, E.hp - 1);   // 最低問数（中ボス50・大ボス100）に届くまでは倒れない（初回のみ）
           if (L.combo >= 8 && L.limit <= 0) { L.limit = 3; sfx('roar'); stage.flash('#ffd23f', 0.5); stage.floatText(stage.size().w / 2, stage.size().h * 0.28, 'LIMIT BREAK!', '#ffd23f', 44); }
           if (L.limit > 0) { dmg *= 1.8; L.limit--; if (!tag) tag = 'LIMIT!'; }
           if (L.stun > 0) { dmg *= 1.3; L.stun--; }
+          dmg *= mdm;
           dmg = Math.round(dmg);
           if (isBoss && L.shield > 0 && !label.includes('とどめ')) {
             const sd = Math.min(L.shield, dmg); L.shield -= sd; dmg -= sd;

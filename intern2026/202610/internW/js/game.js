@@ -130,7 +130,10 @@ export async function openNode(id) {
     if (ok === false) { if (gr === 'C' && !(S.gearLock || {})[id]) { const pid = n.id.replace(/-x$/, '-pr'); if (NODE[pid]) return openNode(pid); } return showMap(); }
     const sc = SCRIPTS[n.script] || {};
     if (sc.pre && !replay) await runTalk(sc.pre, { mobs: mobsOf(T) });
-    const r = await runBattle({ ...base, mode: 'boss', enemy: n.enemy, pool: n.pool, hp: Math.round(n.hp * (replay ? 1.1 : 1) * (n.big ? 1 : 1.5)), atk: Math.round(n.atk * (n.big ? 1 : 1.25)), weak: n.weak, gear: gr, big: n.big, n: 12 });
+    // 履修度：中ボスはそのユニット、大ボスはその学期全体の「制覇」の進み（単語と文法）。高いほど攻撃力が上がる
+    const us = n.big ? T.units.filter(u => !u.stage && u.q) : [U];
+    const mast = us.length ? us.reduce((a, u) => { const M = unitMastery(u); return a + (M.wp + M.gp) / 2; }, 0) / us.length : 0;
+    const r = await runBattle({ ...base, mastery: mast, mode: 'boss', enemy: n.enemy, pool: n.pool, hp: Math.round(n.hp * (replay ? 1.1 : 1) * (n.big ? 1 : 1.5)), atk: Math.round(n.atk * (n.big ? 1 : 1.25)), weak: n.weak, gear: gr, big: n.big, n: 12 });
     if (r.win && sc.post && !replay) await runTalk(sc.post, { mobs: mobsOf(T) });
     if (S.gearLock) { delete S.gearLock[id]; save(); }   // ボス戦が終わったので、準備クエストを受け直せる
     return showResult(id, r, { kind: 'boss', gear: gr });
