@@ -4,8 +4,8 @@
 //  ・🔊 ボタンを押したときだけ、今の読み上げを止めて読み直す（interrupt）
 //  ・idle()：いま並んでいる読み上げが全部終わったら resolve（会話や戦闘は、これを待ってから先へ進む）
 // ============================================================
-import { S } from './save.js?v=4';
-import { duckBgm } from './audio.js?v=4';
+import { S } from './save.js?v=5';
+import { duckBgm } from './audio.js?v=5';
 
 let voice = null, VM = [], VF = [];
 const FEM = /samantha|ava|allison|susan|victoria|karen|moira|tessa|serena|fiona|kate|zira|aria|jenny|michelle|emma|female|google us english|google uk english female|joanna|amy|salli|kendra|nicky|siri.*female/i;

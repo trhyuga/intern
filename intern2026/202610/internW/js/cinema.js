@@ -2,22 +2,22 @@
 //  オープニングとタイトル（Canvas で描く。約40秒、スキップできる）
 //  夜の町 → ことばの光 → 霧（ミュート）がことばをのみこむ → 仲間たち → 夜明け → 題字
 // ============================================================
-import * as stage from './stage.js?v=4';
-import { charSprite } from './art.js?v=4';
-import { play, sfx } from './audio.js?v=4';
-import { h, btn, layer, hud } from './ui.js?v=4';
-import { seeded, sleep } from './core.js?v=4';
-import { speak, stopSpeak } from './speech.js?v=4';
+import * as stage from './stage.js?v=5';
+import { charSprite } from './art.js?v=5';
+import { play, sfx } from './audio.js?v=5';
+import { h, btn, layer, hud } from './ui.js?v=5';
+import { seeded, sleep } from './core.js?v=5';
+import { speak, stopSpeak } from './speech.js?v=5';
 
 const CAPS = [
-  [0.5, 5.5, 'ことばは、人と人のあいだに引かれた地平線（ホライズン）。', 'Words are the horizon drawn between people.'],
-  [6, 11, 'その線を喰らう沈黙――〈ミュート〉が、ふたたび目を覚ます。', 'And the Silence that devours it, the Mute, is waking again.'],
+  [0.5, 5.5, 'ことばは、人と人のあいだに\n引かれた地平線（ホライズン）。', 'Words are the horizon\ndrawn between people.'],
+  [6, 11, 'その線を喰らう沈黙――\n〈ミュート〉が、ふたたび目を覚ます。', 'And the Silence that devours it,\nthe Mute, is waking again.'],
   [11.5, 13.6, 'EDDY ― 前衛'],
   [13.8, 15.9, 'MS. CHEN ― 教官'],
   [16.1, 18.2, 'JUN ― 解析'],
   [18.4, 20.5, 'RIKO ― 調査'],
   [20.7, 22.8, 'ANNA ― 指揮'],
-  [23.5, 29, '正しい一文が、沈黙を断つ。', 'One true sentence can cut through the silence.'],
+  [23.5, 29, '正しい一文が、\n沈黙を断つ。', 'One true sentence\ncan cut through the silence.'],
 ];
 const CAST = ['eddy', 'chen', 'jun', 'riko', 'anna'];
 export const OP_LEN = 38;
@@ -54,7 +54,7 @@ export function logo(c, w, h, t, k = 1, y = 0.36) {
     const ly = cy + fs2 * 0.62, half = w * 0.42 * lk;
     const g = c.createLinearGradient(cx - half, 0, cx + half, 0); g.addColorStop(0, 'rgba(255,210,120,0)'); g.addColorStop(0.5, 'rgba(255,240,200,1)'); g.addColorStop(1, 'rgba(255,210,120,0)');
     c.fillStyle = g; c.fillRect(cx - half, ly - 1.5, half * 2, 3);
-    c.globalAlpha = lk * (0.75 + Math.sin(t * 3) * 0.2); c.font = `700 ${Math.min(w * 0.04, 17)}px "Shippori Mincho B1", serif`; c.fillStyle = '#fff3dc';
+    c.globalAlpha = lk; c.shadowColor = 'rgba(10,8,30,.9)'; c.shadowBlur = 8; c.font = `700 ${Math.min(w * 0.04, 17)}px "Shippori Mincho B1", serif`; c.fillStyle = '#fff3dc';
     c.fillText('― ことばの地平を、越えろ ―', cx, ly + 24);
   }
   c.restore();
@@ -83,10 +83,11 @@ export function opening() {
       if (T > 21) { const r = Math.min(w, H) * 0.12; const g = c.createRadialGradient(w / 2, sunY, r * 0.3, w / 2, sunY, r * 3); g.addColorStop(0, 'rgba(255,250,220,1)'); g.addColorStop(0.2, 'rgba(255,210,140,.8)'); g.addColorStop(1, 'rgba(255,150,90,0)'); c.fillStyle = g; c.fillRect(0, 0, w, H); }
       // ことばの光（上っていく文字）
       const fog = Math.max(0, Math.min(1, (T - 6) / 4)) * (1 - Math.max(0, Math.min(1, (T - 23) / 3)));
+      const letterK = 1 - Math.max(0, Math.min(1, (T - 27.5) / 1.5));
       LET.forEach((L, i) => {
         const y = ((L.y - (T * L.v) % 0.7) + 1) % 1;
         const swallowed = fog > 0 && (i / LET.length) < fog;
-        c.globalAlpha = swallowed ? 0.08 : (0.4 + Math.sin(t * 2 + L.ph) * 0.3) * Math.min(1, T / 2);
+        c.globalAlpha = (swallowed ? 0.08 : (0.4 + Math.sin(t * 2 + L.ph) * 0.3) * Math.min(1, T / 2)) * letterK;
         c.fillStyle = swallowed ? '#8a70c0' : '#ffe9b0'; c.font = `700 ${L.s}px Georgia, serif`;
         c.fillText(L.ch, L.x * w, y * H * 0.7 + H * 0.05);
       });
@@ -110,7 +111,7 @@ export function opening() {
       // 字幕
       const cc = CAPS.find(x => T >= x[0] && T < x[1]);
       const txt = cc ? cc[2] : '';
-      if (txt !== lastCap) { lastCap = txt; cap.innerHTML = ''; if (cc && cc[3]) cap.append(h('div', { class: 'opcen', text: cc[3] })); cap.append(h('div', { text: txt })); cap.classList.remove('show'); if (txt) requestAnimationFrame(() => cap.classList.add('show')); if (cc && cc[3]) speak(cc[3], { rate: 0.85 }); }
+      if (txt !== lastCap) { lastCap = txt; cap.innerHTML = ''; if (cc && cc[3]) cap.append(h('div', { class: 'opcen', text: cc[3] })); cap.append(h('div', { class: 'opja', text: txt })); cap.classList.remove('show'); if (txt) requestAnimationFrame(() => cap.classList.add('show')); if (cc && cc[3]) speak(cc[3].replace(/\n/g, ' '), { rate: 0.85, who: 'narr' }); }
       if (T > 28.3 && !end.boom) { end.boom = true; sfx('gate'); stage.flash('#fff2d0', 0.8); }
     };
     function end() { if (done) return; done = true; stopSpeak(); stage.ST.overlay = null; layer().innerHTML = ''; resolve(); }

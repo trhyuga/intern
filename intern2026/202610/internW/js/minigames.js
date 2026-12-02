@@ -5,15 +5,15 @@
 //   ・取材ラッシュ（Riko）：答えを見て、合う疑問詞を選ぶ
 //  戦闘のようにダメージはなく、何度でも遊べる。コインは購買部で回復薬・ヒント券に変えられる
 // ============================================================
-import { S, save, grow, addXP } from './save.js?v=4';
-import { h, btn, layer, hud, toast, face } from './ui.js?v=4';
-import { sfx, play } from './audio.js?v=4';
-import { speak, idle } from './speech.js?v=4';
-import * as stage from './stage.js?v=4';
-import { BANK } from './data/wordq.js?v=4';
-import { ask, explain, afterCorrect, answerText } from './quiz.js?v=4';
-import { QB, NODE, ORDER } from './review.js?v=4';
-import { shuffle, sleep, pick, esc } from './core.js?v=4';
+import { S, save, grow, addXP } from './save.js?v=5';
+import { h, btn, layer, hud, toast, face } from './ui.js?v=5';
+import { sfx, play } from './audio.js?v=5';
+import { speak, idle } from './speech.js?v=5';
+import * as stage from './stage.js?v=5';
+import { BANK } from './data/wordq.js?v=5';
+import { ask, explain, afterCorrect, answerText } from './quiz.js?v=5';
+import { QB, NODE, ORDER } from './review.js?v=5';
+import { shuffle, sleep, pick, esc } from './core.js?v=5';
 
 const isClear = id => !!(S.nodes[id] && S.nodes[id].clear);
 

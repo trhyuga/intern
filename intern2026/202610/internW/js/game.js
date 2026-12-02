@@ -3,21 +3,21 @@
 //  ・ステージは順番に開く。クリア済みは何度でも遊べる（周回でも力は伸び続ける）
 //  ・得点が低い／復習の時期が来たステージには「さび」の印
 // ============================================================
-import { S, save, stat, fmt, statSum, STATS, STAT_INFO, addXP, grow, xpNeed, maxHP, exportCode, importCode, reset, saveSlot, loadSlot, slotData, SLOTS } from './save.js?v=4';
-import { h, btn, layer, hud, toast, modal, confirmBox, alertBox, face, $ } from './ui.js?v=4';
-import { runBattle, GEAR, rankOf } from './battle.js?v=4';
-import { runTalk } from './talk.js?v=4';
-import { NODE, ORDER, UNIT, poolIds, dueCount, weakTags, unitOrder, QB } from './review.js?v=4';
-import { TERMS } from './data/index.js?v=4';
-import { SCRIPTS } from './data/scripts.js?v=4';
-import { EXPL } from './data/explain.js?v=4';
-import { CHARS } from './data/chars.js?v=4';
-import { sfx, play, applyVolume } from './audio.js?v=4';
-import { speak } from './speech.js?v=4';
-import * as stage from './stage.js?v=4';
-import { G, esc, sleep } from './core.js?v=4';
-import { ending } from './cinema.js?v=4';
-import { teaGame, labGame, reportGame, SHOP, buy } from './minigames.js?v=4';
+import { S, save, stat, fmt, statSum, STATS, STAT_INFO, addXP, grow, xpNeed, maxHP, exportCode, importCode, reset, saveSlot, loadSlot, slotData, SLOTS } from './save.js?v=5';
+import { h, btn, layer, hud, toast, modal, confirmBox, alertBox, face, $ } from './ui.js?v=5';
+import { runBattle, GEAR, rankOf } from './battle.js?v=5';
+import { runTalk } from './talk.js?v=5';
+import { NODE, ORDER, UNIT, poolIds, dueCount, weakTags, unitOrder, QB } from './review.js?v=5';
+import { TERMS } from './data/index.js?v=5';
+import { SCRIPTS } from './data/scripts.js?v=5';
+import { EXPL } from './data/explain.js?v=5';
+import { CHARS } from './data/chars.js?v=5';
+import { sfx, play, applyVolume } from './audio.js?v=5';
+import { speak } from './speech.js?v=5';
+import * as stage from './stage.js?v=5';
+import { G, esc, sleep } from './core.js?v=5';
+import { ending } from './cinema.js?v=5';
+import { teaGame, labGame, reportGame, SHOP, buy } from './minigames.js?v=5';
 
 const ICON = { talk: '💬', battle: '⚔️', prep: '🛡️', boss: '👹', gate: '🧱' };
 const nodeIdx = id => ORDER.indexOf(id);

@@ -4,14 +4,14 @@
 //  ・「スキップ」だけは読み上げを止めて最後まで飛ばす
 //  ・途中に「返事を選ぶ」問題が入る
 // ============================================================
-import { S, save } from './save.js?v=4';
-import { h, btn, layer, hud, typeText } from './ui.js?v=4';
-import { ask, explain, afterCorrect } from './quiz.js?v=4';
-import { sfx, play } from './audio.js?v=4';
-import { speak, stopSpeak, idle } from './speech.js?v=4';
-import * as stage from './stage.js?v=4';
-import { CHARS, speakerName } from './data/chars.js?v=4';
-import { sleep } from './core.js?v=4';
+import { S, save } from './save.js?v=5';
+import { h, btn, layer, hud, typeText } from './ui.js?v=5';
+import { ask, explain, afterCorrect } from './quiz.js?v=5';
+import { sfx, play } from './audio.js?v=5';
+import { speak, stopSpeak, idle } from './speech.js?v=5';
+import * as stage from './stage.js?v=5';
+import { CHARS, speakerName } from './data/chars.js?v=5';
+import { sleep } from './core.js?v=5';
 
 export async function runTalk(script, { mobs = {}, skippable = true } = {}) {
   stage.ST.ground = 0.84;
