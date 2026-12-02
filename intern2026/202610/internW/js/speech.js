@@ -45,7 +45,7 @@ let chain = Promise.resolve();
 let busy = 0;
 export const speaking = () => busy > 0;
 
-function say(text, rate, who) {
+function sayChunk(text, rate, who) {
   return new Promise(res => {
     try {
       const clean = String(text).replace(/(^|[\s"“(])-(ed|ing|er|est|es|ies)\b/gi, (m, a, x) => a + ' ' + x.split('').join(' ')).replace(/(^|[\s"“(])-(s)\b/gi, '$1 s').replace(/[（(][^)）]*[^\x00-\x7F][^)）]*[)）]/g, '').replace(/[^\x00-\x7F’—–]/g, '').replace(/_{2,}/g, ' blank ').replace(/[—–]/g, ', ').trim();
@@ -62,12 +62,37 @@ function say(text, rate, who) {
     } catch (e) { res(); }
   });
 }
+
+// ---- 間（ま）：頭出しの一拍、ピリオド・？・！のあとの一拍、カンマ・コロンのあとの短い一拍
+const LEAD = 450, P_END = 550, P_COMMA = 280;
+const wait = ms => new Promise(r => setTimeout(r, ms));
+// 「Ms. Chen」のような略語のピリオドでは区切らない
+function chunks(text) {
+  const t = String(text).replace(/\s+/g, ' ').trim(), out = [];
+  const re = /(\S+)(\s+|$)/g; let m, cur = '';
+  while ((m = re.exec(t))) {
+    cur += (cur ? ' ' : '') + m[1];
+    const w = m[1];
+    const end = /(\.{3}|[.?!]+)["”']?$/.test(w) && !/^(Ms|Mr|Mrs|Dr|St)\.$/.test(w.replace(/^["“(]+/, '')) ? P_END : (/[,;:]["”']?$/.test(w) ? P_COMMA : 0);
+    if (end) { out.push([cur, end]); cur = ''; }
+  }
+  if (cur) out.push([cur, 0]);
+  return out;
+}
+async function say(text, rate, who, lead = LEAD) {
+  if (lead) await wait(lead);
+  const cs = chunks(text);
+  for (let i = 0; i < cs.length; i++) {
+    await sayChunk(cs[i][0], rate, who);
+    if (cs[i][1] && i < cs.length - 1) await wait(cs[i][1]);
+  }
+}
 // 読み上げ。順番に並べ、終わったら resolve
 export function speak(text, { rate, force, interrupt, who } = {}) {
   if (!canSpeak() || (!S.settings.speak && !force) || !text) return Promise.resolve();
   if (interrupt) stopSpeak();
   busy++; duckBgm(true);
-  const p = chain.then(() => say(text, rate, who)).finally(() => { busy = Math.max(0, busy - 1); if (!busy) duckBgm(false); });
+  const p = chain.then(() => say(text, rate, who, interrupt ? 120 : LEAD)).finally(() => { busy = Math.max(0, busy - 1); if (!busy) duckBgm(false); });
   chain = p.catch(() => { });
   return p;
 }
