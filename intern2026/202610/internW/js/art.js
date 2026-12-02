@@ -5,8 +5,8 @@
 //  ・ミュート（敵）：ぷるぷる動くので毎フレーム描く
 //  ・背景：場面ごとの止まった絵を一度だけ描いてしまい、上に動くもの（花びら・雪・霧）を重ねる
 // ============================================================
-import { CHARS } from './data/chars.js?v=5';
-import { seeded, hash } from './core.js?v=5';
+import { CHARS } from './data/chars.js?v=6';
+import { seeded, hash } from './core.js?v=6';
 
 const cache = new Map();
 const CACHE_MAX = 120;
@@ -369,6 +369,36 @@ function paintBg(c, theme, w, h) {
       c.strokeStyle = 'rgba(255,80,160,.25)'; c.lineWidth = 2; for (let i = 0; i < 12; i++) { c.beginPath(); c.moveTo(w / 2, h * 0.62); c.lineTo(i / 11 * w * 2 - w / 2, h); c.stroke(); }
       break;
     }
+    case 'hq': { // 地下の作戦室
+      c.fillStyle = '#080b16'; c.fillRect(0, 0, w, h);
+      const hg = c.createLinearGradient(0, 0, 0, h); hg.addColorStop(0, '#0c1226'); hg.addColorStop(1, '#101a30'); c.fillStyle = hg; c.fillRect(0, 0, w, h);
+      c.strokeStyle = 'rgba(79,209,255,.14)'; c.lineWidth = 1; for (let i = 0; i < 12; i++) { c.beginPath(); c.moveTo(0, h * 0.62 + i * i * 2.2); c.lineTo(w, h * 0.62 + i * i * 2.2); c.stroke(); } for (let i = -8; i <= 8; i++) { c.beginPath(); c.moveTo(w / 2 + i * 8, h * 0.62); c.lineTo(w / 2 + i * w * 0.18, h); c.stroke(); }
+      // 大型モニター
+      c.fillStyle = '#0a1426'; c.fillRect(w * 0.08, h * 0.1, w * 0.84, h * 0.3); c.strokeStyle = 'rgba(79,209,255,.5)'; c.lineWidth = 2; c.strokeRect(w * 0.08, h * 0.1, w * 0.84, h * 0.3);
+      const r = seeded(19); c.strokeStyle = 'rgba(79,209,255,.7)'; c.beginPath(); c.moveTo(w * 0.1, h * 0.36); for (let i = 1; i <= 24; i++) c.lineTo(w * 0.1 + i * w * 0.8 / 24, h * (0.2 + r() * 0.14)); c.stroke();
+      c.fillStyle = 'rgba(79,209,255,.18)'; for (let i = 0; i < 6; i++) c.fillRect(w * (0.1 + i * 0.14), h * 0.13, w * 0.1, h * 0.035);
+      c.fillStyle = 'rgba(255,79,139,.55)'; ell(c, w * 0.78, h * 0.25, 7, 7); c.fill();
+      break;
+    }
+    case 'sg': { // 夜のシンガポール湾
+      sky(c, w, h, '#050818', '#1a1f4a', '#4a2a6a', 0.62);
+      const r = seeded(23); c.fillStyle = '#fff'; for (let i = 0; i < 70; i++) { c.globalAlpha = r() * 0.7; c.fillRect(r() * w, r() * h * 0.4, 1.3, 1.3); } c.globalAlpha = 1;
+      const wg = c.createLinearGradient(0, h * 0.62, 0, h); wg.addColorStop(0, '#0e1a3a'); wg.addColorStop(1, '#050a1a'); c.fillStyle = wg; c.fillRect(0, h * 0.62, w, h * 0.38);
+      // 摩天楼と、3本の塔の上にのった船
+      [[0.05, 0.22], [0.14, 0.3], [0.24, 0.18], [0.7, 0.2], [0.8, 0.32], [0.9, 0.24]].forEach(([fx, hh], i) => { c.fillStyle = '#0b1230'; c.fillRect(w * fx, h * (0.62 - hh), w * 0.08, h * hh); c.fillStyle = 'rgba(255,215,130,.7)'; for (let k = 0; k < 14; k++) if (r() < 0.45) c.fillRect(w * fx + 3 + r() * (w * 0.08 - 8), h * (0.62 - hh) + 4 + k * (h * hh / 14), 3, 3); });
+      c.fillStyle = '#0b1230'; [0.36, 0.46, 0.56].forEach(fx => c.fillRect(w * fx, h * 0.34, w * 0.05, h * 0.28)); c.beginPath(); c.moveTo(w * 0.32, h * 0.34); c.lineTo(w * 0.68, h * 0.34); c.lineTo(w * 0.72, h * 0.31); c.lineTo(w * 0.28, h * 0.31); c.fill();
+      c.fillStyle = 'rgba(255,79,139,.4)'; for (let i = 0; i < 8; i++) c.fillRect(w * (0.3 + i * 0.05), h * 0.62 + 8, w * 0.03, 2 + i % 3);
+      break;
+    }
+    case 'ramen': { // 夜のラーメン通り
+      sky(c, w, h, '#0a0612', '#2a1020', '#5a2a30', 0.6);
+      c.fillStyle = '#140a0e'; c.fillRect(0, h * 0.58, w, h * 0.42);
+      const r = seeded(29);
+      for (let i = 0; i < 5; i++) { const x = i * w * 0.22 - 6, hh = h * (0.28 + r() * 0.1); c.fillStyle = ['#1c1218', '#22141a', '#181018'][i % 3]; c.fillRect(x, h * 0.58 - hh, w * 0.22, hh); c.fillStyle = '#ff4f3a'; c.fillRect(x + w * 0.02, h * 0.58 - hh + 10, w * 0.18, 18); c.fillStyle = 'rgba(255,230,160,.9)'; for (let k = 0; k < 3; k++) c.fillRect(x + w * 0.03 + k * w * 0.055, h * 0.58 - hh + 40, w * 0.04, 24);
+        c.fillStyle = 'rgba(255,170,80,.85)'; ell(c, x + w * 0.11, h * 0.58 - hh * 0.4, 9, 12); c.fill(); }
+      const lg = c.createLinearGradient(0, h * 0.58, 0, h); lg.addColorStop(0, 'rgba(255,150,70,.28)'); lg.addColorStop(1, 'rgba(255,150,70,0)'); c.fillStyle = lg; c.fillRect(0, h * 0.58, w, h * 0.3);
+      break;
+    }
     case 'map': { // 夜の夕凪市
       sky(c, w, h, '#05060f', '#0d1430', '#24204a', 1);
       const r = seeded(71); c.fillStyle = '#fff'; for (let i = 0; i < 120; i++) { c.globalAlpha = r() * 0.6; c.fillRect(r() * w, r() * h * 0.5, 1.2, 1.2); } c.globalAlpha = 1;
@@ -390,6 +420,8 @@ function animBg(c, theme, w, h, t) {
   } else if (theme === 'winter') {
     c.fillStyle = 'rgba(255,255,255,.9)';
     for (let i = 0; i < 40; i++) { const p = (t * 0.05 + i * 0.071) % 1; ell(c, ((i * 53) % w) + Math.sin(t * 0.8 + i) * 14, p * h, 2 + (i % 3), 2 + (i % 3)); c.fill(); }
+  } else if (theme === 'ramen') {
+    for (let i = 0; i < 6; i++) { const x = ((i * 77) % w), y = h * 0.58 - ((t * 25 + i * 60) % (h * 0.3)); c.fillStyle = `rgba(255,255,255,${0.08 - ((t * 25 + i * 60) % (h * 0.3)) / (h * 0.3) * 0.08})`; ell(c, x + Math.sin(t + i) * 10, y, 14, 9); c.fill(); }
   } else if (theme === 'map') {
     for (let i = 0; i < 5; i++) { const x = ((t * 10 + i * 160) % (w + 320)) - 160, y = h * (0.5 + (i % 3) * 0.08); const g = c.createRadialGradient(x, y, 5, x, y, 170); g.addColorStop(0, 'rgba(150,110,240,.10)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(x - 170, y - 170, 340, 340); }
   } else if (theme === 'mute' || theme === 'boss') {

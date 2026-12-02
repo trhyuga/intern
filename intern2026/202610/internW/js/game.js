@@ -3,21 +3,21 @@
 //  ・ステージは順番に開く。クリア済みは何度でも遊べる（周回でも力は伸び続ける）
 //  ・得点が低い／復習の時期が来たステージには「さび」の印
 // ============================================================
-import { S, save, stat, fmt, statSum, STATS, STAT_INFO, addXP, grow, xpNeed, maxHP, exportCode, importCode, reset, saveSlot, loadSlot, slotData, SLOTS } from './save.js?v=5';
-import { h, btn, layer, hud, toast, modal, confirmBox, alertBox, face, $ } from './ui.js?v=5';
-import { runBattle, GEAR, rankOf } from './battle.js?v=5';
-import { runTalk } from './talk.js?v=5';
-import { NODE, ORDER, UNIT, poolIds, dueCount, weakTags, unitOrder, QB } from './review.js?v=5';
-import { TERMS } from './data/index.js?v=5';
-import { SCRIPTS } from './data/scripts.js?v=5';
-import { EXPL } from './data/explain.js?v=5';
-import { CHARS } from './data/chars.js?v=5';
-import { sfx, play, applyVolume } from './audio.js?v=5';
-import { speak } from './speech.js?v=5';
-import * as stage from './stage.js?v=5';
-import { G, esc, sleep } from './core.js?v=5';
-import { ending } from './cinema.js?v=5';
-import { teaGame, labGame, reportGame, SHOP, buy } from './minigames.js?v=5';
+import { S, save, stat, fmt, statSum, STATS, STAT_INFO, addXP, grow, xpNeed, maxHP, exportCode, importCode, reset, saveSlot, loadSlot, slotData, SLOTS } from './save.js?v=6';
+import { h, btn, layer, hud, toast, modal, confirmBox, alertBox, face, $ } from './ui.js?v=6';
+import { runBattle, GEAR, rankOf } from './battle.js?v=6';
+import { runTalk } from './talk.js?v=6';
+import { NODE, ORDER, UNIT, poolIds, dueCount, weakTags, unitOrder, QB, unitMastery, CONQ } from './review.js?v=6';
+import { TERMS } from './data/index.js?v=6';
+import { SCRIPTS } from './data/scripts.js?v=6';
+import { EXPL, TAGNAME } from './data/explain.js?v=6';
+import { CHARS } from './data/chars.js?v=6';
+import { sfx, play, applyVolume } from './audio.js?v=6';
+import { speak } from './speech.js?v=6';
+import * as stage from './stage.js?v=6';
+import { G, esc, sleep } from './core.js?v=6';
+import { ending } from './cinema.js?v=6';
+import { teaGame, labGame, reportGame, SHOP, buy } from './minigames.js?v=6';
 
 const ICON = { talk: '💬', battle: '⚔️', prep: '🛡️', boss: '👹', gate: '🧱' };
 const nodeIdx = id => ORDER.indexOf(id);
@@ -51,7 +51,16 @@ export function showMap(keepTab) {
   T.units.forEach(U => {
     const card = h('div', { class: 'ucard' + (U.stage ? ' stage' : '') });
     const allClear = U.nodes.every(n => isClear(n.id));
-    card.append(h('div', { class: 'uhead' }, h('span', { class: 'uno', text: U.stage ? U.no : 'Unit ' + U.no }), h('div', { class: 'ut' }, h('b', { text: U.title }), h('small', { text: U.ja + ' ／ ' + U.grammar })), allClear ? h('span', { class: 'ucl', text: '★' }) : null));
+    const M = U.stage ? null : unitMastery(U);
+    const conq = !!S.conq[U.id];
+    const head = h('div', { class: 'uhead' }, h('span', { class: 'uno', text: U.stage ? U.no : 'Unit ' + U.no }), h('div', { class: 'ut' }, h('b', { text: U.title }), h('small', { text: U.ja + ' ／ ' + U.grammar })), conq ? h('span', { class: 'conq', text: '制覇' }) : (allClear ? h('span', { class: 'ucl', text: '★' }) : null));
+    card.append(head);
+    if (M && (M.words.length || M.tags.length)) {
+      const g = (ico, p, need) => h('div', { class: 'mg' }, h('span', { text: ico }), h('div', { class: 'mgb' }, h('i', { style: { width: Math.round(p * 100) + '%' } }), h('u', { style: { left: Math.round(need * 100) + '%' } })), h('b', { text: Math.round(p * 100) + '%' }));
+      const gauges = h('div', { class: 'mgs' }, g('📘', M.wp, CONQ.words), g('🧩', M.gp, CONQ.tags), h('span', { class: 'mgh', text: 'タップで詳細' }));
+      gauges.onclick = () => showMastery(U);
+      card.append(gauges);
+    }
     const path = h('div', { class: 'upath' });
     U.nodes.forEach(n => {
       const open = isOpen(n.id), cl = isClear(n.id), r = S.nodes[n.id];
@@ -148,6 +157,28 @@ function finishNode(id, { clear, acc, rank }) {
   save();
 }
 
+// ---------- ユニット制覇の詳細 ----------
+export function showMastery(U) {
+  const M = unitMastery(U);
+  const wl = h('div', { class: 'mwords' }, ...M.words.map(w => h('span', { class: 'mw' + (w.ok ? ' ok' : ''), title: w.ja, text: w.en })));
+  const tl = h('div', {}, ...M.tags.map(t => h('div', { class: 'mt' + (t.done ? ' ok' : '') }, h('span', { text: t.done ? '✔' : '・' }), h('span', { class: 'mtn', text: TAGNAME[t.tag] || t.tag }), h('span', { class: 'mtp', text: `${t.ok}/${t.n}` }))));
+  const el = h('div', { class: 'preview' },
+    h('div', { class: 'ptitle', text: `${S.conq[U.id] ? '🏅 ' : ''}Unit ${U.no}　${U.title}` }),
+    h('div', { class: 'small', html: `単語 <b>${Math.round(M.wp * 100)}%</b>（${Math.round(CONQ.words * 100)}% で達成）／ 文法 <b>${Math.round(M.gp * 100)}%</b>（${Math.round(CONQ.tags * 100)}% で達成）<br>どちらも達成すると「制覇」。同じステージを周回すると、定着した問題が増えます。` }),
+    h('b', { text: '📘 単語（光っているのは定着）' }), wl,
+    h('b', { text: '🧩 文法' }), tl,
+    btn('とじる', () => box.close(), 'wide'));
+  let box; modal(el, { closable: true }); box = el.parentElement;
+}
+// 制覇した瞬間の演出（ステージを終えるたびに確認）
+async function checkConquest(U) {
+  if (!U || U.stage || S.conq[U.id]) return;
+  const M = unitMastery(U); if (!M.done) return;
+  S.conq[U.id] = Date.now(); S.coins += 60; STATS.forEach(k => grow(k, 0.5)); save();
+  sfx('level'); stage.burst(stage.size().w / 2, stage.size().h * 0.3, '#ffd23f', 50, 420); stage.flash('#ffe9a0', 0.5);
+  await alertBox(`🏅 <b>UNIT ${U.no} 制覇！</b><br>${esc(U.title)}<br><br>この単元の単語と文法を、しっかり身につけた。<br>🪙 +60　5つの力 +0.5`);
+}
+
 // ---------- 結果 ----------
 async function showResult(id, r, info) {
   const { node: n } = NODE[id];
@@ -185,11 +216,13 @@ async function showResult(id, r, info) {
       h('div', {}, h('small', { text: '最大コンボ' }), h('b', { text: r.maxCombo })),
       h('div', {}, h('small', { text: '正解' }), h('b', { text: `${r.ok}/${r.total}` }))),
     h('div', { class: 'rrew', html: `EXP +${xp}　🪙 +${coins}` + (ups ? `<div class="lvup">LEVEL UP! Lv ${S.level}</div>` : '') + (r.overcame ? `<div class="over">苦手克服 ×${r.overcame}（力が大きく伸びた！）</div>` : '') }),
+    (() => { const U = n && NODE[id].unit; if (!U || U.stage) return null; const M = unitMastery(U); const c = !!S.conq[U.id]; return h('div', { class: 'rconq' }, h('b', { text: c ? '🏅 制覇済み' : '🎯 Unit 制覇まで' }), h('div', { class: 'small', html: `📘 単語 ${Math.round(M.wp * 100)}%（${Math.round(CONQ.words * 100)}%で達成）　🧩 文法 ${Math.round(M.gp * 100)}%（${Math.round(CONQ.tags * 100)}%で達成）` })); })(),
     h('div', { class: 'rstats' }, ...rows),
     wt.length ? h('div', { class: 'rweak' }, h('b', { text: '📝 次はここに注意' }), ...wt.map(t => h('div', { class: 'wt', text: '・' + (EXPL[t] ? EXPL[t].t : t) }))) : null,
     !clear && info.kind !== 'prep' ? h('div', { class: 'radvice', html: adviceFor(info.kind, n) }) : null,
     h('div', { class: 'row' }, btn('もう一度', () => openNode(id), 'sub'), btn('マップへ', () => showMap())));
   layer().innerHTML = ''; layer().className = 'resultL'; layer().append(el);
+  setTimeout(() => checkConquest(NODE[id].unit), 900);
   if (ups) { sfx('level'); stage.burst(stage.size().w / 2, stage.size().h * 0.25, '#ffd23f', 40, 400); }
   else if (clear) sfx('coin');
 }

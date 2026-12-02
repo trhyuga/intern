@@ -3,8 +3,8 @@
 //  ・ユニットごとに選んだ単語の一覧 → 意味（英→日）・英語（日→英）・つづり・聞き取り・ペアつなぎ
 //  ・まぎらわしい選択肢は、同じ品詞で意味が重ならない語から選ぶ（種を決めた乱数で毎回同じ）
 // ============================================================
-import { W, IRREG } from './words.js?v=5';
-import { seeded, hash } from '../core.js?v=5';
+import { W, IRREG } from './words.js?v=6';
+import { seeded, hash } from '../core.js?v=6';
 
 export const BANK = {};
 W.forEach(w => { BANK[w[0].toLowerCase()] = { en: w[0], ja: w[1], pos: w[2], cat: w[3], lv: w[4], gr: w[5] }; });
@@ -58,11 +58,12 @@ export function wordQs(list, modes = ['e2j', 'j2e', 'spell', 'listen']) {
 }
 
 // 不規則動詞の過去形（提供資料の不規則動詞の一覧から）
-const IR = {}; IRREG.forEach(r => { IR[r[0]] = { base: r[0], past: r[1], pp: r[2], ja: r[3] }; });
+const IR = {}, IR_USED = new Set(); IRREG.forEach(r => { IR[r[0]] = { base: r[0], past: r[1], pp: r[2], ja: r[3] }; });
 export function irregQs(bases, { pp = false } = {}) {
   const qs = [];
   bases.forEach((b, i) => {
     const v = IR[b]; if (!v) { missing.push('irregular:' + b); return; }
+    if (IR_USED.has(b)) return; IR_USED.add(b);
     const past = v.past.split(' / ')[0];
     const wrong = [b.endsWith('e') ? b + 'd' : b + 'ed', b + 'ing', b + 's'];
     if (!pp && v.pp !== past && !wrong.includes(v.pp)) wrong[1] = v.pp;

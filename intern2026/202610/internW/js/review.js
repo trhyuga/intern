@@ -5,9 +5,9 @@
 //    時計（S.clock）はステージを1つ終えるたびに進む
 //  ・ステージの出題には、前のユニット・学期の問題（復習）を一定の割合で混ぜる。苦手なものを優先
 // ============================================================
-import { S } from './save.js?v=5';
-import { shuffle } from './core.js?v=5';
-import { TERMS } from './data/index.js?v=5';
+import { S } from './save.js?v=6';
+import { shuffle } from './core.js?v=6';
+import { TERMS } from './data/index.js?v=6';
 
 export const QB = {};       // id → 問題
 export const POOL = {};     // 'g1u1.p1' → [id]
@@ -72,4 +72,22 @@ export function buildSet(keys, n, { review = 0, before = null, weakFirst = true 
   // 同じ問題が続かないように
   for (let i = 1; i < set.length; i++) if (set[i].id === set[i - 1].id) { const j = (i + 2) % set.length; [set[i], set[j]] = [set[j], set[i]]; }
   return set;
+}
+
+// ---------- ユニット制覇 ----------
+// 問題ごとの「定着」：最近の答えが連続で正解（箱 b ≥ 2）
+const solid = id => { const m = S.mastery[id]; return !!m && m.b >= 2; };
+const VOCAB_TAGS = new Set(['word', 'spell', 'listen', 'read']);
+export const CONQ = { words: 0.7, tags: 0.8 };
+export function unitMastery(U) {
+  const words = new Map(), tags = new Map();
+  for (const k in (U.q || {})) for (const id of POOL[U.id + '.' + k] || []) {
+    const q = QB[id];
+    if (q.word && q.t !== 'match') { const key = q.word.en; const w = words.get(key) || { en: q.word.en, ja: q.word.ja, ok: false, n: 0 }; w.n++; w.ok = w.ok || solid(id); words.set(key, w); }
+    if (q.g && !VOCAB_TAGS.has(q.g) && !q.word) { const t = tags.get(q.g) || { tag: q.g, ok: 0, n: 0 }; t.n++; if (solid(id)) t.ok++; tags.set(q.g, t); }
+  }
+  const W = [...words.values()], Tg = [...tags.values()].map(t => ({ ...t, done: t.ok / t.n >= 0.6 }));
+  const wp = W.length ? W.filter(w => w.ok).length / W.length : 1;
+  const gp = Tg.length ? Tg.filter(t => t.done).length / Tg.length : 1;
+  return { words: W, tags: Tg, wp, gp, done: !U.stage && W.length + Tg.length > 0 && wp >= CONQ.words && gp >= CONQ.tags };
 }
