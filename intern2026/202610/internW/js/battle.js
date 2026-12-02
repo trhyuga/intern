@@ -11,7 +11,7 @@ import { S, stat, maxHP, save, dailyAdd } from './save.js?v=28';
 import { kitFor, ARCH } from './boss_kit.js?v=28';
 import { h, btn, $, layer, hud, toast, face } from './ui.js?v=28';
 import { ask, explain, afterCorrect, statOf } from './quiz.js?v=28';
-import { record, buildSet, QB, poolIds, unitOrder } from './review.js?v=28';
+import { record, buildSet, QB, UNIT, poolIds, unitOrder } from './review.js?v=28';
 import { sfx, play } from './audio.js?v=28';
 import * as stage from './stage.js?v=28';
 import { sleep, clamp, shuffle, vibrate, pick, esc } from './core.js?v=28';
@@ -52,13 +52,14 @@ export function runBattle(opt) {
     // 通常の戦闘は、おおよそ opt.n 問で敵が倒れるように、いまの力から敵のHPを決める（正解 n 問ぶんのダメージ）
     let enemyHp = opt.hp || 50;
     // ボス戦：中ボスは最低50問、大ボスは最低100問のやり取りになるように、HPをいまの力から決める（装備には左右されない。弱い装備ほど、同じHPを削るのに多くの問題が要る）
-    const minQ = isBoss ? (opt.big ? 100 : 50) : 0;
+    const nUnits = Object.keys(UNIT).length;
+    const minQ = isBoss ? (opt.big ? 50 : Math.round(30 + 10 * clamp(unitOrder((opt.unit && opt.unit.id) || '') / Math.max(1, nUnits - 1), 0, 1))) : 0;   // 中ボス30〜40問（序盤は少なく、だんだん多く）、大ボス50問
     // 最低問数は初回の撃破だけ。周回（一度倒したボス）では、履修が進むほど攻撃力が増して、少ない問題数でも倒せる
     const floorQ = opt.replay ? 0 : minQ;
-    const mastery = clamp(opt.mastery || 0, 0, 1), mdm = isBoss ? 1 + (opt.replay ? 1.2 : 0.6) * mastery : 1;   // 履修度による攻撃力の倍率（初回は最大 ×1.6、周回は最大 ×2.2）
+    const mastery = clamp(opt.mastery || 0, 0, 1), mdm = isBoss ? 1 + (opt.replay ? 0.9 : 0.3) * mastery : 1;   // 履修度による攻撃力の倍率（初回は最大 ×1.3、周回は最大 ×1.9）
     if (isBoss) {
       const avg = (stat('VOC') + stat('GRM') + stat('LIS') + stat('RDG') + stat('EXP')) / 5;
-      enemyHp = Math.round(minQ * 1.2 * 1.6 * (8 + avg * 0.6 + S.level * 0.8) * 1.15);   // 履修度0%なら最低問数の約1.6倍の問題が要る。履修度が上がるほど攻撃力が増え、最低問数に近づく
+      enemyHp = Math.round(minQ * 1.2 * 1.3 * (8 + avg * 0.6 + S.level * 0.8) * 1.15);   // 履修度0%なら最低問数の約1.3倍の問題が要る。履修度が上がるほど攻撃力が増え、最低問数に近づく
     } else if (opt.autoHp && !isBoss && !isTest) {
       const avg = (stat('VOC') + stat('GRM') + stat('LIS') + stat('RDG') + stat('EXP')) / 5;
       enemyHp = Math.round(opt.n * 1.0 * (8 + avg * 0.6 + S.level * 0.8) * 1.15);
@@ -140,6 +141,18 @@ export function runBattle(opt) {
 
     if (opt.tutorial) { await tip('正しく答えた文だけが、刃になる。間違えれば反撃を受けるが、その場で解説が入る。――始めるわよ。'); }
 
+    // ---- ボス戦の途中保存（変身のたび・8問ごと）と再開 ----
+    const snapshot = () => ({ id: opt.node && opt.node.id, v: 1, gear: opt.gear, E: { hp: E.hp, max: E.max, atk: E.atk }, P: { hp: P.hp },
+      L: { ...L, results: L.results.map(r => ({ id: r.q.id, ok: r.ok, tag: r.tag })) }, potions, potUsed, hints: hints.n, guardOn, ts: Date.now() });
+    const checkpoint = () => { if (isBoss && opt.node) { S.battleSave = snapshot(); save(); } };
+    let resumed = false;
+    if (isBoss && opt.resume && opt.resume.id === (opt.node && opt.node.id)) {
+      const R = opt.resume; resumed = true;
+      Object.assign(L, R.L, { results: (R.L.results || []).filter(r => QB[r.id]).map(r => ({ q: QB[r.id], ok: r.ok, tag: r.tag })) });
+      E.hp = R.E.hp; E.max = R.E.max; E.atk = R.E.atk; P.hp = R.P.hp; potions = R.potions; potUsed = R.potUsed; hints.n = R.hints; guardOn = !!R.guardOn;
+      const f = kit.forms[L.form]; Object.assign(E, { shape: f.shape, c1: f.c1, c2: f.c2, size: f.size, crown: f.crown, name: baseName + f.suffix });
+      L.phase = L.form >= 1 ? 2 : 1;
+    }
     async function formUp() {
       L.form++; const f = kit.forms[L.form]; L.phase = 2;
       Object.assign(E, { shape: f.shape, c1: f.c1, c2: f.c2, size: f.size, crown: f.crown, name: baseName + f.suffix });
@@ -151,12 +164,12 @@ export function runBattle(opt) {
       stage.floatText(stage.size().w / 2, stage.size().h * 0.3, '—— ' + f.label + ' ——', '#ff7ad9', 38);
       setShield(); L.stun = 0; L.burn = 0;
       if (lastForm() && !opt.big) play(SG.bigboss || 'bigboss');
-      draw();
+      draw(); checkpoint();
       await sleep(900);
       await tip(`<b>${esc(E.name)}</b> が変貌した。<br>【${newA.ja}】${newA.tip}${L.form === 1 ? '<br>ここからは、主題の文法だけが深く通る。' : ''}${lastForm() ? '<br>攻撃が激しくなる。ここが正念場だ。' : ''}`);
       draw();
     }
-    if (isBoss) { setShield(); draw(); await tip(`<b>${esc(E.name)}</b><br>${arch().map(a => `【${ARCH[a].ja}】${ARCH[a].tip}`).join('<br>')}<br><br>📚 履修度 ${Math.round(mastery * 100)}%：攻撃力 ×${mdm.toFixed(2)}（学びが進むほど、少ない問題で倒せる${opt.replay ? '。周回なら最低問数の縛りもなし' : ''}）<br>🩹 ヒール／🛡 ガードも使える。連続8コンボで LIMIT BREAK。`); }
+    if (isBoss && resumed) { draw(); toast('前回の続きから再開'); } else if (isBoss) { setShield(); draw(); await tip(`<b>${esc(E.name)}</b><br>${arch().map(a => `【${ARCH[a].ja}】${ARCH[a].tip}`).join('<br>')}<br><br>📚 履修度 ${Math.round(mastery * 100)}%：攻撃力 ×${mdm.toFixed(2)}（学びが進むほど、少ない問題で倒せる${opt.replay ? '。周回なら最低問数の縛りもなし' : ''}）<br>🩹 ヒール／🛡 ガードも使える。連続8コンボで LIMIT BREAK。`); }
 
     // ---------- ターン ----------
     while (true) {
@@ -283,6 +296,7 @@ export function runBattle(opt) {
         await sleep(350);
         await explain(q, res);
       }
+      if (isBoss && L.total % 8 === 0) checkpoint();
       save();
     }
 
@@ -294,6 +308,7 @@ export function runBattle(opt) {
     if (!isTest && !win) { sfx('lose'); stage.fadeTo(0.5); await sleep(900); stage.fadeTo(0); }
     // 使った分のアイテムだけ減らす（装備ぶんを先に使う）
     if (itemOK) { S.items.potion = Math.max(0, (S.items.potion || 0) - Math.max(0, potUsed - potBase)); S.items.hint = Math.max(0, (S.items.hint || 0) - Math.max(0, (hint0 - hints.n) - hintBase)); save(); }
+    if (isBoss) { S.battleSave = null; save(); }
     stage.setEnemy(null); hud().innerHTML = '';
     resolve({ win, acc, ok: L.ok, total: L.total, maxCombo: L.maxCombo, grow: L.grow, overcame: L.overcame, results: L.results, fast: L.fast });
   });

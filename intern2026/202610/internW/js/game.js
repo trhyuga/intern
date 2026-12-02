@@ -108,7 +108,7 @@ export async function openNode(id) {
   if (n.type === 'battle') {
     const lk = n.pool && n.pool[0];
     if (lk && LESSONS[lk] && !(S.lessons && S.lessons[lk])) { await playLesson(lk, U); }
-    const r = await runBattle({ ...base, mode: 'battle', enemy: n.enemy, pool: n.pool, n: n.tutorial ? 10 : Math.max(n.n || 0, 20), hp: n.hp, autoHp: true, tutorial: n.tutorial && !replay, fresh: n.fresh });
+    const r = await runBattle({ ...base, mode: 'battle', enemy: n.enemy, pool: n.pool, n: n.tutorial ? 10 : (['g1u1', 'g1u2'].includes(U.id) && !replay ? 15 : 20), hp: n.hp, autoHp: true, tutorial: n.tutorial && !replay, fresh: n.fresh });
     return showResult(id, r, { kind: 'battle' });
   }
   if (n.type === 'prep') {
@@ -124,16 +124,23 @@ export async function openNode(id) {
     return showResult(id, r, { kind: 'prep', rank, gearRank: S.gear[n.boss] });
   }
   if (n.type === 'boss') {
-    const gr = S.gear[id] || 'C';
+    // 前回の戦いの途中保存があれば、続きから再開できる
+    let resume = null;
+    const rs = S.battleSave && S.battleSave.id === id ? S.battleSave : null;
+    if (rs) {
+      const cont = await confirmBox(`前回の戦いの続きがあります。<br>（${rs.L.form + 1}形態目 ／ ボスHP ${Math.round(rs.E.hp / rs.E.max * 100)}% ／ ${rs.L.total}問）<br>続きから再開しますか？`, '続きから', '最初から');
+      if (cont) resume = rs; else { S.battleSave = null; save(); }
+    }
+    const gr = resume ? resume.gear : (S.gear[id] || 'C');
     const g = GEAR[gr];
-    const ok = await preview(`👹 ${n.title}`, `持ちこむ装備：<span class="gr r${gr}">${gr}</span> ${g.icon} <b>${g.name}</b><br>${g.ja}<br><br>${gr === 'C' ? '⚠️ 準備クエストの点が低いと、ショボ装備で戦うことになります。準備クエストは何度でもやり直せます。<br><br>' : ''}ボスは、正しく答え続けないと倒れません。最後は「とどめ」の問題に正解しよう。`, '戦う', gr === 'C' ? '準備クエストへ' : 'もどる');
+    const ok = resume ? true : await preview(`👹 ${n.title}`, `持ちこむ装備：<span class="gr r${gr}">${gr}</span> ${g.icon} <b>${g.name}</b><br>${g.ja}<br><br>${gr === 'C' ? '⚠️ 準備クエストの点が低いと、ショボ装備で戦うことになります。準備クエストは何度でもやり直せます。<br><br>' : ''}ボスは、正しく答え続けないと倒れません。最後は「とどめ」の問題に正解しよう。`, '戦う', gr === 'C' ? '準備クエストへ' : 'もどる');
     if (ok === false) { if (gr === 'C' && !(S.gearLock || {})[id]) { const pid = n.id.replace(/-x$/, '-pr'); if (NODE[pid]) return openNode(pid); } return showMap(); }
     const sc = SCRIPTS[n.script] || {};
-    if (sc.pre && !replay) await runTalk(sc.pre, { mobs: mobsOf(T) });
+    if (sc.pre && !replay && !resume) await runTalk(sc.pre, { mobs: mobsOf(T) });
     // 履修度：中ボスはそのユニット、大ボスはその学期全体の「制覇」の進み（単語と文法）。高いほど攻撃力が上がる
     const us = n.big ? T.units.filter(u => !u.stage && u.q) : [U];
     const mast = us.length ? us.reduce((a, u) => { const M = unitMastery(u); return a + (M.wp + M.gp) / 2; }, 0) / us.length : 0;
-    const r = await runBattle({ ...base, mastery: mast, mode: 'boss', enemy: n.enemy, pool: n.pool, hp: Math.round(n.hp * (replay ? 1.1 : 1) * (n.big ? 1 : 1.5)), atk: Math.round(n.atk * (n.big ? 1 : 1.25)), weak: n.weak, gear: gr, big: n.big, n: 12 });
+    const r = await runBattle({ ...base, mastery: mast, resume, mode: 'boss', enemy: n.enemy, pool: n.pool, hp: Math.round(n.hp * (replay ? 1.1 : 1) * (n.big ? 1 : 1.5)), atk: Math.round(n.atk * (n.big ? 1 : 1.25)), weak: n.weak, gear: gr, big: n.big, n: 12 });
     if (r.win && sc.post && !replay) await runTalk(sc.post, { mobs: mobsOf(T) });
     if (S.gearLock) { delete S.gearLock[id]; save(); }   // ボス戦が終わったので、準備クエストを受け直せる
     return showResult(id, r, { kind: 'boss', gear: gr });
