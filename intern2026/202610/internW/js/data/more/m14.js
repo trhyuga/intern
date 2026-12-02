@@ -1,4 +1,4 @@
-import { C, R, O, TF, L, FX, F, RD } from '../q.js?v=33';
+import { C, R, O, TF, L, FX, F, RD } from '../q.js?v=34';
 
 // 正解を pos の位置に差し込む補助（pos は呼び出し順に自動でばらす）
 let nc = 1, nr = 0, nl = 2, nd = 1;
