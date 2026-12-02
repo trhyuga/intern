@@ -2,12 +2,12 @@
 //  オープニングとタイトル（Canvas で描く。約40秒、スキップできる）
 //  夜の町 → ことばの光 → 霧（ミュート）がことばをのみこむ → 仲間たち → 夜明け → 題字
 // ============================================================
-import * as stage from './stage.js?v=6';
-import { charSprite } from './art.js?v=6';
-import { play, sfx } from './audio.js?v=6';
-import { h, btn, layer, hud } from './ui.js?v=6';
-import { seeded, sleep } from './core.js?v=6';
-import { speak, stopSpeak } from './speech.js?v=6';
+import * as stage from './stage.js?v=7';
+import { charSprite } from './art.js?v=7';
+import { play, sfx } from './audio.js?v=7';
+import { h, btn, layer, hud } from './ui.js?v=7';
+import { seeded, sleep } from './core.js?v=7';
+import { speak, stopSpeak } from './speech.js?v=7';
 
 const CAPS = [
   [0.5, 5.5, 'ことばは、人と人のあいだに\n引かれた地平線（ホライズン）。', 'Words are the horizon\ndrawn between people.'],
@@ -63,7 +63,7 @@ export function logo(c, w, h, t, k = 1, y = 0.36) {
 export function opening() {
   return new Promise(resolve => {
     const t0 = performance.now() / 1000;
-    let done = false;
+    let done = false; end.boom = false;
     stage.ST.bg = 'dawn'; stage.setActors([]); stage.setEnemy(null);
     play('opening');
     hud().innerHTML = '';
@@ -111,8 +111,8 @@ export function opening() {
       // 字幕
       const cc = CAPS.find(x => T >= x[0] && T < x[1]);
       const txt = cc ? cc[2] : '';
-      if (txt !== lastCap) { lastCap = txt; cap.innerHTML = ''; if (cc && cc[3]) cap.append(h('div', { class: 'opcen', text: cc[3] })); cap.append(h('div', { class: 'opja', text: txt })); cap.classList.remove('show'); if (txt) requestAnimationFrame(() => cap.classList.add('show')); if (cc && cc[3]) speak(cc[3].replace(/\n/g, ' '), { rate: 0.85, who: 'narr' }); }
-      if (T > 28.3 && !end.boom) { end.boom = true; sfx('gate'); stage.flash('#fff2d0', 0.8); }
+      if (txt !== lastCap) { lastCap = txt; cap.innerHTML = ''; if (cc && cc[3]) cap.append(h('div', { class: 'opcen', text: cc[3] })); cap.append(h('div', { class: 'opja', text: txt })); cap.classList.remove('show'); if (txt) requestAnimationFrame(() => cap.classList.add('show')); if (cc && cc[3]) speak(cc[3].replace(/\n/g, ' '), { rate: 0.95, who: 'narr', force: true }); }
+      if (T > 28.3 && !end.boom) { end.boom = true; sfx('gate'); stage.flash('#fff2d0', 0.8); setTimeout(() => speak('Transcend Horizon.', { rate: 0.7, who: 'narr' }), 1100); }
     };
     function end() { if (done) return; done = true; stopSpeak(); stage.ST.overlay = null; layer().innerHTML = ''; resolve(); }
   });

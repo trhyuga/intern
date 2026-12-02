@@ -3,21 +3,22 @@
 //  ・ステージは順番に開く。クリア済みは何度でも遊べる（周回でも力は伸び続ける）
 //  ・得点が低い／復習の時期が来たステージには「さび」の印
 // ============================================================
-import { S, save, stat, fmt, statSum, STATS, STAT_INFO, addXP, grow, xpNeed, maxHP, exportCode, importCode, reset, saveSlot, loadSlot, slotData, SLOTS } from './save.js?v=6';
-import { h, btn, layer, hud, toast, modal, confirmBox, alertBox, face, $ } from './ui.js?v=6';
-import { runBattle, GEAR, rankOf } from './battle.js?v=6';
-import { runTalk } from './talk.js?v=6';
-import { NODE, ORDER, UNIT, poolIds, dueCount, weakTags, unitOrder, QB, unitMastery, CONQ } from './review.js?v=6';
-import { TERMS } from './data/index.js?v=6';
-import { SCRIPTS } from './data/scripts.js?v=6';
-import { EXPL, TAGNAME } from './data/explain.js?v=6';
-import { CHARS } from './data/chars.js?v=6';
-import { sfx, play, applyVolume } from './audio.js?v=6';
-import { speak } from './speech.js?v=6';
-import * as stage from './stage.js?v=6';
-import { G, esc, sleep } from './core.js?v=6';
-import { ending } from './cinema.js?v=6';
-import { teaGame, labGame, reportGame, SHOP, buy } from './minigames.js?v=6';
+import { S, save, stat, fmt, statSum, STATS, STAT_INFO, addXP, grow, xpNeed, maxHP, exportCode, importCode, reset, saveSlot, loadSlot, slotData, SLOTS } from './save.js?v=7';
+import { h, btn, layer, hud, toast, modal, confirmBox, alertBox, face, $ } from './ui.js?v=7';
+import { runBattle, GEAR, rankOf } from './battle.js?v=7';
+import { runTalk } from './talk.js?v=7';
+import { NODE, ORDER, UNIT, poolIds, dueCount, weakTags, unitOrder, QB, unitMastery, CONQ } from './review.js?v=7';
+import { TERMS } from './data/index.js?v=7';
+import { SCRIPTS } from './data/scripts.js?v=7';
+import { LESSONS, lessonScript } from './data/lessons.js?v=7';
+import { EXPL, TAGNAME } from './data/explain.js?v=7';
+import { CHARS } from './data/chars.js?v=7';
+import { sfx, play, applyVolume } from './audio.js?v=7';
+import { speak } from './speech.js?v=7';
+import * as stage from './stage.js?v=7';
+import { G, esc, sleep } from './core.js?v=7';
+import { ending } from './cinema.js?v=7';
+import { teaGame, labGame, reportGame, SHOP, buy } from './minigames.js?v=7';
 
 const ICON = { talk: '💬', battle: '⚔️', prep: '🛡️', boss: '👹', gate: '🧱' };
 const nodeIdx = id => ORDER.indexOf(id);
@@ -69,7 +70,8 @@ export function showMap(keepTab) {
         h('span', { class: 'nt', text: n.title }),
         r && r.rank ? h('span', { class: 'nr r' + r.rank, text: r.rank }) : null,
         n.type === 'prep' && S.gear[n.boss] ? h('span', { class: 'ng', text: GEAR[S.gear[n.boss]].icon }) : null,
-        rusty(n.id) ? h('span', { class: 'rust', text: 'さび' }) : null);
+        rusty(n.id) ? h('span', { class: 'rust', text: 'さび' }) : null,
+        (open && n.type === 'battle' && n.pool && LESSONS[n.pool[0]]) ? h('span', { class: 'lessonbtn', text: '📖', title: 'レッスン', onclick: async e => { e.stopPropagation(); sfx('select'); await playLesson(n.pool[0], U); showMap(true); } }) : null);
       b.onclick = () => { if (!open) { sfx('ng'); toast('前のステージをクリアすると開きます'); return; } sfx('select'); openNode(n.id); };
       path.append(b);
     });
@@ -102,6 +104,8 @@ export async function openNode(id) {
     return showMap();
   }
   if (n.type === 'battle') {
+    const lk = n.pool && n.pool[0];
+    if (lk && LESSONS[lk] && !(S.lessons && S.lessons[lk])) { await playLesson(lk, U); }
     const r = await runBattle({ ...base, mode: 'battle', enemy: n.enemy, pool: n.pool, n: n.n, hp: n.hp, tutorial: n.tutorial && !replay });
     return showResult(id, r, { kind: 'battle' });
   }
@@ -137,6 +141,12 @@ export async function openNode(id) {
     const r = await runBattle({ ...base, mode: 'gate', pool: n.pool, n: n.n, review: T.review ? T.review + 0.08 : 0 });
     return showResult(id, r, { kind: 'gate', pass: r.acc >= n.need.acc, need: n.need.acc });
   }
+}
+export async function playLesson(key, U) {
+  const sc = lessonScript(key, U && U.bg);
+  if (!sc) return;
+  await runTalk(sc, { mobs: {} });
+  S.lessons = S.lessons || {}; S.lessons[key] = 1; save();
 }
 function mobsOf(T) {
   const m = {}; T.units.forEach(U => U.nodes.forEach(n => { if (n.enemy) m[n.enemy.name] = n.enemy; }));

@@ -4,8 +4,8 @@
 //  ・🔊 ボタンを押したときだけ、今の読み上げを止めて読み直す（interrupt）
 //  ・idle()：いま並んでいる読み上げが全部終わったら resolve（会話や戦闘は、これを待ってから先へ進む）
 // ============================================================
-import { S } from './save.js?v=6';
-import { duckBgm } from './audio.js?v=6';
+import { S } from './save.js?v=7';
+import { duckBgm } from './audio.js?v=7';
 
 let voice = null, VM = [], VF = [];
 const FEM = /samantha|ava|allison|susan|victoria|karen|moira|tessa|serena|fiona|kate|zira|aria|jenny|michelle|emma|female|google us english|google uk english female|joanna|amy|salli|kendra|nicky|siri.*female/i;
@@ -74,3 +74,8 @@ export function speak(text, { rate, force, interrupt, who } = {}) {
 // 並んでいる読み上げが終わるまで待つ（max ミリ秒で打ち切り）
 export function idle(max = 9000) { return Promise.race([chain, new Promise(r => setTimeout(r, max))]); }
 export function stopSpeak() { try { speechSynthesis.cancel(); } catch (e) { } chain = Promise.resolve(); busy = 0; duckBgm(false); }
+
+// iPhone などでは、最初の読み上げをタップの中で始めないと、あとから声が出ないことがある。タップのときに無音で一度「ならして」おく
+export function unlockSpeech() {
+  try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; u.lang = 'en-US'; speechSynthesis.speak(u); speechSynthesis.resume(); } catch (e) { }
+}

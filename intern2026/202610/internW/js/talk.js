@@ -4,14 +4,14 @@
 //  ・「スキップ」だけは読み上げを止めて最後まで飛ばす
 //  ・途中に「返事を選ぶ」問題が入る
 // ============================================================
-import { S, save } from './save.js?v=6';
-import { h, btn, layer, hud, typeText } from './ui.js?v=6';
-import { ask, explain, afterCorrect } from './quiz.js?v=6';
-import { sfx, play } from './audio.js?v=6';
-import { speak, stopSpeak, idle } from './speech.js?v=6';
-import * as stage from './stage.js?v=6';
-import { CHARS, speakerName } from './data/chars.js?v=6';
-import { sleep } from './core.js?v=6';
+import { S, save } from './save.js?v=7';
+import { h, btn, layer, hud, typeText } from './ui.js?v=7';
+import { ask, explain, afterCorrect } from './quiz.js?v=7';
+import { sfx, play } from './audio.js?v=7';
+import { speak, stopSpeak, idle } from './speech.js?v=7';
+import * as stage from './stage.js?v=7';
+import { CHARS, speakerName } from './data/chars.js?v=7';
+import { sleep, esc } from './core.js?v=7';
 
 export async function runTalk(script, { mobs = {}, skippable = true } = {}) {
   stage.ST.ground = 0.84;
@@ -27,7 +27,8 @@ export async function runTalk(script, { mobs = {}, skippable = true } = {}) {
   const qhost = h('div', { class: 'tq' });
   let skipping = false, waiter = null, ready = false;
   const skip = skippable ? btn('スキップ ▶▶', () => { skipping = true; stopSpeak(); if (waiter) waiter(); }, 'skipbtn') : null;
-  const mount = () => { layer().innerHTML = ''; layer().className = 'talk'; layer().append(box, qhost); if (skip) layer().append(skip); };
+  let boardEl = null;
+  const mount = () => { layer().innerHTML = ''; layer().className = 'talk'; if (boardEl) layer().append(boardEl); layer().append(box, qhost); if (skip) layer().append(skip); };
   mount();
   const tapNext = () => new Promise(res => { waiter = () => { waiter = null; res(); }; });
   box.addEventListener('click', e => {
@@ -59,6 +60,8 @@ export async function runTalk(script, { mobs = {}, skippable = true } = {}) {
       if (skipping) continue;
       await tapNext();
       if (skipping) continue;
+    } else if (step.board !== undefined) {
+      boardEl = step.board ? boardNode(step.board) : null; sfx('page'); mount();
     } else if (step.q) {
       await idle(6000);
       box.style.display = 'none';
@@ -90,4 +93,13 @@ async function applyMeta(step, mobs, live) {
   if (step.sfx && live) sfx(step.sfx);
   if (step.flash && live) stage.flash(step.flash, 0.6);
   if (step.enemy && live) { const sp = mobs[step.enemy]; if (sp) stage.setEnemy(sp); }
+}
+
+// 黒板：パートの要点（型・例文・色付きの要所）
+function boardNode(b) {
+  const hl = t => esc(t).replace(/\[(.+?)\]/g, '<mark>$1</mark>');
+  const chips = String(b.formula).split(/ ＋ | ／ /).map((c, i, a) => `<span class="bchip">${esc(c)}</span>`).join('');
+  const el = document.createElement('div'); el.className = 'board';
+  el.innerHTML = `<div class="bt">📖 ${esc(b.title)}</div><div class="bf">${chips}</div>` + (b.rows || []).map(r => `<div class="br"><div class="ben">${hl(r[0])}</div><div class="bja">${esc(r[1])}</div></div>`).join('');
+  return el;
 }

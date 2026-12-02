@@ -18,6 +18,7 @@ export function fresh() {
     gear: {},           // ボスごとの準備のランク（S/A/B/C）。いちばん良かったもの
     items: { potion: 1, hint: 0 },
     mini: {},
+    lessons: {},       // 見たレッスン
     conq: {},          // 制覇したユニット { unitId: 日時 }
     bond: {},           // 仲間の好感度
     mastery: {},        // 問題ごとの覚え具合 { b:箱, due:次に出す時刻(clock), ok, ng }

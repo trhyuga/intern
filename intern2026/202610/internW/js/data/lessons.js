@@ -1,0 +1,85 @@
+// ============================================================
+//  パートの冒頭に入るミニレッスン（物語の中でキャラが教える）
+//  L(話す人, 題, 語順の型, [[例文, 日本語]...], 理由, [まちがい, 正しい, 説明])
+//  例文の [ ] で囲んだ語は、黒板で色が付く（ここがポイント）
+//  キーは、そのパートの最初の出題範囲（例：g1u1.p1）
+// ============================================================
+const L = (who, title, formula, ex, why, trap) => ({ who, title, formula, ex, why, trap });
+
+export const LESSONS = {
+  // ================= 1年1学期 =================
+  'g1u0.p1': L('chen', 'あいさつは「決まった型」', 'Nice to meet you. ＋ Nice to meet you, too.', [['[Nice to meet you], too.', 'はじめまして。―こちらこそ。'], ['How are you? — I\'m [good], thanks.', '元気？―元気だよ。ありがとう。']], 'あいさつは文法で組み立てず、場面ごとにセットで覚える。聞かれた型に、そろった型で返せば、会話は止まらない。', ['See you tomorrow', 'Nice to meet you, too', '「はじめまして」への返事に、別れのあいさつは使わない。']),
+  'g1u0.p2': L('chen', '「好き」「できる」の文', '主語 ＋ like ＋ もの ／ 主語 ＋ can ＋ 動詞', [['I [like] dogs.', '私は犬が好きです。'], ['I [can] swim.', '私は泳げます。'], ['Do you like sushi? — Yes, I [do].', 'すしは好き？―はい、好きです。']], '英語は「だれが→どうする→何を」の順。動詞は1文に1つ。like や can の前に、am・is・are は入れない。', ['I am like dogs', 'I like dogs', 'like は「好き」という動きを表す動詞なので、be動詞は不要。']),
+  'g1u1.p1': L('eddy', 'I am ～ と I like ～', '主語(I) ＋ am ＋ 名前・状態 ／ 主語(I) ＋ like ＋ もの', [['I [am] Eddy.', 'ぼくはエディです。'], ['I [am] from South Africa.', 'ぼくは南アフリカ出身です。'], ['I [like] daifuku.', 'ぼくは大福が好きです。']], '「～です」と言いたいときは be動詞（I のときは am）、「～する・好き」は一般動詞。この2つを混ぜない。', ['I am like daifuku', 'I like daifuku', '「好き」は like がすでに動詞。am はいらない。']),
+  'g1u1.p2': L('jun', 'Do you ～? と答え方', 'Do ＋ 主語 ＋ 動詞 ～? ／ Yes, 主語 ＋ do. ／ No, 主語 ＋ don\'t.', [['[Do] you like anime?', 'あなたはアニメが好きですか。'], ['Yes, I [do].', 'はい、好きです。'], ['I [don\'t] like natto.', '私は納豆が好きではありません。']], '一般動詞の疑問文は文頭に Do。答えは聞かれた Do をそのまま使う。否定は動詞の前に do not（don\'t）。', ['Yes, I am', 'Yes, I do', 'Do で聞かれたら do で答える。am は be動詞の返事。']),
+  'g1u1.p3': L('jun', 'Are you ～? と am で答える', 'Are ＋ you ＋ 状態・名詞 ～? ／ Yes, I am. ／ No, I\'m not.', [['[Are] you hungry?', 'おなかはすいていますか。'], ['Yes, I [am].', 'はい、すいています。'], ['I [am not] a teacher.', '私は先生ではありません。']], 'be動詞の文は、疑問も否定も be動詞だけで作る。疑問は be動詞を文頭へ、否定は be動詞のあとに not。', ['Do you hungry', 'Are you hungry', '「おなかがすいている」は状態なので be動詞（Are）で聞く。']),
+  'g1u2.p1': L('chen', 'He is ～ / She is ～', '男の人 He ・ 女の人 She ＋ is ＋ ～', [['Ms. Chen [is] from Canada.', 'チェン先生はカナダ出身です。'], ['[She] is our English teacher.', '彼女は私たちの英語の先生です。'], ['[Is] she a teacher?', '彼女は先生ですか。']], '1人の男性は he、1人の女性は she。このとき be動詞は is。疑問文は is を前に出して Is she ～?', ['He are kind', 'He is kind', 'he・she・it・1人の名前には is を使う。']),
+  'g1u2.p2': L('chen', 'can のあとは原形', '主語 ＋ can ＋ 動詞の原形', [['I [can] play the guitar.', '私はギターがひけます。'], ['Ms. Chen can [cook] Chinese food.', 'チェン先生は中華料理を作れます。'], ['[Can] you swim? — Yes, I [can].', '泳げる？―はい、泳げます。']], 'can は動詞を助ける語で、主語が何でも形が変わらない。そのうしろの動詞も、s や ing を付けない原形のまま。', ['He can swims', 'He can swim', 'can のあとの動詞に s は付けない。']),
+  'g1u2.p3': L('chen', 'this と that の使い分け', 'This ＋ is ＋ 近くのもの ／ That ＋ is ＋ 遠くのもの', [['[This] is my bag.', 'これは私のかばんです。'], ['[That] is a famous castle.', 'あれは有名な城です。'], ['Is this your pen? — Yes, [it] is.', 'これはあなたのペン？―はい、そうです。']], '手の届く近さなら this、離れていれば that。聞かれたものを答えるときは、this や that ではなく it を使う。', ['Yes, this is', 'Yes, it is', '答えでは this を it に言いかえる。']),
+  'g1u3.p1': L('riko', '疑問詞 What と Who', 'What ＋ is ＋ もの ～? ／ Who ＋ is ＋ 人 ～?', [['[What] is this?', 'これは何ですか。'], ['[Who] is that girl?', 'あの女の子はだれですか。'], ['What do you have in your bag?', 'かばんの中に何を持っていますか。']], '知りたい内容を文の頭に置く。物なら What、人なら Who。そのあとは、ふつうの疑問文（Do you ～? / Is ～?）の語順。', ['What you have in your bag', 'What do you have in your bag', '疑問詞のあとは、疑問文の語順（do you ～）。']),
+  'g1u3.p2': L('riko', '疑問詞 How と When', 'How ＋ do you ～? ／ When ＋ do you ～?', [['[How] do you come to school? — By bike.', 'どうやって学校へ来ますか。―自転車で。'], ['[When] do you practice? — After school.', 'いつ練習しますか。―放課後です。']], '方法・手段は How、時は When。答えは、How には By bike や I walk、When には On Monday や After school のように、聞かれたことだけを返す。', ['When do you come to school? — By bus', 'How do you come to school? — By bus', '「バスで」は方法なので、質問は How。']),
+  'g1u3.p3': L('riko', 'Where と場所のことば', 'Where ＋ is ＋ もの ～? ／ in・on・under・by ＋ 場所', [['[Where] is the gym?', '体育館はどこですか。'], ['The ball is [in] the box.', 'ボールは箱の中にあります。'], ['The cat is [under] the desk.', 'ねこは机の下にいます。']], '場所をたずねるのは Where。答えは位置を表す前置詞（in＝中、on＝上、under＝下、by＝そば）を使う。', ['The cat is on the desk (机の下)', 'The cat is under the desk', '「下」は under。位置の語を取りちがえない。']),
+  'g1u4.p1': L('anna', '数をたずねる How many', 'How many ＋ 名詞の複数形 ＋ do you have?', [['[How many] pens do you have?', 'ペンは何本持っていますか。'], ['I have three [boxes].', '私は箱を3つ持っています。'], ['I eat [an] apple every morning.', '私は毎朝りんごを1個食べます。']], '数えられるものの数は How many。名詞は複数形（s・es）にする。母音の音で始まる語の前では a が an になる。', ['How many pen', 'How many pens', 'How many のあとの名詞は複数形。']),
+  'g1u4.p2': L('anna', '時刻と What ＋ 名詞', 'What time ＋ is it? ／ What ＋ 名詞 ＋ do you like?', [['[What time] is it? — It\'s 7:30.', '何時ですか。―7時30分です。'], ['What [sport] do you like?', 'どんなスポーツが好きですか。']], '時刻は What time。「何の～」は What のあとに名詞を続ける。数字は時間割の基本として、読めて書けるようにしておく。', ['What is time', 'What time is it', '「何時」は What time で一まとまり。']),
+  'g1u4.p3': L('chen', '命令文：主語を言わない', '動詞の原形 ～. ／ Be ＋ 形容詞. ／ Don\'t ＋ 動詞の原形.', [['[Come] here, please.', 'こちらへ来てください。'], ['[Be] careful!', '気をつけて！'], ['[Don\'t] run in the hall.', '廊下を走ってはいけません。']], '命令文は主語を言わず、動詞で始める。be動詞は Be、禁止は Don\'t ＋ 原形。please を付けるとていねいになる。', ['Don\'t are late', 'Don\'t be late', 'Don\'t のあとは原形。be動詞は be になる。']),
+  // ================= 1年2学期 =================
+  'g1u5.p1': L('riko', '三人称単数現在形の s', 'He / She / 1人の名前 ＋ 動詞に s', [['Fumiya [lives] in Honolulu.', '文也はホノルルに住んでいます。'], ['He [plays] the ukulele.', '彼はウクレレをひきます。'], ['She [studies] English. / He [goes] to the beach.', '彼女は英語を勉強する。／彼は浜辺へ行く。']], '「私・あなた」以外の1人（3人称単数）が主語で、今のことを言うときは動詞に s。go → goes、study → studies、have → has のように変わる語もある。', ['He play tennis', 'He plays tennis', '主語が he なので、play に s が必要。']),
+  'g1u5.p2': L('riko', 'Does ～? では動詞が原形に戻る', 'Does ＋ 主語 ＋ 動詞の原形 ～?', [['[Does] he surf?', '彼はサーフィンをしますか。'], ['Yes, he [does].', 'はい、します。'], ['Does she [speak] Japanese?', '彼女は日本語を話しますか。']], '3人称単数の「s」は Does が引き受ける。だから動詞は原形に戻る。Does he plays ～? にはならない。', ['Does he plays', 'Does he play', 'Does のあとの動詞は、s なしの原形。']),
+  'g1u5.p3': L('riko', 'doesn\'t のあとも原形', '主語 ＋ doesn\'t ＋ 動詞の原形', [['He [doesn\'t] like cold weather.', '彼は寒い天気が好きではありません。'], ['She doesn\'t [drink] coffee.', '彼女はコーヒーを飲みません。']], '否定でも同じ。does not（doesn\'t）が s を引き受けるので、動詞は原形。', ['He doesn\'t likes', 'He doesn\'t like', 'doesn\'t のあとに s は付けない。']),
+  'g1u6.p1': L('jun', '代名詞：「～を・～に」の形', 'I→me / he→him / she→her / we→us / they→them', [['I like [him].', '私は彼が好きです。'], ['Look at [her]!', '彼女を見て！'], ['Please help [us].', '私たちを助けてください。']], '動詞や前置詞のうしろには、「～を・～に」の形（目的格）を置く。主語の形（I, he, she）のままにしない。', ['Please call I', 'Please call me', '動詞 call のうしろは me（目的格）。']),
+  'g1u6.p2': L('jun', 'Whose と mine / yours', 'Whose ＋ 名詞 ＋ is this? ／ It\'s ＋ mine・yours・hers', [['[Whose] ticket is this?', 'これはだれのチケットですか。'], ['It\'s [mine].', '私のものです。'], ['This seat is [yours].', 'この席はあなたのものです。']], '「だれの」は Whose。持ち主を答えるとき、「私の」は my（名詞が続く）、「私のもの」は mine（単独で使う）。', ['This pen is my', 'This pen is mine', '名詞が続かないときは mine。']),
+  'g1u6.p3': L('eddy', 'Which と Can I ～?', 'Which ＋ do you like, A or B? ／ Can I ～? ／ Can you ～?', [['[Which] do you like, tea or coffee?', '紅茶とコーヒー、どちらが好き？'], ['[Can I] use your pen? — Sure.', 'ペンを借りていい？―いいよ。'], ['[Can you] help me? — Sure.', '手伝ってくれる？―いいよ。']], '選択肢から選ばせるときは Which。Can I ～? は自分の許可、Can you ～? は相手への依頼。', ['Which do you like? — Yes, I do', 'Which do you like? — I like tea', 'Which には Yes/No でなく、選んだものを答える。']),
+  'g1u7.p1': L('anna', '現在進行形：be動詞 ＋ ing', '主語 ＋ am / are / is ＋ 動詞の ing 形', [['I [am eating] lunch now.', '私は今昼食を食べています。'], ['They [are running] in the park.', '彼らは公園で走っています。'], ['We are [making] a video.', '私たちはビデオを作っています。']], '「今、～しているところ」は be動詞と ing 形をセットで使う。ing の付け方：make → making（e をとる）、run → running（子音を重ねる）。', ['He is play', 'He is playing', 'be動詞のあとは ing 形。原形のままにしない。']),
+  'g1u7.p2': L('anna', '進行形の疑問文と道案内', 'Are ＋ you ＋ ～ing? ／ Turn left at ～. ／ Go straight.', [['[Are] you watching the tour?', 'ツアーを見ていますか。'], ['Yes, I [am].', 'はい、見ています。'], ['[Turn left] at the bank.', '銀行で左に曲がって。']], '進行形の疑問は be動詞を前に出す。道案内は命令文：Go straight.（まっすぐ）、Turn left [right] at ～.（～で左［右］へ）。', ['Do you watching', 'Are you watching', '進行形の疑問文は、Do ではなく be動詞（Are）。']),
+  'g1u7.p3': L('chen', '感嘆文 How ／ What', 'How ＋ 形容詞！ ／ What ＋ a ＋ 形容詞 ＋ 名詞！', [['[How] beautiful!', 'なんて美しいんだ！'], ['[What a] big clock!', 'なんて大きな時計だ！']], '形容詞だけなら How、名詞まで入るなら What a ～。語順を入れかえず、感動した気持ちをそのまま文頭に置く。', ['How a tall tower', 'What a tall tower', '名詞（tower）があるので What a。']),
+  'g1u8.p1': L('eddy', 'want to ／ try to ／ need to', '主語 ＋ want [try / need] to ＋ 動詞の原形', [['I [want to] visit Kenya.', '私はケニアを訪れたい。'], ['We [try to] save water.', '私たちは水を節約しようとしている。'], ['I [need to] clean the beach.', '私は浜辺を掃除する必要がある。']], '「～したい・しようとする・する必要がある」は、to のあとに動詞の原形。to のあとは、s も ing も付けない。', ['She wants play soccer', 'She wants to play soccer', 'want のあとは to ＋ 原形。']),
+  'g1u8.p2': L('anna', '「何がしたい？」と注文', 'What do you want to ＋ 動詞? ／ I\'d like ～.', [['What do you [want to] do?', 'あなたは何をしたいですか。'], ['What would you like? — I\'d [like] a sandwich.', 'ご注文は？―サンドイッチをください。'], ['Would you like some tea? — Yes, [please].', 'お茶はいかが？―はい、お願いします。']], 'I\'d like ～ は I want ～ のていねいな言い方。店では Would you like ～? と聞かれ、Yes, please. / No, thank you. で答える。', ['Yes, I would like', 'Yes, please', '申し出には please / thank you で答えるのが自然。']),
+  'g1u8.p3': L('chen', 'look ＋ 形容詞', '主語 ＋ look ＋ 形容詞（～に見える）', [['You [look] happy today.', '今日はうれしそうね。'], ['He looks [tired].', '彼は疲れているように見える。']], 'look は「見る」だけでなく、「～に見える」の意味では、うしろに形容詞をそのまま置く。副詞（happily）や to は付けない。', ['You look happily', 'You look happy', 'look のうしろは形容詞。']),
+  // ================= 1年3学期 =================
+  'g1u9.p1': L('chen', '過去形：-ed と不規則', '主語 ＋ 動詞の過去形 ＋ 過ぎた時', [['I [visited] Kyoto last winter.', '私はこの前の冬、京都を訪れた。'], ['She [went] to Canada. / We [ate] soba.', '彼女はカナダへ行った。／私たちはそばを食べた。']], '過ぎたことは動詞の形を変える。ふつうは -ed（play → played）、不規則動詞は go → went、eat → ate、see → saw などを一つずつ覚える。', ['She goed to the park', 'She went to the park', 'go の過去形は goed ではなく went。']),
+  'g1u9.p2': L('chen', 'Did ～? では原形に戻る', 'Did ＋ 主語 ＋ 動詞の原形 ～?', [['[Did] you go skiing?', 'スキーに行きましたか。'], ['Yes, I [did]. / No, I [didn\'t].', 'はい。／いいえ。'], ['What did you [do]?', '何をしましたか。']], '過去の疑問文は Did が「過去」を引き受けるので、動詞は原形に戻る。Did you went ～? にはならない。', ['Did you went', 'Did you go', 'Did のあとは原形。']),
+  'g1u9.p3': L('chen', 'didn\'t のあとも原形', '主語 ＋ didn\'t ＋ 動詞の原形', [['I [didn\'t] go out yesterday.', '私は昨日出かけなかった。'], ['He didn\'t [finish] his homework.', '彼は宿題を終えなかった。']], '過去の否定も同じ。didn\'t が過去を引き受けるので、動詞は原形。', ['I didn\'t went', 'I didn\'t go', 'didn\'t のあとは原形。']),
+  'g1u10.p1': L('anna', 'be動詞の過去：was / were', 'I・he・she・it ＋ was ／ you・we・they ＋ were', [['I [was] nervous.', '私は緊張していた。'], ['We [were] very happy.', '私たちはとてもうれしかった。'], ['[Was] it exciting?', 'わくわくした？']], 'am・is は was、are は were。主語に合わせて選ぶ。否定は was not / were not（wasn\'t / weren\'t）。', ['They was', 'They were', 'they には were。']),
+  'g1u10.p2': L('anna', '過去進行形：was / were ＋ ing', '主語 ＋ was / were ＋ 動詞の ing 形', [['I [was watching] TV at nine.', '私は9時にテレビを見ていた。'], ['They [were practicing] then.', '彼らはそのとき練習していた。']], '「そのとき～していた」は、過去を表す be動詞（was / were）と ing 形のセット。', ['We were play', 'We were playing', 'were のあとは ing 形。']),
+  'g1u10.p3': L('riko', 'There is ／ There are', 'There ＋ is（単数）／ are（複数）＋ 名詞 ＋ 場所', [['There [is] a big tree near the camp.', 'キャンプ場の近くに大きな木がある。'], ['There [are] many stars in the sky.', '空にたくさんの星がある。'], ['[Is] there a lake near here?', 'この近くに湖はありますか。']], '「～がある・いる」は There is / are。あとに来る名詞が単数なら is、複数なら are。過去なら was / were。', ['There is three cats', 'There are three cats', '名詞（cats）が複数なので are。']),
+  // ================= 2年1学期 =================
+  'g2u0.p1': L('anna', '過去形の総復習', '主語 ＋ 過去形 ／ Did ＋ 主語 ＋ 原形 ／ didn\'t ＋ 原形', [['I [went] to Hawaii.', '私はハワイへ行った。'], ['[Did] you visit your grandfather?', 'おじいさんを訪ねましたか。'], ['I [didn\'t] go to school yesterday.', '私は昨日学校へ行かなかった。']], '過去の肯定は動詞を過去形に、疑問と否定は did が過去を引き受けて動詞は原形。この対応を、2年の土台にする。', ['I didn\'t went', 'I didn\'t go', 'did / didn\'t のあとは原形。']),
+  'g2u0.p2': L('anna', 'was / were と過去進行形', 'was・were ＋ 状態 ／ was・were ＋ ～ing', [['It [was] very hot yesterday.', '昨日はとても暑かった。'], ['We [were playing] soccer then.', '私たちはそのときサッカーをしていた。'], ['There [were] many people.', 'たくさんの人がいた。']], 'be動詞の過去は主語で was / were を選ぶ。「そのとき～していた」は was / were ＋ ing。There is の過去は There was / were。', ['She was watched TV', 'She was watching TV', 'be動詞のあとの動詞は ing 形。']),
+  'g2u1.p1': L('anna', 'be going to：予定', '主語 ＋ am / are / is ＋ going to ＋ 動詞の原形', [['I [am going to] visit Singapore.', '私はシンガポールを訪れる予定だ。'], ['[Are] you [going to] buy souvenirs?', 'おみやげを買うつもり？'], ['She [is going to] take a train.', '彼女は電車に乗る予定だ。']], 'すでに決まっている予定には be going to。be動詞は主語に合わせ、to のあとは原形。疑問は be動詞を前へ。', ['I going to visit', 'I am going to visit', 'be動詞（am）を落とさない。']),
+  'g2u1.p2': L('jun', 'will：意志と予測', '主語 ＋ will ＋ 動詞の原形', [['I [will] help you.', '手伝うよ。'], ['It [will] be sunny tomorrow.', '明日は晴れるだろう。'], ['[Will] you open the window?', '窓を開けてくれる？']], 'will はその場の決心や予測。主語が何でも形は同じで、あとは原形。will not は won\'t。Will you ～? は依頼にもなる。', ['She will goes', 'She will go', 'will のあとの動詞に s は付けない。']),
+  'g2u1.p3': L('chen', 'SVOO と SVOC', '主語 ＋ 動詞 ＋ 人 ＋ 物 ／ 主語 ＋ call・make ＋ O ＋ C', [['Daniel [gave me] a map.', 'ダニエルは私に地図をくれた。'], ['We [call him] Danny.', '私たちは彼をダニーと呼ぶ。'], ['The news [made me happy].', 'そのニュースは私を喜ばせた。']], 'give / show / tell / send は「人」が先、「物」があと。call と make は O = C の関係になり、call O 名詞、make O 形容詞。', ['They call he Eddy', 'They call him Eddy', '動詞のあとは目的格（him）。']),
+  'g2u2.p1': L('riko', 'when と if', 'When ＋ 主語 ＋ 動詞, ～. ／ If ＋ 主語 ＋ 動詞, ～.', [['[When] I was a child, I lived in Osaka.', '子どものころ、大阪に住んでいた。'], ['[If] it rains tomorrow, we will stay home.', '明日雨なら、家にいる。']], '時は when、条件は if。どちらも、未来のことでも if / when の中は現在形（will を使わない）。文の前半に置いたら、コンマで区切る。', ['If it will rain', 'If it rains', 'if の中は未来でも現在形。']),
+  'g2u2.p2': L('riko', 'because：理由', '主語 ＋ 動詞 ＋ because ＋ 主語 ＋ 動詞', [['I like ramen [because] it is delicious.', 'おいしいのでラーメンが好きだ。'], ['Why were you late? — [Because] I missed the bus.', 'なぜ遅れたの？―バスに乗りそこねたから。']], '理由は because ＋ 主語 ＋ 動詞。Why で聞かれたら、Because で答える。because のあとにも、主語と動詞を忘れない。', ['I like summer because is fun', 'I like summer because it is fun', 'because のあとにも主語（it）が必要。']),
+  'g2u2.p3': L('chen', 'that：「～ということ」', 'think・know・hope ＋ (that) ＋ 主語 ＋ 動詞', [['I think [that] ramen is a great food.', 'ラーメンはすばらしい食べ物だと思う。'], ['I hope [that] you will come.', 'あなたが来てくれるといいな。']], '考えや知っていることは、think / know / hope / believe のあとに「that ＋ 文」を続ける。that は省略できる。', ['I think because she is right', 'I think that she is right', '「～と思う」は because ではなく that。']),
+  'g2u3.p1': L('jun', '不定詞：目的と原因', 'to ＋ 動詞の原形 ＝ 「～するために」「～して」', [['I went to the library [to study].', '勉強するために図書館へ行った。'], ['I\'m glad [to see] you.', 'あなたに会えてうれしい。']], '目的は to ＋ 原形（～するために）。うれしい・驚いたなどの形容詞のあとの to ＋ 原形は、その感情の原因（～して）。', ['I went to the park play soccer', 'I went to the park to play soccer', '目的を表すには to が必要。']),
+  'g2u3.p2': L('jun', '名詞を後ろから説明する to', '名詞 ＋ to ＋ 動詞の原形（～するための）', [['I want something cold [to drink].', '何か冷たい飲み物がほしい。'], ['She has a lot of homework [to do].', '彼女にはやるべき宿題がたくさんある。']], '名詞のうしろに to ＋ 動詞を置くと「～するための・～すべき」。something to drink のように、説明される名詞が先に来る。', ['I have no time play games', 'I have no time to play games', '名詞のうしろに to が必要。']),
+  'g2u3.p3': L('chen', 'It is ～ to ...', 'It is ＋ 形容詞 ＋ to ＋ 動詞の原形', [['It is [important to] listen to others.', '人の話を聞くことは大切だ。'], ['It is fun [to] learn a new language.', '新しい言語を学ぶのは楽しい。']], 'It は仮の主語で、「本当の主語」は to 以下。It is 形容詞 to ～ で、「～することは…だ」。', ['It is good eat breakfast', 'It is good to eat breakfast', 'to ＋ 原形が必要。']),
+};
+
+// ---------- レッスンを会話台本に変える ----------
+const OPEN = {
+  chen: ['normal', 'Listen carefully. This is the key point.', 'ここが、このパートの要点よ。戦う前に頭に入れておきなさい。'],
+  eddy: ['normal', 'Listen up. This is the key.', '聞け。ここが要だ。戦う前に押さえておこう。'],
+  jun: ['think', 'Listen. Key point.', '要点だ。戦う前に、型を頭に入れておけ。'],
+  anna: ['normal', 'Briefing. Here is the key point.', 'ブリーフィングよ。このパートの要点を共有するわ。'],
+  riko: ['normal', 'Take notes. This is the key point.', 'メモの準備はいい？ このパートの要点はここ。'],
+  fumiya: ['smug', 'Hey. Quick tip.', 'なあ、先にコツを教えとく。'],
+  daniel: ['smug', 'Let me tell you something useful.', '役に立つ話をしておこう。'],
+};
+export function lessonScript(key, bg) {
+  const Ls = LESSONS[key]; if (!Ls) return null;
+  const [expr, en, ja] = OPEN[Ls.who] || OPEN.chen;
+  const strip = s => s.replace(/[\[\]]/g, '');
+  const out = [];
+  if (bg) out.push({ bg });
+  out.push({ cast: [[Ls.who, 0.5, expr]] });
+  out.push([Ls.who, expr, en, ja]);
+  out.push({ board: { title: Ls.title, formula: Ls.formula, rows: Ls.ex } });
+  Ls.ex.forEach(([e, j], i) => out.push([Ls.who, 'normal', strip(e), j]));
+  out.push([Ls.who, 'think', 'Here is the reason.', '【なぜ？】' + Ls.why]);
+  const [wrong, right, note] = Ls.trap;
+  out.push([Ls.who, 'angry', `Not "${wrong}." Say "${right}."`, '【よくある間違い】' + note]);
+  out.push([Ls.who, 'smug', 'Now, try it.', 'では、実戦で確かめて。']);
+  out.push({ board: null });
+  return out;
+}
