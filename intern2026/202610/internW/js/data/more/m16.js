@@ -105,7 +105,7 @@ export default {
       Cc('It is wrong ___ lie to your friends.', 2, ['to', 'for', 'at', 'by'], '友だちにうそをつくのはよくないことです。', 'it-to'),
       Cc('It will be great ___ see you again in Honolulu.', 0, ['to', 'for', 'at', 'of'], 'ホノルルでまたあなたに会えたらすばらしいです。', 'it-to'),
       Cc('It is important ___ the rules.', 3, ['to follow', 'follow', 'follows', 'to follows'], 'ルールを守ることは大切です。', 'it-to'),
-      Cc('It is hard ___ in a cold room.', 1, ['sleep', 'to sleep', 'sleeps', 'to sleeping'], '寒い部屋で眠るのはつらいです。', 'it-to'),
+      Cc('It is hard ___ in a cold room.', 1, ['to sleep', 'sleep', 'sleeps', 'to sleeping'], '寒い部屋で眠るのはつらいです。', 'it-to'),
       Cc('It is fun ___ new recipes.', 2, ['to try', 'try', 'tries', 'tried'], '新しいレシピを試すのは楽しいです。', 'it-to'),
       Rr('anna', 'Is it safe to walk here at night?', 1, ['No. It is dangerous to walk here.', 'No. It dangerous to walk here.', 'No. It is dangerous walk here.'], 'it-to', 'ここは夜に歩いても安全？'),
       Rr('eddy', 'Is it important to take notes?', 0, ['Yes. It is important to take them.', 'Yes. It important to take them.', 'Yes. It is important take them.'], 'it-to', 'ノートを取るのは大事か？'),
