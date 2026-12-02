@@ -3,22 +3,22 @@
 //  ・ステージは順番に開く。クリア済みは何度でも遊べる（周回でも力は伸び続ける）
 //  ・得点が低い／復習の時期が来たステージには「さび」の印
 // ============================================================
-import { S, save, stat, fmt, DAILY, daily, statSum, STATS, STAT_INFO, addXP, grow, xpNeed, maxHP, exportCode, importCode, reset, saveSlot, loadSlot, slotData, SLOTS } from './save.js?v=31';
-import { h, btn, layer, hud, toast, modal, confirmBox, alertBox, face, $ } from './ui.js?v=31';
-import { runBattle, GEAR, rankOf } from './battle.js?v=31';
-import { runTalk } from './talk.js?v=31';
-import { NODE, ORDER, UNIT, poolIds, dueCount, weakTags, unitOrder, QB, unitMastery, CONQ, spellTier, spellProgress, weakness } from './review.js?v=31';
-import { TERMS } from './data/index.js?v=31';
-import { SCRIPTS } from './data/scripts.js?v=31';
-import { LESSONS, lessonScript } from './data/lessons.js?v=31';
-import { EXPL, TAGNAME } from './data/explain.js?v=31';
-import { CHARS } from './data/chars.js?v=31';
-import { sfx, play, applyVolume, setTermSongs } from './audio.js?v=31';
-import { speak } from './speech.js?v=31';
-import * as stage from './stage.js?v=31';
-import { G, esc, sleep } from './core.js?v=31';
-import { ending } from './cinema.js?v=31';
-import { teaGame, labGame, reportGame, SHOP, buy } from './minigames.js?v=31';
+import { S, save, stat, fmt, DAILY, daily, statSum, STATS, STAT_INFO, addXP, grow, xpNeed, maxHP, exportCode, importCode, reset, saveSlot, loadSlot, slotData, SLOTS } from './save.js?v=32';
+import { h, btn, layer, hud, toast, modal, confirmBox, alertBox, face, $ } from './ui.js?v=32';
+import { runBattle, GEAR, rankOf } from './battle.js?v=32';
+import { runTalk } from './talk.js?v=32';
+import { NODE, ORDER, UNIT, poolIds, dueCount, weakTags, unitOrder, QB, unitMastery, CONQ, spellTier, spellProgress, weakness } from './review.js?v=32';
+import { TERMS } from './data/index.js?v=32';
+import { SCRIPTS } from './data/scripts.js?v=32';
+import { LESSONS, lessonScript } from './data/lessons.js?v=32';
+import { EXPL, TAGNAME } from './data/explain.js?v=32';
+import { CHARS } from './data/chars.js?v=32';
+import { sfx, play, applyVolume, setTermSongs } from './audio.js?v=32';
+import { speak } from './speech.js?v=32';
+import * as stage from './stage.js?v=32';
+import { G, esc, sleep } from './core.js?v=32';
+import { ending } from './cinema.js?v=32';
+import { teaGame, labGame, reportGame, SHOP, buy } from './minigames.js?v=32';
 
 const ICON = { talk: '💬', battle: '⚔️', prep: '🛡️', boss: '👹', gate: '🧱' };
 const nodeIdx = id => ORDER.indexOf(id);
@@ -283,6 +283,7 @@ export function showStatus() {
 
 // ---------- 修行場 ----------
 export function showTrain() {
+  checkSpellUnlock();   // 修行場を開いたときにも、つづりの解禁を知らせる
   G.mode = 'train'; stage.ST.bg = 'map'; stage.setActors([]); hud().innerHTML = '';
   const seen = Object.keys(S.mastery).filter(id => QB[id]);
   const due = seen.filter(id => S.clock >= S.mastery[id].due || S.mastery[id].b <= 1);
