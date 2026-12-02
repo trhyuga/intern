@@ -4,8 +4,8 @@
 //  ・🔊 ボタンを押したときだけ、今の読み上げを止めて読み直す（interrupt）
 //  ・idle()：いま並んでいる読み上げが全部終わったら resolve（会話や戦闘は、これを待ってから先へ進む）
 // ============================================================
-import { S } from './save.js?v=11';
-import { duckBgm } from './audio.js?v=11';
+import { S } from './save.js?v=12';
+import { duckBgm } from './audio.js?v=12';
 
 let voice = null, VM = [], VF = [];
 const FEM = /samantha|ava|allison|susan|victoria|karen|moira|tessa|serena|fiona|kate|zira|aria|jenny|michelle|emma|female|google us english|google uk english female|joanna|amy|salli|kendra|nicky|siri.*female/i;
@@ -23,16 +23,16 @@ function pickVoice() {
 }
 try { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; } catch (e) { }
 
-// キャラごとの声：性別（その端末にある男声／女声から選ぶ）・高さ・速さ。端末に声が少なくても、高さと速さで聞き分けられる
+// キャラごとの声：聞き取りやすさを優先して、すべて女声。端末にある女声から選び、高さと速さを少しずつ変えて聞き分けられるようにする
 const VOICES = {
-  narr:   { g: 'm', i: 0, pitch: 0.78, rate: 0.92 },
-  eddy:   { g: 'm', i: 1, pitch: 1.05, rate: 1.0 },
-  jun:    { g: 'm', i: 2, pitch: 0.88, rate: 0.95 },
-  fumiya: { g: 'm', i: 3, pitch: 0.72, rate: 0.88 },
-  daniel: { g: 'm', i: 0, pitch: 0.92, rate: 1.0 },
-  chen:   { g: 'f', i: 0, pitch: 0.92, rate: 0.95 },
-  anna:   { g: 'f', i: 1, pitch: 1.08, rate: 1.0 },
-  riko:   { g: 'f', i: 2, pitch: 1.28, rate: 1.05 },
+  narr:   { g: 'f', i: 0, pitch: 1.0, rate: 0.95 },
+  chen:   { g: 'f', i: 0, pitch: 0.95, rate: 0.95 },
+  anna:   { g: 'f', i: 1, pitch: 1.05, rate: 1.0 },
+  riko:   { g: 'f', i: 2, pitch: 1.12, rate: 1.0 },
+  eddy:   { g: 'f', i: 3, pitch: 1.0, rate: 1.0 },
+  jun:    { g: 'f', i: 1, pitch: 0.92, rate: 0.95 },
+  fumiya: { g: 'f', i: 2, pitch: 0.95, rate: 0.95 },
+  daniel: { g: 'f', i: 3, pitch: 0.92, rate: 0.95 },
 };
 function voiceFor(who) {
   const c = VOICES[who]; if (!c) return { v: voice, pitch: 1, rate: 1 };

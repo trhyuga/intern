@@ -4,8 +4,8 @@
 //  （Unit 7 What are World Heritage sites and their problems?：受け身の平叙文・疑問文・by つき・助動詞つき）
 //  例文・会話はすべてこのゲームのオリジナル
 // ============================================================
-import { C, R, O, TF, L, FX, F, RD } from './q.js?v=11';
-import { wordQs, irregQs } from './wordq.js?v=11';
+import { C, R, O, TF, L, FX, F, RD } from './q.js?v=12';
+import { wordQs, irregQs } from './wordq.js?v=12';
 
 const MOB = {
   pale:  { name: 'ペイル', shape: 'ghost', c1: '#161a24', c2: '#bfe8ff', glyph: 'was done', seed: 61 },
