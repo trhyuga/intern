@@ -3,10 +3,10 @@
 //  ・ユニットごとに選んだ単語の一覧 → 意味（英→日）・英語（日→英）・つづり・聞き取り・ペアつなぎ
 //  ・まぎらわしい選択肢は、同じ品詞で意味が重ならない語から選ぶ（種を決めた乱数で毎回同じ）
 // ============================================================
-import { W, IRREG } from './words.js?v=32';
-import { seeded, hash } from '../core.js?v=32';
-import { AVOID, JA_FIX } from './word_fix.js?v=32';
-import { SPELL_IDX, tierOfIdx } from './spell_core.js?v=32';
+import { W, IRREG } from './words.js?v=33';
+import { seeded, hash } from '../core.js?v=33';
+import { AVOID, JA_FIX } from './word_fix.js?v=33';
+import { SPELL_IDX, tierOfIdx } from './spell_core.js?v=33';
 
 export const BANK = {};
 W.forEach(w => { BANK[w[0].toLowerCase()] = { en: w[0], ja: JA_FIX[w[0].toLowerCase()] || w[1], pos: w[2], cat: w[3], lv: w[4], gr: w[5] }; });
@@ -55,7 +55,7 @@ export function wordQs(list, modes = ['e2j', 'j2e', 'spell', 'listen'], { double
       const o = mix(r, [w, ...d]); const a = o.indexOf(w);
       if (m === 'e2j') qs.push({ id: 'w.' + w.en + '.e2j', t: 'choice', mode: 'e2j', q: w.en, o: o.map(x => x.ja), a, g: 'word', st: 'VOC', word });
       else qs.push({ id: 'w.' + w.en + '.lis', t: 'listen', say: w.en, p: '🎧 聞こえた単語の意味は？', o: o.map(x => x.ja), a, g: 'listen', st: 'LIS', word });
-    } else if (m === 'j2e' || (m === 'spell' && !/^[A-Za-z]{3,12}$/.test(w.en))) {
+    } else if (m === 'j2e' || (m === 'spell' && !/^[A-Za-z]{2,12}$/.test(w.en))) {
       const d = distract(w, 3, r, 'en');
       const o = mix(r, [w, ...d]); const a = o.indexOf(w);
       qs.push({ id: 'w.' + w.en + '.j2e', t: 'choice', mode: 'j2e', q: jaMain(w.ja), o: o.map(x => x.en), a, g: 'word', st: 'VOC', word, ja: w.ja !== jaMain(w.ja) ? w.ja : undefined });

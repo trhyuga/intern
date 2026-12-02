@@ -5,8 +5,8 @@
 //  ・効果音：正解・ミス・攻撃・レベルアップなど
 //  ・iPhone で他のアプリから戻った時に音が止まる問題への手当ては internV の audio.js と同じ考え方
 // ============================================================
-import { IOS, seeded } from './core.js?v=32';
-import { S } from './save.js?v=32';
+import { IOS, seeded } from './core.js?v=33';
+import { S } from './save.js?v=33';
 
 const midi = n => 440 * Math.pow(2, (n - 69) / 12);
 let ctx = null, master = null, bgmG = null, seG = null, rev = null, noiseBuf = null, duck = null;
