@@ -4,13 +4,13 @@
 //  形式：choice / listen / reply / order / spell / tf / match / fixit / fill / read
 //  間違えたときの解説は explain()（すぐに出して理解をうながす）
 // ============================================================
-import { h, btn, blanks, face, modal } from './ui.js?v=35';
-import { esc, shuffle, sleep, vibrate } from './core.js?v=35';
-import { sfx } from './audio.js?v=35';
-import { speak, idle } from './speech.js?v=35';
-import { EXPL } from './data/explain.js?v=35';
-import { CHARS } from './data/chars.js?v=35';
-import { S } from './save.js?v=35';
+import { h, btn, blanks, face, modal } from './ui.js?v=36';
+import { esc, shuffle, sleep, vibrate } from './core.js?v=36';
+import { sfx } from './audio.js?v=36';
+import { speak, idle } from './speech.js?v=36';
+import { EXPL } from './data/explain.js?v=36';
+import { CHARS } from './data/chars.js?v=36';
+import { S } from './save.js?v=36';
 
 // 正しい答えの英文（解説や読み上げに使う）
 export function answerText(q) {
@@ -86,7 +86,8 @@ function hintBtn(box, bs, correct, opt) {
     wrong.forEach(i => { bs[i].disabled = true; bs[i].classList.add('gone'); });
     b.remove(); opt.onHint && opt.onHint();
   };
-  box.append(b);
+  // 画面に収まらなくても見逃さないように、ヒントは問題の見出し（いちばん上）の右に置く
+  const lab = box.querySelector('.qlabel'); (lab || box).append(b);
 }
 function mark(bs, i, a) { bs.forEach((b, k) => { b.disabled = true; if (k === a) b.classList.add('ok'); else if (k === i) b.classList.add('ng'); }); }
 function prompt(box, label, main, sub) {

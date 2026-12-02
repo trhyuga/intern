@@ -407,3 +407,14 @@ button{font-family:inherit;color:inherit}
 .bar.s i{background:linear-gradient(90deg,#6fd3ff,#b8ecff);box-shadow:0 0 8px #6fd3ff}
 .archchips{margin-top:4px;font-size:11px;letter-spacing:.08em;color:#9fb4ff;text-shadow:0 0 6px rgba(0,0,0,.8)}
 .btools .sp.dim{opacity:.45}
+
+/* 画面に収まるように：ヒントは見出しの右上、戦闘のボタン（ヒール・ガード・バースト・回復）は小さくして、パネルの上に浮かせる */
+.qlabel{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.qlabel .hint{margin-left:auto;flex:none;align-self:center;white-space:nowrap}
+.bpanel{position:relative}
+.btools{position:absolute;right:8px;top:-46px;margin:0;gap:6px;z-index:3;pointer-events:auto}
+.btools .btn{flex:0 0 auto;min-height:34px;padding:4px 11px;font-size:12px;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.45)}
+@media (max-height:700px){
+  .bpanel{max-height:72%;padding-top:8px}
+  .choice{padding-top:9px;padding-bottom:9px}
+}
