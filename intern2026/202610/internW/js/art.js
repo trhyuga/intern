@@ -5,8 +5,8 @@
 //  ・ミュート（敵）：ぷるぷる動くので毎フレーム描く
 //  ・背景：場面ごとの止まった絵を一度だけ描いてしまい、上に動くもの（花びら・雪・霧）を重ねる
 // ============================================================
-import { CHARS } from './data/chars.js?v=15';
-import { seeded, hash } from './core.js?v=15';
+import { CHARS } from './data/chars.js?v=16';
+import { seeded, hash } from './core.js?v=16';
 
 const cache = new Map();
 const CACHE_MAX = 120;
@@ -41,6 +41,7 @@ export function charSprite(id, expr = 'normal', h = 300, blink = false) {
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const c = cv.getContext('2d');
   const u = h / 100, cx = W / 2;
+  c.save(); c.translate(cx, H); c.scale(0.9, 0.9); c.translate(-cx, -H);
   const hy = 15.5 * u, R = 10 * u;
   c.lineJoin = 'round'; c.lineCap = 'round';
   const F = L.g === 'f';
@@ -55,11 +56,13 @@ export function charSprite(id, expr = 'normal', h = 300, blink = false) {
   if (L.style === 'bob') { c.beginPath(); c.moveTo(cx - R * 1.12, hy); c.quadraticCurveTo(cx - R * 1.2, hy + 11 * u, cx - R * 0.7, hy + 12 * u); c.lineTo(cx + R * 0.7, hy + 12 * u); c.quadraticCurveTo(cx + R * 1.2, hy + 11 * u, cx + R * 1.12, hy); c.fill(); }
   // 脚
   const legTop = F ? 66 * u : 57 * u;
-  c.fillStyle = F ? '#22222e' : (L.pants || '#2a2d3c');
-  if (!F) { c.beginPath(); c.moveTo(cx - 8.5 * u, 56 * u); c.lineTo(cx - 7.5 * u, 95 * u); c.lineTo(cx - 2.2 * u, 95 * u); c.lineTo(cx - 0.6 * u, 62 * u); c.lineTo(cx + 0.6 * u, 62 * u); c.lineTo(cx + 2.2 * u, 95 * u); c.lineTo(cx + 7.5 * u, 95 * u); c.lineTo(cx + 8.5 * u, 56 * u); c.fill(); }
-  else { c.fillRect(cx - 6 * u, legTop, 4.2 * u, 95 * u - legTop); c.fillRect(cx + 1.8 * u, legTop, 4.2 * u, 95 * u - legTop); }
+  const lg = c.createLinearGradient(cx - 9 * u, 0, cx + 9 * u, 0); lg.addColorStop(0, shade(F ? '#22222e' : (L.pants || '#2a2d3c'), -0.2)); lg.addColorStop(0.5, shade(F ? '#2a2a38' : (L.pants || '#2a2d3c'), 0.12)); lg.addColorStop(1, shade(F ? '#22222e' : (L.pants || '#2a2d3c'), -0.3));
+  c.fillStyle = lg;
+  if (!F) { c.beginPath(); c.moveTo(cx - 8.5 * u, 56 * u); c.lineTo(cx - 7.5 * u, 95 * u); c.lineTo(cx - 2.2 * u, 95 * u); c.lineTo(cx - 0.6 * u, 62 * u); c.lineTo(cx + 0.6 * u, 62 * u); c.lineTo(cx + 2.2 * u, 95 * u); c.lineTo(cx + 7.5 * u, 95 * u); c.lineTo(cx + 8.5 * u, 56 * u); c.fill();
+    c.strokeStyle = 'rgba(255,255,255,.09)'; c.lineWidth = 0.5 * u; [-1, 1].forEach(k => { c.beginPath(); c.moveTo(cx + k * 4.6 * u, 60 * u); c.lineTo(cx + k * 4.9 * u, 95 * u); c.stroke(); c.beginPath(); c.moveTo(cx + k * 3.2 * u, 76 * u); c.lineTo(cx + k * 6.2 * u, 77 * u); c.stroke(); }); }
+  else { [-1, 1].forEach(k => { c.beginPath(); c.moveTo(cx + k * 1.8 * u, legTop); c.lineTo(cx + k * 6.4 * u, legTop); c.lineTo(cx + k * 5.6 * u, 95 * u); c.lineTo(cx + k * 2.2 * u, 95 * u); c.fill(); }); c.fillStyle = L.skin; [-1, 1].forEach(k => c.fillRect(cx + k * 3.9 * u - 1.9 * u, 84 * u, 3.8 * u, 11 * u)); c.fillStyle = '#e8e8f0'; [-1, 1].forEach(k => c.fillRect(cx + k * 3.9 * u - 2.1 * u, 90 * u, 4.2 * u, 5 * u)); }
   // 靴
-  c.fillStyle = '#121218'; ell(c, cx - 5 * u, 96.2 * u, 4.4 * u, 1.9 * u); c.fill(); ell(c, cx + 5 * u, 96.2 * u, 4.4 * u, 1.9 * u); c.fill();
+  [-1, 1].forEach(k => { const sg = c.createLinearGradient(0, 94 * u, 0, 98 * u); sg.addColorStop(0, '#2a2a34'); sg.addColorStop(1, '#0c0c12'); c.fillStyle = sg; ell(c, cx + k * 5 * u, 96.2 * u, 4.6 * u, 2 * u); c.fill(); c.fillStyle = 'rgba(255,255,255,.18)'; ell(c, cx + k * 5 * u - 1 * u, 95.4 * u, 1.8 * u, 0.5 * u); c.fill(); });
   // スカート
   if (F && !coat) { c.fillStyle = L.skirt || '#2c2f45'; c.beginPath(); c.moveTo(cx - 9 * u, 52 * u); c.lineTo(cx - 12 * u, 68 * u); c.lineTo(cx + 12 * u, 68 * u); c.lineTo(cx + 9 * u, 52 * u); c.fill(); c.strokeStyle = 'rgba(255,255,255,.08)'; c.lineWidth = 0.5 * u; for (let i = -3; i <= 3; i++) { c.beginPath(); c.moveTo(cx + i * 2.4 * u, 53 * u); c.lineTo(cx + i * 3.4 * u, 68 * u); c.stroke(); } }
   // ロングコート（後ろ）
@@ -108,6 +111,7 @@ export function charSprite(id, expr = 'normal', h = 300, blink = false) {
   const rim = c.createLinearGradient(0, 0, W, 0); rim.addColorStop(0, 'rgba(120,200,255,.0)'); rim.addColorStop(0.88, 'rgba(120,200,255,0)'); rim.addColorStop(1, 'rgba(140,210,255,.28)');
   c.fillStyle = rim; c.fillRect(0, 0, W, H);
   c.globalCompositeOperation = 'source-over';
+  c.restore();
   return remember(key, cv);
 }
 
@@ -134,8 +138,10 @@ function face2(c, cx, y, u, L, expr, blink) {
     c.strokeStyle = '#141016'; c.lineWidth = 0.95 * u; c.beginPath(); c.moveTo(x - rw - 0.3 * u * s, ey + 0.4 * u); c.quadraticCurveTo(x - 0.4 * u * s, ey - rh * 1.35, x + rw + 0.4 * u * s, ey - 0.3 * u); c.stroke();
     if (F_lash(L)) { c.lineWidth = 0.5 * u; c.beginPath(); c.moveTo(x + s * rw, ey - 0.3 * u); c.lineTo(x + s * (rw + 0.9 * u), ey - 0.9 * u); c.stroke(); }
   });
+  // ほお
+  c.fillStyle = 'rgba(255,110,110,.16)'; [-1, 1].forEach(k => { ell(c, cx + k * 6.2 * u, y + 5.6 * u, 2.4 * u, 1.3 * u); c.fill(); });
   // 鼻
-  c.strokeStyle = shade(L.skin, -0.3); c.lineWidth = 0.45 * u; c.beginPath(); c.moveTo(cx + 0.3 * u, y + 3.5 * u); c.lineTo(cx - 0.4 * u, y + 5.4 * u); c.lineTo(cx + 0.4 * u, y + 5.6 * u); c.stroke();
+  c.strokeStyle = shade(L.skin, -0.3); c.lineWidth = 0.4 * u; c.globalAlpha = 0.55; c.beginPath(); c.moveTo(cx - 0.3 * u, y + 5.2 * u); c.quadraticCurveTo(cx, y + 5.9 * u, cx + 0.5 * u, y + 5.3 * u); c.stroke(); c.globalAlpha = 1;
   // 口
   const my = y + 7.6 * u; c.strokeStyle = '#6a2a30'; c.lineWidth = 0.6 * u; c.beginPath();
   switch (expr) {
@@ -170,7 +176,8 @@ function hair2(c, cx, y, R, u, L) {
     default: // short
       P([[-10.8, 1], [-11.2, -7], [-6, -12.8], [2, -13.2], [9, -11], [11.2, -6], [10.8, 1], [9, -4.5], [5, -7.5], [1, -5], [-3, -8], [-7, -5], [-9.2, -1.5]]);
   }
-  c.strokeStyle = 'rgba(255,255,255,.25)'; c.lineWidth = 0.8 * u; c.beginPath(); c.arc(cx - 1 * u, y - 2 * u, R - 1.5 * u, Math.PI * 1.15, Math.PI * 1.45); c.stroke();
+  c.strokeStyle = 'rgba(255,255,255,.28)'; c.lineWidth = 0.9 * u; c.beginPath(); c.arc(cx - 1 * u, y - 2 * u, R - 1.5 * u, Math.PI * 1.15, Math.PI * 1.45); c.stroke();
+  c.strokeStyle = 'rgba(0,0,0,.28)'; c.lineWidth = 0.5 * u; for (let i = -4; i <= 4; i++) { c.beginPath(); c.moveTo(cx + i * 2.2 * u, y - 11 * u); c.quadraticCurveTo(cx + i * 2.6 * u, y - 6 * u, cx + i * 2.9 * u, y - 2 * u); c.stroke(); }
 }
 function star(c, x, y, r, col) { c.fillStyle = col; c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } c.closePath(); c.fill(); }
 function mapleLeaf(c, x, y, r, col) {
@@ -182,7 +189,7 @@ export { star, mapleLeaf };
 // 顔の位置（UI の丸い顔写真に使う）：スプライトの高さに対する割合
 export const FACE_Y = 0.155;
 
-export { drawMonster } from './monsters.js?v=15';
+export { drawMonster } from './monsters.js?v=16';
 
 // ---------- 背景 ----------
 const bgCache = new Map();
