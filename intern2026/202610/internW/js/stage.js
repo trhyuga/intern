@@ -56,6 +56,21 @@ export function shake(n = 8) { ST.shake = Math.max(ST.shake, n); }
 export function flash(col = '#fff', a = 0.6) { ST.flash = { col, a }; }
 export function fadeTo(v) { ST.fadeTarget = v; }
 
+// 敵の絵は重いので、少し小さめのキャンバスに 20 コマ／秒で描いてためておき、毎フレームはそれを貼るだけにする（iPhone の負荷を減らす）
+const mc = document.createElement('canvas'), mctx = mc.getContext('2d'); let mkey = '';
+function drawEnemyCached(c, e, p, bob, t) {
+  const size = Math.ceil(p.s * 2.3), px = Math.ceil(size * DPR);
+  const key = [Math.floor(t * 20), e.charge ? 1 : 0, e.flash > 0 ? 1 : 0, e.spec.name, px].join('|');
+  if (key !== mkey) {
+    mkey = key; if (mc.width !== px) { mc.width = px; mc.height = px; } else mctx.clearRect(0, 0, px, px);
+    mctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    drawMonster(mctx, e.spec, size / 2, size / 2, p.s, t, { flash: e.flash, alpha: 1, charge: e.charge });
+  }
+  c.save(); c.globalAlpha = e.alpha;
+  const shake = e.hurt > 0 ? Math.sin(t * 90) * 7 * e.hurt : 0;
+  c.drawImage(mc, p.x - size / 2 + shake, p.y + bob - size / 2, size, size);
+  c.restore();
+}
 let last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame);
@@ -75,7 +90,7 @@ function frame(now) {
     const p = enemyPos();
     const bob = Math.sin(t * 2) * p.s * 0.02 - (e.dead ? (1 - e.alpha) * 40 : 0);
     if (e.charge) { c.save(); c.globalAlpha = 0.35 + Math.sin(t * 20) * 0.2; const g = c.createRadialGradient(p.x, p.y, 10, p.x, p.y, p.s * 0.8); g.addColorStop(0, 'rgba(255,60,60,.7)'); g.addColorStop(1, 'rgba(255,0,0,0)'); c.fillStyle = g; c.fillRect(p.x - p.s, p.y - p.s, p.s * 2, p.s * 2); c.restore(); }
-    drawMonster(c, e.spec, p.x, p.y + bob, p.s, t, { hurt: e.hurt, flash: e.flash, alpha: e.alpha, charge: e.charge });
+    drawEnemyCached(c, e, p, bob, t);
   }
   // 人物
   const gy = H * ST.ground;
