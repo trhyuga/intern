@@ -2,12 +2,12 @@
 //  オープニングとタイトル（Canvas で描く。約40秒、スキップできる）
 //  夜の町 → ことばの光 → 霧（ミュート）がことばをのみこむ → 仲間たち → 夜明け → 題字
 // ============================================================
-import * as stage from './stage.js?v=8';
-import { charSprite } from './art.js?v=8';
-import { play, sfx } from './audio.js?v=8';
-import { h, btn, layer, hud } from './ui.js?v=8';
-import { seeded, sleep } from './core.js?v=8';
-import { speak, stopSpeak } from './speech.js?v=8';
+import * as stage from './stage.js?v=9';
+import { charSprite } from './art.js?v=9';
+import { play, sfx } from './audio.js?v=9';
+import { h, btn, layer, hud } from './ui.js?v=9';
+import { seeded, sleep } from './core.js?v=9';
+import { speak, stopSpeak } from './speech.js?v=9';
 
 const CAPS = [
   [0.5, 5.5, 'ことばは、人と人のあいだに\n引かれた地平線（ホライズン）。', 'Words are the horizon\ndrawn between people.'],
@@ -141,13 +141,25 @@ export function titleOverlay() {
 }
 
 // エンディング：一年の記録（実際の成績）と登場人物が流れる
-export function ending(S, stats) {
+export function ending(S, stats, kind = 'part1') {
   return new Promise(resolve => {
     stage.ST.bg = 'dawn'; stage.setActors([]); stage.setEnemy(null);
     play('ending');
     hud().innerHTML = '';
     const acc = S.log.answered ? Math.round(S.log.correct / S.log.answered * 100) : 0;
-    const lines = [
+    const FINAL = kind === 'final';
+    const mastered = Object.keys(S.conq || {}).length;
+    const lines = FINAL ? [
+      ['h', 'TRANSCEND HORIZON'], ['s', '― 完 ―'], ['g', ''],
+      ['k', '― 三年間の記録 ―'],
+      ['r', `答えた問題　${S.log.answered}`], ['r', `正答率　${acc}%`], ['r', `最大コンボ　${S.log.bestCombo}`], ['r', `撃破したボス　${S.log.bossWins}`], ['r', `制覇したユニット　${mastered}`], ['r', `話者レベル　${S.level}`],
+      ...stats.map(x => ['r', x]), ['r', `図鑑の単語　${Object.keys(S.words).length}`], ['g', ''],
+      ['k', '― 話者たち ―'],
+      ['r', 'あなた　……　話者'], ['r', 'Eddy　……　前衛'], ['r', 'Ms. Chen（Mei）　……　教官'], ['r', 'Jun　……　解析'], ['r', 'Riko　……　調査'], ['r', 'Anna　……　指揮'], ['r', 'Fumiya　……　先輩の話者'], ['r', 'Daniel　……　情報屋'], ['g', ''],
+      ['k', '― 沈黙の位階 ―'], ['r', '沈黙卿 ハッシュ'], ['r', '雑音公 スタティック'], ['r', '沈黙の王'], ['r', '刻喰らい クロノフェイジ'], ['r', '序列卿 スーペリア'], ['r', '受動卿 パシヴ'], ['r', '経験卿 エクスペリエンス'], ['r', '関係卿 リレイティヴ'], ['r', '沈黙の本体 ザ・グレート・サイレンス'], ['g', ''],
+      ['k', '― 学んだこと ―'], ['r', '中学英語 3年間のすべて'], ['r', 'be動詞から仮定法まで'], ['g', ''],
+      ['s', '地平線は、世界の果てじゃない。'], ['s', '次のことばが始まる場所だ。'], ['g', ''], ['h', 'Thank you for playing'], ['g', ''], ['g', ''],
+    ] : [
       ['h', 'TRANSCEND HORIZON'], ['s', '第一部「一年」'], ['g', ''],
       ['k', '― 記録 ―'],
       ['r', `答えた問題　${S.log.answered}`], ['r', `正答率　${acc}%`], ['r', `最大コンボ　${S.log.bestCombo}`], ['r', `撃破したボス　${S.log.bossWins}`], ['r', `話者レベル　${S.level}`],

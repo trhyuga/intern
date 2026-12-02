@@ -4,13 +4,13 @@
 //  形式：choice / listen / reply / order / spell / tf / match / fixit / fill / read
 //  間違えたときの解説は explain()（すぐに出して理解をうながす）
 // ============================================================
-import { h, btn, blanks, face, modal } from './ui.js?v=8';
-import { esc, shuffle, sleep, vibrate } from './core.js?v=8';
-import { sfx } from './audio.js?v=8';
-import { speak, idle } from './speech.js?v=8';
-import { EXPL } from './data/explain.js?v=8';
-import { CHARS } from './data/chars.js?v=8';
-import { S } from './save.js?v=8';
+import { h, btn, blanks, face, modal } from './ui.js?v=9';
+import { esc, shuffle, sleep, vibrate } from './core.js?v=9';
+import { sfx } from './audio.js?v=9';
+import { speak, idle } from './speech.js?v=9';
+import { EXPL } from './data/explain.js?v=9';
+import { CHARS } from './data/chars.js?v=9';
+import { S } from './save.js?v=9';
 
 // 正しい答えの英文（解説や読み上げに使う）
 export function answerText(q) {
@@ -42,6 +42,15 @@ function shuffled(q) {
   if (q.t === 'read') return { ...q, sub: { ...q.sub, ...mix(q.sub.o, q.sub.a, q.sub.x) } };
   if (q.o && typeof q.a === 'number') return { ...q, ...mix(q.o, q.a, q.x) };
   return q;
+}
+// 問題の種類ごとの英語の指示（問題を読み上げる前に、まず指示を読む）
+const INSTR = { listen: 'Listen.', reply: 'Respond.', order: 'Build the sentence.', spell: 'Spell it.', tf: 'True or false?', match: 'Match them.', fixit: 'Pick the wrong word.', fill: 'Type the missing word.', read: 'Read, and answer.' };
+function instrOf(q) { return q.t === 'choice' ? (q.mode === 'e2j' ? 'What does it mean?' : q.mode === 'j2e' ? 'In English?' : q.mode === 'irr' ? 'Choose the past form.' : 'Fill in the blank.') : INSTR[q.t]; }
+// 指示を読んでから、本文を読む（text が無ければ指示だけ）
+function announce(q, text, opt = {}) {
+  if (opt.autoSpeak === false) return;
+  const i = instrOf(q); if (i) speak(i, { who: 'narr', rate: 1.0 });
+  if (text) speak(text, opt.who ? { who: opt.who } : undefined);
 }
 export function ask(host, q0, opt = {}) {
   const q = shuffled(q0);
@@ -95,7 +104,7 @@ const RENDER = {
     if (q.mode !== 'j2e') main.append(sayBtn(q.q));
     box.append(main);
     if (q.ja && S.settings.ja) box.append(h('div', { class: 'qsub', html: esc(q.ja) }));
-    if (opt.autoSpeak !== false && q.mode !== 'j2e') speak(q.q);
+    announce(q, q.mode !== 'j2e' ? q.q : '', opt);
     const bs = choices(box, q.o, (i, b, bs) => { mark(bs, i, q.a); fin(i === q.a, i, q.x && q.x[i]); }, opt);
     hintBtn(box, bs, q.a, opt);
   },
@@ -103,7 +112,7 @@ const RENDER = {
     box.append(h('div', { class: 'qlabel', html: q.p || '🎧 Listen ／ 聞き取れ' }));
     const big = h('button', { class: 'bigsay', html: '🔊<small>もう一度</small>' }); big.onclick = () => speak(q.say, { force: true, interrupt: true });
     box.append(big);
-    setTimeout(() => speak(q.say, { force: true }), 250);
+    announce(q, q.say, opt);
     const bs = choices(box, q.o, (i, b, bs) => { mark(bs, i, q.a); fin(i === q.a, i, q.x && q.x[i]); }, opt);
     hintBtn(box, bs, q.a, opt);
   },
@@ -111,11 +120,12 @@ const RENDER = {
     const c = CHARS[q.who] || CHARS.chen;
     const bub = h('div', { class: 'bubble' }, face(q.who || 'chen', q.expr || 'normal', 56), h('div', { class: 'btext' }, h('b', { text: c.name }), h('div', { class: 'en', html: esc(q.line) }), (q.lineJa && S.settings.ja) ? h('div', { class: 'ja', text: q.lineJa }) : null), sayBtn(q.line, 'mini', q.who));
     box.append(h('div', { class: 'qlabel', html: q.p || '💬 Respond ／ 応答せよ' }), bub);
-    if (opt.autoSpeak !== false) speak(q.line, { who: q.who });
+    announce(q, q.line, { ...opt, who: q.who });
     const bs = choices(box, q.o, (i, b, bs) => { mark(bs, i, q.a); fin(i === q.a, i, q.x && q.x[i]); }, opt);
     hintBtn(box, bs, q.a, opt);
   },
-  order(box, q, fin) {
+  order(box, q, fin, opt) {
+    announce(q, '', opt);
     prompt(box, q.p || '🧩 Build the sentence ／ 構文を組み上げろ', null, q.ja);
     const ans = h('div', { class: 'tiles ans' }), pool = h('div', { class: 'tiles pool' });
     const picked = [];
@@ -138,7 +148,8 @@ const RENDER = {
     };
     box.append(ans, pool, go); draw();
   },
-  spell(box, q, fin) {
+  spell(box, q, fin, opt) {
+    announce(q, '', opt);
     prompt(box, q.p || '✍️ Spell it ／ つづりを刻め', `<span class="spj">${esc(q.ja)}</span>`, null);
     const slots = h('div', { class: 'slots' });
     const letters = q.w.split('');
@@ -162,13 +173,14 @@ const RENDER = {
   },
   tf(box, q, fin) {
     prompt(box, q.p || '⭕❌ True or false? ／ この英文は正しいか', blanks(q.s), q.ja);
-    box.querySelector('.qmain').append(sayBtn(q.s)); speak(q.s);
+    box.querySelector('.qmain').append(sayBtn(q.s)); announce(q, q.s, opt);
     const row = h('div', { class: 'tfrow' });
     const mk = (v, l) => { const b = h('button', { class: 'choice tf', html: l }); b.onclick = () => { [...row.children].forEach(x => x.disabled = true); const ok = v === q.a; b.classList.add(ok ? 'ok' : 'ng'); if (!ok) [...row.children].find(x => x !== b).classList.add('ok'); fin(ok, v, q.x); }; return b; };
     row.append(mk(true, '⭕ 正しい'), mk(false, '❌ まちがい'));
     box.append(row);
   },
-  match(box, q, fin) {
+  match(box, q, fin, opt) {
+    announce(q, '', opt);
     prompt(box, q.p || '🔗 Match them ／ 対応をつなげ', null, null);
     const L = h('div', { class: 'mcol' }), Rr = h('div', { class: 'mcol' });
     const pairs = q.pairs.map((p, i) => ({ en: p[0], ja: p[1], i }));
@@ -181,7 +193,8 @@ const RENDER = {
     }; Rr.append(b); return b; });
     box.append(h('div', { class: 'mgrid' }, L, Rr));
   },
-  fixit(box, q, fin) {
+  fixit(box, q, fin, opt) {
+    announce(q, '', opt);
     prompt(box, q.p || '🔍 Pick the wrong word ／ 間違った単語を選べ', null, q.ja);
     const row = h('div', { class: 'fixrow' });
     const ws = q.w.map((w, i) => { const b = h('button', { class: 'fword', text: w }); b.onclick = () => { ws.forEach(x => x.disabled = true); const ok = i === q.bad; b.classList.add(ok ? 'ok' : 'ng'); if (!ok) ws[q.bad].classList.add('ok'); fin(ok, i, q.x); }; row.append(b); return b; });
@@ -190,7 +203,7 @@ const RENDER = {
   },
   fill(box, q, fin) {
     prompt(box, q.p || '⌨️ Type the missing word ／ 空らんに入る語を入力', blanks(q.q), q.ja);
-    speak(q.q);
+    announce(q, q.q, opt);
     const inp = h('input', { class: 'fillin', autocomplete: 'off', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false', placeholder: q.hint || '' });
     const go = h('button', { class: 'go', html: 'けってい' });
     const check = () => { const v = inp.value.trim().toLowerCase().replace(/’/g, "'"); if (!v) return; inp.disabled = true; go.disabled = true; const ok = q.a.some(a => a.toLowerCase() === v); inp.classList.add(ok ? 'ok' : 'ng'); fin(ok, v, q.x); };
@@ -202,7 +215,7 @@ const RENDER = {
     const pass = h('div', { class: 'passage', html: esc(q.text).replace(/\n/g, '<br>') }); pass.append(sayBtn(q.text, 'mini'));
     box.append(pass);
     box.append(h('div', { class: 'qmain small', html: esc(q.sub.q) }));
-    speak(q.sub.q);
+    announce(q, q.sub.q, opt);
     const bs = choices(box, q.sub.o, (i, b, bs) => { mark(bs, i, q.sub.a); fin(i === q.sub.a, i, q.sub.x && q.sub.x[i]); }, opt);
     hintBtn(box, bs, q.sub.a, opt);
   },

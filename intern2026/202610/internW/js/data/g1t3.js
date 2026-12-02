@@ -3,8 +3,8 @@
 //  単元の題材と文法の順番は、東京書籍の令和7年度用「NEW HORIZON」年間指導計画（略案）1年 に合わせた
 //  例文・会話はすべてこのゲームのオリジナル。不規則動詞の問題は提供資料の一覧から作る
 // ============================================================
-import { C, R, O, TF, L, FX, F, RD } from './q.js?v=8';
-import { wordQs, irregQs } from './wordq.js?v=8';
+import { C, R, O, TF, L, FX, F, RD } from './q.js?v=9';
+import { wordQs, irregQs } from './wordq.js?v=9';
 
 const MOB = {
   frost:  { name: 'フロスト・エコー', shape: 'blob', c1: '#1a2430', c2: '#bfe8ff', glyph: 'past', seed: 31 },
@@ -129,7 +129,7 @@ export const T = {
         { id: 'g1s3-x', type: 'boss', big: true, title: '1年の大ボス：沈黙の王', pool: ['g1u1.p1', 'g1u1.p2', 'g1u1.p3', 'g1u2.p2', 'g1u3.p1', 'g1u3.p2', 'g1u4.p3', 'g1u5.p1', 'g1u5.p2', 'g1u5.p3', 'g1u6.p1', 'g1u6.p2', 'g1u7.p1', 'g1u7.p2', 'g1u8.p1', 'g1u9.p1', 'g1u9.p2', 'g1u9.p3', 'g1u9.irr', 'g1u10.p1', 'g1u10.p2', 'g1u10.p3'],
           weak: ['be-vs-do', '3sg-s', '3sg-q', 'prog', 'past-irr', 'past-q', 'past-neg', 'be-past', 'past-prog', 'there-is'], hp: 640, atk: 21, script: 'bigboss3',
           enemy: { name: '沈黙の王', shape: 'king', c1: '#0a0810', c2: '#ff2d55', glyph: 'THE GREAT SILENCE', crown: true, horns: true, size: 1.32, seed: 37 } },
-        { id: 'g1s3-e', type: 'talk', title: 'エピローグ「一年」', script: 'term3end', ending: true },
+        { id: 'g1s3-e', type: 'talk', title: 'エピローグ「一年」', script: 'term3end', ending: 'part1' },
       ],
     },
   ],

@@ -5,8 +5,8 @@
 //  ・効果音：正解・ミス・攻撃・レベルアップなど
 //  ・iPhone で他のアプリから戻った時に音が止まる問題への手当ては internV の audio.js と同じ考え方
 // ============================================================
-import { IOS, seeded } from './core.js?v=8';
-import { S } from './save.js?v=8';
+import { IOS, seeded } from './core.js?v=9';
+import { S } from './save.js?v=9';
 
 const midi = n => 440 * Math.pow(2, (n - 69) / 12);
 let ctx = null, master = null, bgmG = null, seG = null, rev = null, noiseBuf = null, duck = null;
@@ -174,6 +174,14 @@ export const SONGS = {
   battle_g3t1: { bpm: 162, root: 54, scale: DORIAN, prog: [0, 0, 6, 6, 5, 5, 4, 4], style: 'battle', seed: 216 },
   boss_g3t1: { bpm: 168, root: 49, scale: HARM, prog: [0, 5, 6, 4, 0, 5, 3, 4], style: 'boss', seed: 226 },
   bigboss_g3t1: { bpm: 176, root: 43, scale: HARM, prog: [0, 6, 5, 4, 0, 3, 5, 4], style: 'boss', seed: 236 },
+  map_g3t2:   { bpm: 98,  root: 50, scale: MINOR, prog: [0, 5, 3, 6, 0, 3, 4, 0], style: 'calm', seed: 207 },
+  battle_g3t2: { bpm: 164, root: 50, scale: HARM, prog: [0, 5, 6, 4, 0, 3, 6, 4], style: 'battle', seed: 217 },
+  boss_g3t2: { bpm: 170, root: 48, scale: HARM, prog: [0, 6, 5, 4, 0, 6, 3, 4], style: 'boss', seed: 227 },
+  bigboss_g3t2: { bpm: 178, root: 42, scale: HARM, prog: [0, 5, 3, 6, 0, 5, 4, 4], style: 'boss', seed: 237 },
+  map_g3t3:   { bpm: 92,  root: 57, scale: MAJOR, prog: [0, 5, 3, 4, 0, 5, 1, 4], style: 'calm', seed: 208 },
+  battle_g3t3: { bpm: 166, root: 48, scale: HARM, prog: [0, 5, 6, 4, 0, 3, 5, 4], style: 'battle', seed: 218 },
+  boss_g3t3: { bpm: 172, root: 46, scale: HARM, prog: [0, 6, 5, 4, 0, 6, 3, 4], style: 'boss', seed: 228 },
+  bigboss_g3t3: { bpm: 180, root: 40, scale: HARM, prog: [0, 5, 3, 6, 0, 5, 4, 4], style: 'boss', seed: 238 },
   hawaii:  { bpm: 104, root: 60, scale: MAJOR, prog: [0, 3, 4, 0, 0, 3, 4, 0], style: 'calm', seed: 120 },
   uk:      { bpm: 120, root: 58, scale: MAJOR, prog: [0, 3, 0, 4, 5, 1, 4, 0], style: 'pop', seed: 130 },
   winter:  { bpm: 90,  root: 63, scale: MAJOR, prog: [0, 5, 3, 4, 0, 5, 1, 4], style: 'calm', seed: 140 },

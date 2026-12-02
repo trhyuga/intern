@@ -116,6 +116,19 @@ export const EXPL = {
   'it-for-to':  { who: 'riko', t: 'It is ＋形容詞＋ for ＋人＋ to ＋原形「（人）が～することは…だ」。to 以下の動作をする人は for で示す。', ex: 'It is difficult for me to get up early.' },
   'want-obj-to':{ who: 'riko', t: 'want ＋人＋ to ＋原形「人に～してほしい」。人は目的格（me, him など）。want he to ～ にはならない。', ex: 'I want you to join us.' },
   'let-help':   { who: 'riko', t: 'let ＋人＋原形「人に～させる（許す）」、help ＋人＋原形「人が～するのを手伝う」。to は付けない。', ex: 'Let me carry it. / She helped me clean the room.' },
+  // ---- 3年2学期 ----
+  'indirect-q': { who: 'chen', t: '間接疑問文：疑問詞のあとは「主語＋動詞」の語順（ふつうの文の語順）。do / does / did は使わない。', ex: 'I don\'t know where he lives. / Do you know what time it is?' },
+  'svoo-wh':    { who: 'chen', t: 'tell / show / ask ＋人＋ what などの節：「人に～を教える」。節の中も主語＋動詞の語順。', ex: 'Tell me what you need. / She showed me where she lives.' },
+  'pp-mod':     { who: 'jun', t: '過去分詞が名詞を後ろから説明する：「～された〇〇」。a language spoken in India（インドで話されている言語）。', ex: 'This is a picture painted by my brother.' },
+  'ing-mod':    { who: 'jun', t: '現在分詞（ing）が名詞を後ろから説明する：「～している〇〇」。the girl playing the guitar（ギターをひいている女の子）。', ex: 'The boy running over there is my brother.' },
+  'rel-contact':{ who: 'riko', t: '〈名詞＋主語＋動詞〉で、名詞を説明できる（接触節）。目的格の that / which は省略されている形。', ex: 'This is the book I read yesterday.' },
+  'rel-who':    { who: 'riko', t: '人を説明する関係代名詞は who。who が主語のはたらきをするので、そのあとに動詞が続く。', ex: 'I know a girl who can speak four languages.' },
+  'rel-that':   { who: 'riko', t: '物を説明する関係代名詞は which か that（人にも that 可）。主格なら動詞が続き、目的格なら主語＋動詞が続く。', ex: 'The book that I bought is interesting. / A dog which runs fast.' },
+  // ---- 3年3学期 ----
+  'wish':       { who: 'chen', t: '〈I wish ＋ 主語 ＋ 過去形〉は「～ならいいのに」という、今の現実とちがう願い。be動詞は主語に関係なく were を使うのがふつう。can は could になる。', ex: 'I wish I could fly. / I wish I were taller.' },
+  'if-were':    { who: 'chen', t: '仮定法過去：〈If ＋ 主語 ＋ were ～, 主語 ＋ would ＋ 原形〉「もし～なら、…だろうに」。現実ではないことを仮定するので、動詞は過去形（be動詞は were）。', ex: 'If I were you, I would study harder.' },
+  'if-past':    { who: 'chen', t: 'be動詞以外の動詞も、仮定法では過去形：If I had time, I would help you. 結果の部分は would / could ＋ 原形。will は使わない。', ex: 'If I had a million yen, I would travel the world.' },
+  'rel-subj':   { who: 'riko', t: '主語を説明する関係代名詞：〈名詞 ＋ who [that / which] ＋ 動詞 ～ ＋ 述語〉。関係節の長いかたまりは、主語のうしろにまとめて置く。述語動詞は、元の主語に合わせる。', ex: 'The boy who is playing the guitar is my brother.' },
   // ---- 語・あいさつ ----
   'word':       { who: 'chen', t: 'ことばの意味を確認しよう。音でも覚えると忘れにくいよ。', ex: '' },
   'greet':      { who: 'chen', t: 'あいさつは場面で決まる表現。そのまま覚えちゃおう！', ex: 'Nice to meet you. — Nice to meet you, too.' },
@@ -139,6 +152,8 @@ export const TAGNAME = {
   'inf-purpose': '不定詞（目的）', 'inf-cause': '不定詞（感情の原因）', 'inf-adj': '不定詞（名詞を修飾）', 'it-to': 'It is ～ to ...',
   'have-to': 'have to', 'must': 'must / must not', 'ger-obj': '動名詞（目的語）', 'ger-subj': '動名詞（主語）', 'how-to': 'how to ～', 'wh-to': '疑問詞＋to', 'sv-adj-that': 'be＋形容詞＋that',
   'pf-exp': '現在完了（経験）', 'pf-exp-q': 'Have you ever ～?', 'pf-comp': '現在完了（完了）', 'pf-cont': '現在完了（継続）', 'pf-prog': '現在完了進行形', 'svoc-adj': 'SVOC（C＝形容詞）', 'svoo-that': 'SVOO（that節）', 'it-for-to': 'It is ～ for 人 to', 'want-obj-to': 'want 人 to ～', 'let-help': 'let / help 人 ＋原形',
+  'indirect-q': '間接疑問文', 'svoo-wh': 'SVOO（疑問詞の節）', 'pp-mod': '過去分詞の後置修飾', 'ing-mod': '現在分詞の後置修飾', 'rel-contact': '名詞＋主語＋動詞（接触節）', 'rel-who': '関係代名詞 who', 'rel-that': '関係代名詞 that / which',
+  'wish': 'I wish ～', 'if-were': '仮定法（If ～ were）', 'if-past': '仮定法（If ＋ 過去形）', 'rel-subj': '主語を説明する関係代名詞',
   'passive': '受け身', 'passive-q': '受け身の疑問文', 'passive-by': '受け身（by ～）', 'passive-modal': '助動詞つきの受け身',
   'comp-er': '比較級（-er）', 'sup-est': '最上級（-est）', 'comp-more': 'more / most', 'irr-comp': 'better / best', 'as-as': 'as ～ as', 'than': 'than',
 };
