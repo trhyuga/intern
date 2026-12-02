@@ -4,8 +4,8 @@
 //  （Unit 6 What does it mean to be a global citizen?：仮定法 I wish ／ If＋主語＋were ／ If＋過去形 ／ 主語を説明する関係代名詞）
 //  例文・会話はすべてこのゲームのオリジナル
 // ============================================================
-import { C, R, O, TF, L, FX, F, RD } from './q.js?v=13';
-import { wordQs } from './wordq.js?v=13';
+import { C, R, O, TF, L, FX, F, RD } from './q.js?v=14';
+import { wordQs } from './wordq.js?v=14';
 
 const MOB = {
   wishless: { name: 'ウィッシュレス', shape: 'ghost', c1: '#10121a', c2: '#ffe08a', glyph: 'wish', seed: 91 },
@@ -76,7 +76,7 @@ export const T = {
       q: {},
       nodes: [
         { id: 'g3s3-t', type: 'talk', title: '最後の壁', script: 'g3sa3intro' },
-        { id: 'g3s3-g', type: 'gate', title: '壁：Let\'s Have a Mini Debate（総合）', pool: ['g3u6.*', 'g3u5.*', 'g3u4.*', 'g3u3.*'], n: 20, need: { acc: 0.8, sum: 210 } },
+        { id: 'g3s3-g', type: 'gate', title: '壁：Let\'s Have a Mini Debate（総合）', pool: ['g3u6.*', 'g3u5.*', 'g3u4.*', 'g3u3.*'], n: 20, need: { acc: 0.8, sum: 318 } },
         { id: 'g3s3-pr', type: 'prep', title: '最終決戦準備（総復習）', boss: 'g3s3-x', pool: ['g1u5.*', 'g1u9.*', 'g2u1.*', 'g2u4.*', 'g2u6.*', 'g2u7.*', 'g3u1.*', 'g3u2.*', 'g3u3.*', 'g3u4.*', 'g3u5.*', 'g3u6.*'], n: 20 },
         { id: 'g3s3-x', type: 'boss', big: true, title: '最終ボス：沈黙の本体 ザ・グレート・サイレンス', pool: ['g1u5.p1', 'g1u5.p2', 'g1u7.p1', 'g1u9.p1', 'g1u9.p2', 'g1u10.p1', 'g2u1.p1', 'g2u1.p2', 'g2u2.p1', 'g2u3.p1', 'g2u4.p1', 'g2u4.p2', 'g2u5.p1', 'g2u6.p1', 'g2u6.p3', 'g2u7.p1', 'g2u7.p4', 'g3u1.p1', 'g3u1.p2', 'g3u2.p1', 'g3u2.p2', 'g3u3.p1', 'g3u4.p1', 'g3u4.p3', 'g3u5.p2', 'g3u5.p3', 'g3u6.p1', 'g3u6.p2', 'g3u6.p3'],
           weak: ['3sg-s', 'past-irr', 'past-q', 'going-to', 'will', 'have-to', 'comp-er', 'passive', 'pf-exp', 'pf-cont', 'pf-prog', 'indirect-q', 'pp-mod', 'rel-who', 'rel-that', 'wish', 'if-were', 'if-past'], hp: 2400, atk: 44, script: 'g3finalboss',

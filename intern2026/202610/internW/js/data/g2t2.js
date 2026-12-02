@@ -4,8 +4,8 @@
 //  （Unit 4 What is important in a homestay?／Unit 5 What design is good for everyone?／Unit 6 How can we make a good presentation?）
 //  例文・会話はすべてこのゲームのオリジナル
 // ============================================================
-import { C, R, O, TF, L, FX, F, RD } from './q.js?v=13';
-import { wordQs } from './wordq.js?v=13';
+import { C, R, O, TF, L, FX, F, RD } from './q.js?v=14';
+import { wordQs } from './wordq.js?v=14';
 
 const MOB = {
   rule:   { name: 'ルールバインダー', shape: 'cube', c1: '#161a24', c2: '#ff5a5a', glyph: 'MUST', seed: 51 },
@@ -181,7 +181,7 @@ export const T = {
       q: {},
       nodes: [
         { id: 'g2s2-t', type: 'talk', title: '壁（秩序の城壁）', script: 'g2sa2intro' },
-        { id: 'g2s2-g', type: 'gate', title: '壁：My School and School Life', pool: ['g2u4.*', 'g2u5.*', 'g2u6.*'], n: 18, need: { acc: 0.78, sum: 130 } },
+        { id: 'g2s2-g', type: 'gate', title: '壁：My School and School Life', pool: ['g2u4.*', 'g2u5.*', 'g2u6.*'], n: 18, need: { acc: 0.78, sum: 202 } },
         { id: 'g2s2-pr', type: 'prep', title: '決戦準備', boss: 'g2s2-x', pool: ['g2u4.*', 'g2u5.*', 'g2u6.*', 'g2u1.*', 'g2u2.*', 'g2u3.*'], n: 14 },
         { id: 'g2s2-x', type: 'boss', big: true, title: '大ボス：序列卿 スーペリア', pool: ['g2u4.p1', 'g2u4.p2', 'g2u4.p3', 'g2u5.p1', 'g2u5.p2', 'g2u5.p3', 'g2u6.p1', 'g2u6.p2', 'g2u6.p3', 'g2u1.p1', 'g2u1.p2', 'g2u1.p3', 'g2u2.p1', 'g2u2.p2', 'g2u3.p1', 'g2u3.p2'],
           weak: ['have-to', 'must', 'ger-obj', 'ger-subj', 'how-to', 'wh-to', 'sv-adj-that', 'comp-er', 'sup-est', 'comp-more', 'irr-comp', 'as-as'], hp: 880, atk: 28, script: 'g2bigboss2',

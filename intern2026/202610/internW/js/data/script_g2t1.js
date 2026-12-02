@@ -1,7 +1,7 @@
 // ============================================================
 //  2年1学期「揺らぐ地平」の会話。すべてのセリフを英語で読み上げ、下に日本語を出す
 // ============================================================
-import { R } from './q.js?v=13';
+import { R } from './q.js?v=14';
 
 export const SCRIPTS = {
   g2u0intro: [
@@ -100,7 +100,7 @@ export const SCRIPTS = {
     { bg: 'mute', song: 'gate', cast: [['chen', 0.5, 'normal']] },
     ['narr', '', 'The end of the first term of the second year. A wall rose again, taller than ever.', '二年目の一学期の終わり。壁がふたたび、これまでにない高さでそびえ立った。'],
     ['chen', 'normal', 'The theme is "My Favorite Japanese Food." Describe the food you love and why, in English.', 'お題は "My Favorite Japanese Food"。好きな日本食と、その理由を英語で語りなさい。'],
-    ['chen', 'think', 'Seventy-six percent correct or more, and total power of one hundred twelve or more. The first year is also on the exam.', '条件は正答率76％以上、力の総量112以上。……一年の範囲も試験に混ざるわ。'],
+    ['chen', 'think', 'Seventy-six percent correct or more, and total power of one hundred seventy or more. The first year is also on the exam.', '条件は正答率76％以上、力の総量170以上。……一年の範囲も試験に混ざるわ。'],
     ['chen', 'smug', 'Show me what you learned.', '学んだことを見せなさい。'],
   ],
   g2bigboss1: {

@@ -1,7 +1,7 @@
 // ============================================================
 //  3年2学期「つながる声」の会話。すべてのセリフを英語で読み上げ、下に日本語を出す
 // ============================================================
-import { R } from './q.js?v=13';
+import { R } from './q.js?v=14';
 
 export const SCRIPTS = {
   g3u4intro: [
@@ -50,7 +50,7 @@ export const SCRIPTS = {
     { bg: 'mute', song: 'gate', cast: [['chen', 0.5, 'normal']] },
     ['narr', '', 'December. The wall was made of voices, thousands of them whispering at once.', '十二月。壁は、声でできていた。何千もの声が、いっせいにささやいている。'],
     ['chen', 'normal', 'The theme is "My Activity Report." Report what you did, what you learned, and who helped you.', 'お題は "My Activity Report"。やったこと、学んだこと、助けてくれた人を報告しなさい。'],
-    ['chen', 'think', 'Eighty percent correct or more, and total power of one hundred eighty-five or more.', '条件は正答率80％以上、力の総量185以上。'],
+    ['chen', 'think', 'Eighty percent correct or more, and total power of three hundred or more.', '条件は正答率80％以上、力の総量300以上。'],
     ['chen', 'smug', 'Listen to the voices. One of them is calling you.', '声を聞きなさい。……その中の一つは、あなたを呼んでいる。'],
   ],
   g3bigboss2: {

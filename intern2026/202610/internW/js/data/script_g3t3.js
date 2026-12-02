@@ -1,7 +1,7 @@
 // ============================================================
 //  3年3学期「願いのことば」の会話と、物語の結末。すべてのセリフを英語で読み上げ、下に日本語を出す
 // ============================================================
-import { R } from './q.js?v=13';
+import { R } from './q.js?v=14';
 
 export const SCRIPTS = {
   g3u6intro: [
@@ -29,7 +29,7 @@ export const SCRIPTS = {
     { bg: 'mute', song: 'gate', cast: [['chen', 0.5, 'normal']] },
     ['narr', '', 'March. The last wall. A wall made of every unsaid word in the world, blocking the road to the Silence\'s heart.', '三月。最後の壁。世界じゅうの「言えなかったことば」でできた壁が、沈黙の心臓への道を塞ぐ。'],
     ['chen', 'normal', 'The theme is "Let\'s Have a Mini Debate." Say what you think, and say why. And listen to the other side.', 'お題は "Let\'s Have a Mini Debate"。考えを述べ、理由を述べ、そして相手の声を聞く。'],
-    ['chen', 'think', 'Eighty percent correct or more, and total power of two hundred ten or more. Three years of words stand here.', '条件は正答率80％以上、力の総量210以上。……三年間のことばが、ここに並んでいる。'],
+    ['chen', 'think', 'Eighty percent correct or more, and total power of three hundred eighteen or more. Three years of words stand here.', '条件は正答率80％以上、力の総量318以上。……三年間のことばが、ここに並んでいる。'],
     ['chen', 'smug', 'You are ready. I believe that.', 'あなたは、準備ができている。……そう信じてる。'],
   ],
   g3finalboss: {

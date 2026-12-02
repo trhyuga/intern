@@ -1,7 +1,7 @@
 // ============================================================
 //  3年1学期「経験という名の痕」の会話。すべてのセリフを英語で読み上げ、下に日本語を出す
 // ============================================================
-import { R } from './q.js?v=13';
+import { R } from './q.js?v=14';
 
 export const SCRIPTS = {
   g3u0intro: [
@@ -91,7 +91,7 @@ export const SCRIPTS = {
     { bg: 'mute', song: 'gate', cast: [['chen', 0.5, 'normal']] },
     ['narr', '', 'The end of the first term of the final year. The wall had a crack, and a faint human voice came through it.', '最終学年の一学期の終わり。壁には亀裂があり、そこから、かすかな人の声が漏れていた。'],
     ['chen', 'normal', 'The theme is "Discover Japan." Introduce what you love about Japan, with the experience to back it up.', 'お題は "Discover Japan"。日本の好きなところを、経験を交えて紹介しなさい。'],
-    ['chen', 'think', 'Seventy-eight percent correct or more, and total power of one hundred sixty-five or more. The second year is also on the test.', '条件は正答率78％以上、力の総量165以上。……二年の範囲も試験に入るわ。'],
+    ['chen', 'think', 'Seventy-eight percent correct or more, and total power of two hundred seventy or more. The second year is also on the test.', '条件は正答率78％以上、力の総量270以上。……二年の範囲も試験に入るわ。'],
     ['chen', 'smug', 'I have not slept for two nights. Don\'t make me wait.', '二晩、眠っていない。……待たせないで。'],
   ],
   g3bigboss1: {

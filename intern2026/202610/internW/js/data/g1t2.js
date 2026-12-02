@@ -3,8 +3,8 @@
 //  単元の題材と文法の順番は、東京書籍の令和7年度用「NEW HORIZON」年間指導計画（略案）1年 に合わせた
 //  例文・会話はすべてこのゲームのオリジナル
 // ============================================================
-import { C, R, O, TF, L, FX, F, RD } from './q.js?v=13';
-import { wordQs } from './wordq.js?v=13';
+import { C, R, O, TF, L, FX, F, RD } from './q.js?v=14';
+import { wordQs } from './wordq.js?v=14';
 
 const MOB = {
   static: { name: 'スタティック', shape: 'blob', c1: '#2a2a2a', c2: '#ffd23f', glyph: 'buzz', seed: 21 },
@@ -227,7 +227,7 @@ export const T = {
       q: {},
       nodes: [
         { id: 'g1s2-t', type: 'talk', title: '雑音の壁', script: 'sa2intro' },
-        { id: 'g1s2-g', type: 'gate', title: '壁：My Hero（あこがれの人を語れ）', pool: ['g1u5.*', 'g1u6.*', 'g1u7.*', 'g1u8.*'], n: 14, need: { acc: 0.73, sum: 85 } },
+        { id: 'g1s2-g', type: 'gate', title: '壁：My Hero（あこがれの人を語れ）', pool: ['g1u5.*', 'g1u6.*', 'g1u7.*', 'g1u8.*'], n: 14, need: { acc: 0.73, sum: 115 } },
         { id: 'g1s2-pr', type: 'prep', title: '決戦準備', boss: 'g1s2-x', pool: ['g1u5.*', 'g1u6.*', 'g1u7.*', 'g1u8.*'], n: 10 },
         { id: 'g1s2-x', type: 'boss', big: true, title: '大ボス：雑音公 スタティック', pool: ['g1u5.p1', 'g1u5.p2', 'g1u5.p3', 'g1u6.p1', 'g1u6.p2', 'g1u6.p3', 'g1u7.p1', 'g1u7.p2', 'g1u7.p3', 'g1u8.p1', 'g1u8.p2', 'g1u8.p3'],
           weak: ['3sg-s', '3sg-q', '3sg-neg', 'obj-pron', 'whose', 'prog', 'prog-q', 'want-to'], hp: 440, atk: 17, script: 'bigboss2',

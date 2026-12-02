@@ -4,8 +4,8 @@
 //  （Unit 0 My Spring Vacation／Unit 1 What can we experience on a trip?／Unit 2 What is local food?／Unit 3 What kind of job are you interested in?）
 //  例文・会話はすべてこのゲームのオリジナル
 // ============================================================
-import { C, R, O, TF, L, FX, F, RD } from './q.js?v=13';
-import { wordQs, irregQs } from './wordq.js?v=13';
+import { C, R, O, TF, L, FX, F, RD } from './q.js?v=14';
+import { wordQs, irregQs } from './wordq.js?v=14';
 
 const MOB = {
   drift:  { name: 'ドリフト', shape: 'ghost', c1: '#16202e', c2: '#6fe3ff', glyph: 'drift', seed: 41 },
@@ -221,7 +221,7 @@ export const T = {
       q: {},
       nodes: [
         { id: 'g2s1-t', type: 'talk', title: '壁（二年目）', script: 'g2sa1intro' },
-        { id: 'g2s1-g', type: 'gate', title: '壁：My Favorite Japanese Food', pool: ['g2u1.*', 'g2u2.*', 'g2u3.*'], n: 16, need: { acc: 0.76, sum: 112 } },
+        { id: 'g2s1-g', type: 'gate', title: '壁：My Favorite Japanese Food', pool: ['g2u1.*', 'g2u2.*', 'g2u3.*'], n: 16, need: { acc: 0.76, sum: 170 } },
         { id: 'g2s1-pr', type: 'prep', title: '決戦準備', boss: 'g2s1-x', pool: ['g2u1.*', 'g2u2.*', 'g2u3.*'], n: 12 },
         { id: 'g2s1-x', type: 'boss', big: true, title: '大ボス：刻喰らい クロノフェイジ', pool: ['g2u0.p1', 'g2u0.p2', 'g2u1.p1', 'g2u1.p2', 'g2u1.p3', 'g2u2.p1', 'g2u2.p2', 'g2u2.p3', 'g2u3.p1', 'g2u3.p2', 'g2u3.p3', 'g1u9.p2', 'g1u10.p2'],
           weak: ['going-to', 'will', 'svoo', 'svoc', 'when', 'if', 'because', 'that-conj', 'inf-purpose', 'inf-adj', 'it-to', 'past-q'], hp: 760, atk: 24, script: 'g2bigboss1',

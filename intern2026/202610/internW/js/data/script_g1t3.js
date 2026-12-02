@@ -1,7 +1,7 @@
 // ============================================================
 //  1年3学期「凍てつく記憶」の会話と、1年の結末。すべてのセリフを英語で読み上げる
 // ============================================================
-import { R } from './q.js?v=13';
+import { R } from './q.js?v=14';
 
 export const SCRIPTS = {
   u9intro: [
@@ -56,7 +56,7 @@ export const SCRIPTS = {
     { bg: 'mute', song: 'gate', cast: [['chen', 0.5, 'normal']] },
     ['narr', '', 'March. The tallest wall yet rose into the sky over Yunagi City.', '三月。夕凪市の空に、これまででいちばん高い壁が立った。'],
     ['chen', 'normal', 'The theme is "My Favorite Event This Year." Can you talk about the moment that stayed with you most?', 'お題は "My Favorite Event This Year"。この一年で、いちばん心に残った出来事を語れるか。'],
-    ['chen', 'think', 'Seventy-six percent correct or more, and total power of one hundred or more. Everything so far will be tested.', '条件は正答率76％以上、力の総量100以上。……ここまでの全部が試される。'],
+    ['chen', 'think', 'Seventy-six percent correct or more, and total power of one hundred thirty-five or more. Everything so far will be tested.', '条件は正答率76％以上、力の総量135以上。……ここまでの全部が試される。'],
     ['chen', 'smug', 'You came this far.', 'ここまで来たのよ、あなたは。'],
   ],
   bigboss3: {

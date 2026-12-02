@@ -1,7 +1,7 @@
 // ============================================================
 //  2年2学期「崩れゆく秩序」の会話。すべてのセリフを英語で読み上げ、下に日本語を出す
 // ============================================================
-import { R } from './q.js?v=13';
+import { R } from './q.js?v=14';
 
 export const SCRIPTS = {
   g2u4intro: [
@@ -70,7 +70,7 @@ export const SCRIPTS = {
     { bg: 'mute', song: 'gate', cast: [['chen', 0.5, 'normal']] },
     ['narr', '', 'December. A great wall surrounded the city like a fortress, with ranks of enemies at every level.', '十二月。巨大な壁が、城塞のように街を囲んだ。階級ごとに敵が並んでいる。'],
     ['chen', 'normal', 'The theme is "My School and School Life." Present your school, your friends, and your days, in English.', 'お題は "My School and School Life"。学校、友だち、日々のことを、英語で発表しなさい。'],
-    ['chen', 'think', 'Seventy-eight percent correct or more, and total power of one hundred thirty or more. This term\'s grammar, plus the last term.', '条件は正答率78％以上、力の総量130以上。今学期の文法に、前学期の範囲も加わるわ。'],
+    ['chen', 'think', 'Seventy-eight percent correct or more, and total power of two hundred two or more. This term\'s grammar, plus the last term.', '条件は正答率78％以上、力の総量202以上。今学期の文法に、前学期の範囲も加わるわ。'],
     ['chen', 'smug', 'Go.', '行きなさい。'],
   ],
   g2bigboss2: {

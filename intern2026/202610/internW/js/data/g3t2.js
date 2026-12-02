@@ -4,8 +4,8 @@
 //  （Unit 4 How can we help each other in a disaster?／Unit 5 What makes a good leader?）
 //  例文・会話はすべてこのゲームのオリジナル
 // ============================================================
-import { C, R, O, TF, L, FX, F, RD } from './q.js?v=13';
-import { wordQs, irregQs } from './wordq.js?v=13';
+import { C, R, O, TF, L, FX, F, RD } from './q.js?v=14';
+import { wordQs, irregQs } from './wordq.js?v=14';
 
 const MOB = {
   quake: { name: 'クエイク', shape: 'cube', c1: '#1a1618', c2: '#ffb03d', glyph: 'quake', seed: 81 },
@@ -124,7 +124,7 @@ export const T = {
       q: {},
       nodes: [
         { id: 'g3s2-t', type: 'talk', title: '壁（声の城壁）', script: 'g3sa2intro' },
-        { id: 'g3s2-g', type: 'gate', title: '壁：My Activity Report', pool: ['g3u4.*', 'g3u5.*'], n: 18, need: { acc: 0.8, sum: 185 } },
+        { id: 'g3s2-g', type: 'gate', title: '壁：My Activity Report', pool: ['g3u4.*', 'g3u5.*'], n: 18, need: { acc: 0.8, sum: 300 } },
         { id: 'g3s2-pr', type: 'prep', title: '決戦準備', boss: 'g3s2-x', pool: ['g3u4.*', 'g3u5.*', 'g3u1.*', 'g3u2.*', 'g3u3.*'], n: 16 },
         { id: 'g3s2-x', type: 'boss', big: true, title: '大ボス：関係卿 リレイティヴ', pool: ['g3u4.p1', 'g3u4.p2', 'g3u4.p3', 'g3u5.p1', 'g3u5.p2', 'g3u5.p3', 'g3u1.p1', 'g3u1.p2', 'g3u2.p1', 'g3u2.p2', 'g3u2.p3', 'g3u3.p1', 'g3u3.p2', 'g3u3.p3'],
           weak: ['indirect-q', 'svoo-wh', 'pp-mod', 'ing-mod', 'rel-contact', 'rel-who', 'rel-that', 'pf-exp', 'pf-cont', 'pf-prog'], hp: 1500, atk: 38, script: 'g3bigboss2',

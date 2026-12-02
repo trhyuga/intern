@@ -4,8 +4,8 @@
 //  （Unit 7 What are World Heritage sites and their problems?：受け身の平叙文・疑問文・by つき・助動詞つき）
 //  例文・会話はすべてこのゲームのオリジナル
 // ============================================================
-import { C, R, O, TF, L, FX, F, RD } from './q.js?v=13';
-import { wordQs, irregQs } from './wordq.js?v=13';
+import { C, R, O, TF, L, FX, F, RD } from './q.js?v=14';
+import { wordQs, irregQs } from './wordq.js?v=14';
 
 const MOB = {
   pale:  { name: 'ペイル', shape: 'ghost', c1: '#161a24', c2: '#bfe8ff', glyph: 'was done', seed: 61 },
@@ -88,7 +88,7 @@ export const T = {
       q: {},
       nodes: [
         { id: 'g2s3-t', type: 'talk', title: '最後の壁（二年目）', script: 'g2sa3intro' },
-        { id: 'g2s3-g', type: 'gate', title: '壁：Let\'s Have a Discussion', pool: ['g2u7.*'], n: 18, need: { acc: 0.78, sum: 148 } },
+        { id: 'g2s3-g', type: 'gate', title: '壁：Let\'s Have a Discussion', pool: ['g2u7.*'], n: 18, need: { acc: 0.78, sum: 222 } },
         { id: 'g2s3-pr', type: 'prep', title: '決戦準備', boss: 'g2s3-x', pool: ['g2u1.*', 'g2u2.*', 'g2u3.*', 'g2u4.*', 'g2u5.*', 'g2u6.*', 'g2u7.*'], n: 16 },
         { id: 'g2s3-x', type: 'boss', big: true, title: '2年の大ボス：受動卿 パシヴ', pool: ['g2u1.p1', 'g2u1.p2', 'g2u1.p3', 'g2u2.p1', 'g2u2.p2', 'g2u2.p3', 'g2u3.p1', 'g2u3.p2', 'g2u3.p3', 'g2u4.p1', 'g2u4.p2', 'g2u4.p3', 'g2u5.p1', 'g2u5.p2', 'g2u5.p3', 'g2u6.p1', 'g2u6.p2', 'g2u6.p3', 'g2u7.p1', 'g2u7.p2', 'g2u7.p3', 'g2u7.p4'],
           weak: ['passive', 'passive-q', 'passive-by', 'passive-modal', 'going-to', 'will', 'because', 'if', 'inf-purpose', 'have-to', 'must', 'how-to', 'comp-er', 'sup-est', 'comp-more'], hp: 1100, atk: 31, script: 'g2bigboss3',

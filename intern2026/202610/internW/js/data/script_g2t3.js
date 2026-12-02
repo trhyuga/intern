@@ -1,7 +1,7 @@
 // ============================================================
 //  2年3学期「名のない傷」の会話。すべてのセリフを英語で読み上げ、下に日本語を出す
 // ============================================================
-import { R } from './q.js?v=13';
+import { R } from './q.js?v=14';
 
 export const SCRIPTS = {
   g2u7intro: [
@@ -30,7 +30,7 @@ export const SCRIPTS = {
     { bg: 'mute', song: 'gate', cast: [['chen', 0.5, 'normal']] },
     ['narr', '', 'March. At the end of the second year, a wall rose with a faint voice behind it, like someone calling for help.', '三月。二年目の終わりに、壁が立った。その奥から、助けを呼ぶような微かな声がする。'],
     ['chen', 'normal', 'The theme is "Let\'s Have a Discussion." Say what you think, and why.', 'お題は "Let\'s Have a Discussion"。自分の意見と、その理由を述べなさい。'],
-    ['chen', 'think', 'Seventy-eight percent correct or more, and total power of one hundred forty-eight or more. Be ready.', '条件は正答率78％以上、力の総量148以上。……覚悟して。'],
+    ['chen', 'think', 'Seventy-eight percent correct or more, and total power of two hundred twenty-two or more. Be ready.', '条件は正答率78％以上、力の総量222以上。……覚悟して。'],
     ['chen', 'smug', 'You can do it.', 'あなたなら、できる。'],
   ],
   g2bigboss3: {

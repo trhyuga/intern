@@ -1,7 +1,7 @@
 // ============================================================
 //  1年2学期「雑音の秋」の会話。すべてのセリフを英語で読み上げ、下に日本語を出す
 // ============================================================
-import { R } from './q.js?v=13';
+import { R } from './q.js?v=14';
 
 export const SCRIPTS = {
   u5intro: [
@@ -107,7 +107,7 @@ export const SCRIPTS = {
     { bg: 'mute', song: 'gate', cast: [['chen', 0.5, 'normal']] },
     ['narr', '', 'The end of the second term. A wall of noise blocked the sky over the city.', '二学期の終わり。雑音の壁が、街の空を塞いだ。'],
     ['chen', 'normal', 'The theme is "My Hero." Can you talk about the person you look up to, in English?', 'お題は "My Hero"。あなたが追いかける人を、英語で語れるか。'],
-    ['chen', 'think', 'Seventy-three percent correct or more, and total power of eighty-five or more. Thicker than the last wall.', '条件は正答率73％以上、力の総量85以上。……一学期より、確実に厚い。'],
+    ['chen', 'think', 'Seventy-three percent correct or more, and total power of one hundred fifteen or more. Thicker than the last wall.', '条件は正答率73％以上、力の総量115以上。……一学期より、確実に厚い。'],
     ['chen', 'smug', 'Show me.', '見せて。'],
   ],
   bigboss2: {

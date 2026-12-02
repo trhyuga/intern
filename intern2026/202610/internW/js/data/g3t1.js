@@ -4,8 +4,8 @@
 //  （Unit 0 Discover a New Side of Classmates／Unit 1 What is special about Japanese pop culture?／Unit 2 How do you choose your clothes?／Unit 3 How can we save animals?）
 //  例文・会話はすべてこのゲームのオリジナル
 // ============================================================
-import { C, R, O, TF, L, FX, F, RD } from './q.js?v=13';
-import { wordQs, irregQs } from './wordq.js?v=13';
+import { C, R, O, TF, L, FX, F, RD } from './q.js?v=14';
+import { wordQs, irregQs } from './wordq.js?v=14';
 
 const MOB = {
   trace: { name: 'トレース', shape: 'ghost', c1: '#161c26', c2: '#7fe8ff', glyph: 'ever', seed: 71 },
@@ -215,7 +215,7 @@ export const T = {
       q: {},
       nodes: [
         { id: 'g3s1-t', type: 'talk', title: '壁（最終学年）', script: 'g3sa1intro' },
-        { id: 'g3s1-g', type: 'gate', title: '壁：Discover Japan', pool: ['g3u1.*', 'g3u2.*', 'g3u3.*'], n: 18, need: { acc: 0.78, sum: 165 } },
+        { id: 'g3s1-g', type: 'gate', title: '壁：Discover Japan', pool: ['g3u1.*', 'g3u2.*', 'g3u3.*'], n: 18, need: { acc: 0.78, sum: 270 } },
         { id: 'g3s1-pr', type: 'prep', title: '決戦準備', boss: 'g3s1-x', pool: ['g3u1.*', 'g3u2.*', 'g3u3.*', 'g2u7.*'], n: 14 },
         { id: 'g3s1-x', type: 'boss', big: true, title: '大ボス：経験卿 エクスペリエンス', pool: ['g3u1.p1', 'g3u1.p2', 'g3u1.p3', 'g3u2.p1', 'g3u2.p2', 'g3u2.p3', 'g3u3.p1', 'g3u3.p2', 'g3u3.p3', 'g2u7.p1', 'g2u7.p3', 'g2u6.p1', 'g2u5.p1'],
           weak: ['pf-exp', 'pf-exp-q', 'pf-comp', 'pf-cont', 'pf-prog', 'svoc-adj', 'it-for-to', 'want-obj-to', 'let-help', 'passive'], hp: 1300, atk: 34, script: 'g3bigboss1',
