@@ -1,4 +1,4 @@
-import { C, R, O, TF, L, FX, F, RD } from '../q.js?v=23';
+import { C, R, O, TF, L, FX, F, RD } from '../q.js?v=24';
 // 選択肢を位置 pos に正解を入れて組み立てる補助関数（wr = [誤答, 誤答タグ]）
 const CC = (q, ja, g, pos, right, ...wr) => {
   const o = wr.map(w => w[0]); o.splice(pos, 0, right);

@@ -5,9 +5,9 @@
 //    時計（S.clock）はステージを1つ終えるたびに進む
 //  ・ステージの出題には、前のユニット・学期の問題（復習）を一定の割合で混ぜる。苦手なものを優先
 // ============================================================
-import { S } from './save.js?v=23';
-import { shuffle } from './core.js?v=23';
-import { TERMS } from './data/index.js?v=23';
+import { S } from './save.js?v=24';
+import { shuffle } from './core.js?v=24';
+import { TERMS } from './data/index.js?v=24';
 
 export const QB = {};       // id → 問題
 export const POOL = {};     // 'g1u1.p1' → [id]
@@ -56,7 +56,7 @@ export function weakTags(n = 3, ids = null) {
 export function dueCount(keys) { return poolIds(keys).filter(id => { const m = S.mastery[id]; return m && S.clock >= m.due && m.b < 3; }).length; }
 
 // 出題を組み立てる：pool から n 問、そのうち review 割合を前の範囲の復習に
-export function buildSet(keys, n, { review = 0, before = null, weakFirst = true } = {}) {
+export function buildSet(keys, n, { review = 0, before = null, weakFirst = true, fresh = false } = {}) {
   const main = poolIds(keys);
   const nRev = Math.round(n * review);
   // 復習：before（ユニットの通し番号）より前で、一度出会った問題
@@ -66,7 +66,9 @@ export function buildSet(keys, n, { review = 0, before = null, weakFirst = true 
     rev = rev.map(id => ({ id, w: weakness(id) + Math.random() * 0.35 })).sort((a, b) => b.w - a.w).slice(0, nRev).map(x => x.id);
   }
   const need = n - rev.length;
-  let pick = shuffle(main).map(id => ({ id, w: (weakFirst ? weakness(id) : 0) + Math.random() * 0.6 })).sort((a, b) => b.w - a.w).map(x => x.id);
+  // fresh：まだ一度も出会っていない語を優先し、同じ語は1回の中で1問だけにする（単語の修行で、全語をひとめぐりするため）
+  let pick = shuffle(main).map(id => ({ id, w: (fresh && !S.mastery[id] ? 10 : 0) + (weakFirst ? weakness(id) : 0) + Math.random() * 0.6 })).sort((a, b) => b.w - a.w).map(x => x.id);
+  if (fresh) { const seenW = new Set(); pick = pick.filter(id => { const k = QB[id].word ? QB[id].word.en : id; if (seenW.has(k)) return false; seenW.add(k); return true; }); }
   while (pick.length < need && main.length) pick = pick.concat(shuffle(main));
   const set = shuffle(pick.slice(0, need).concat(rev)).map(id => QB[id]);
   // 同じ問題が続かないように

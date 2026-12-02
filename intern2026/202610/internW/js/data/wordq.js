@@ -3,8 +3,8 @@
 //  ・ユニットごとに選んだ単語の一覧 → 意味（英→日）・英語（日→英）・つづり・聞き取り・ペアつなぎ
 //  ・まぎらわしい選択肢は、同じ品詞で意味が重ならない語から選ぶ（種を決めた乱数で毎回同じ）
 // ============================================================
-import { W, IRREG } from './words.js?v=23';
-import { seeded, hash } from '../core.js?v=23';
+import { W, IRREG } from './words.js?v=24';
+import { seeded, hash } from '../core.js?v=24';
 
 export const BANK = {};
 W.forEach(w => { BANK[w[0].toLowerCase()] = { en: w[0], ja: w[1], pos: w[2], cat: w[3], lv: w[4], gr: w[5] }; });
@@ -28,11 +28,13 @@ const mix = (r, arr) => { const a = arr.slice(); for (let i = a.length - 1; i > 
 const jaMain = ja => seg(ja)[0] || ja;
 
 // list：英単語の配列。modes：作る形式
-export function wordQs(list, modes = ['e2j', 'j2e', 'spell', 'listen']) {
+export const unusedWords = () => Object.values(BANK).filter(w => !USED.has(w.en));
+export function wordQs(list, modes = ['e2j', 'j2e', 'spell', 'listen'], { double = false } = {}) {
   const qs = [];
   const ws = list.map(e => { const w = BANK[e.toLowerCase()]; if (!w) missing.push(e); return w; }).filter(w => w && !USED.has(w.en) && USED.add(w.en));
-  ws.forEach((w, i) => {
-    const m = modes[i % modes.length];
+  const forms = [];
+  ws.forEach((w, i) => { forms.push([w, modes[i % modes.length]]); if (double) forms.push([w, modes[(i + 2) % modes.length]]); });
+  forms.forEach(([w, m]) => {
     const r = seeded(hash(w.en + m));
     const word = { en: w.en, ja: w.ja };
     if (m === 'e2j' || m === 'listen') {

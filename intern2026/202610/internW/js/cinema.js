@@ -2,12 +2,12 @@
 //  オープニングとタイトル（Canvas で描く。約40秒、スキップできる）
 //  夜の町 → ことばの光 → 霧（ミュート）がことばをのみこむ → 仲間たち → 夜明け → 題字
 // ============================================================
-import * as stage from './stage.js?v=23';
-import { charSprite } from './art.js?v=23';
-import { play, sfx, setDuckLevel, hush, unhush } from './audio.js?v=23';
-import { h, btn, layer, hud } from './ui.js?v=23';
-import { seeded, sleep } from './core.js?v=23';
-import { speak, stopSpeak, idle, keepSpeechAlive } from './speech.js?v=23';
+import * as stage from './stage.js?v=24';
+import { charSprite } from './art.js?v=24';
+import { play, sfx, setDuckLevel, hush, unhush } from './audio.js?v=24';
+import { h, btn, layer, hud } from './ui.js?v=24';
+import { seeded, sleep } from './core.js?v=24';
+import { speak, stopSpeak, idle, keepSpeechAlive } from './speech.js?v=24';
 
 const CAPS = [
   [0.5, 5.5, 'ことばは、人と人のあいだに\n引かれた地平線（ホライズン）。', 'Words are the horizon\ndrawn between people.'],

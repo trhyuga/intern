@@ -1,11 +1,12 @@
 // 問題データの機械チェック：node tools/check_content.mjs
 // ・正解が選択肢の中にあるか／選択肢の重複／つまずきタグに解説があるか／英文の終わりの記号
 // ・並べ替えの語が1語ずつか／ID の重複／会話台本のつながり
-import { TERMS } from '../js/data/index.js?v=23';
-import { EXPL } from '../js/data/explain.js?v=23';
-import { SCRIPTS } from '../js/data/scripts.js?v=23';
-import { missing } from '../js/data/wordq.js?v=23';
-import { LESSONS } from '../js/data/lessons.js?v=23';
+import { TERMS } from '../js/data/index.js?v=24';
+import { EXPL } from '../js/data/explain.js?v=24';
+import { SCRIPTS } from '../js/data/scripts.js?v=24';
+import { missing, BANK } from '../js/data/wordq.js?v=24';
+import { QB } from '../js/review.js?v=24';
+import { LESSONS } from '../js/data/lessons.js?v=24';
 let bad = 0, n = 0; const ids = new Set();
 const err = (q, m) => { bad++; console.log('✗', q.id || q.q || q.s || q.line || JSON.stringify(q).slice(0, 60), '→', m); };
 const tagOk = t => !t || EXPL[t];
@@ -25,12 +26,14 @@ for (const T of TERMS) for (const U of T.units) {
     if (q.t === 'match' && q.pairs.length !== 4) err(q, 'ペアが4つでない');
   });
   for (const nd of U.nodes) {
-    if (nd.type === 'battle' && !LESSONS[nd.pool[0]]) { bad++; console.log('✗ レッスンがない', nd.id, nd.pool[0]); }
+    if (nd.type === 'battle' && !nd.fresh && !LESSONS[nd.pool[0]]) { bad++; console.log('✗ レッスンがない', nd.id, nd.pool[0]); }
     if (nd.script && !SCRIPTS[nd.script]) { bad++; console.log('✗ 台本がない', nd.id, nd.script); }
     if (nd.pool) for (const p of [].concat(nd.pool)) { const [u, k] = p.split('.'); const UU = T.units.find(x => x.id === u) || TERMS.flatMap(t => t.units).find(x => x.id === u); if (!UU || (k !== '*' && !UU.q[k])) { bad++; console.log('✗ 出題範囲がない', nd.id, p); } }
     if (nd.weak) nd.weak.forEach(t => { if (!EXPL[t]) { bad++; console.log('✗ 弱点タグに解説がない', nd.id, t); } });
   }
 }
+// 単語帳の全語が、どこかの問題に出るか
+{ const used = new Set(Object.values(QB).filter(q => q.word && q.word.en).map(q => q.word.en.toLowerCase())); const lost = Object.keys(BANK).filter(w => !used.has(w)); if (lost.length) { bad++; console.log('✗ どの問題にも出ない単語:', lost.length, '語 例:', lost.slice(0, 15).join(', ')); } else console.log('単語帳の全', Object.keys(BANK).length, '語が問題に出る'); }
 if (missing.length) { bad++; console.log('✗ 単語帳にない語:', missing.join(', ')); }
 console.log(`${n} 問をチェック、問題 ${bad} 件`);
 process.exit(bad ? 1 : 0);

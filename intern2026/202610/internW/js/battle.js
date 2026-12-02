@@ -7,15 +7,15 @@
 //    最後は「とどめ」の問題（並べ替え・入力）に正解しないと倒れない
 //  ・装備：準備クエストのランク（S/A/B/C）で、攻撃・守り・ヒント・回復アイテムが決まる
 // ============================================================
-import { S, stat, maxHP, save, dailyAdd } from './save.js?v=23';
-import { h, btn, $, layer, hud, toast, face } from './ui.js?v=23';
-import { ask, explain, afterCorrect, statOf } from './quiz.js?v=23';
-import { record, buildSet, QB, poolIds, unitOrder } from './review.js?v=23';
-import { sfx, play } from './audio.js?v=23';
-import * as stage from './stage.js?v=23';
-import { sleep, clamp, shuffle, vibrate, pick } from './core.js?v=23';
-import { idle, stopSpeak } from './speech.js?v=23';
-import { CHARS } from './data/chars.js?v=23';
+import { S, stat, maxHP, save, dailyAdd } from './save.js?v=24';
+import { h, btn, $, layer, hud, toast, face } from './ui.js?v=24';
+import { ask, explain, afterCorrect, statOf } from './quiz.js?v=24';
+import { record, buildSet, QB, poolIds, unitOrder } from './review.js?v=24';
+import { sfx, play } from './audio.js?v=24';
+import * as stage from './stage.js?v=24';
+import { sleep, clamp, shuffle, vibrate, pick } from './core.js?v=24';
+import { idle, stopSpeak } from './speech.js?v=24';
+import { CHARS } from './data/chars.js?v=24';
 
 export const GEAR = {
   S: { name: 'ホライズン・ギア', atk: 1.5, def: 0.55, hints: 3, potions: 3, icon: '⚜️', ja: '機関の正式装備。攻撃 ×1.5、ヒント3回、回復3個' },
@@ -51,7 +51,7 @@ export function runBattle(opt) {
     const E = { ...opt.enemy, hp: opt.hp || 50, max: opt.hp || 50, atk: opt.atk || (6 + (opt.termIndex || 0) * 2) };
     const P = { hp: maxHP(), max: maxHP() };
     const L = { total: 0, ok: 0, combo: 0, maxCombo: 0, gauge: 0, turn: 0, phase: 1, finisher: false, results: [], grow: {}, overcame: 0, fast: 0 };
-    const mk = () => opt.customSet ? shuffle(opt.customSet).slice(0, Math.max(opt.n, 8)).map(id => QB[id]) : buildSet(opt.pool, Math.max(opt.n, 8), { review: opt.review || 0, before: opt.before });
+    const mk = () => opt.customSet ? shuffle(opt.customSet).slice(0, Math.max(opt.n, 8)).map(id => QB[id]) : buildSet(opt.pool, Math.max(opt.n, 8), { review: opt.review || 0, before: opt.before, fresh: !!opt.fresh });
     let queue = mk();
     let qi = 0;
     const weakSet = new Set(opt.weak || []);
