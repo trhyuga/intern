@@ -5,9 +5,12 @@
 // ============================================================
 import { W, IRREG } from './words.js?v=24';
 import { seeded, hash } from '../core.js?v=24';
+import { AVOID, JA_FIX } from './word_fix.js?v=24';
 
 export const BANK = {};
-W.forEach(w => { BANK[w[0].toLowerCase()] = { en: w[0], ja: w[1], pos: w[2], cat: w[3], lv: w[4], gr: w[5] }; });
+W.forEach(w => { BANK[w[0].toLowerCase()] = { en: w[0], ja: JA_FIX[w[0].toLowerCase()] || w[1], pos: w[2], cat: w[3], lv: w[4], gr: w[5] }; });
+const AV = new Set(AVOID.flatMap(([a, b]) => [a.toLowerCase() + '|' + b.toLowerCase(), b.toLowerCase() + '|' + a.toLowerCase()]));
+const avoid = (a, b) => AV.has(a.toLowerCase() + '|' + b.toLowerCase());
 export const missing = [];
 const USED = new Set(); // 同じ単語を別のユニットで二重に出さない
 
@@ -15,13 +18,13 @@ const seg = ja => ja.replace(/（.*?）|\(.*?\)/g, '').split(/[・、]/).map(s =
 const overlap = (a, b) => { const A = seg(a), B = seg(b); return A.some(x => B.some(y => x === y || x.includes(y) || y.includes(x))); };
 
 function distract(w, n, r, field) {
-  const pool = W.map(x => BANK[x[0].toLowerCase()]).filter(x => x.en !== w.en && x.pos === w.pos && !overlap(x.ja, w.ja) && x.en.toLowerCase() !== w.en.toLowerCase());
+  const pool = W.map(x => BANK[x[0].toLowerCase()]).filter(x => x.en !== w.en && x.pos === w.pos && !overlap(x.ja, w.ja) && x.en.toLowerCase() !== w.en.toLowerCase() && !avoid(w.en, x.en));
   const near = pool.filter(x => x.cat === w.cat);
   const src = near.length >= n + 2 ? near : pool;
   const out = [];
   const used = new Set([w[field]]);
   let guard = 0;
-  while (out.length < n && guard++ < 200) { const x = src[Math.floor(r() * src.length)]; if (!x || used.has(x[field]) || out.some(o => overlap(o.ja, x.ja))) continue; used.add(x[field]); out.push(x); }
+  while (out.length < n && guard++ < 200) { const x = src[Math.floor(r() * src.length)]; if (!x || used.has(x[field]) || out.some(o => overlap(o.ja, x.ja) || avoid(o.en, x.en))) continue; used.add(x[field]); out.push(x); }
   return out;
 }
 const mix = (r, arr) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
