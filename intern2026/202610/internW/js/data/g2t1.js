@@ -4,8 +4,8 @@
 //  （Unit 0 My Spring Vacation／Unit 1 What can we experience on a trip?／Unit 2 What is local food?／Unit 3 What kind of job are you interested in?）
 //  例文・会話はすべてこのゲームのオリジナル
 // ============================================================
-import { C, R, O, TF, L, FX, F, RD } from './q.js?v=26';
-import { wordQs, irregQs } from './wordq.js?v=26';
+import { C, R, O, TF, L, FX, F, RD } from './q.js?v=27';
+import { wordQs, irregQs } from './wordq.js?v=27';
 
 const MOB = {
   drift:  { name: 'ドリフト', shape: 'ghost', c1: '#16202e', c2: '#6fe3ff', glyph: 'drift', seed: 41 },

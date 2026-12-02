@@ -3,9 +3,9 @@
 //  ・ユニットごとに選んだ単語の一覧 → 意味（英→日）・英語（日→英）・つづり・聞き取り・ペアつなぎ
 //  ・まぎらわしい選択肢は、同じ品詞で意味が重ならない語から選ぶ（種を決めた乱数で毎回同じ）
 // ============================================================
-import { W, IRREG } from './words.js?v=26';
-import { seeded, hash } from '../core.js?v=26';
-import { AVOID, JA_FIX } from './word_fix.js?v=26';
+import { W, IRREG } from './words.js?v=27';
+import { seeded, hash } from '../core.js?v=27';
+import { AVOID, JA_FIX } from './word_fix.js?v=27';
 
 export const BANK = {};
 W.forEach(w => { BANK[w[0].toLowerCase()] = { en: w[0], ja: JA_FIX[w[0].toLowerCase()] || w[1], pos: w[2], cat: w[3], lv: w[4], gr: w[5] }; });

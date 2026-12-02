@@ -1,7 +1,7 @@
 // 英文と日本語訳を、一文ずつに分けて組にする（セリフを一文ずつ訳つきで表示するため）
 // 英文：ピリオドなどで区切る（Ms. Mr. は区切らない）。ごく短いかけら・引用だけのかけらは、前の文にくっつける
 // 日本語：。！？ で区切る。数が合わないときは、手で組にした表（OVERRIDE）を使い、それでも合わなければ全体を1組にする
-import { OVERRIDE } from './data/pairs_override.js?v=26';
+import { OVERRIDE } from './data/pairs_override.js?v=27';
 const ABBR = /\b(Ms|Mr|Mrs|Dr|St)\.$/;
 export function splitEn(s) {
   const raw = String(s).trim().split(/(?<=[.?!]["”']?)\s+(?=["“']?[A-Z0-9])/);
