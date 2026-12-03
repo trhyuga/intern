@@ -4,20 +4,20 @@
 //  ・倒れると、持ち帰った魂晶の半分が残る。経験値はすべて残る
 //  ・序章はチュートリアル（遊びながら操作を覚える）
 // ============================================================
-import { THREE, G, rand, pick, on, emit, clamp } from './core.js?v=36';
-import { Level, CELL } from './level.js?v=36';
-import { Player } from './player.js?v=36';
-import { Enemy, TYPES, updateShots, clearShots, removeEnemy, showcaseModel } from './enemies.js?v=36';
-import * as FX from './fx.js?v=36';
-import { play, setIntensity, sfx } from './audio.js?v=36';
-import { S, save, addXP, tier, variety, CHAPTERS, UNLOCKS } from './progress.js?v=36';
-import { CHAPTER_INTRO, BOSS_LINE, BOSS_DEFEAT, TUTORIAL, bossLine, bossDefeatLine, enemyQuip, chapterIntro } from './story.js?v=36';
-import { I, resetInput } from './input.js?v=36';
-import { tex } from './textures.js?v=36';
-import * as UI from './ui.js?v=36';
-import { HUNTS, HUNT_RATE, DRILLS, ALLIES, guild, addPts, meet, met, metList, rankIndex, countKill, bountyName, recordDrill, addBond, bondTier, LINES } from './guild.js?v=36';
-import { summon, updateAllies, dismissRoomAllies, clearAllies, callAllies } from './allies.js?v=36';
-import { BOONS, bn, rollChoices, vow, vowReward } from './boons.js?v=36';
+import { THREE, G, rand, pick, on, emit, clamp } from './core.js?v=37';
+import { Level, CELL } from './level.js?v=37';
+import { Player } from './player.js?v=37';
+import { Enemy, TYPES, updateShots, clearShots, removeEnemy, showcaseModel } from './enemies.js?v=37';
+import * as FX from './fx.js?v=37';
+import { play, setIntensity, sfx } from './audio.js?v=37';
+import { S, save, addXP, tier, variety, CHAPTERS, UNLOCKS, aidLv, AID } from './progress.js?v=37';
+import { CHAPTER_INTRO, BOSS_LINE, BOSS_DEFEAT, TUTORIAL, bossLine, bossDefeatLine, enemyQuip, chapterIntro } from './story.js?v=37';
+import { I, resetInput } from './input.js?v=37';
+import { tex } from './textures.js?v=37';
+import * as UI from './ui.js?v=37';
+import { HUNTS, HUNT_RATE, DRILLS, ALLIES, guild, addPts, meet, met, metList, rankIndex, countKill, bountyName, recordDrill, addBond, bondTier, LINES } from './guild.js?v=37';
+import { summon, updateAllies, dismissRoomAllies, clearAllies, callAllies } from './allies.js?v=37';
+import { BOONS, bn, rollChoices, vow, vowReward } from './boons.js?v=37';
 
 // 章ごとの敵の顔ぶれ（周回の段階で増える）
 // 周回（クリア回数）が増えるほど、後ろの組が加わって、出てくる魔物の種類が増える（最大9組）
@@ -60,7 +60,16 @@ export function startRun(chapterId) {
     G.run.heirNames = S.heirs.map(id => BOONS[id] && BOONS[id].name).filter(Boolean);
     S.heirs = []; save();
   }
+  // ギルドの加護：行き詰まったときの助け（祝福を持って出撃・ルーンゲージ満タン）
+  const al = aidLv();
+  if (chapterId > 0 && al >= 1) {
+    const got = [];
+    for (let k = 0; k < AID.boons(); k++) { const id = rollChoices(Math.max(1, chapterId), 1)[0]; if (id) { G.run.boons[id] = (G.run.boons[id] || 0) + 1; got.push(BOONS[id].name); } }
+    if (al >= 3) G.run.rune = 100;
+    G.run.aidNote = `ギルドの加護 ${al} 段：経験値+${al * 15}%・魂晶+${al * 10}%・魔物が弱まる${got.length ? '・祝福「' + got.join('」「') + '」' : ''}${al >= 3 ? '・ボスの頭守りがゆるむ' : ''}`;
+  }
   loadChapter(chapterId, true);
+  if (G.run.aidNote) setTimeout(() => UI.toast(G.run && G.run.aidNote, 5), 1800);
   if (G.run.heirNames && G.run.heirNames.length) UI.toast(`継承：${G.run.heirNames.join('・')} を持ち込んだ`, 3.5);
 }
 
@@ -280,8 +289,8 @@ function composeWave(theme, n, pool) {
 
 function difficulty() {
   if (G.run.diff) { const t = tier(), w0 = G.run.endless ? Math.max(0, (G.run.wave || 1) - 1) : 0, wv = w0 <= 24 ? w0 : 24 + (w0 - 24) * 0.5; return { hpMul: G.run.diff.hpMul * (1 + t * 0.1) * (1 + wv * 0.08), dmgMul: G.run.diff.dmgMul * (1 + t * 0.06) * (1 + wv * 0.04), eliteChance: Math.min(0.5, 0.04 + t * 0.03 + wv * 0.02) }; }
-  const ch = G.run.chapter, t = tier();
-  return { hpMul: 1 + (ch - 1) * 0.2 + t * 0.18, dmgMul: (1 + (ch - 1) * 0.12 + t * 0.12) * (vow('fury') ? 1.2 : 1), speedMul: vow('fury') ? 1.2 : 1, eliteChance: t >= 1 ? 0.06 + t * 0.06 + ch * 0.01 : 0 };
+  const ch = G.run.chapter, t = tier(), am = G.run.mode === 'main' && ch > 0;
+  return { hpMul: (1 + (ch - 1) * 0.2 + t * 0.18) * (am ? AID.hp() : 1), dmgMul: (1 + (ch - 1) * 0.12 + t * 0.12) * (vow('fury') ? 1.2 : 1) * (am ? AID.dmg() : 1), speedMul: vow('fury') ? 1.2 : 1, eliteChance: t >= 1 ? 0.06 + t * 0.06 + ch * 0.01 : 0 };
 }
 
 function activate(rm) {
@@ -291,7 +300,7 @@ function activate(rm) {
   G.allies.forEach(a => a.recall && a.recall()); // 門の外に取り残されないよう、仲間を呼び寄せる
   sfx('gate');
   const ch = run.chapter, t = tier(), first = S.clears === 0;
-  const nWaves = first ? 2 : 2 + (ch >= 3 ? 1 : 0) + (t >= 2 ? 1 : 0);
+  const nWaves = (first ? 2 : 2 + (ch >= 3 ? 1 : 0) + (t >= 2 ? 1 : 0)) - (run.mode === 'main' && ch > 0 && aidLv() >= 4 ? 1 : 0);
   run.waveQ = [];
   // 仲間が、ふらりと加勢に来る（出会った仲間だけ。絆が深いほど来やすい。魔物が多い部屋・ボス戦は特に）
   if (run.mode === 'hunt' && run.endless) { callAllies('wave'); rm.nextAt = 1; setIntensity(2); arenaWave(); return; }
@@ -307,7 +316,7 @@ function activate(rm) {
   const theme = ch > 0 ? pickTheme(variety(), run.pool) : 'mixed';
   if (theme !== 'mixed') setTimeout(() => { if (G.run === run && run.room === rm) UI.toast(THEME_TOAST[theme], 2.6); }, 600);
   for (let w = 0; w < nWaves; w++) {
-    const n = 3 + Math.floor(ch * 0.6) + t + w + (first ? -1 : 0);
+    const n = Math.max(2, 3 + Math.floor(ch * 0.6) + t + w + (first ? -1 : 0) - (run.mode === 'main' && ch > 0 ? Math.floor(aidLv() / 2) : 0));
     const wave = composeWave(theme, n, run.pool);
     if (vow('horde')) for (let k = 0, extra = Math.ceil(wave.length * 0.3); k < extra; k++) wave.push(pick(run.pool));
     // 重い敵は少なめに
@@ -359,6 +368,7 @@ function clearRoom(rm) {
   if (rm.entry) L.setGate(rm.entry, true);
   sfx('gate'); sfx('ok');
   setIntensity(0);
+  if (run.mode === 'main' && run.chapter > 0 && aidLv() >= 1 && G.player && !G.player.dead) { G.player.heal(G.player.maxHp * 0.08 * aidLv()); } // ギルドの加護：部屋を片付けると体力が戻る
   if (rm.type === 'shrine') {
     const fi = run.chapter - 1;
     if (!S.fragments.includes(fi)) { S.fragments.push(fi); run.frags.push(fi); }
@@ -404,8 +414,8 @@ function activateBoss(rm, forceType) {
   const bx = c.x + dx / d * 6, bz = c.z + dz / d * 6;
   const t = tier();
   // 頭対策の段階：周回するほど増える。終盤のボス（将軍・魔王・邪神）は一段上
-  const headTier = Math.min(4, t + (type === 'general' || type === 'king' || type === 'ashgod' ? 1 : 0));
-  const boss = new Enemy(type, bx, bz, { hpMul: 1 + t * 0.25, dmgMul: 1 + t * 0.12, headTier });
+  const headTier = Math.max(0, Math.min(4, t + (type === 'general' || type === 'king' || type === 'ashgod' ? 1 : 0)) - (run.mode === 'main' && aidLv() >= 3 ? 1 : 0));
+  const boss = new Enemy(type, bx, bz, { hpMul: (1 + t * 0.25) * (run.mode === 'main' ? AID.hp() : 1), dmgMul: (1 + t * 0.12) * (run.mode === 'main' ? AID.dmg() : 1), headTier });
   G.enemies.push(boss); run.boss = boss;
   callAllies('boss'); // ボス戦では、絆のある仲間が駆けつけてくれる
   play(type === 'king' || type === 'ashgod' ? 'final' : 'boss', 2);
@@ -425,8 +435,8 @@ on('kill', (e, o) => {
   if (!e.isBoss && run.mode !== 'drill' && Math.random() < 0.06 && performance.now() - (G.quipT || 0) > 12000) { const q = enemyQuip(e.type, S.clears); if (q) { G.quipT = performance.now(); emit('allySay', e.T.name, '#e06060', '「' + q + '」'); } }
   run.kills++; S.kills++;
   const t = tier(), hr = run.mode === 'hunt' ? HUNT_RATE : { cr: 1, xp: 1 };
-  const cr = Math.round(e.T.cr * (1 + t * 0.25) * (e.elite ? 2.5 : 1) * hr.cr * (run.endless ? 1 / (1 + Math.max(0, (run.wave || 1) - 20) * 0.05) : 1) * (1 + bn('gold') * 0.2) * vowReward());
-  const xp = Math.round(e.T.xp * (1 + t * 0.2) * (e.elite ? 2 : 1) * hr.xp * (1 + bn('xp') * 0.15) * vowReward());
+  const cr = Math.round(e.T.cr * (1 + t * 0.25) * (e.elite ? 2.5 : 1) * hr.cr * (run.endless ? 1 / (1 + Math.max(0, (run.wave || 1) - 20) * 0.05) : 1) * (1 + bn('gold') * 0.2) * vowReward() * (run.mode === 'main' ? AID.cr() : 1));
+  const xp = Math.round(e.T.xp * (1 + t * 0.2) * (e.elite ? 2 : 1) * hr.xp * (1 + bn('xp') * 0.15) * vowReward() * (run.mode === 'main' ? AID.xp() : 1));
   const ulting = !!(G.player && G.player.ulting);
   if (bn('leech') && G.player && !G.player.dead && !ulting) G.player.heal(2 * bn('leech'));
   // 連続撃破（チェイン）：4秒以内に次を倒すと続く。続くほど魂晶に上乗せがつき、節目で体力が少し戻る
@@ -523,10 +533,11 @@ export function finishRun(kind) {
   const gained = Math.round(run.crystals * keep);
   S.crystals += gained;
   if (kind === 'dead') S.deaths++;
+  if (run.chapter > 0 && kind === 'dead') S.fails = Math.min(8, (S.fails || 0) + 1);
   const newFrags = [];
   if (kind === 'clear' || kind === 'true') {
     gp(kind === 'true' ? 80 : 40);
-    S.clears++;
+    S.clears++; S.fails = 0;
     UNLOCKS.filter(u => u.at === S.clears).forEach(u => guild().news.push(`周回${S.clears}回の祝い：「${u.name}」が使えるようになった。${u.desc}`));
     if (S.clears >= 2 && !S.fragments.includes(5)) { S.fragments.push(5); newFrags.push(5); }
   }

@@ -1,16 +1,16 @@
 // ============================================================
 //  画面：戦闘中の表示（HUD）、野営地（出撃・武器・スキル・記録・設定）、結果
 // ============================================================
-import { THREE, G, on, emit, clamp } from './core.js?v=36';
-import { S, save, reset, exportCode, importCode, SLOTS, slotData, slotInfo, saveSlot, loadSlot, deleteSlot, WEAPONS, WEAPON_ORDER, PARTS, PART_SLOTS, SKILLS, SKILL_ORDER, TREE, CHAPTERS, xpNeed, buildOf, weaponLevelCost, weaponMaxLv, canLearn, nodeCost, UNLOCKS } from './progress.js?v=36';
-import { gunStats } from './weapons.js?v=36';
-import { sfx, setVolume, getVolume, setSilentPlay, audioSessionSupported } from './audio.js?v=36';
-import { setWake, wakeSupported } from './wake.js?v=36';
-import { canFullscreen, needsHomeScreen, isStandalone, enterFullscreen } from './fullscreen.js?v=36';
-import { requestGyro } from './input.js?v=36';
-import { LORE, campTalk, FRAGMENTS, receptionTalk, rumorOf } from './story.js?v=36';
-import { boonList, BOONS, BOON_ORDER, VOWS, VOW_ORDER } from './boons.js?v=36';
-import { RANKS, HUNTS, DRILLS, ALLIES, ALLY_ORDER, PROF_NEED, DRILL_DAILY, MEDAL, guild, rankIndex, met, profLv, drillsLeftToday, bountyName, BOND_NAMES, bondTier } from './guild.js?v=36';
+import { THREE, G, on, emit, clamp } from './core.js?v=37';
+import { S, save, reset, exportCode, importCode, SLOTS, slotData, slotInfo, saveSlot, loadSlot, deleteSlot, WEAPONS, WEAPON_ORDER, PARTS, PART_SLOTS, SKILLS, SKILL_ORDER, TREE, CHAPTERS, xpNeed, buildOf, weaponLevelCost, weaponMaxLv, canLearn, nodeCost, UNLOCKS, aidLv, AID } from './progress.js?v=37';
+import { gunStats } from './weapons.js?v=37';
+import { sfx, setVolume, getVolume, setSilentPlay, audioSessionSupported } from './audio.js?v=37';
+import { setWake, wakeSupported } from './wake.js?v=37';
+import { canFullscreen, needsHomeScreen, isStandalone, enterFullscreen } from './fullscreen.js?v=37';
+import { requestGyro } from './input.js?v=37';
+import { LORE, campTalk, FRAGMENTS, receptionTalk, rumorOf } from './story.js?v=37';
+import { boonList, BOONS, BOON_ORDER, VOWS, VOW_ORDER } from './boons.js?v=37';
+import { RANKS, HUNTS, DRILLS, ALLIES, ALLY_ORDER, PROF_NEED, DRILL_DAILY, MEDAL, guild, rankIndex, met, profLv, drillsLeftToday, bountyName, BOND_NAMES, bondTier } from './guild.js?v=37';
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -218,6 +218,10 @@ function sortieHTML() {
     VOW_ORDER.forEach(id => { const v = VOWS[id], act = !!(S.vows && S.vows[id]);
       h += `<button class="vow ${act ? 'on' : ''}" data-vow="${id}"><span class="vi">${v.icon}</span><span class="vn">${esc(v.name)}</span><span class="vd">${esc(v.desc)}</span><span class="vr">魂晶・経験値 +${Math.round(v.reward * 100)}%</span></button>`; });
     h += `</div>`;
+  }
+  if (aidLv() > 0) {
+    const al = aidLv();
+    h += `<div class="card on" style="margin-top:12px"><div class="nm">ギルドの加護　${al} 段</div><div class="ds">倒れ続けるあなたを、ギルドが後押ししている。クリアすると元に戻る。<br>経験値 +${al * 15}%・魂晶 +${al * 10}%・魔物の体力 -${al * 4}%・攻撃 -${al * 6}%・部屋を片付けると体力 +${al * 8}%${al >= 2 ? '・魔物の数も減る' : ''}${AID.boons() ? `・祝福を ${AID.boons()} つ持って出撃` : ''}${al >= 3 ? '・ルーンゲージ満タンで出撃・ボスの頭守りがゆるむ' : ''}</div></div>`;
   }
   // 出撃前の取引：継承（周回1回〜）・冒険者保険（周回3回〜）
   if (S.clears >= 1) {
