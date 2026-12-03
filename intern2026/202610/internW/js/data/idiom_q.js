@@ -3,20 +3,20 @@
 //  形式：英→日（e2j）、日→英（j2e）、語順（order）、聞き取り（listen）
 //  ・まぎらわしい選択肢は、先頭または末尾の語が同じもの・意味が重なるものを避けて選ぶ（種を決めた乱数で毎回同じ）
 // ============================================================
-import { IDIOM_DATA } from './idiom_data.js?v=43';
-import { seeded, hash } from '../core.js?v=43';
+import { IDIOM_DATA } from './idiom_data.js?v=44';
+import { seeded, hash } from '../core.js?v=44';
 
-const AVOID_PAIRS = [['get to', 'arrive at'], ['look after', 'take care of'], ['look up', 'look into'], ['wake up', 'get up'], ['be used to', 'get used to'], ['be used to', 'used to'], ['get used to', 'used to'], ['be known as', 'be known to'], ['in time', 'on time'], ['be afraid of', 'be worried about'], ['be made of', 'be made from'], ['a few', 'a little'], ['at last', 'in the end'], ['at first', 'for the first time'], ['by the way', 'for example'], ['such as', 'for example'], ['one day', 'in the future'], ['right away', 'as soon as possible'], ['all the time', 'every day'], ['thanks to', 'because of'], ['for a while', 'for a long time']];
+const AVOID_PAIRS = [['get to', 'arrive at / in'], ['come from', 'be from'], ['take care of', 'show A around B'], ['be used to', 'used to'], ['get used to', 'used to'], ['be used to', 'get used to'], ['be known as', 'be known to / be known for'], ['be known to / be known for', 'be famous for'], ['be filled with', 'be full of'], ['be filled with', 'be covered with'], ['be made of', 'be made from'], ['a few', 'a little'], ['at last', 'in the end'], ['at first', 'for the first time'], ['in short', 'for example'], ['in conclusion / in short', 'for example'], ['a cup of / a glass of', 'a piece of'], ['would like to', 'want to be'], ['would like', 'would like to'], ['want A to', 'would like to'], ['tell A to', 'ask A to'], ['want A to', 'tell A to'], ['want A to', 'ask A to'], ['have been to', 'have gone to'], ['take a rest (break)', 'take a bath / shower'], ['in the morning / afternoon / evening', 'at night / at noon'], ['turn right / left', 'on the right / left'], ['go to school / go home', 'go shopping / fishing / swimming'], ['begin (start) to', 'try to'], ['try to', 'decide to'], ['enjoy ~ing', 'finish ~ing'], ['finish ~ing', 'stop ~ing'], ['stop ~ing', 'keep ~ing'], ['how many', 'how much'], ['how many', 'How long'], ['how much', 'How long'], ['what time', 'How long'], ['be late for', 'be ready for'], ['die out', 'cut down'], ['cut down', 'throw away'], ['hear from', 'hear of (about)'], ['write to', 'hear from'], ['have to', "don't have to"], ['have to', 'be able to'], ['be going to', 'would like to'], ['stand up / sit down', 'get up'], ['get on / get off', 'get to']];
 const AV = new Set(AVOID_PAIRS.flatMap(([a, b]) => [a + '|' + b, b + '|' + a]));
 const toks = s => s.split(' ');
 const clash = (a, b) => { if (AV.has(a.en + '|' + b.en)) return true; const A = toks(a.en), B = toks(b.en); return A[0] === B[0] || A[A.length - 1] === B[B.length - 1]; };
 // 語順問題にしない熟語（A と B を入れかえても正しい文になるもの）
-const NO_ORDER = new Set(['both A and B', 'either A or B', 'not only A but also B', 'such as', 'as well as', 'instead of', 'on the other hand', 'as a result']);
+const NO_ORDER = new Set(['both A and B', 'not only A but also B', 'Which ~ better, A or B?', 'thank A for B']);
 // 意味の型（〜を／〜に…で終わる、動詞、そのほか）。同じ型の誤答を優先して、形だけで消去できないようにする
 const kind = ja => { const t = ja.replace(/（.*?）/g, ''); if (/(を|に|で|の|と|へ|から|ために|より|も|は)$/.test(t) || /^〜/.test(t) && /(て|で)$/.test(t)) return 'p'; if (/(する|ある|いる|れる|ない|だ|ぐ|く|る|う|つ|む|ぶ|す|ぬ|た|い)$/.test(t)) return 'v'; return 'a'; };
 const mix = (r, arr) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
-export const IDIOMS_ALL = IDIOM_DATA.map(([en, ja, gr, ex, exJa]) => ({ en, ja, gr, ex, exJa }));
+export const IDIOMS_ALL = IDIOM_DATA.map(([en, ja, unit, ex, exJa]) => ({ en, ja, unit, gr: +unit[1], ex, exJa }));
 
 function distract(w, r) {
   const pool = IDIOMS_ALL.filter(x => x.en !== w.en && !clash(w, x));
@@ -49,38 +49,29 @@ export function idiomQs(list) {
   return qs;
 }
 
-// 教科書（2025年度版）の単語テスト資料で、そのユニットの熟語だと日本語訳と語数から確かめられたもの（その資料が公開されているのは 中1 Unit0〜4、中2 Unit2〜3、中3 Unit0〜3 のみ）。
-// 資料は日本語訳と語数だけで英語は載っていないため、訳と語数が合うものに限る。ここにないものは、学年のユニットに均等に配る
-export const PINNED = {
-  g1u2: ['be good at', 'Here you are'],
-  g1u3: ['after school'],
-  g1u4: ['a lot of', 'look at', 'every day'],
-  g2u2: ['be interested in'],
-  g3u3: ['as a result', 'instead of'],
-};
+// 教科書（2025年度版）の単語テスト資料（otayori55.com。公開分は 中1 Unit0〜4、中2 Unit2〜3、中3 Unit0〜3）で、日本語訳と語数が合うと確かめられたユニット。
+// 資料にある単元の割り当て（別ゲームの熟語データ）より、こちらを優先する。ここにないものは、その資料の割り当てを仮に置いている
+export const PINNED = { 'be good at': 'g1u2', 'after school': 'g1u3', 'a lot of': 'g1u4', 'be interested in': 'g2u2' };
 
-// ユニットへ配る：確かめられたものはそのユニットへ。残りは、学年のユニットへほぼ同数ずつ（やさしい順）
+// ユニットへ配る
 export function addIdioms(TERMS) {
-  const units = TERMS.map(T => T.units.filter(U => !U.stage && U.q && U.nodes.some(n => n.type === 'prep')));
-  const byGrade = { 1: [], 2: [], 3: [] };
-  TERMS.forEach((T, i) => units[i].forEach(U => byGrade[T.grade].push(U)));
-  const pinnedSet = new Set(Object.values(PINNED).flat());
+  const all = TERMS.flatMap(T => T.units).filter(U => !U.stage && U.q && U.nodes.some(n => n.type === 'prep'));
+  const byId = new Map(all.map(U => [U.id, U]));
+  const parts = new Map();
+  IDIOMS_ALL.forEach(w => {
+    const uid = PINNED[w.en] || w.unit;
+    const U = byId.get(uid); if (!U) { console.warn('熟語のユニットがない', w.en, uid); return; }
+    if (!parts.has(U)) parts.set(U, []);
+    parts.get(U).push(w);
+  });
   const report = {};
-  for (const g of [1, 2, 3]) {
-    const us = byGrade[g]; if (!us.length) continue;
-    const parts = new Map(us.map(U => [U, (PINNED[U.id] || []).map(e => IDIOMS_ALL.find(w => w.en === e)).filter(Boolean)]));
-    const rest = IDIOMS_ALL.filter(w => w.gr === g && !pinnedSet.has(w.en));
-    // 少ないユニットから順に足して、個数をそろえる（先のユニットほど、やさしい熟語が入る）
-    rest.forEach(w => { let best = us[0]; for (const U of us) if (parts.get(U).length < parts.get(best).length) best = U; parts.get(best).push(w); });
-    us.forEach(U => {
-      const part = parts.get(U); if (!part.length) return;
-      U.q.id = idiomQs(part);
-      const vi = U.nodes.findIndex(n => n.id === U.id + '-v');
-      const bi = vi >= 0 ? vi + 1 : U.nodes.findIndex(n => n.type === 'prep');
-      const enemy = (U.nodes.find(n => n.type === 'battle') || {}).enemy;
-      U.nodes.splice(bi, 0, { id: U.id + '-i', type: 'battle', title: `熟語の修行（${part.length}個）`, pool: [U.id + '.id'], n: 12, enemy, hp: 52, fresh: true });
-      report[U.id] = part.length;
-    });
-  }
+  parts.forEach((part, U) => {
+    U.q.id = idiomQs(part);
+    const vi = U.nodes.findIndex(n => n.id === U.id + '-v');
+    const bi = vi >= 0 ? vi + 1 : U.nodes.findIndex(n => n.type === 'prep');
+    const enemy = (U.nodes.find(n => n.type === 'battle') || {}).enemy;
+    U.nodes.splice(bi, 0, { id: U.id + '-i', type: 'battle', title: `熟語の修行（${part.length}個）`, pool: [U.id + '.id'], n: 12, enemy, hp: 52, fresh: true });
+    report[U.id] = part.length;
+  });
   return report;
 }

@@ -1,7 +1,7 @@
 // ============================================================
 //  共通の土台：ゲーム全体で共有する状態と、小さな道具
 // ============================================================
-export const VER = 43;
+export const VER = 44;
 export const G = {
   mode: 'boot',          // boot / opening / title / map / talk / battle / result
   debug: typeof location !== 'undefined' && /[?&]debug=1/.test(location.search),
