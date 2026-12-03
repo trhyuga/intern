@@ -4,8 +4,8 @@
 //  ・🔊 ボタンを押したときだけ、今の読み上げを止めて読み直す（interrupt）
 //  ・idle()：いま並んでいる読み上げが全部終わったら resolve（会話や戦闘は、これを待ってから先へ進む）
 // ============================================================
-import { S } from './save.js?v=50';
-import { duckBgm } from './audio.js?v=50';
+import { S } from './save.js?v=51';
+import { duckBgm } from './audio.js?v=51';
 
 let voice = null, VM = [], VF = [];
 const FEM = /samantha|ava|allison|susan|victoria|karen|moira|tessa|serena|fiona|kate|zira|aria|jenny|michelle|emma|female|google us english|google uk english female|joanna|amy|salli|kendra|nicky|siri.*female/i;
@@ -103,11 +103,11 @@ async function say(text, rate, who, lead = LEAD) {
   }
 }
 // 読み上げ。順番に並べ、終わったら resolve
-export function speak(text, { rate, force, interrupt, who } = {}) {
+export function speak(text, { rate, force, interrupt, who, lead } = {}) {
   if (!canSpeak() || (!S.settings.speak && !force) || !text) return Promise.resolve();
   if (interrupt) stopSpeak();
   busy++; duckBgm(true);
-  const p = chain.then(() => say(text, rate, who, interrupt ? 120 : LEAD)).finally(() => { busy = Math.max(0, busy - 1); if (!busy) duckBgm(false); });
+  const p = chain.then(() => say(text, rate, who, interrupt ? 120 : (lead != null ? lead : LEAD))).finally(() => { busy = Math.max(0, busy - 1); if (!busy) duckBgm(false); });
   chain = p.catch(() => { });
   return p;
 }

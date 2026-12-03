@@ -7,18 +7,18 @@
 //    最後は「とどめ」の問題（並べ替え・入力）に正解しないと倒れない
 //  ・装備：準備クエストのランク（S/A/B/C）で、攻撃・守り・ヒント・回復アイテムが決まる
 // ============================================================
-import { S, stat, maxHP, save, dailyAdd } from './save.js?v=50';
-import { kitFor, ARCH } from './boss_kit.js?v=50';
-import { bondPerks, bondLv, statEffects, allyName } from './perks.js?v=50';
-import { todayHpBonus, comebackFor } from './daily.js?v=50';
-import { h, btn, $, layer, hud, toast, face } from './ui.js?v=50';
-import { ask, explain, afterCorrect, statOf } from './quiz.js?v=50';
-import { record, buildSet, QB, UNIT, poolIds, unitOrder } from './review.js?v=50';
-import { sfx, play } from './audio.js?v=50';
-import * as stage from './stage.js?v=50';
-import { sleep, clamp, shuffle, vibrate, pick, esc } from './core.js?v=50';
-import { idle, stopSpeak } from './speech.js?v=50';
-import { CHARS } from './data/chars.js?v=50';
+import { S, stat, maxHP, save, dailyAdd } from './save.js?v=51';
+import { kitFor, ARCH } from './boss_kit.js?v=51';
+import { bondPerks, bondLv, statEffects, allyName } from './perks.js?v=51';
+import { todayHpBonus, comebackFor } from './daily.js?v=51';
+import { h, btn, $, layer, hud, toast, face } from './ui.js?v=51';
+import { ask, explain, afterCorrect, statOf } from './quiz.js?v=51';
+import { record, buildSet, QB, UNIT, poolIds, unitOrder } from './review.js?v=51';
+import { sfx, play } from './audio.js?v=51';
+import * as stage from './stage.js?v=51';
+import { sleep, clamp, shuffle, vibrate, pick, esc } from './core.js?v=51';
+import { idle, stopSpeak } from './speech.js?v=51';
+import { CHARS } from './data/chars.js?v=51';
 
 export const GEAR = {
   S: { name: 'ホライズン・ギア', atk: 1.5, def: 0.55, hints: 3, potions: 3, icon: '⚜️', ja: '機関の正式装備。攻撃 ×1.5、ヒント3回、回復3個' },
@@ -225,7 +225,7 @@ export function runBattle(opt) {
         q = nextQ(x => weakSet.has(x.g) && Math.random() < 0.8) || nextQ(); label = '🔥 弱点フェーズ：主題の文法だけが深く通る';
       } else q = nextQ();
       if (charging) { stage.enemyCharge(true); sfx('charge'); label = label || '⚠️ 敵が力をためている――正解でかわせ'; }
-      await idle(7000); // 前の読み上げが終わってから次の問題へ
+      await idle(1500); // 前の読み上げが残っていても、長くは待たない
       if (label) qhost.before(h('div', { class: 'blabel', html: label }));
       const res = await ask(qhost, q, { hints, onHint: () => { } });
       document.querySelectorAll('.blabel').forEach(e => e.remove());
@@ -296,7 +296,7 @@ export function runBattle(opt) {
           if (ally) stage.bounce(ally);
         }
         draw();
-        await sleep(isTest ? 650 : 750);
+        await sleep(isTest ? 520 : 520);
       } else {
         L.combo = 0;
         sfx('ng'); vibrate(60);

@@ -1,11 +1,11 @@
 // ============================================================
 //  起動時の「毎日ログイン」「おかえり」の表示（js/daily.js のロジックを使う）
 // ============================================================
-import { S } from './save.js?v=50';
-import { alertBox } from './ui.js?v=50';
-import { runTalk } from './talk.js?v=50';
-import { CHARS } from './data/chars.js?v=50';
-import { loginUpdate, nextEnemy } from './daily.js?v=50';
+import { S } from './save.js?v=51';
+import { alertBox } from './ui.js?v=51';
+import { runTalk } from './talk.js?v=51';
+import { CHARS } from './data/chars.js?v=51';
+import { loginUpdate, nextEnemy } from './daily.js?v=51';
 
 // おかえりの一言：親密度がいちばん高い仲間が言う（まだいなければ Ms. Chen）
 const WELCOME = {

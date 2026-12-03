@@ -2,12 +2,12 @@
 //  舞台（画面の奥の canvas）：背景・人物・敵・演出をまとめて毎フレーム描く
 //  画面の手前の文字やボタンは DOM（ui.js）。舞台は「どこまでが見えるか」(ground) を場面ごとに変える
 // ============================================================
-import { drawBg, charSprite, charSpriteDim, drawMonster, star } from './art.js?v=50';
-import { rand } from './core.js?v=50';
+import { drawBg, charSprite, charSpriteDim, drawMonster, star } from './art.js?v=51';
+import { rand } from './core.js?v=51';
 
 const cv = document.getElementById('cv');
 const c = cv.getContext('2d');
-let W = 0, H = 0, DPR = 1;
+let W = 0, H = 0, DPR = 1, DPR_CAP = 2;   // DPR_CAP：端末が重いときに自動で下げる（下の frame で判定）
 export const ST = {
   bg: 'dawn', actors: [], enemy: null, ground: 0.62,
   fx: [], texts: [], shake: 0, flash: null, fade: 0, fadeTarget: 0,
@@ -18,7 +18,7 @@ export const size = () => ({ w: W, h: H });
 
 function resize() {
   const r = cv.getBoundingClientRect();
-  DPR = Math.min(2, window.devicePixelRatio || 1);
+  DPR = Math.min(DPR_CAP, window.devicePixelRatio || 1);
   W = Math.max(1, Math.round(r.width)); H = Math.max(1, Math.round(r.height));
   cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
 }
@@ -74,11 +74,14 @@ function drawEnemyCached(c, e, p, bob, t) {
   c.drawImage(mc, p.x - size / 2 + shake, p.y + bob - size / 2, size, size);
   c.restore();
 }
-let last = performance.now();
+let last = performance.now(), slow = 0;
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  if (document.hidden || ST.paused) return;
+  const raw = now - last;
+  const dt = Math.min(0.05, raw / 1000); last = now;
+  if (document.hidden || ST.paused) { slow = 0; return; }
+  // 重い端末では、解像度を段階的に下げて、タップへの反応を軽くする（コマの間隔が 30ms 以上の状態が続いたら、2 → 1.5 → 1）
+  if (raw < 400) { slow = raw > 30 ? slow + 1 : Math.max(0, slow - 2); if (slow > 45 && DPR_CAP > 1) { DPR_CAP = DPR_CAP > 1.5 ? 1.5 : 1; slow = 0; resize(); mkey = ''; } }
   const t = now / 1000;
   c.setTransform(DPR, 0, 0, DPR, 0, 0);
   c.save();

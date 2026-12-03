@@ -4,13 +4,13 @@
 //  形式：choice / listen / reply / order / spell / tf / match / fixit / fill / read
 //  間違えたときの解説は explain()（すぐに出して理解をうながす）
 // ============================================================
-import { h, btn, blanks, face, modal } from './ui.js?v=50';
-import { esc, qa, shuffle, sleep, vibrate } from './core.js?v=50';
-import { sfx } from './audio.js?v=50';
-import { speak, idle } from './speech.js?v=50';
-import { EXPL } from './data/explain.js?v=50';
-import { CHARS } from './data/chars.js?v=50';
-import { S } from './save.js?v=50';
+import { h, btn, blanks, face, modal } from './ui.js?v=51';
+import { esc, qa, shuffle, sleep, vibrate } from './core.js?v=51';
+import { sfx } from './audio.js?v=51';
+import { speak, idle, stopSpeak } from './speech.js?v=51';
+import { EXPL } from './data/explain.js?v=51';
+import { CHARS } from './data/chars.js?v=51';
+import { S } from './save.js?v=51';
 
 // 正しい答えの英文（解説や読み上げに使う）
 export function answerText(q) {
@@ -50,7 +50,7 @@ function instrOf(q) { return q.t === 'choice' ? (q.mode === 'e2j' ? 'What does i
 function announce(q, text, opt = {}) {
   if (opt.autoSpeak === false) return;
   const i = instrOf(q); if (i) speak(i, { who: 'narr', rate: 1.0 });
-  if (text) speak(text, opt.who ? { who: opt.who } : undefined);
+  if (text) speak(text, opt.who ? { who: opt.who, lead: 220 } : { lead: 220 });   // 指示のあとの本文は、短めの間でつなぐ
 }
 export function ask(host, q0, opt = {}) {
   const q = shuffled(q0);
@@ -60,6 +60,7 @@ export function ask(host, q0, opt = {}) {
     let done = false;
     const finish = (ok, picked, tag) => {
       if (done) return; done = true;
+      stopSpeak();   // 答えたら、読み上げ待ちの残りは捨てる（サクサク答える人を、読み上げが待たせない）
       resolve({ ok, picked, tag: ok ? (q.g || '') : (tag || q.g || 'word'), ms: performance.now() - t0 });
     };
     host.innerHTML = '';

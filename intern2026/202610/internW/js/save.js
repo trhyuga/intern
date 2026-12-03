@@ -49,15 +49,19 @@ function load() {
 }
 export let S = load();
 export const hasSave = () => { try { return !!localStorage.getItem(KEY); } catch (e) { return false; } };
-export function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); return true; } catch (e) { return false; } }
-export function reset() { const st = S.settings; S = fresh(); S.settings = st; save(); return S; }
+// 記録は大きい（問題ごとの習熟）ので、1問ごとに書くと iPhone では数十ミリ秒かかって操作がもたつく。書き込みはまとめて、少しあとにする。画面を離れる・閉じるときは必ず書く
+let dirty = false, timer = 0;
+export function flush() { if (!dirty) return true; dirty = false; clearTimeout(timer); timer = 0; try { localStorage.setItem(KEY, JSON.stringify(S)); return true; } catch (e) { return false; } }
+export function save() { dirty = true; if (!timer) timer = setTimeout(flush, 2500); return true; }
+try { addEventListener('pagehide', flush); addEventListener('visibilitychange', () => { if (document.hidden) flush(); }); } catch (e) { }
+export function reset() { const st = S.settings; S = fresh(); S.settings = st; save(); flush(); return S; }
 
 // ---------- 手動の枠 ----------
 export const SLOTS = 3;
 const slotKey = n => KEY + '_slot' + n;
 export function slotData(n) { try { const d = JSON.parse(localStorage.getItem(slotKey(n)) || 'null'); return d && d.profile && d.profile.v === 1 ? d : null; } catch (e) { return null; } }
 export function saveSlot(n) { try { localStorage.setItem(slotKey(n), JSON.stringify({ profile: S, date: Date.now() })); return true; } catch (e) { return false; } }
-export function loadSlot(n) { const d = slotData(n); if (!d) return false; const st = S.settings; S = merge(d.profile); S.settings = st; save(); return true; }
+export function loadSlot(n) { const d = slotData(n); if (!d) return false; const st = S.settings; S = merge(d.profile); S.settings = st; save(); flush(); return true; }
 
 // ---------- 書き出し・読み込み（ホーム画面のアプリとブラウザでは記録が別々なので） ----------
 export function exportCode() { return 'THZ1:' + btoa(unescape(encodeURIComponent(JSON.stringify({ app: APP, profile: S })))); }
@@ -66,7 +70,7 @@ export function importCode(code) {
     const t = String(code || '').trim(); if (!t.startsWith('THZ1:')) return false;
     const d = JSON.parse(decodeURIComponent(escape(atob(t.slice(5)))));
     if (!d || d.app !== APP || !d.profile || d.profile.v !== 1) return false;
-    const st = S.settings; S = merge(d.profile); S.settings = st; save(); return true;
+    const st = S.settings; S = merge(d.profile); S.settings = st; save(); flush(); return true;
   } catch (e) { return false; }
 }
 
