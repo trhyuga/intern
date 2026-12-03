@@ -42,7 +42,7 @@ const STAT_ADVICE = {
   VOC: ['Build your word power. Use the Word Practice stage.', '語彙力を上げる。各ユニットの「単語の修行」と、修行場の「つづり特訓」を使え。'],
   GRM: ['Build your grammar. Read the lesson again.', '文法力を上げる。ユニットのレッスン📖をもう一度読み、戦闘では📌要点のヒントを使え。'],
   LIS: ['Build your listening. Try shadowing.', '聞く力を上げる。聞き取りの問題を増やし、🔊の英文をシャドーイングしろ（聞こえた音を、少し遅れて口に出す）。'],
-  RDG: ['Build your reading. Read the long sentences in chunks.', '読む力を上げる。長い文は塊に分け、後ろの数語から読んで塊を増やし、最後に頭から読め。'],
+  RDG: ['Build your reading. Read the long sentences in chunks.', '読む力を上げる。長い文は意味のまとまりに分けて、後ろの数語から読み、まとまりを前へ増やしながら何度か読み、最後に頭から通して読め。'],
   EXP: ['Build your expression. Make sentences by yourself.', '表現力を上げる。並べ替えの問題と、修行場の「技名ラボ」で、自分で文を組み立てろ。'],
 };
 function junScript(lv) {
@@ -59,16 +59,16 @@ function junScript(lv) {
     say('normal', 'Come back after more battles. I will update the data.', '戦闘を重ねてから、また来い。データを更新しておく。');
   } else if (lv === 2) {
     say('normal', 'Now I check your mistake habits.', '次は、おまえの「まちがいのくせ」を見る。');
-    if (A.words.length) { say('think', 'These words are hard for you.', 'よくまちがえる単語：' + A.words.slice(0, 3).map(w => `${w.en}（${w.ja}）`).join('、')); say('smug', 'Say each word three times. Then write it once.', 'その単語は、声に出して3回、そのあと書いて1回。見て、隠して、書いて、確かめる。'); say('normal', 'Use the spelling practice in the Training Ground.', '修行場の「つづり特訓」に、そのまま使える。'); }
+    if (A.words.length) { say('think', 'These words are hard for you.', 'よくまちがえる単語：' + A.words.slice(0, 3).map(w => `${w.en}（${w.ja}）`).join('、')); say('smug', 'Say each word three times. Then write it once.', 'その単語は、声に出して3回、そのあと書いて1回。見て、隠して、書いて、確かめる。'); say('normal', 'Use the Spelling Drill at the Dojo.', '修行場の「つづり特訓」に、そのまま使える。'); }
     else say('smug', 'You do not miss the same words again and again.', '同じ単語を何度もまちがえる、というくせは、いまのところない。');
     say('think', 'Keep a mistake notebook.', 'まちがえた問題は「まちがい→正しい形→理由」を1行でノートに残せ。ステータス画面の「文法ごとの正答率」が、ノートの見出しになる。');
     say('normal', 'The same mistake twice means the rule is not in your head yet.', '同じまちがいが2回出たら、ルールがまだ頭に入っていない印だ。');
   } else if (lv === 3) {
     say('normal', 'Let me check what you will forget soon.', 'これから忘れそうなものを調べる。');
     say('think', 'This is the number of questions due for review.', `いま復習の時期が来ている問題は ${A.due} 問。`);
-    say('smug', 'The best time to review is just before you forget.', '復習は、忘れる直前がいちばん効く。早すぎても、遅すぎても、効果は落ちる。');
+    say('smug', 'A good time to review is just before you forget.', '復習は、忘れかける直前にやると効きやすい。');
     say('normal', 'Review Rush picks those questions for you.', A.due >= 3 ? '修行場の「復習ラッシュ」が、その問題を選んで出す。いまからやれ。' : '修行場の「復習ラッシュ」が、その問題を選んで出す。いまは少ないから、次の戦闘のあとでいい。');
-    say('think', 'Look at the rust mark on the map. It means the review time.', 'マップの「さび」マークは、復習の時期の合図だ。見かけたら、先にそこへ行け。');
+    say('think', 'Look at the rust mark on the map. It means it is time to review.', 'マップの「さび」マークは、復習の時期の合図だ。見かけたら、先にそこへ行け。');
   } else if (lv === 4) {
     say('normal', 'Next, your growth room.', '次は、伸びしろの分析だ。');
     const l = A.low;

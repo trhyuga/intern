@@ -33,7 +33,7 @@ export default {
     { title: '音とつづり', lines: [
       ['normal', 'Learn sounds together with spelling.', '音とつづりを結びつけて覚えろ。'],
       ['think', 'Words with the same sound often share a spelling group.', '同じ音の単語は、つづりのグループになっていることが多い。'],
-      ['normal', 'Look. Night, light, right, eight. They all have gh.', '見ろ。night、light、right、eight。どれも gh がある。'],
+      ['normal', 'Look. Night, light, right, fight. They all have gh.', '見ろ。night、light、right、fight。どれも gh がある。'],
       ['smug', 'And station, question. Same ending: tion.', 'station と question もだ。語尾は同じ tion。'],
       ['normal', 'Make your own groups. Say each word, then write it.', '自分でグループを作れ。1語ずつ言って、書け。'],
       ['normal', 'A group is easier to remember than separate words.', 'グループのほうが、単語をばらばらに覚えるより覚えやすい。'],
