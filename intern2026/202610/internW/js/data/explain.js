@@ -15,6 +15,7 @@ export const EXPL = {
   'neg-do':     { who: 'chen', t: '一般動詞の否定は、動詞の前に do not（don\'t）。', ex: 'I don\'t like snakes.' },
   'neg-be':     { who: 'chen', t: 'be動詞の否定は、be動詞のあとに not。I am not ～ / I\'m not ～。', ex: 'I\'m not tired.' },
   'subj-verb':  { who: 'chen', t: '英語は「だれが」→「どうする」→「何を」の順番。日本語と動詞の場所がちがうよ。', ex: 'I（わたしは）play（する）soccer（サッカーを）.' },
+  'idiom':      { who: 'chen', t: '熟語は、2語以上がセットで1つの意味になることば。1語ずつ訳さず、かたまりで覚えよう。例文ごと声に出すと忘れにくいよ。', ex: 'look for ＝ 探す / be good at ＝ 〜が得意' },
   // ---- Unit 2 ----
   'he-she':     { who: 'riko', t: '男の人は he、女の人は she。チェン先生は女性だから she。……記録しておいて。', ex: 'Ms. Chen is from Canada. She is our teacher.' },
   'is-q':       { who: 'chen', t: 'He [She] is ～. の疑問文は、Is を前に出して Is he [she] ～? 答えは Yes, he [she] is. / No, he [she] isn\'t.', ex: 'Is she a teacher? — Yes, she is.' },

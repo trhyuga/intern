@@ -4,8 +4,8 @@
 //  （Unit 4 What is important in a homestay?／Unit 5 What design is good for everyone?／Unit 6 How can we make a good presentation?）
 //  例文・会話はすべてこのゲームのオリジナル
 // ============================================================
-import { C, R, O, TF, L, FX, F, RD } from './q.js?v=41';
-import { wordQs } from './wordq.js?v=41';
+import { C, R, O, TF, L, FX, F, RD } from './q.js?v=42';
+import { wordQs } from './wordq.js?v=42';
 
 const MOB = {
   rule:   { name: 'ルールバインダー', shape: 'cube', c1: '#161a24', c2: '#ff5a5a', glyph: 'MUST', seed: 51 },

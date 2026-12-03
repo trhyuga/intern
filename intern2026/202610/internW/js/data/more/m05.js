@@ -1,4 +1,4 @@
-import { C, R, O, TF, L, FX, F, RD } from '../q.js?v=41';
+import { C, R, O, TF, L, FX, F, RD } from '../q.js?v=42';
 // 先頭が正解の選択肢配列を、位置 pos に正解が来るように並べる
 const put = (opts, pos) => { const w = opts.slice(1); w.splice(pos, 0, opts[0]); return w; };
 const xs = (n, pos, xg) => { const x = {}; let k = 0; for (let i = 0; i < n; i++) if (i !== pos) { x[i] = Array.isArray(xg) ? xg[k] : xg; k++; } return x; };
