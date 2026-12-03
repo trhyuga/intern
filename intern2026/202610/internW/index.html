@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1a1838">
+<meta name="apple-mobile-web-app-title" content="TRANSCEND">
+<meta name="description" content="英語で話して、ことばを食べる霧ミュートを晴らす。中学英語の物語RPG。iPhone 縦持ち向け。">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<title>TRANSCEND HORIZON</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Shippori+Mincho+B1:wght@700&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=40">
+</head>
+<body>
+<div id="app">
+  <canvas id="cv"></canvas>
+  <div id="hud"></div>
+  <div id="layer"></div>
+  <section id="tap" class="show">
+    <div class="tap-inner">
+      <div class="tlogo"><span>TRANSCEND</span><b>HORIZON</b></div>
+      <div class="tap-hint">画面をタップしてはじめる</div>
+      <div class="tap-note">🔊 音が出ます ／ iPhone は縦持ちで</div>
+    </div>
+  </section>
+  <div id="modal"></div>
+  <div id="toast"></div>
+</div>
+<noscript>JavaScript を有効にしてください。</noscript>
+<script type="module" src="js/main.js?v=40"></script>
+</body>
+</html>

@@ -1,0 +1,233 @@
+// ============================================================
+//  2年1学期「揺らぐ地平」 Unit 0〜3 ＋ Stage Activity 1（My Favorite Japanese Food）＋ 学期末の大ボス
+//  単元の題材と文法の順番は、東京書籍の令和7年度用「NEW HORIZON」年間指導計画（略案）2年 に合わせた
+//  （Unit 0 My Spring Vacation／Unit 1 What can we experience on a trip?／Unit 2 What is local food?／Unit 3 What kind of job are you interested in?）
+//  例文・会話はすべてこのゲームのオリジナル
+// ============================================================
+import { C, R, O, TF, L, FX, F, RD } from './q.js?v=40';
+import { wordQs, irregQs } from './wordq.js?v=40';
+
+const MOB = {
+  drift:  { name: 'ドリフト', shape: 'ghost', c1: '#16202e', c2: '#6fe3ff', glyph: 'drift', seed: 41 },
+  scar:   { name: 'スカー', shape: 'bat', c1: '#2a1418', c2: '#ff6a5a', glyph: 'scar', seed: 42 },
+  prism:  { name: 'プリズム', shape: 'cube', c1: '#1a1a2e', c2: '#c9a7ff', glyph: 'prism', seed: 43 },
+  husk:   { name: 'ハスク', shape: 'blob', c1: '#1e1a14', c2: '#ffcf5a', glyph: 'husk', seed: 44 },
+};
+
+export const T = {
+  id: 'g2t1', grade: 2, term: 1, title: '2年1学期', sub: '揺らぐ地平', color: '#7fd0ff', song: 'town',
+  songs: { map: 'g2t1_map', talk: 'g2t1_talk', prep: 'g2t1_prep', battle: 'g2t1_battle', gate: 'g2t1_battle', boss: 'g2t1_boss', bigboss: 'g2t1_big' },
+  review: 0.22,
+  units: [
+    // ======================= Unit 0 =======================
+    {
+      id: 'g2u0', no: 0, title: 'My Spring Vacation', ja: '春休みの記録', bg: 'hq', grammar: '1年の復習（過去形・be動詞の過去・過去進行形）', ally: 'anna',
+      q: {
+        p1: [
+          C('I ___ to Hawaii during spring vacation.', ['went', 'go', 'goed', 'going'], 0, '私は春休みにハワイへ行きました。', 'past-irr', { 1: 'past-irr', 2: 'past-irr', 3: 'past-irr' }),
+          C('We ___ a lot of pictures.', ['took', 'taked', 'take', 'takes'], 0, '私たちはたくさん写真を撮りました。', 'past-irr', { 1: 'past-irr', 2: 'past-irr', 3: 'past-irr' }),
+          C('Did you ___ your grandfather?', ['visit', 'visited', 'visits', 'visiting'], 0, 'おじいさんを訪ねましたか。', 'past-q', { 1: 'past-q', 2: 'past-q', 3: 'past-q' }),
+          O(['I', 'practiced', 'the', 'guitar', 'every', 'day'], '私は毎日ギターを練習しました。', 'past-reg'),
+          FX(['She', 'buyed', 'a', 'new', 'bag'], 1, 'bought', '彼女は新しいかばんを買いました。', 'past-irr'),
+          TF('We watched a movie last night.', true, null, '私たちは昨夜映画を見ました。', 'past-reg'),
+          TF("I didn't went to school yesterday.", false, "I didn't go to school yesterday.", '私は昨日学校へ行きませんでした。', 'past-neg'),
+          L('What did you do during spring vacation?', ['春休みに何をしましたか。', '春休みはいつですか。', '春休みにどこへ行きたいですか。', '春休みは楽しかったですか。'], 0, 'past-q'),
+          R('anna', 'What did you do during spring vacation?', ['I visited my uncle.', 'I visit my uncle.', 'Yes, I did.'], 0, 'past-q', { 1: 'past-q', 2: 'past-q' }, '春休みは何をした？'),
+          F('He ___ breakfast at seven. (eat)', 'ate', '彼は7時に朝食を食べました。', 'past-irr'),
+        ],
+        p2: [
+          C('It ___ very hot yesterday.', ['was', 'were', 'is', 'did'], 0, '昨日はとても暑かったです。', 'be-past', { 1: 'be-past', 2: 'be-past', 3: 'be-vs-do' }),
+          C('We ___ playing soccer at that time.', ['were', 'was', 'are', 'did'], 0, '私たちはそのときサッカーをしていました。', 'past-prog', { 1: 'be-past', 2: 'past-prog', 3: 'past-prog' }),
+          C('There ___ many people at the station.', ['were', 'was', 'is', 'did'], 0, '駅にはたくさんの人がいました。', 'there-is', { 1: 'there-is', 2: 'there-is', 3: 'there-is' }),
+          O(['I', 'was', 'reading', 'a', 'book', 'then'], '私はそのとき本を読んでいました。', 'past-prog'),
+          R('jun', 'Were you sleeping when I called?', ['Yes, I was.', 'Yes, I did.', 'Yes, I were.'], 0, 'be-past', { 1: 'be-past', 2: 'be-past' }, '電話したとき、寝てたか？'),
+          TF('They were studying in the library.', true, null, '彼らは図書館で勉強していました。', 'past-prog'),
+          TF('She was watched TV.', false, 'She was watching TV.', '彼女はテレビを見ていました。', 'past-prog'),
+          FX(['What', 'were', 'you', 'do', 'at', 'seven'], 3, 'doing', '7時に何をしていましたか。', 'past-prog', '?'),
+          L('There was a big tree in the park.', ['公園に大きな木がありました。', '公園に大きな木があります。', '公園に木はありませんでした。', '公園に大きな犬がいました。'], 0, 'there-is'),
+        ],
+        irr: irregQs(['write', 'speak', 'know', 'think', 'say', 'find', 'meet', 'build', 'send', 'spend', 'teach', 'catch', 'bring', 'keep', 'leave', 'lose', 'win', 'begin', 'break', 'choose']),
+        w: wordQs(['spring vacation', 'vacation', 'plan', 'abroad', 'overseas', 'passport', 'luggage', 'suitcase', 'flight', 'pack', 'return', 'arrive', 'stay', 'memory', 'diary', 'photo', 'souvenir', 'tourist', 'trip', 'weather']),
+      },
+      nodes: [
+        { id: 'g2u0-t', type: 'talk', title: '二年目の作戦室', script: 'g2u0intro' },
+        { id: 'g2u0-b1', type: 'battle', title: '春休みの記録：過去形', pool: ['g2u0.p1', 'g2u0.irr', 'g2u0.w'], n: 7, enemy: MOB.drift, hp: 120 },
+        { id: 'g2u0-b2', type: 'battle', title: '春休みの記録：was / were と進行形', pool: ['g2u0.p2', 'g2u0.w'], n: 7, enemy: MOB.scar, hp: 124 },
+        { id: 'g2u0-pr', type: 'prep', title: '準備クエスト', boss: 'g2u0-x', pool: ['g2u0.p1', 'g2u0.p2', 'g2u0.irr'], n: 10 },
+        { id: 'g2u0-x', type: 'boss', title: '中ボス：反復体 リフレイン', pool: ['g2u0.p1', 'g2u0.p2', 'g2u0.irr'], weak: ['past-reg', 'past-irr', 'past-q', 'past-neg', 'be-past', 'past-prog'], hp: 340, atk: 19, script: 'g2u0boss',
+          enemy: { name: '反復体 リフレイン', shape: 'echo', c1: '#10202a', c2: '#7fe8ff', glyph: 'AGAIN AGAIN', horns: true, size: 1.15, seed: 45 } },
+      ],
+    },
+    // ======================= Unit 1 =======================
+    {
+      id: 'g2u1', no: 1, title: 'What can we experience on a trip?', ja: '旅で何を体験できる？', bg: 'sg', grammar: 'be going to / will / SVOO / SVOC', ally: 'riko',
+      q: {
+        p1: [
+          C('I am going ___ visit Singapore next week.', ['to', 'for', 'at', 'in'], 0, '私は来週シンガポールを訪れる予定です。', 'going-to', { 1: 'going-to', 2: 'going-to', 3: 'going-to' }),
+          C('Riko ___ going to take a picture of the Merlion.', ['is', 'are', 'am', 'will'], 0, '理子はマーライオンの写真を撮るつもりです。', 'going-to', { 1: 'going-to', 2: 'going-to', 3: 'going-to' }),
+          C('We are going to ___ lunch at a food court.', ['have', 'has', 'having', 'had'], 0, '私たちはフードコートで昼食をとる予定です。', 'going-to', { 1: 'going-to', 2: 'going-to', 3: 'going-to' }),
+          C('___ you going to buy souvenirs?', ['Are', 'Do', 'Will', 'Did'], 0, 'あなたはおみやげを買うつもりですか。', 'going-to-q', { 1: 'going-to-q', 2: 'going-to-q', 3: 'going-to-q' }),
+          R('riko', 'What are you going to do tomorrow?', ["I'm going to visit the zoo.", 'I went to the zoo.', 'Yes, I am.'], 0, 'going-to', { 1: 'going-to', 2: 'going-to-q' }, '明日は何をする予定？'),
+          O(['We', 'are', 'going', 'to', 'see', 'the', 'night', 'safari'], '私たちはナイトサファリを見に行く予定です。', 'going-to'),
+          FX(['He', 'is', 'going', 'visit', 'his', 'uncle'], 3, 'to visit', '彼はおじを訪ねるつもりです。', 'going-to'),
+          TF('Is she going to join the tour? — Yes, she is.', true, null, '彼女はツアーに参加する予定ですか。―はい。', 'going-to-q'),
+          L("I'm going to take a train to the airport.", ['私は空港まで電車に乗るつもりです。', '私は空港で電車を降りました。', '私は空港に電車で行きました。', '私は空港にいます。'], 0, 'going-to'),
+          F('They are going ___ stay at a hotel.', 'to', '彼らはホテルに泊まる予定です。', 'going-to'),
+        ],
+        p2: [
+          C('I think it ___ rain tomorrow.', ['will', 'is', 'does', 'did'], 0, '明日は雨が降ると思います。', 'will', { 1: 'will', 2: 'will', 3: 'will' }),
+          C("OK. I will ___ you.", ['help', 'helps', 'helped', 'helping'], 0, 'わかった。手伝うよ。', 'will', { 1: 'will', 2: 'will', 3: 'will' }),
+          C('___ you open the window, please?', ['Will', 'Are', 'Do', 'Did'], 0, '窓を開けてくれますか。', 'will-q', { 1: 'will-q', 2: 'will-q', 3: 'will-q' }),
+          R('anna', 'Will you carry this bag?', ['Sure, I will.', 'Yes, I do.', 'Yes, I carried.'], 0, 'will-q', { 1: 'will-q', 2: 'will-q' }, 'このかばん、運んでくれる？'),
+          R('jun', "It's raining. We don't have an umbrella.", ["I'll go and buy one.", "I'm going to buy yesterday.", 'I bought one tomorrow.'], 0, 'will', { 1: 'will', 2: 'will' }, '雨だ。傘がない。'),
+          O(['It', 'will', 'be', 'sunny', 'tomorrow'], '明日は晴れるでしょう。', 'will'),
+          O(['I', 'will', 'not', 'forget', 'this', 'trip'], '私はこの旅を忘れません。', 'will'),
+          FX(['She', 'will', 'goes', 'to', 'Japan', 'next', 'year'], 2, 'go', '彼女は来年日本へ行くでしょう。', 'will'),
+          TF("I won't be late.", true, null, '私は遅れません。', 'will'),
+          C('I already bought the tickets. I ___ going to leave on Friday.', ['am', 'will', 'did', 'do'], 0, 'もうチケットは買ってある。金曜日に出発する予定だ。', 'will-vs-going', { 1: 'will-vs-going', 2: 'will-vs-going', 3: 'will-vs-going' }),
+          L('Will it be hot tomorrow?', ['明日は暑くなるでしょうか。', '昨日は暑かったですか。', '明日は寒くなるでしょうか。', '今日は暑いですか。'], 0, 'will-q'),
+        ],
+        p3: [
+          C('Daniel ___ me a map of Singapore.', ['gave', 'told', 'looked', 'saw'], 0, 'ダニエルは私にシンガポールの地図をくれました。', 'svoo', { 1: 'svoo', 2: 'svoo', 3: 'svoo' }),
+          C('Can you show ___ your photos?', ['me', 'I', 'my', 'mine'], 0, 'あなたの写真を見せてくれる？', 'svoo', { 1: 'obj-pron', 2: 'obj-pron', 3: 'obj-pron' }),
+          O(['My', 'uncle', 'sent', 'me', 'a', 'postcard'], 'おじは私に絵はがきを送ってくれました。', 'svoo'),
+          O(['She', 'taught', 'us', 'English', 'songs'], '彼女は私たちに英語の歌を教えてくれました。', 'svoo'),
+          C('Everyone ___ him Danny.', ['calls', 'tells', 'gives', 'shows'], 0, 'みんな彼をダニーと呼びます。', 'svoc', { 1: 'svoc', 2: 'svoc', 3: 'svoc' }),
+          C('The news made me ___.', ['happy', 'happily', 'happiness', 'to happy'], 0, 'そのニュースは私を喜ばせました。', 'svoc', { 1: 'svoc', 2: 'svoc', 3: 'svoc' }),
+          O(['We', 'call', 'this', 'bird', 'Pippi'], '私たちはこの鳥をピッピと呼びます。', 'svoc'),
+          TF('She made me a cake.', true, null, '彼女は私にケーキを作ってくれました。', 'svoo'),
+          TF('They call he Eddy.', false, 'They call him Eddy.', '彼らは彼をエディと呼びます。', 'svoc'),
+          RD("Last week, my uncle Daniel showed me around Singapore. He gave me a map and told me many stories. We call the big statue the Merlion. It made me excited.", 'What did Daniel give the writer?', ['A map.', 'A statue.', 'A postcard.'], 0, 'svoo'),
+          FX(['The', 'song', 'makes', 'I', 'happy'], 3, 'me', 'その歌は私を幸せにします。', 'svoc'),
+        ],
+        w: wordQs(['guide', 'ticket', 'airport', 'hotel', 'passenger', 'depart', 'reserve', 'language', 'culture', 'country', 'continent', 'night', 'bridge', 'map', 'exchange', 'greeting', 'handshake', 'bow', 'custom']),
+      },
+      nodes: [
+        { id: 'g2u1-t', type: 'talk', title: '南の港の知らせ', script: 'g2u1intro' },
+        { id: 'g2u1-b1', type: 'battle', title: 'Part 1：be going to', pool: ['g2u1.p1', 'g2u1.w'], n: 7, enemy: MOB.drift, hp: 128 },
+        { id: 'g2u1-b2', type: 'battle', title: 'Part 2：will', pool: ['g2u1.p2', 'g2u1.w'], n: 7, enemy: MOB.prism, hp: 132 },
+        { id: 'g2u1-b3', type: 'battle', title: 'Read & Think：SVOO と SVOC', pool: ['g2u1.p3', 'g2u1.w'], n: 7, enemy: MOB.scar, hp: 136 },
+        { id: 'g2u1-pr', type: 'prep', title: '準備クエスト', boss: 'g2u1-x', pool: ['g2u1.p1', 'g2u1.p2', 'g2u1.p3'], n: 10 },
+        { id: 'g2u1-x', type: 'boss', title: '中ボス：未来蝕 ヴォイド', pool: ['g2u1.p1', 'g2u1.p2', 'g2u1.p3'], weak: ['going-to', 'going-to-q', 'will', 'will-q', 'will-vs-going', 'svoo', 'svoc'], hp: 360, atk: 20, script: 'g2u1boss',
+          enemy: { name: '未来蝕 ヴォイド', shape: 'wraith', c1: '#0e1626', c2: '#5ff0d0', glyph: 'WILL GOING TO', crown: false, horns: true, size: 1.2, seed: 46 } },
+      ],
+    },
+    // ======================= Unit 2 =======================
+    {
+      id: 'g2u2', no: 2, title: 'What is local food?', ja: 'ご当地の味とは？', bg: 'ramen', grammar: '接続詞 when / if / because / that', ally: 'anna',
+      q: {
+        p1: [
+          C('___ I was a child, I lived in Osaka.', ['When', 'If', 'Because', 'That'], 0, '子どものころ、私は大阪に住んでいました。', 'when', { 1: 'conj-choose', 2: 'conj-choose', 3: 'conj-choose' }),
+          C('Call me ___ you get home.', ['when', 'because', 'that', 'and'], 0, '帰ったら電話して。', 'when', { 1: 'conj-choose', 2: 'conj-choose', 3: 'conj-choose' }),
+          C('If it ___ tomorrow, we will stay home.', ['rains', 'will rain', 'rained', 'raining'], 0, 'もし明日雨なら、家にいます。', 'if', { 1: 'if', 2: 'if', 3: 'if' }),
+          C('I will help you if you ___ busy.', ['are', 'will be', 'were', 'being'], 0, '忙しければ手伝うよ。', 'if', { 1: 'if', 2: 'if', 3: 'if' }),
+          C('___ you like spicy food, try this ramen.', ['If', 'When', 'Because', 'That'], 0, '辛いものが好きなら、このラーメンを食べてみて。', 'if', { 1: 'conj-choose', 2: 'conj-choose', 3: 'conj-choose' }),
+          O(['When', 'I', 'was', 'young', 'I', 'ate', 'ramen', 'every', 'day'], '若いころ、私は毎日ラーメンを食べていました。', 'when'),
+          O(['If', 'you', 'come', 'I', 'will', 'cook', 'dinner'], 'もし来てくれるなら、夕食を作るよ。', 'if'),
+          FX(['If', 'it', 'rain', 'tomorrow', 'we', 'will', 'stay', 'home'], 2, 'rains', 'もし明日雨なら、私たちは家にいます。', 'if'),
+          TF('When I get home, I will call you.', true, null, '帰ったら、電話します。', 'when'),
+          TF('If it will be sunny tomorrow, I will go out.', false, 'If it is sunny tomorrow, I will go out.', 'もし明日晴れたら、出かけます。', 'if'),
+          L('If you are free, come with me.', ['もし暇なら、いっしょに来て。', '暇だったので、来たよ。', '暇なとき、電話して。', 'もし来たら、暇になるよ。'], 0, 'if'),
+        ],
+        p2: [
+          C('I like ramen ___ it is delicious.', ['because', 'when', 'if', 'but'], 0, 'おいしいので、私はラーメンが好きです。', 'because', { 1: 'conj-choose', 2: 'conj-choose', 3: 'conj-choose' }),
+          R('anna', 'Why do you like this shop?', ['Because the soup is rich.', 'Because of yes.', 'I like the shop.'], 0, 'because', { 1: 'because', 2: 'because' }, 'なぜこの店が好きなの？'),
+          R('riko', 'Why were you late?', ['Because I missed the bus.', 'When I missed the bus.', 'If I missed the bus.'], 0, 'because', { 1: 'conj-choose', 2: 'conj-choose' }, 'どうして遅れたの？'),
+          O(['I', 'stayed', 'home', 'because', 'I', 'was', 'sick'], '私は具合が悪かったので家にいました。', 'because'),
+          O(['She', 'is', 'popular', 'because', 'she', 'is', 'kind'], '彼女は親切なので人気があります。', 'because'),
+          C('We stayed home ___ it was snowing.', ['because', 'if', 'that', 'so that'], 0, '雪が降っていたので、私たちは家にいました。', 'because', { 1: 'conj-choose', 2: 'conj-choose', 3: 'conj-choose' }),
+          TF('He was tired because he ran 10 km.', true, null, '彼は10キロ走ったので疲れていました。', 'because'),
+          FX(['I', 'like', 'summer', 'because', 'is', 'fun'], 4, 'it is', '楽しいので、私は夏が好きです。', 'because'),
+          L("I couldn't sleep because it was too hot.", ['暑すぎて眠れませんでした。', '暑いので眠りました。', '眠れたら暑くなかったです。', '暑くなったら眠ります。'], 0, 'because'),
+        ],
+        p3: [
+          C('I think ___ ramen is a great food.', ['that', 'because', 'when', 'if'], 0, 'ラーメンはすばらしい食べ物だと思います。', 'that-conj', { 1: 'conj-choose', 2: 'conj-choose', 3: 'conj-choose' }),
+          C('I know (that) he ___ from Kyoto.', ['is', 'are', 'am', 'be'], 0, '彼は京都出身だと知っています。', 'that-conj', { 1: 'be-is', 2: 'be-is', 3: 'be-is' }),
+          O(['I', 'hope', 'that', 'you', 'will', 'come'], 'あなたが来てくれるといいなと思います。', 'that-conj'),
+          O(['Eddy', 'thinks', 'that', 'food', 'culture', 'is', 'interesting'], 'エディは食文化はおもしろいと思っています。', 'that-conj'),
+          R('anna', 'What do you think about this soup?', ['I think that it is delicious.', 'I think because it is delicious.', 'I think when delicious.'], 0, 'that-conj', { 1: 'conj-choose', 2: 'conj-choose' }, 'このスープ、どう思う？'),
+          TF('I believe that he is honest.', true, null, '彼は正直だと信じています。', 'that-conj'),
+          FX(['I', 'think', 'because', 'she', 'is', 'right'], 2, 'that', '彼女は正しいと思います。', 'that-conj'),
+          RD("Ramen came from China, but now it is a Japanese food. Each region has its own style. I think that ramen shows how food cultures mix. When I eat it, I feel happy, because it tells stories of many people.", 'What does the writer think about ramen?', ['It shows how food cultures mix.', 'It is only from China.', 'It is always spicy.'], 0, 'that-conj'),
+          C('Because it was cold, ___.', ['I wore a coat', 'I wear a coat tomorrow', 'will I a coat', 'a coat I'], 0, '寒かったので、コートを着ました。', 'because', { 1: 'because', 2: 'because', 3: 'because' }),
+          L('I hope that you will like it.', ['気に入ってもらえるといいな。', '気に入ったと言ったね。', 'あなたは気に入りましたか。', '気に入らなかったよ。'], 0, 'that-conj'),
+        ],
+        w: wordQs(['cuisine', 'recipe', 'spice', 'grain', 'flour', 'seafood', 'noodle', 'soup', 'dish', 'serve', 'boil', 'fry', 'steam', 'grill', 'local', 'culture', 'mix', 'taste', 'ingredient', 'delicious']),
+      },
+      nodes: [
+        { id: 'g2u2-t', type: 'talk', title: '消えた味', script: 'g2u2intro' },
+        { id: 'g2u2-b1', type: 'battle', title: 'Part 1：when と if', pool: ['g2u2.p1', 'g2u2.w'], n: 7, enemy: MOB.husk, hp: 136 },
+        { id: 'g2u2-b2', type: 'battle', title: 'Part 2：because', pool: ['g2u2.p2', 'g2u2.w'], n: 7, enemy: MOB.prism, hp: 140 },
+        { id: 'g2u2-b3', type: 'battle', title: 'Read & Think：that', pool: ['g2u2.p3', 'g2u2.w'], n: 7, enemy: MOB.drift, hp: 144 },
+        { id: 'g2u2-pr', type: 'prep', title: '準備クエスト', boss: 'g2u2-x', pool: ['g2u2.p1', 'g2u2.p2', 'g2u2.p3'], n: 10 },
+        { id: 'g2u2-x', type: 'boss', title: '中ボス：断絶者 ディスコネクト', pool: ['g2u2.p1', 'g2u2.p2', 'g2u2.p3'], weak: ['when', 'if', 'because', 'that-conj', 'conj-choose'], hp: 380, atk: 21, script: 'g2u2boss',
+          enemy: { name: '断絶者 ディスコネクト', shape: 'knight', c1: '#161212', c2: '#ffb03d', glyph: 'BUT BUT BUT', size: 1.18, seed: 47 } },
+      ],
+    },
+    // ======================= Unit 3 =======================
+    {
+      id: 'g2u3', no: 3, title: 'What kind of job are you interested in?', ja: 'どんな仕事に興味がある？', bg: 'hq', grammar: '不定詞（副詞的用法・形容詞的用法）/ It is ... to ～', ally: 'jun',
+      q: {
+        p1: [
+          C('I went to the library ___ study.', ['to', 'for', 'of', 'at'], 0, '私は勉強するために図書館へ行きました。', 'inf-purpose', { 1: 'inf-purpose', 2: 'inf-purpose', 3: 'inf-purpose' }),
+          C('She came to Japan ___ study cooking.', ['to', 'for', 'by', 'so'], 0, '彼女は料理を学ぶために日本に来ました。', 'inf-purpose', { 1: 'inf-purpose', 2: 'inf-purpose', 3: 'inf-purpose' }),
+          C("I'm glad ___ see you.", ['to', 'for', 'at', 'of'], 0, 'あなたに会えてうれしいです。', 'inf-cause', { 1: 'inf-cause', 2: 'inf-cause', 3: 'inf-cause' }),
+          C('He was surprised ___ hear the news.', ['to', 'for', 'at to', 'by'], 0, '彼はそのニュースを聞いて驚きました。', 'inf-cause', { 1: 'inf-cause', 2: 'inf-cause', 3: 'inf-cause' }),
+          O(['I', 'got', 'up', 'early', 'to', 'catch', 'the', 'bus'], '私はバスに乗るために早く起きました。', 'inf-purpose'),
+          O(['We', 'were', 'happy', 'to', 'win', 'the', 'game'], '私たちは試合に勝ってうれしかったです。', 'inf-cause'),
+          FX(['I', 'went', 'to', 'the', 'park', 'play', 'soccer'], 5, 'to play', '私はサッカーをするために公園へ行きました。', 'inf-purpose'),
+          TF('Why did you go to the station? — To meet my friend.', true, null, 'なぜ駅へ行ったの？―友だちに会うために。', 'inf-purpose'),
+          L('I use a dictionary to learn new words.', ['私は新しい語を学ぶために辞書を使います。', '私は新しい辞書を学びました。', '私は辞書で語を学びたくありません。', '私は辞書をもらいました。'], 0, 'inf-purpose'),
+          R('jun', 'Why did you come here?', ['To learn about jobs.', 'Because learn about jobs.', 'For to learn jobs.'], 0, 'inf-purpose', { 1: 'inf-purpose', 2: 'inf-purpose' }, 'なぜここに来た？'),
+        ],
+        p2: [
+          C('I want something cold ___.', ['to drink', 'drinking', 'drink', 'drinks'], 0, '何か冷たい飲み物がほしいです。', 'inf-adj', { 1: 'inf-adj', 2: 'inf-adj', 3: 'inf-adj' }),
+          C('She has a lot of homework ___.', ['to do', 'doing', 'does', 'do it'], 0, '彼女にはやるべき宿題がたくさんあります。', 'inf-adj', { 1: 'inf-adj', 2: 'inf-adj', 3: 'inf-adj' }),
+          C('Do you have anything ___ eat?', ['to', 'for', 'of', 'at'], 0, '何か食べるものはありますか。', 'inf-adj', { 1: 'inf-adj', 2: 'inf-adj', 3: 'inf-adj' }),
+          O(['I', 'need', 'a', 'pen', 'to', 'write', 'with'], '私は書くためのペンが必要です。', 'inf-adj'),
+          O(['She', 'has', 'a', 'dream', 'to', 'be', 'a', 'doctor'], '彼女には医者になるという夢があります。', 'inf-adj'),
+          FX(['I', 'have', 'no', 'time', 'play', 'games'], 4, 'to play', '私にはゲームをする時間がありません。', 'inf-adj'),
+          TF('He has many books to read.', true, null, '彼には読むべき本がたくさんあります。', 'inf-adj'),
+          RD("Last week, our class had work experience. I went to a bakery. There was a lot of bread to bake, and many customers to help. I was happy to talk with them. I learned that every job has something important to teach us.", 'Where did the writer go?', ['To a bakery.', 'To a hospital.', 'To a school.'], 0, 'inf-adj'),
+          L('I have something to tell you.', ['あなたに伝えることがあります。', 'あなたに言われたことがあります。', 'あなたに何かを借りています。', 'あなたは私に何も言いませんでした。'], 0, 'inf-adj'),
+        ],
+        p3: [
+          C('It is important ___ listen to others.', ['to', 'for', 'that', 'of'], 0, '他の人の話を聞くことは大切です。', 'it-to', { 1: 'it-to', 2: 'it-to', 3: 'it-to' }),
+          C('___ is fun to learn a new language.', ['It', 'There', 'Where', 'Who'], 0, '新しい言語を学ぶことは楽しい。', 'it-to', { 1: 'it-to', 2: 'it-to', 3: 'it-to' }),
+          O(['It', 'is', 'difficult', 'to', 'speak', 'in', 'front', 'of', 'people'], '人前で話すのは難しいです。', 'it-to'),
+          O(['It', 'is', 'important', 'to', 'try', 'new', 'things'], '新しいことに挑戦するのは大切です。', 'it-to'),
+          FX(['It', 'is', 'easy', 'speak', 'English', 'here'], 3, 'to speak', 'ここで英語を話すのは簡単です。', 'it-to'),
+          TF('It is hard to get up early.', true, null, '早起きするのはつらい。', 'it-to'),
+          TF('It is good eat breakfast.', false, 'It is good to eat breakfast.', '朝食を食べるのは良いことです。', 'it-to'),
+          R('jun', 'Is it easy to write a CV?', ['No. It is hard to write one.', 'No. It is hard writes one.', 'Yes. I hard to write.'], 0, 'it-to', { 1: 'it-to', 2: 'it-to' }, '履歴書を書くのは簡単か？'),
+          L('It is nice to meet you.', ['あなたに会えてうれしいです。', 'あなたに会いました。', 'あなたに会うのは難しい。', '会うのはあなたです。'], 0, 'it-to'),
+          F('It is important ___ take care of yourself.', 'to', '自分を大切にすることは大事です。', 'it-to'),
+        ],
+        w: wordQs(['career', 'company', 'office', 'factory', 'staff', 'manager', 'customer', 'service', 'business', 'tool', 'product', 'quality', 'effort', 'challenge', 'success', 'failure', 'dream', 'goal', 'skill', 'experience']),
+      },
+      nodes: [
+        { id: 'g2u3-t', type: 'talk', title: '職場体験という名の配属', script: 'g2u3intro' },
+        { id: 'g2u3-b1', type: 'battle', title: 'Part 1：不定詞（目的・原因）', pool: ['g2u3.p1', 'g2u3.w'], n: 7, enemy: MOB.husk, hp: 144 },
+        { id: 'g2u3-b2', type: 'battle', title: 'Part 2：something to ～', pool: ['g2u3.p2', 'g2u3.w'], n: 7, enemy: MOB.scar, hp: 148 },
+        { id: 'g2u3-b3', type: 'battle', title: 'Read & Think：It is ～ to ...', pool: ['g2u3.p3', 'g2u3.w'], n: 7, enemy: MOB.prism, hp: 152 },
+        { id: 'g2u3-pr', type: 'prep', title: '準備クエスト', boss: 'g2u3-x', pool: ['g2u3.p1', 'g2u3.p2', 'g2u3.p3'], n: 10 },
+        { id: 'g2u3-x', type: 'boss', title: '中ボス：目的喰い テロス', pool: ['g2u3.p1', 'g2u3.p2', 'g2u3.p3'], weak: ['inf-purpose', 'inf-cause', 'inf-adj', 'it-to'], hp: 400, atk: 22, script: 'g2u3boss',
+          enemy: { name: '目的喰い テロス', shape: 'monolith', c1: '#10181e', c2: '#ffd36a', glyph: 'TO TO TO', horns: true, size: 1.2, seed: 48 } },
+      ],
+    },
+    // ======================= Stage Activity 1・学期末 =======================
+    {
+      id: 'g2s1', no: 'SA1', title: 'My Favorite Japanese Food', ja: '学期末：壁', bg: 'mute', grammar: '2年1学期のまとめ（＋1年の振り返り）', ally: 'chen', stage: true,
+      q: {},
+      nodes: [
+        { id: 'g2s1-t', type: 'talk', title: '壁（二年目）', script: 'g2sa1intro' },
+        { id: 'g2s1-g', type: 'gate', title: '壁：My Favorite Japanese Food', pool: ['g2u1.*', 'g2u2.*', 'g2u3.*'], n: 16, need: { acc: 0.76, sum: 170 } },
+        { id: 'g2s1-pr', type: 'prep', title: '決戦準備', boss: 'g2s1-x', pool: ['g2u1.*', 'g2u2.*', 'g2u3.*'], n: 12 },
+        { id: 'g2s1-x', type: 'boss', big: true, title: '大ボス：刻喰らい クロノフェイジ', pool: ['g2u0.p1', 'g2u0.p2', 'g2u1.p1', 'g2u1.p2', 'g2u1.p3', 'g2u2.p1', 'g2u2.p2', 'g2u2.p3', 'g2u3.p1', 'g2u3.p2', 'g2u3.p3', 'g1u9.p2', 'g1u10.p2'],
+          weak: ['going-to', 'will', 'svoo', 'svoc', 'when', 'if', 'because', 'that-conj', 'inf-purpose', 'inf-adj', 'it-to', 'past-q'], hp: 760, atk: 24, script: 'g2bigboss1',
+          enemy: { name: '刻喰らい クロノフェイジ', shape: 'clock', c1: '#0c1018', c2: '#7fd8ff', glyph: 'TIME EATER', crown: true, horns: true, size: 1.3, seed: 49 } },
+        { id: 'g2s1-e', type: 'talk', title: 'エピローグ「時計の針」', script: 'g2term1end' },
+      ],
+    },
+  ],
+};

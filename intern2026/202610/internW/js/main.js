@@ -1,0 +1,79 @@
+// ============================================================
+//  起動：タップ（音を鳴らすため）→ オープニング（初回）→ タイトル → マップ
+//  開発用：?debug=1&node=<ステージID>（そのステージを開く）&open=1（全部開く）&skipop=1
+// ============================================================
+import { S, save, hasSave, reset } from './save.js?v=40';
+import { G } from './core.js?v=40';
+import * as audio from './audio.js?v=40';
+import { h, btn, layer, hud, $, confirmBox } from './ui.js?v=40';
+import * as stage from './stage.js?v=40';
+import { opening, titleOverlay } from './cinema.js?v=40';
+import { showMap, openNode, isClear } from './game.js?v=40';
+import { runTalk } from './talk.js?v=40';
+import { initWake } from './wake.js?v=40';
+import { NODE, ORDER } from './review.js?v=40';
+import { missing } from './data/wordq.js?v=40';
+import { purgeArt } from './art.js?v=40';
+import { unlockSpeech } from './speech.js?v=40';
+import { ask } from './quiz.js?v=40';
+import { QB } from './review.js?v=40';
+
+if (G.debug) window.__THZ_DEBUG = true;
+if (G.debug && G.q.get('nospeak') === '1') S.settings.speak = false;
+if (G.debug) window.__THZ = { ask, QB, audio };
+if (missing.length) console.warn('単語帳にない語:', missing.join(', '));
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => { });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); purgeArt(); } });
+['pointerdown', 'touchend'].forEach(ev => document.addEventListener(ev, () => audio.init(true), { capture: true, passive: true }));
+initWake();
+// 原因のわからない不具合を調べられるように、エラーを画面の上に数秒だけ出す（タップで消える）。最後のエラーは localStorage に残す
+function showErr(msg) {
+  try { localStorage.setItem('thz_lasterr', new Date().toISOString() + ' ' + msg); } catch (e) { }
+  try {
+    let el = document.getElementById('errbar');
+    if (!el) { el = document.createElement('div'); el.id = 'errbar'; el.style.cssText = 'position:fixed;left:6px;right:6px;top:calc(env(safe-area-inset-top,0px) + 6px);z-index:99999;background:rgba(120,10,30,.92);color:#fff;font:11px/1.4 monospace;padding:6px 8px;border-radius:6px;word-break:break-all'; el.onclick = () => el.remove(); document.body.append(el); }
+    el.textContent = 'エラー: ' + String(msg).slice(0, 220); clearTimeout(el._t); el._t = setTimeout(() => el.remove(), 9000);
+  } catch (e) { }
+}
+window.addEventListener('error', e => showErr((e.message || 'error') + ' @' + String(e.filename || '').split('/').pop() + ':' + (e.lineno || '')));
+window.addEventListener('unhandledrejection', e => showErr('Promise: ' + ((e.reason && (e.reason.stack || e.reason.message)) || e.reason)));
+
+if (G.debug && G.q.get('monsters') === '1') {
+  // 敵の絵の見本（開発用）：全種を並べて描く
+  import('./monsters.js?v=40').then(m => {
+    const shapes = ['wraith', 'knight', 'wing', 'monolith', 'echo', 'king', 'clock', 'tower', 'mask', 'serpent', 'golem', 'king'];
+    const cols = [['#1e2742', '#7fd0ff'], ['#1e222e', '#ff4a4a'], ['#2a1830', '#ff5fb0'], ['#1c2a3a', '#5ff0d0'], ['#2a2346', '#a98bff'], ['#160c26', '#ff3d8a'], ['#0c1018', '#7fd8ff'], ['#1c1410', '#ffd23f'], ['#10121a', '#e8e8ff'], ['#10232a', '#2ef0e0'], ['#241612', '#ffb03d'], ['#06060c', '#ffffff']];
+    stage.ST.bg = 'boss'; stage.ST.overlay = (c, w, h, t) => { const sz = Math.min(w / 3.3, h / 4.3); shapes.forEach((sh, i) => { const x = w * (0.17 + (i % 3) * 0.33), y = h * (0.12 + Math.floor(i / 3) * 0.235) + sz * 0.5; m.drawMonster(c, { shape: sh, c1: cols[i][0], c2: cols[i][1], glyph: sh.toUpperCase(), crown: i === 5 || i === 11, horns: i === 5 || i === 1 || i === 10, seed: i + 3 }, x, y, sz, t, {}); }); };
+    document.getElementById('tap').classList.remove('show');
+  });
+}
+const tap = $('#tap');
+tap.addEventListener('click', async () => {
+  audio.init(true); unlockSpeech();
+  tap.classList.remove('show');
+  S.log.sessions = (S.log.sessions || 0) + 1;
+  const ct = G.debug && G.q.get('clearto');
+  if (ct && ORDER.includes(ct)) { S.seenOpening = true; ORDER.slice(0, ORDER.indexOf(ct)).forEach(id => { S.nodes[id] = S.nodes[id] || { clear: true, best: 0.8, rank: 'A', plays: 1 }; S.nodes[id].clear = true; }); save(); }
+  const boost = G.debug && +G.q.get('boost');
+  if (boost) { Object.keys(S.pts).forEach(k => { S.pts[k] = Math.max(S.pts[k] || 0, boost / 5); }); save(); }
+  const node = G.debug && G.q.get('node');
+  if (node && NODE[node]) return openNode(node);
+  if (!S.seenOpening && !(G.debug && G.q.get('skipop') === '1')) { await opening(); S.seenOpening = true; save(); }
+  title();
+}, { once: true });
+
+function title() {
+  G.mode = 'title';
+  hud().innerHTML = '';
+  titleOverlay();
+  audio.play('title');
+  const started = hasSave() && isClear(ORDER[0]);
+  const box = h('div', { class: 'titlemenu' },
+    started ? btn(`つづきから <small>Lv ${S.level}</small>`, startOrPrologue, 'big') : null,
+    started ? btn('はじめから', async () => { if (!(await confirmBox('今の記録を消して、はじめからにしますか？'))) return; reset(); location.reload(); }, 'sub') : btn('はじめる', startOrPrologue, 'big'),
+    btn('オープニングを見る', async () => { stage.ST.overlay = null; await opening(); title(); }, 'sub small'),
+    h('div', { class: 'tnote', text: '🔊 音が出ます　／　iPhone は縦持ちで' }));
+  layer().innerHTML = ''; layer().className = 'title'; layer().append(box);
+}
+// 名前がない（プロローグをまだ見ていない）ならプロローグへ。プロローグの中で名前を聞く
+async function startOrPrologue() { stage.ST.overlay = null; if (!isClear(ORDER[0])) return openNode(ORDER[0]); showMap(); }
