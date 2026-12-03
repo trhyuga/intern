@@ -3,8 +3,8 @@
 //  単元の題材と文法の順番は、東京書籍の令和7年度用「NEW HORIZON」年間指導計画（略案）1年 に合わせた
 //  例文・会話はすべてこのゲームのオリジナル。不規則動詞の問題は提供資料の一覧から作る
 // ============================================================
-import { C, R, O, TF, L, FX, F, RD } from './q.js?v=49';
-import { wordQs, irregQs } from './wordq.js?v=49';
+import { C, R, O, TF, L, FX, F, RD } from './q.js?v=50';
+import { wordQs, irregQs } from './wordq.js?v=50';
 
 const MOB = {
   frost:  { name: 'フロスト・エコー', shape: 'blob', c1: '#1a2430', c2: '#bfe8ff', glyph: 'past', seed: 31 },

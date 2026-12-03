@@ -3,25 +3,25 @@
 //  ・ステージは順番に開く。クリア済みは何度でも遊べる（周回でも力は伸び続ける）
 //  ・得点が低い／復習の時期が来たステージには「さび」の印
 // ============================================================
-import { S, save, stat, fmt, DAILY, daily, statSum, STATS, STAT_INFO, addXP, grow, xpNeed, maxHP, exportCode, importCode, reset, saveSlot, loadSlot, slotData, SLOTS } from './save.js?v=49';
-import { h, btn, layer, hud, toast, modal, confirmBox, alertBox, face, $ } from './ui.js?v=49';
-import { runBattle, GEAR, rankOf } from './battle.js?v=49';
-import { runTalk } from './talk.js?v=49';
-import { bondPerks, bondNext, bondPts, statEffects } from './perks.js?v=49';
-import { todayHpBonus, streakBonus } from './daily.js?v=49';
-import { eventList, eventScript, eventTitle, markSeen, hasEvents } from './bond_events.js?v=49';
-import { NODE, ORDER, UNIT, poolIds, dueCount, weakTags, unitOrder, QB, unitMastery, CONQ, spellTier, spellProgress, weakness } from './review.js?v=49';
-import { TERMS } from './data/index.js?v=49';
-import { SCRIPTS } from './data/scripts.js?v=49';
-import { LESSONS, lessonScript } from './data/lessons.js?v=49';
-import { EXPL, TAGNAME } from './data/explain.js?v=49';
-import { CHARS } from './data/chars.js?v=49';
-import { sfx, play, applyVolume, setTermSongs } from './audio.js?v=49';
-import { speak } from './speech.js?v=49';
-import * as stage from './stage.js?v=49';
-import { G, esc, sleep } from './core.js?v=49';
-import { ending } from './cinema.js?v=49';
-import { teaGame, labGame, reportGame, SHOP, buy } from './minigames.js?v=49';
+import { S, save, stat, fmt, DAILY, daily, statSum, STATS, STAT_INFO, addXP, grow, xpNeed, maxHP, exportCode, importCode, reset, saveSlot, loadSlot, slotData, SLOTS } from './save.js?v=50';
+import { h, btn, layer, hud, toast, modal, confirmBox, alertBox, face, $ } from './ui.js?v=50';
+import { runBattle, GEAR, rankOf } from './battle.js?v=50';
+import { runTalk } from './talk.js?v=50';
+import { bondPerks, bondNext, bondPts, statEffects } from './perks.js?v=50';
+import { todayHpBonus, streakBonus } from './daily.js?v=50';
+import { eventList, eventScript, eventTitle, markSeen, hasEvents } from './bond_events.js?v=50';
+import { NODE, ORDER, UNIT, poolIds, dueCount, weakTags, unitOrder, QB, unitMastery, CONQ, spellTier, spellProgress, weakness } from './review.js?v=50';
+import { TERMS } from './data/index.js?v=50';
+import { SCRIPTS } from './data/scripts.js?v=50';
+import { LESSONS, lessonScript } from './data/lessons.js?v=50';
+import { EXPL, TAGNAME } from './data/explain.js?v=50';
+import { CHARS } from './data/chars.js?v=50';
+import { sfx, play, applyVolume, setTermSongs } from './audio.js?v=50';
+import { speak } from './speech.js?v=50';
+import * as stage from './stage.js?v=50';
+import { G, esc, sleep } from './core.js?v=50';
+import { ending } from './cinema.js?v=50';
+import { teaGame, labGame, reportGame, SHOP, buy } from './minigames.js?v=50';
 
 const ICON = { talk: '💬', battle: '⚔️', prep: '🛡️', boss: '👹', gate: '🧱' };
 const nodeIdx = id => ORDER.indexOf(id);
