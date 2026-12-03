@@ -72,6 +72,7 @@ export function runBattle(opt) {
     const P = { hp: mhp, max: mhp };
     // ボスの1回の攻撃は、プレイヤーの最大HPに対する割合の下限を持つ（学年が上がってHPが増えても、ボスが「脅威」であり続けるように）
     if (isBoss) E.atk = Math.max(E.atk, P.max * (opt.big ? 0.075 : 0.06));
+    { const q = new URLSearchParams(location.search), bk = q.get('debug') && +q.get('bossk'); if (bk) E.atk *= bk; }   // 開発用：ボスの攻撃の倍率を指定（難易度の調整に使う）
     const L = { total: 0, ok: 0, combo: 0, maxCombo: 0, gauge: 0, turn: 0, phase: 1, finisher: false, results: [], grow: {}, overcame: 0, fast: 0, form: 0, shield: 0, shieldMax: 0, burn: 0, stun: 0, limit: 0, healCd: 0, guardCd: 0 };
     // ボスの特性と変身（js/boss_kit.js）
     const kit = isBoss ? kitFor(E.name, opt.enemy, !!opt.big) : null;
