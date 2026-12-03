@@ -3,31 +3,33 @@
 //  ・ステージは順番に開く。クリア済みは何度でも遊べる（周回でも力は伸び続ける）
 //  ・得点が低い／復習の時期が来たステージには「さび」の印
 // ============================================================
-import { S, save, stat, fmt, DAILY, daily, statSum, STATS, STAT_INFO, addXP, grow, xpNeed, maxHP, exportCode, importCode, reset, saveSlot, loadSlot, slotData, SLOTS } from './save.js?v=46';
-import { h, btn, layer, hud, toast, modal, confirmBox, alertBox, face, $ } from './ui.js?v=46';
-import { runBattle, GEAR, rankOf } from './battle.js?v=46';
-import { runTalk } from './talk.js?v=46';
-import { bondPerks, bondNext, bondPts, statEffects } from './perks.js?v=46';
-import { todayHpBonus, streakBonus } from './daily.js?v=46';
-import { eventList, eventScript, eventTitle, markSeen, hasEvents } from './bond_events.js?v=46';
-import { NODE, ORDER, UNIT, poolIds, dueCount, weakTags, unitOrder, QB, unitMastery, CONQ, spellTier, spellProgress, weakness } from './review.js?v=46';
-import { TERMS } from './data/index.js?v=46';
-import { SCRIPTS } from './data/scripts.js?v=46';
-import { LESSONS, lessonScript } from './data/lessons.js?v=46';
-import { EXPL, TAGNAME } from './data/explain.js?v=46';
-import { CHARS } from './data/chars.js?v=46';
-import { sfx, play, applyVolume, setTermSongs } from './audio.js?v=46';
-import { speak } from './speech.js?v=46';
-import * as stage from './stage.js?v=46';
-import { G, esc, sleep } from './core.js?v=46';
-import { ending } from './cinema.js?v=46';
-import { teaGame, labGame, reportGame, SHOP, buy } from './minigames.js?v=46';
+import { S, save, stat, fmt, DAILY, daily, statSum, STATS, STAT_INFO, addXP, grow, xpNeed, maxHP, exportCode, importCode, reset, saveSlot, loadSlot, slotData, SLOTS } from './save.js?v=47';
+import { h, btn, layer, hud, toast, modal, confirmBox, alertBox, face, $ } from './ui.js?v=47';
+import { runBattle, GEAR, rankOf } from './battle.js?v=47';
+import { runTalk } from './talk.js?v=47';
+import { bondPerks, bondNext, bondPts, statEffects } from './perks.js?v=47';
+import { todayHpBonus, streakBonus } from './daily.js?v=47';
+import { eventList, eventScript, eventTitle, markSeen, hasEvents } from './bond_events.js?v=47';
+import { NODE, ORDER, UNIT, poolIds, dueCount, weakTags, unitOrder, QB, unitMastery, CONQ, spellTier, spellProgress, weakness } from './review.js?v=47';
+import { TERMS } from './data/index.js?v=47';
+import { SCRIPTS } from './data/scripts.js?v=47';
+import { LESSONS, lessonScript } from './data/lessons.js?v=47';
+import { EXPL, TAGNAME } from './data/explain.js?v=47';
+import { CHARS } from './data/chars.js?v=47';
+import { sfx, play, applyVolume, setTermSongs } from './audio.js?v=47';
+import { speak } from './speech.js?v=47';
+import * as stage from './stage.js?v=47';
+import { G, esc, sleep } from './core.js?v=47';
+import { ending } from './cinema.js?v=47';
+import { teaGame, labGame, reportGame, SHOP, buy } from './minigames.js?v=47';
 
 const ICON = { talk: '💬', battle: '⚔️', prep: '🛡️', boss: '👹', gate: '🧱' };
 const nodeIdx = id => ORDER.indexOf(id);
 export const isClear = id => !!(S.nodes[id] && S.nodes[id].clear);
-export function isOpen(id) { const i = nodeIdx(id); if (i <= 0) return true; return isClear(ORDER[i - 1]) || isClear(id) || G.debug && G.q.get('open') === '1'; }
-const currentNode = () => ORDER.find(id => !isClear(id)) || ORDER[ORDER.length - 1];
+// いちばん先まで進んだ場所（クリア済みのいちばん後ろの番号）。あとから足したステージ（熟語・単語の修行など）が、進んだ先のあとで未クリアのまま残っていても、そこを「現在地」にしない
+const frontier = () => { for (let i = ORDER.length - 1; i >= 0; i--) if (isClear(ORDER[i])) return i; return -1; };
+export function isOpen(id) { const i = nodeIdx(id); if (i <= 0) return true; return isClear(ORDER[i - 1]) || isClear(id) || i < frontier() || G.debug && G.q.get('open') === '1'; }
+const currentNode = () => ORDER[Math.min(frontier() + 1, ORDER.length - 1)];
 function rusty(id) {
   const n = NODE[id].node, r = S.nodes[id];
   if (!r || !r.clear || !n.pool) return false;

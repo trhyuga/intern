@@ -3,8 +3,8 @@
 //  ・毎日開く：連続日数が増えるほど、その日の戦闘で敵のHPが減る（1日目 −3%、1日ごとに +3%、最大 −25%）。ログインボーナスもある
 //  ・3日以上空けて戻ってきた：次のユニットボス（中ボス）を、日数が空くほど大幅に攻略しやすくする（敵のHPと攻撃を下げ、最低問数も短くする）
 // ============================================================
-import { S, save } from './save.js?v=46';
-import { ORDER, NODE } from './review.js?v=46';
+import { S, save } from './save.js?v=47';
+import { ORDER, NODE } from './review.js?v=47';
 
 const isClear = id => !!(S.nodes[id] && S.nodes[id].clear);
 export const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -14,7 +14,8 @@ export const comebackRate = gap => Math.min(0.7, 0.3 + 0.04 * (gap - 3));
 
 // 次に戦う相手（まだクリアしていない最初の、戦闘かボスのステージ）
 export function nextEnemy() {
-  const id = ORDER.find(i => NODE[i] && !isClear(i) && ['battle', 'boss'].includes(NODE[i].node.type));
+  let fr = -1; for (let k = ORDER.length - 1; k >= 0; k--) if (isClear(ORDER[k])) { fr = k; break; }   // 進んだ先より前の、あとから足した未クリアのステージは数えない
+  const id = ORDER.find((i, k) => k > fr && NODE[i] && !isClear(i) && ['battle', 'boss'].includes(NODE[i].node.type));
   if (!id) return null; const n = NODE[id].node;
   return { id, title: n.title, enemy: n.enemy ? n.enemy.name : '', boss: n.type === 'boss' };
 }
