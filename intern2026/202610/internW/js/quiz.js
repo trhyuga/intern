@@ -4,13 +4,13 @@
 //  形式：choice / listen / reply / order / spell / tf / match / fixit / fill / read
 //  間違えたときの解説は explain()（すぐに出して理解をうながす）
 // ============================================================
-import { h, btn, blanks, face, modal } from './ui.js?v=53';
-import { esc, qa, shuffle, sleep, vibrate } from './core.js?v=53';
-import { sfx } from './audio.js?v=53';
-import { speak, idle, stopSpeak } from './speech.js?v=53';
-import { EXPL } from './data/explain.js?v=53';
-import { CHARS } from './data/chars.js?v=53';
-import { S } from './save.js?v=53';
+import { h, btn, blanks, face, modal } from './ui.js?v=54';
+import { esc, qa, shuffle, sleep, vibrate } from './core.js?v=54';
+import { sfx } from './audio.js?v=54';
+import { speak, idle, stopSpeak } from './speech.js?v=54';
+import { EXPL } from './data/explain.js?v=54';
+import { CHARS } from './data/chars.js?v=54';
+import { S } from './save.js?v=54';
 
 // 正しい答えの英文（解説や読み上げに使う）
 export function answerText(q) {
@@ -308,6 +308,14 @@ export function explain(q, res) {
   wrap.append(head);
   const ansRow = h('div', { class: 'exans' }, h('span', { class: 'exk', text: '正解' }), h('span', { class: 'exv', html: esc(ans) }));
   if (speakable(q)) ansRow.append(sayBtn(ans, 'mini'));
+  if (q.t === 'spell' && typeof res.picked === 'string' && res.picked !== q.w) {
+    const mine = h('div', { class: 'exans exmine' }, h('span', { class: 'exk', text: 'あなた' }));
+    const sp = h('span', { class: 'exv exsp' });
+    const diffs = [];
+    res.picked.split('').forEach((c, i) => { const bad = c !== q.w[i]; sp.append(h('b', { class: bad ? 'bad' : '', text: c })); if (bad) diffs.push(`${i + 1}文字目：${c} → ${q.w[i]}`); });
+    mine.append(sp); wrap.append(mine);
+    if (diffs.length) wrap.append(h('div', { class: 'exnote', text: '🔎 ' + diffs.join(' ／ ') }));
+  }
   wrap.append(ansRow);
   if (q.ja && q.t !== 'spell') wrap.append(h('div', { class: 'exja', text: '（' + q.ja + '）' }));
   if (q.e) wrap.append(h('div', { class: 'exnote', html: '📝 ' + esc(q.e) }));
