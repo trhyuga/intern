@@ -4,8 +4,8 @@
 //  ・親密度：仲間ごとの特技。レベル0〜5。レベルが上がるほど効く。ヒントの数にも効く
 //  ・5つの力：pts（伸びた分）に応じて、攻撃・耐える・かわす・クリティカル・コンボ などに効く
 // ============================================================
-import { S, stat } from './save.js?v=45';
-import { CHARS } from './data/chars.js?v=45';
+import { S, stat } from './save.js?v=46';
+import { CHARS } from './data/chars.js?v=46';
 
 export const BOND_AT = [0, 6, 16, 32, 55, 85];            // 親密度ポイントのしきい値（レベル0〜5）
 export const bondPts = id => (S.bond && S.bond[id]) || 0;

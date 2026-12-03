@@ -4,8 +4,8 @@
 //  ・🔊 ボタンを押したときだけ、今の読み上げを止めて読み直す（interrupt）
 //  ・idle()：いま並んでいる読み上げが全部終わったら resolve（会話や戦闘は、これを待ってから先へ進む）
 // ============================================================
-import { S } from './save.js?v=45';
-import { duckBgm } from './audio.js?v=45';
+import { S } from './save.js?v=46';
+import { duckBgm } from './audio.js?v=46';
 
 let voice = null, VM = [], VF = [];
 const FEM = /samantha|ava|allison|susan|victoria|karen|moira|tessa|serena|fiona|kate|zira|aria|jenny|michelle|emma|female|google us english|google uk english female|joanna|amy|salli|kendra|nicky|siri.*female/i;
@@ -79,8 +79,10 @@ function chunks(text) {
   while ((m = re.exec(t))) {
     const w = m[1];
     if (w === '/') { if (cur) { out.push([cur, P_COMMA]); cur = ''; } continue; }   // スラッシュは読まずに、短い間にする
+    // ダブルクォーテーションの手前（開く側）でも、一拍おく
+    if (cur && /^["“]/.test(w)) { out.push([cur, P_COMMA]); cur = ''; }
     cur += (cur ? ' ' : '') + w;
-    const end = /(\.{3}|[.?!]+)["”']?$/.test(w) && !/^(Ms|Mr|Mrs|Dr|St)\.$/.test(w.replace(/^["“(]+/, '')) ? P_END : (/[,;:]["”']?$/.test(w) ? P_COMMA : 0);
+    const end = /(\.{3}|[.?!]+)["”']?$/.test(w) && !/^(Ms|Mr|Mrs|Dr|St)\.$/.test(w.replace(/^["“(]+/, '')) ? P_END : (/[,;:]["”']?$/.test(w) || /["”]$/.test(w) ? P_COMMA : 0);   // 閉じる側のクォーテーションのあとも、一拍
     if (end) { out.push([cur, end]); cur = ''; }
   }
   if (cur) out.push([cur, 0]);
