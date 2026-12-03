@@ -7,17 +7,17 @@
 //    最後は「とどめ」の問題（並べ替え・入力）に正解しないと倒れない
 //  ・装備：準備クエストのランク（S/A/B/C）で、攻撃・守り・ヒント・回復アイテムが決まる
 // ============================================================
-import { S, stat, maxHP, save, dailyAdd } from './save.js?v=38';
-import { kitFor, ARCH } from './boss_kit.js?v=38';
-import { bondPerks, bondLv, statEffects, allyName } from './perks.js?v=38';
-import { h, btn, $, layer, hud, toast, face } from './ui.js?v=38';
-import { ask, explain, afterCorrect, statOf } from './quiz.js?v=38';
-import { record, buildSet, QB, UNIT, poolIds, unitOrder } from './review.js?v=38';
-import { sfx, play } from './audio.js?v=38';
-import * as stage from './stage.js?v=38';
-import { sleep, clamp, shuffle, vibrate, pick, esc } from './core.js?v=38';
-import { idle, stopSpeak } from './speech.js?v=38';
-import { CHARS } from './data/chars.js?v=38';
+import { S, stat, maxHP, save, dailyAdd } from './save.js?v=39';
+import { kitFor, ARCH } from './boss_kit.js?v=39';
+import { bondPerks, bondLv, statEffects, allyName } from './perks.js?v=39';
+import { h, btn, $, layer, hud, toast, face } from './ui.js?v=39';
+import { ask, explain, afterCorrect, statOf } from './quiz.js?v=39';
+import { record, buildSet, QB, UNIT, poolIds, unitOrder } from './review.js?v=39';
+import { sfx, play } from './audio.js?v=39';
+import * as stage from './stage.js?v=39';
+import { sleep, clamp, shuffle, vibrate, pick, esc } from './core.js?v=39';
+import { idle, stopSpeak } from './speech.js?v=39';
+import { CHARS } from './data/chars.js?v=39';
 
 export const GEAR = {
   S: { name: 'ホライズン・ギア', atk: 1.5, def: 0.55, hints: 3, potions: 3, icon: '⚜️', ja: '機関の正式装備。攻撃 ×1.5、ヒント3回、回復3個' },
@@ -325,7 +325,7 @@ export function runBattle(opt) {
     // 仲間と戦うと親密度が上がる（勝てば多め）。レベルが上がったら知らせる
     if (opt.ally) {
       const b0 = bondLv(opt.ally); S.bond[opt.ally] = (S.bond[opt.ally] || 0) + (isTest ? 1 : (win ? 3 : 1)); const b1 = bondLv(opt.ally);
-      if (b1 > b0) { const np = bondPerks(opt.ally); sfx('level'); toast(`💞 ${allyName(opt.ally)}との親密度が Lv${b1} に！ ${np.parts.join('・')}`); }
+      if (b1 > b0) { const np = bondPerks(opt.ally); sfx('level'); toast(`💞 ${allyName(opt.ally)}との親密度が Lv${b1} に！ ${np.parts.join('・')}`); for (let l = b0 + 1; l <= b1; l++) (S.bondNew || (S.bondNew = [])).push({ id: opt.ally, lv: l }); }
       save();
     }
     stage.setEnemy(null); hud().innerHTML = '';

@@ -2,8 +2,8 @@
 //  舞台（画面の奥の canvas）：背景・人物・敵・演出をまとめて毎フレーム描く
 //  画面の手前の文字やボタンは DOM（ui.js）。舞台は「どこまでが見えるか」(ground) を場面ごとに変える
 // ============================================================
-import { drawBg, charSprite, charSpriteDim, drawMonster, star } from './art.js?v=38';
-import { rand } from './core.js?v=38';
+import { drawBg, charSprite, charSpriteDim, drawMonster, star } from './art.js?v=39';
+import { rand } from './core.js?v=39';
 
 const cv = document.getElementById('cv');
 const c = cv.getContext('2d');

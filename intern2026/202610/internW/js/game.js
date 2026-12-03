@@ -3,23 +3,24 @@
 //  ・ステージは順番に開く。クリア済みは何度でも遊べる（周回でも力は伸び続ける）
 //  ・得点が低い／復習の時期が来たステージには「さび」の印
 // ============================================================
-import { S, save, stat, fmt, DAILY, daily, statSum, STATS, STAT_INFO, addXP, grow, xpNeed, maxHP, exportCode, importCode, reset, saveSlot, loadSlot, slotData, SLOTS } from './save.js?v=38';
-import { h, btn, layer, hud, toast, modal, confirmBox, alertBox, face, $ } from './ui.js?v=38';
-import { runBattle, GEAR, rankOf } from './battle.js?v=38';
-import { runTalk } from './talk.js?v=38';
-import { bondPerks, bondNext, bondPts, statEffects } from './perks.js?v=38';
-import { NODE, ORDER, UNIT, poolIds, dueCount, weakTags, unitOrder, QB, unitMastery, CONQ, spellTier, spellProgress, weakness } from './review.js?v=38';
-import { TERMS } from './data/index.js?v=38';
-import { SCRIPTS } from './data/scripts.js?v=38';
-import { LESSONS, lessonScript } from './data/lessons.js?v=38';
-import { EXPL, TAGNAME } from './data/explain.js?v=38';
-import { CHARS } from './data/chars.js?v=38';
-import { sfx, play, applyVolume, setTermSongs } from './audio.js?v=38';
-import { speak } from './speech.js?v=38';
-import * as stage from './stage.js?v=38';
-import { G, esc, sleep } from './core.js?v=38';
-import { ending } from './cinema.js?v=38';
-import { teaGame, labGame, reportGame, SHOP, buy } from './minigames.js?v=38';
+import { S, save, stat, fmt, DAILY, daily, statSum, STATS, STAT_INFO, addXP, grow, xpNeed, maxHP, exportCode, importCode, reset, saveSlot, loadSlot, slotData, SLOTS } from './save.js?v=39';
+import { h, btn, layer, hud, toast, modal, confirmBox, alertBox, face, $ } from './ui.js?v=39';
+import { runBattle, GEAR, rankOf } from './battle.js?v=39';
+import { runTalk } from './talk.js?v=39';
+import { bondPerks, bondNext, bondPts, statEffects } from './perks.js?v=39';
+import { eventList, eventScript, eventTitle, markSeen, hasEvents } from './bond_events.js?v=39';
+import { NODE, ORDER, UNIT, poolIds, dueCount, weakTags, unitOrder, QB, unitMastery, CONQ, spellTier, spellProgress, weakness } from './review.js?v=39';
+import { TERMS } from './data/index.js?v=39';
+import { SCRIPTS } from './data/scripts.js?v=39';
+import { LESSONS, lessonScript } from './data/lessons.js?v=39';
+import { EXPL, TAGNAME } from './data/explain.js?v=39';
+import { CHARS } from './data/chars.js?v=39';
+import { sfx, play, applyVolume, setTermSongs } from './audio.js?v=39';
+import { speak } from './speech.js?v=39';
+import * as stage from './stage.js?v=39';
+import { G, esc, sleep } from './core.js?v=39';
+import { ending } from './cinema.js?v=39';
+import { teaGame, labGame, reportGame, SHOP, buy } from './minigames.js?v=39';
 
 const ICON = { talk: '💬', battle: '⚔️', prep: '🛡️', boss: '👹', gate: '🧱' };
 const nodeIdx = id => ORDER.indexOf(id);
@@ -214,6 +215,7 @@ async function checkConquest(U) {
 // ---------- 結果 ----------
 async function showResult(id, r, info) {
   await checkSpellUnlock();
+  await checkBondEvents();
   const { node: n } = NODE[id];
   const before = { lv: S.level, st: Object.fromEntries(STATS.map(k => [k, stat(k)])) };
   let clear = false, title = '', sub = '';
@@ -295,6 +297,26 @@ function effectsCard() {
     L('💬', '表現力', [`コンボ1つごとに +${(e.comboStep * 100).toFixed(1)}%`, `必殺ゲージの溜まり ${(e.gauge * 100).toFixed(0)}%／正解`, `LIMIT BREAK は ${e.limitAt} コンボ`]),
     h('div', { class: 'small', text: '問題の種類の力（単語＝語彙、文法＝文法、聞き取り＝聞く力、長文＝読む力、並べ替え・返事＝表現力）が、その問題での攻撃力になります。' }));
 }
+// 親密度の会話（学習のコツ）：解放されたものを、何度でも聞ける
+async function playBondEvent(id, lv, back) {
+  const sc = eventScript(id, lv); if (!sc) return;
+  await runTalk(sc, { mobs: {} }); markSeen(id, lv);
+  if (back) back();
+}
+function eventRow(id) {
+  const ev = eventList(id); if (!ev.length) return null;
+  return h('div', { class: 'evrow' }, h('div', { class: 'small', text: '💬 学習のコツの会話（親密度が上がると増える）' }),
+    ...ev.map(e => { const b = h('button', { class: 'evbtn' + (e.open ? '' : ' lock') + (e.seen ? ' seen' : ''), text: e.open ? `${e.seen ? '✓ ' : '🆕 '}Lv${e.lv} ${e.title}` : `🔒 Lv${e.lv}` }); b.onclick = () => { if (!e.open) return toast(`親密度 Lv${e.lv} で聞ける`); sfx('select'); playBondEvent(id, e.lv, showDex); }; return b; }));
+}
+// 戦闘のあとで、親密度が上がっていたら、会話を聞くかたずねる
+export async function checkBondEvents() {
+  const q = (S.bondNew || []).splice(0); if (!q.length) return; save();
+  for (const { id, lv } of q) {
+    if (!hasEvents(id)) continue;
+    const yes = await confirmBox(`💞 ${CHARS[id] ? CHARS[id].name : id} との親密度が Lv${lv} に！<br>「${eventTitle(id, lv)}」の話を聞きますか？<br><span class="small">（あとで 図鑑 → 話者たち からも聞けます）</span>`, '聞く', 'あとで');
+    if (yes) await playBondEvent(id, lv, null);
+  }
+}
 function bondLine(id) {
   const bp = bondPerks(id), nx = bondNext(id);
   if (!bondPts(id)) return null;
@@ -355,7 +377,7 @@ export function showDex() {
   G.mode = 'dex'; stage.ST.bg = 'map'; hud().innerHTML = '';
   const ws = Object.entries(S.words).sort((a, b) => a[0].localeCompare(b[0]));
   const list = h('div', { class: 'dex' }, ...ws.map(([en, ja]) => { const b = h('button', { class: 'dexw' }, h('b', { text: en }), h('small', { text: ja })); b.onclick = () => speak(en, { force: true }); return b; }));
-  const chars = h('div', {}, ...Object.entries(CHARS).map(([id, c]) => h('div', { class: 'card cc' }, face(id, 'normal', 56), h('div', { class: 'cct' }, h('b', { text: `${c.name}　${c.ja && c.ja !== c.name ? '（' + c.ja + '）' : ''}` }), h('small', { class: 'small', text: [c.role, c.from, c.age ? c.age + '歳' : ''].filter(Boolean).join('　／　') }), h('div', { class: 'small', text: c.bio }), bondLine(id)))));
+  const chars = h('div', {}, ...Object.entries(CHARS).map(([id, c]) => h('div', { class: 'card cc' }, face(id, 'normal', 56), h('div', { class: 'cct' }, h('b', { text: `${c.name}　${c.ja && c.ja !== c.name ? '（' + c.ja + '）' : ''}` }), h('small', { class: 'small', text: [c.role, c.from, c.age ? c.age + '歳' : ''].filter(Boolean).join('　／　') }), h('div', { class: 'small', text: c.bio }), bondLine(id), eventRow(id)))));
   const el = h('div', { class: 'page' }, h('h2', { text: '👥 話者たち' }), chars, h('h2', { text: `📘 ワード図鑑（${ws.length} 語）` }), h('div', { class: 'small', text: '単語の問題に正解すると載ります。タップで発音。' }), list);
   layer().innerHTML = ''; layer().className = 'map'; layer().append(h('div', { class: 'mwrapper' }, el), navBar('dex'));
 }

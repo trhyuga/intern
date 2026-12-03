@@ -1,4 +1,4 @@
-import { C, R, O, TF, L, FX, F, RD } from '../q.js?v=38';
+import { C, R, O, TF, L, FX, F, RD } from '../q.js?v=39';
 
 // 正解の位置を散らす小さな道具
 let k4 = 3, k3 = 1, k4b = 7, kr = 2;

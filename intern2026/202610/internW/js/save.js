@@ -15,6 +15,8 @@ export function fresh() {
     // 5つの力。表示は 10＋pts（小数を切り捨て）
     pts: { VOC: 0, GRM: 0, LIS: 0, RDG: 0, EXP: 0 },
     nodes: {},          // ステージごとの記録 { clear, best(%), rank, plays, last(clock) }
+    bondNew: [],        // 親密度が上がって、まだ聞いていない会話 [{id, lv}]
+    bondSeen: {},       // 聞いた親密度イベント { 'eddy:1': true }
     spellSeen: 0,       // つづりの解禁を知らせた段階
     battleSave: null,   // ボス戦の途中保存（変身のたび・8問ごと）。ボス戦に入り直すと続きから再開できる
     gearLock: {},       // 準備クエストを受けたボス（ボス戦が終わるまで受け直せない）

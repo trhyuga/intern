@@ -424,3 +424,10 @@ button{font-family:inherit;color:inherit}
 .hintnote:empty{display:none}
 .hintnote>div{font-size:12.5px;line-height:1.55;padding:6px 9px;border-radius:9px;background:rgba(255,200,60,.13);color:#ffd98a;border:1px solid rgba(255,200,60,.28)}
 .fword.gone,.choice.gone{opacity:.25;pointer-events:none}
+
+/* 親密度の会話ボタン */
+.evrow{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.evrow .small{width:100%}
+.evbtn{border:1px solid var(--edge,#3a4170);background:rgba(120,140,255,.12);color:inherit;border-radius:999px;padding:5px 11px;font-size:12px;font-weight:700}
+.evbtn.seen{opacity:.75}
+.evbtn.lock{opacity:.4}
