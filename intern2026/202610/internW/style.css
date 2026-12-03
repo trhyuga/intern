@@ -443,3 +443,4 @@ button{font-family:inherit;color:inherit}
 .exsp{letter-spacing:3px;font-family:var(--en);font-size:20px;color:#ffd6da}
 .exsp b{font-weight:800}
 .exsp b.bad{color:#fff;background:#d9435a;border-radius:4px;padding:0 3px;text-decoration:underline}
+.exsp b.gap{color:#ffb3bb;background:none;text-decoration:none;opacity:.8}

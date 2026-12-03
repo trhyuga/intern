@@ -4,8 +4,8 @@
 //  （Unit 6 What does it mean to be a global citizen?：仮定法 I wish ／ If＋主語＋were ／ If＋過去形 ／ 主語を説明する関係代名詞）
 //  例文・会話はすべてこのゲームのオリジナル
 // ============================================================
-import { C, R, O, TF, L, FX, F, RD } from './q.js?v=54';
-import { wordQs } from './wordq.js?v=54';
+import { C, R, O, TF, L, FX, F, RD } from './q.js?v=55';
+import { wordQs } from './wordq.js?v=55';
 
 const MOB = {
   wishless: { name: 'ウィッシュレス', shape: 'ghost', c1: '#10121a', c2: '#ffe08a', glyph: 'wish', seed: 91 },

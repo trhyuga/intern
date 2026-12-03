@@ -4,13 +4,13 @@
 //  形式：choice / listen / reply / order / spell / tf / match / fixit / fill / read
 //  間違えたときの解説は explain()（すぐに出して理解をうながす）
 // ============================================================
-import { h, btn, blanks, face, modal } from './ui.js?v=54';
-import { esc, qa, shuffle, sleep, vibrate } from './core.js?v=54';
-import { sfx } from './audio.js?v=54';
-import { speak, idle, stopSpeak } from './speech.js?v=54';
-import { EXPL } from './data/explain.js?v=54';
-import { CHARS } from './data/chars.js?v=54';
-import { S } from './save.js?v=54';
+import { h, btn, blanks, face, modal } from './ui.js?v=55';
+import { esc, qa, shuffle, sleep, vibrate } from './core.js?v=55';
+import { sfx } from './audio.js?v=55';
+import { speak, idle, stopSpeak } from './speech.js?v=55';
+import { EXPL } from './data/explain.js?v=55';
+import { CHARS } from './data/chars.js?v=55';
+import { S } from './save.js?v=55';
 
 // 正しい答えの英文（解説や読み上げに使う）
 export function answerText(q) {
@@ -308,13 +308,25 @@ export function explain(q, res) {
   wrap.append(head);
   const ansRow = h('div', { class: 'exans' }, h('span', { class: 'exk', text: '正解' }), h('span', { class: 'exv', html: esc(ans) }));
   if (speakable(q)) ansRow.append(sayBtn(ans, 'mini'));
-  if (q.t === 'spell' && typeof res.picked === 'string' && res.picked !== q.w) {
-    const mine = h('div', { class: 'exans exmine' }, h('span', { class: 'exk', text: 'あなた' }));
-    const sp = h('span', { class: 'exv exsp' });
-    const diffs = [];
-    res.picked.split('').forEach((c, i) => { const bad = c !== q.w[i]; sp.append(h('b', { class: bad ? 'bad' : '', text: c })); if (bad) diffs.push(`${i + 1}文字目：${c} → ${q.w[i]}`); });
-    mine.append(sp); wrap.append(mine);
-    if (diffs.length) wrap.append(h('div', { class: 'exnote', text: '🔎 ' + diffs.join(' ／ ') }));
+  if ((q.t === 'spell' || q.t === 'fill') && typeof res.picked === 'string' && res.picked) {
+    const cands = q.t === 'spell' ? [q.w] : (q.a || []).map(x => String(x).toLowerCase());
+    const mine = res.picked.toLowerCase();
+    if (!cands.includes(mine)) {
+      // 一番近い正解と、文字単位でそろえる（LCS）
+      const lcs = (x, y) => { const d = Array.from({ length: x.length + 1 }, () => new Array(y.length + 1).fill(0)); for (let i = x.length - 1; i >= 0; i--) for (let j = y.length - 1; j >= 0; j--) d[i][j] = x[i] === y[j] ? d[i + 1][j + 1] + 1 : Math.max(d[i + 1][j], d[i][j + 1]); return d; };
+      let best = cands[0], bs = -1; cands.forEach(c => { const sc = lcs(mine, c)[0][0] * 2 - Math.abs(c.length - mine.length); if (sc > bs) { bs = sc; best = c; } });
+      const d = lcs(mine, best); const sp = h('span', { class: 'exv exsp' }); const notes = [];
+      let i = 0, j = 0, miss = '';
+      const flush = () => { if (miss) { sp.append(h('b', { class: 'gap', text: '＿' })); notes.push(`「${miss}」が足りない`); miss = ''; } };
+      while (i < mine.length || j < best.length) {
+        if (i < mine.length && j < best.length && mine[i] === best[j]) { flush(); sp.append(h('b', { text: mine[i] })); i++; j++; }
+        else if (j < best.length && (i >= mine.length || d[i][j + 1] >= d[i + 1][j])) { miss += best[j]; j++; }
+        else { flush(); sp.append(h('b', { class: 'bad', text: mine[i] })); notes.push(`「${mine[i]}」はいらない（または別の文字）`); i++; }
+      }
+      flush();
+      wrap.append(h('div', { class: 'exans exmine' }, h('span', { class: 'exk', text: 'あなた' }), sp));
+      if (notes.length) wrap.append(h('div', { class: 'exnote', text: '🔎 ' + notes.join(' ／ ') }));
+    }
   }
   wrap.append(ansRow);
   if (q.ja && q.t !== 'spell') wrap.append(h('div', { class: 'exja', text: '（' + q.ja + '）' }));

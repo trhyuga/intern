@@ -3,8 +3,8 @@
 //  単元の題材と文法の順番は、東京書籍の令和7年度用「NEW HORIZON」年間指導計画（略案）1年 に合わせた
 //  例文・会話はすべてこのゲームのオリジナル
 // ============================================================
-import { C, R, O, TF, L, FX, F, RD } from './q.js?v=54';
-import { wordQs } from './wordq.js?v=54';
+import { C, R, O, TF, L, FX, F, RD } from './q.js?v=55';
+import { wordQs } from './wordq.js?v=55';
 
 const MOB = {
   static: { name: 'スタティック', shape: 'blob', c1: '#2a2a2a', c2: '#ffd23f', glyph: 'buzz', seed: 21 },
