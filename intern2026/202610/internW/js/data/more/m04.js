@@ -1,4 +1,4 @@
-import { C, R, O, TF, L, FX, F, RD } from '../q.js?v=39';
+import { C, R, O, TF, L, FX, F, RD } from '../q.js?v=40';
 
 // 正解を pos の位置に差し込む補助（誤答タグ xs は誤答の並び順に対応）
 const ins = (r, w, pos) => { const o = [...w]; o.splice(pos, 0, r); return o; };

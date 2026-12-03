@@ -5,8 +5,8 @@
 //  ・ミュート（敵）：ぷるぷる動くので毎フレーム描く
 //  ・背景：場面ごとの止まった絵を一度だけ描いてしまい、上に動くもの（花びら・雪・霧）を重ねる
 // ============================================================
-import { CHARS } from './data/chars.js?v=39';
-import { seeded, hash } from './core.js?v=39';
+import { CHARS } from './data/chars.js?v=40';
+import { seeded, hash } from './core.js?v=40';
 
 const cache = new Map();
 const CACHE_MAX = 120;
@@ -189,7 +189,7 @@ export { star, mapleLeaf };
 // 顔の位置（UI の丸い顔写真に使う）：スプライトの高さに対する割合
 export const FACE_Y = 0.245;
 
-export { drawMonster } from './monsters.js?v=39';
+export { drawMonster } from './monsters.js?v=40';
 
 // ---------- 背景 ----------
 const bgCache = new Map();

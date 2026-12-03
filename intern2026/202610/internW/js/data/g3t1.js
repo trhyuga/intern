@@ -4,8 +4,8 @@
 //  （Unit 0 Discover a New Side of Classmates／Unit 1 What is special about Japanese pop culture?／Unit 2 How do you choose your clothes?／Unit 3 How can we save animals?）
 //  例文・会話はすべてこのゲームのオリジナル
 // ============================================================
-import { C, R, O, TF, L, FX, F, RD } from './q.js?v=39';
-import { wordQs, irregQs } from './wordq.js?v=39';
+import { C, R, O, TF, L, FX, F, RD } from './q.js?v=40';
+import { wordQs, irregQs } from './wordq.js?v=40';
 
 const MOB = {
   trace: { name: 'トレース', shape: 'ghost', c1: '#161c26', c2: '#7fe8ff', glyph: 'ever', seed: 71 },
