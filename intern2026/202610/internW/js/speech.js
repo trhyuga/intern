@@ -4,8 +4,8 @@
 //  ・🔊 ボタンを押したときだけ、今の読み上げを止めて読み直す（interrupt）
 //  ・idle()：いま並んでいる読み上げが全部終わったら resolve（会話や戦闘は、これを待ってから先へ進む）
 // ============================================================
-import { S } from './save.js?v=44';
-import { duckBgm } from './audio.js?v=44';
+import { S } from './save.js?v=45';
+import { duckBgm } from './audio.js?v=45';
 
 let voice = null, VM = [], VF = [];
 const FEM = /samantha|ava|allison|susan|victoria|karen|moira|tessa|serena|fiona|kate|zira|aria|jenny|michelle|emma|female|google us english|google uk english female|joanna|amy|salli|kendra|nicky|siri.*female/i;
@@ -41,6 +41,7 @@ function voiceFor(who) {
 }
 
 export const canSpeak = () => 'speechSynthesis' in window;
+const KEEP = [];
 let chain = Promise.resolve();
 let busy = 0, gen = 0;   // gen：stopSpeak のたびに増やし、古い読み上げの続きを捨てる
 export const speaking = () => busy > 0;
@@ -56,9 +57,14 @@ function sayChunk(text, rate, who) {
       u.rate = (rate || S.settings.rate) * (who ? vf.rate : 1); u.pitch = who ? vf.pitch : 1;
       let done = false; const fin = () => { if (done) return; done = true; res(); };
       u.onend = fin; u.onerror = fin;
+      // iPhone の Safari は、発話オブジェクトが使われなくなったと見なして片付けると、声が出ないまま終わらないことがある。参照を持っておく
+      KEEP.push(u); if (KEEP.length > 8) KEEP.shift();
+      let started = false; u.onstart = () => { started = true; };
       // 読み上げが返ってこない環境の保険（長さに応じて）
       setTimeout(fin, 1800 + String(text).length * 95 / (u.rate || 1));
       speechSynthesis.speak(u);
+      // 1秒たっても始まらず、読み上げ中でもないときは、いったん片付けてもう一度だけ話させる（iPhone で声が出なくなったときの保険）
+      setTimeout(() => { try { if (!done && !started && !speechSynthesis.speaking) { speechSynthesis.cancel(); speechSynthesis.resume(); const r = new SpeechSynthesisUtterance(clean); r.lang = u.lang; r.voice = u.voice; r.rate = u.rate; r.pitch = u.pitch; r.onend = fin; r.onerror = fin; KEEP.push(r); setTimeout(() => { try { speechSynthesis.speak(r); } catch (e) { } }, 150); } } catch (e) { } }, 1000);
     } catch (e) { res(); }
   });
 }
@@ -111,3 +117,6 @@ export function stopSpeak() { gen++; try { speechSynthesis.cancel(); } catch (e)
 export function unlockSpeech() {
   try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; u.lang = 'en-US'; speechSynthesis.speak(u); speechSynthesis.resume(); } catch (e) { }
 }
+
+// 別のアプリから戻ってきたときは、止まっていた読み上げを片付けて再開できる状態にする（iPhone の対策）
+try { document.addEventListener('visibilitychange', () => { if (!document.hidden) { try { speechSynthesis.cancel(); speechSynthesis.resume(); } catch (e) { } } }); } catch (e) { }
