@@ -7,18 +7,18 @@
 //    最後は「とどめ」の問題（並べ替え・入力）に正解しないと倒れない
 //  ・装備：準備クエストのランク（S/A/B/C）で、攻撃・守り・ヒント・回復アイテムが決まる
 // ============================================================
-import { S, stat, maxHP, save, dailyAdd } from './save.js?v=47';
-import { kitFor, ARCH } from './boss_kit.js?v=47';
-import { bondPerks, bondLv, statEffects, allyName } from './perks.js?v=47';
-import { todayHpBonus, comebackFor } from './daily.js?v=47';
-import { h, btn, $, layer, hud, toast, face } from './ui.js?v=47';
-import { ask, explain, afterCorrect, statOf } from './quiz.js?v=47';
-import { record, buildSet, QB, UNIT, poolIds, unitOrder } from './review.js?v=47';
-import { sfx, play } from './audio.js?v=47';
-import * as stage from './stage.js?v=47';
-import { sleep, clamp, shuffle, vibrate, pick, esc } from './core.js?v=47';
-import { idle, stopSpeak } from './speech.js?v=47';
-import { CHARS } from './data/chars.js?v=47';
+import { S, stat, maxHP, save, dailyAdd } from './save.js?v=49';
+import { kitFor, ARCH } from './boss_kit.js?v=49';
+import { bondPerks, bondLv, statEffects, allyName } from './perks.js?v=49';
+import { todayHpBonus, comebackFor } from './daily.js?v=49';
+import { h, btn, $, layer, hud, toast, face } from './ui.js?v=49';
+import { ask, explain, afterCorrect, statOf } from './quiz.js?v=49';
+import { record, buildSet, QB, UNIT, poolIds, unitOrder } from './review.js?v=49';
+import { sfx, play } from './audio.js?v=49';
+import * as stage from './stage.js?v=49';
+import { sleep, clamp, shuffle, vibrate, pick, esc } from './core.js?v=49';
+import { idle, stopSpeak } from './speech.js?v=49';
+import { CHARS } from './data/chars.js?v=49';
 
 export const GEAR = {
   S: { name: 'ホライズン・ギア', atk: 1.5, def: 0.55, hints: 3, potions: 3, icon: '⚜️', ja: '機関の正式装備。攻撃 ×1.5、ヒント3回、回復3個' },

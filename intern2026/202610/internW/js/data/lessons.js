@@ -104,9 +104,9 @@ const OPEN = {
   fumiya: ['smug', 'Hey. Quick tip.', 'なあ、先にコツを教えとく。'],
   daniel: ['smug', 'Let me tell you something useful.', '役に立つ話をしておこう。'],
 };
-import { LP } from './lessons_plus.js?v=47';
-import { LP2 } from './lessons_plus2.js?v=47';
-import { LP3 } from './lessons_plus3.js?v=47';
+import { LP } from './lessons_plus.js?v=49';
+import { LP2 } from './lessons_plus2.js?v=49';
+import { LP3 } from './lessons_plus3.js?v=49';
 export const LESSON_PLUS = { ...LP, ...LP2, ...LP3 };
 export function lessonScript(key, bg) {
   const Ls = LESSONS[key]; if (!Ls) return null;

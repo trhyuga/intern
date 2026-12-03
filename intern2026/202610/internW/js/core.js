@@ -1,7 +1,7 @@
 // ============================================================
 //  共通の土台：ゲーム全体で共有する状態と、小さな道具
 // ============================================================
-export const VER = 47;
+export const VER = 49;
 export const G = {
   mode: 'boot',          // boot / opening / title / map / talk / battle / result
   debug: typeof location !== 'undefined' && /[?&]debug=1/.test(location.search),
@@ -16,6 +16,8 @@ export const lerp = (a, b, t) => a + (b - a) * t;
 export const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
 export const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// 「質問 — 答え」の形の文は、質問で1行、答えで1行に改行して表示する（英語は「 — 」、日本語は「？―」「。―」のところで区切る）
+export const qa = h => String(h).replace(/\s+[—―]\s+/g, '<br>').replace(/([。？！?!])[―—]/g, '$1<br>');
 
 // 簡単なイベントの受け渡し
 const handlers = {};

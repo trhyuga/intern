@@ -431,3 +431,5 @@ button{font-family:inherit;color:inherit}
 .evbtn{border:1px solid var(--edge,#3a4170);background:rgba(120,140,255,.12);color:inherit;border-radius:999px;padding:5px 11px;font-size:12px;font-weight:700}
 .evbtn.seen{opacity:.75}
 .evbtn.lock{opacity:.4}
+
+.qwrap{display:block;min-width:0}

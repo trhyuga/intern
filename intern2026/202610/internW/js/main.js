@@ -2,22 +2,22 @@
 //  起動：タップ（音を鳴らすため）→ オープニング（初回）→ タイトル → マップ
 //  開発用：?debug=1&node=<ステージID>（そのステージを開く）&open=1（全部開く）&skipop=1
 // ============================================================
-import { S, save, hasSave, reset } from './save.js?v=47';
-import { G } from './core.js?v=47';
-import * as audio from './audio.js?v=47';
-import { h, btn, layer, hud, $, confirmBox } from './ui.js?v=47';
-import * as stage from './stage.js?v=47';
-import { opening, titleOverlay } from './cinema.js?v=47';
-import { showMap, openNode, isClear } from './game.js?v=47';
-import { runTalk } from './talk.js?v=47';
-import { initWake } from './wake.js?v=47';
-import { NODE, ORDER } from './review.js?v=47';
-import { missing } from './data/wordq.js?v=47';
-import { purgeArt } from './art.js?v=47';
-import { unlockSpeech } from './speech.js?v=47';
-import { loginEntry } from './login_entry.js?v=47';
-import { ask } from './quiz.js?v=47';
-import { QB } from './review.js?v=47';
+import { S, save, hasSave, reset } from './save.js?v=49';
+import { G } from './core.js?v=49';
+import * as audio from './audio.js?v=49';
+import { h, btn, layer, hud, $, confirmBox } from './ui.js?v=49';
+import * as stage from './stage.js?v=49';
+import { opening, titleOverlay } from './cinema.js?v=49';
+import { showMap, openNode, isClear } from './game.js?v=49';
+import { runTalk } from './talk.js?v=49';
+import { initWake } from './wake.js?v=49';
+import { NODE, ORDER } from './review.js?v=49';
+import { missing } from './data/wordq.js?v=49';
+import { purgeArt } from './art.js?v=49';
+import { unlockSpeech } from './speech.js?v=49';
+import { loginEntry } from './login_entry.js?v=49';
+import { ask } from './quiz.js?v=49';
+import { QB } from './review.js?v=49';
 
 if (G.debug) window.__THZ_DEBUG = true;
 if (G.debug && G.q.get('nospeak') === '1') S.settings.speak = false;
@@ -41,7 +41,7 @@ window.addEventListener('unhandledrejection', e => showErr('Promise: ' + ((e.rea
 
 if (G.debug && G.q.get('monsters') === '1') {
   // 敵の絵の見本（開発用）：全種を並べて描く
-  import('./monsters.js?v=47').then(m => {
+  import('./monsters.js?v=49').then(m => {
     const shapes = ['wraith', 'knight', 'wing', 'monolith', 'echo', 'king', 'clock', 'tower', 'mask', 'serpent', 'golem', 'king'];
     const cols = [['#1e2742', '#7fd0ff'], ['#1e222e', '#ff4a4a'], ['#2a1830', '#ff5fb0'], ['#1c2a3a', '#5ff0d0'], ['#2a2346', '#a98bff'], ['#160c26', '#ff3d8a'], ['#0c1018', '#7fd8ff'], ['#1c1410', '#ffd23f'], ['#10121a', '#e8e8ff'], ['#10232a', '#2ef0e0'], ['#241612', '#ffb03d'], ['#06060c', '#ffffff']];
     stage.ST.bg = 'boss'; stage.ST.overlay = (c, w, h, t) => { const sz = Math.min(w / 3.3, h / 4.3); shapes.forEach((sh, i) => { const x = w * (0.17 + (i % 3) * 0.33), y = h * (0.12 + Math.floor(i / 3) * 0.235) + sz * 0.5; m.drawMonster(c, { shape: sh, c1: cols[i][0], c2: cols[i][1], glyph: sh.toUpperCase(), crown: i === 5 || i === 11, horns: i === 5 || i === 1 || i === 10, seed: i + 3 }, x, y, sz, t, {}); }); };
@@ -70,12 +70,14 @@ function title() {
   titleOverlay();
   audio.play('title');
   const started = hasSave() && isClear(ORDER[0]);
+  // 遊んでいる最中に、ページが自動で読み込み直された（iPhone のメモリ不足や更新など）ときは、タイトルで止めずにマップへ戻す
+  try { if (started && !(G.debug && G.q.get('title') === '1') && sessionStorage.getItem('thz_play') === '1') { sessionStorage.removeItem('thz_resume'); return startOrPrologue(); } } catch (e) { }
   const box = h('div', { class: 'titlemenu' },
     started ? btn(`つづきから <small>Lv ${S.level}</small>`, startOrPrologue, 'big') : null,
-    started ? btn('はじめから', async () => { if (!(await confirmBox('今の記録を消して、はじめからにしますか？'))) return; reset(); location.reload(); }, 'sub') : btn('はじめる', startOrPrologue, 'big'),
+    started ? btn('はじめから', async () => { if (!(await confirmBox('今の記録を消して、はじめからにしますか？'))) return; reset(); try { sessionStorage.removeItem('thz_play'); } catch (e) { } location.reload(); }, 'sub') : btn('はじめる', startOrPrologue, 'big'),
     btn('オープニングを見る', async () => { stage.ST.overlay = null; await opening(); title(); }, 'sub small'),
     h('div', { class: 'tnote', text: '🔊 音が出ます　／　iPhone は縦持ちで' }));
   layer().innerHTML = ''; layer().className = 'title'; layer().append(box);
 }
 // 名前がない（プロローグをまだ見ていない）ならプロローグへ。プロローグの中で名前を聞く
-async function startOrPrologue() { stage.ST.overlay = null; if (!isClear(ORDER[0])) return openNode(ORDER[0]); await loginEntry(); showMap(); }   // 毎日ログイン・おかえりの表示のあとで、マップへ
+async function startOrPrologue() { stage.ST.overlay = null; try { sessionStorage.setItem('thz_play', '1'); } catch (e) { } if (!isClear(ORDER[0])) return openNode(ORDER[0]); await loginEntry(); showMap(); }   // 毎日ログイン・おかえりの表示のあとで、マップへ

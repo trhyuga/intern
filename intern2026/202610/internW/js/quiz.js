@@ -4,13 +4,13 @@
 //  形式：choice / listen / reply / order / spell / tf / match / fixit / fill / read
 //  間違えたときの解説は explain()（すぐに出して理解をうながす）
 // ============================================================
-import { h, btn, blanks, face, modal } from './ui.js?v=47';
-import { esc, shuffle, sleep, vibrate } from './core.js?v=47';
-import { sfx } from './audio.js?v=47';
-import { speak, idle } from './speech.js?v=47';
-import { EXPL } from './data/explain.js?v=47';
-import { CHARS } from './data/chars.js?v=47';
-import { S } from './save.js?v=47';
+import { h, btn, blanks, face, modal } from './ui.js?v=49';
+import { esc, qa, shuffle, sleep, vibrate } from './core.js?v=49';
+import { sfx } from './audio.js?v=49';
+import { speak, idle } from './speech.js?v=49';
+import { EXPL } from './data/explain.js?v=49';
+import { CHARS } from './data/chars.js?v=49';
+import { S } from './save.js?v=49';
 
 // 正しい答えの英文（解説や読み上げに使う）
 export function answerText(q) {
@@ -154,21 +154,23 @@ function hintKit(box, q, opt, ctx = {}) {
 // 選択式：間違いの選択肢を2つ消す
 const elimStep = (bs, correct) => bs.length >= 3 ? [{ t: '✂️ まちがいの選択肢を消した', run: () => { shuffle(bs.map((x, i) => i).filter(i => i !== correct)).slice(0, bs.length - 2).forEach(i => { bs[i].disabled = true; bs[i].classList.add('gone'); }); } }] : [];
 function mark(bs, i, a) { bs.forEach((b, k) => { b.disabled = true; if (k === a) b.classList.add('ok'); else if (k === i) b.classList.add('ng'); }); }
+// 質問と答えを改行して表示する（qmain は横並び（flex）なので、改行を入れるときは1つのかたまり（span）に包む）
+const qw = h => { const t = qa(h); return t.includes('<br>') ? '<span class="qwrap">' + t + '</span>' : t; };
 function prompt(box, label, main, sub) {
   box.append(h('div', { class: 'qlabel', html: label }));
-  if (main) box.append(h('div', { class: 'qmain', html: main }));
-  if (sub && S.settings.ja) box.append(h('div', { class: 'qsub', html: esc(sub) }));
+  if (main) box.append(h('div', { class: 'qmain', html: qw(main) }));
+  if (sub && S.settings.ja) box.append(h('div', { class: 'qsub', html: qa(esc(sub)) }));
 }
 function sayBtn(text, cls = '', who) { const b = h('button', { class: 'say ' + cls, html: '🔊' }); b.onclick = () => speak(text, { force: true, interrupt: true, who }); return b; }
 
 const RENDER = {
   choice(box, q, fin, opt) {
     const label = q.p || (q.mode === 'e2j' ? 'What does it mean? ／ 意味は？' : q.mode === 'j2e' ? 'In English? ／ 英語では？' : 'Fill in the blank ／ 空らんを埋めろ');
-    const main = h('div', { class: 'qmain', html: blanks(q.q) });
+    const main = h('div', { class: 'qmain', html: qw(blanks(q.q)) });
     box.append(h('div', { class: 'qlabel', html: label }));
     if (q.mode !== 'j2e') main.append(sayBtn(q.q));
     box.append(main);
-    if (q.ja && S.settings.ja) box.append(h('div', { class: 'qsub', html: esc(q.ja) }));
+    if (q.ja && S.settings.ja) box.append(h('div', { class: 'qsub', html: qa(esc(q.ja)) }));
     announce(q, q.mode !== 'j2e' ? q.q : '', opt);
     const bs = choices(box, q.o, (i, b, bs) => { mark(bs, i, q.a); fin(i === q.a, i, q.x && q.x[i]); }, opt);
     hintKit(box, q, opt, { answer: q.o[q.a], steps: [...(q.mode === 'j2e' ? [{ t: '🔤 最初の文字：' + q.o[q.a][0] }] : []), ...elimStep(bs, q.a)] });
@@ -183,7 +185,7 @@ const RENDER = {
   },
   reply(box, q, fin, opt) {
     const c = CHARS[q.who] || CHARS.chen;
-    const bub = h('div', { class: 'bubble' }, face(q.who || 'chen', q.expr || 'normal', 56), h('div', { class: 'btext' }, h('b', { text: c.name }), h('div', { class: 'en', html: esc(q.line) }), (q.lineJa && S.settings.ja) ? h('div', { class: 'ja', text: q.lineJa }) : null), sayBtn(q.line, 'mini', q.who));
+    const bub = h('div', { class: 'bubble' }, face(q.who || 'chen', q.expr || 'normal', 56), h('div', { class: 'btext' }, h('b', { text: c.name }), h('div', { class: 'en', html: qa(esc(q.line)) }), (q.lineJa && S.settings.ja) ? h('div', { class: 'ja', text: q.lineJa }) : null), sayBtn(q.line, 'mini', q.who));
     box.append(h('div', { class: 'qlabel', html: q.p || '💬 Respond ／ 応答せよ' }), bub);
     announce(q, q.line, { ...opt, who: q.who });
     const bs = choices(box, q.o, (i, b, bs) => { mark(bs, i, q.a); fin(i === q.a, i, q.x && q.x[i]); }, opt);
@@ -284,7 +286,7 @@ const RENDER = {
     box.append(h('div', { class: 'qlabel', html: q.p || '📜 Read ／ 読み解け' }));
     const pass = h('div', { class: 'passage', html: esc(q.text).replace(/\n/g, '<br>') }); pass.append(sayBtn(q.text, 'mini'));
     box.append(pass);
-    box.append(h('div', { class: 'qmain small', html: esc(q.sub.q) }));
+    box.append(h('div', { class: 'qmain small', html: qa(esc(q.sub.q)) }));
     announce(q, q.sub.q, opt);
     const bs = choices(box, q.sub.o, (i, b, bs) => { mark(bs, i, q.sub.a); fin(i === q.sub.a, i, q.sub.x && q.sub.x[i]); }, opt);
     hintKit(box, q, opt, { answer: q.sub.o[q.sub.a], steps: elimStep(bs, q.sub.a) });
@@ -308,7 +310,7 @@ export function explain(q, res) {
   wrap.append(ansRow);
   if (q.ja && q.t !== 'spell') wrap.append(h('div', { class: 'exja', text: '（' + q.ja + '）' }));
   if (q.e) wrap.append(h('div', { class: 'exnote', html: '📝 ' + esc(q.e) }));
-  if (E.ex) wrap.append(h('div', { class: 'exex', html: '例：' + esc(E.ex) }));
+  if (E.ex) wrap.append(h('div', { class: 'exex', html: '例：' + qa(esc(E.ex)) }));
   let box;
   wrap.append(btn('わかった！', () => box.close(), 'wide'));
   const p = modal(wrap, { cls: 'exbox' }); box = wrap.parentElement;

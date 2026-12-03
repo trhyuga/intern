@@ -2,8 +2,8 @@
 //  舞台（画面の奥の canvas）：背景・人物・敵・演出をまとめて毎フレーム描く
 //  画面の手前の文字やボタンは DOM（ui.js）。舞台は「どこまでが見えるか」(ground) を場面ごとに変える
 // ============================================================
-import { drawBg, charSprite, charSpriteDim, drawMonster, star } from './art.js?v=47';
-import { rand } from './core.js?v=47';
+import { drawBg, charSprite, charSpriteDim, drawMonster, star } from './art.js?v=49';
+import { rand } from './core.js?v=49';
 
 const cv = document.getElementById('cv');
 const c = cv.getContext('2d');
@@ -23,6 +23,9 @@ function resize() {
   cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
 }
 window.addEventListener('resize', resize);
+// 画面の高さは、iPhone のツールバーの出し入れなどで、resize が来ないまま変わることがある。そのままだと絵が縦に伸びるので、大きさの変化そのものを見て、描画の大きさを合わせ直す
+try { if ('ResizeObserver' in window) new ResizeObserver(() => resize()).observe(cv); } catch (e) { }
+try { window.addEventListener('orientationchange', () => setTimeout(resize, 200)); if (window.visualViewport) window.visualViewport.addEventListener('resize', resize); } catch (e) { }
 resize();
 
 // ---------- 人物 ----------

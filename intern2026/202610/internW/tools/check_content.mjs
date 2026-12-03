@@ -1,12 +1,12 @@
 // 問題データの機械チェック：node tools/check_content.mjs
 // ・正解が選択肢の中にあるか／選択肢の重複／つまずきタグに解説があるか／英文の終わりの記号
 // ・並べ替えの語が1語ずつか／ID の重複／会話台本のつながり
-import { TERMS } from '../js/data/index.js?v=47';
-import { EXPL } from '../js/data/explain.js?v=47';
-import { SCRIPTS } from '../js/data/scripts.js?v=47';
-import { missing, BANK } from '../js/data/wordq.js?v=47';
-import { QB } from '../js/review.js?v=47';
-import { LESSONS } from '../js/data/lessons.js?v=47';
+import { TERMS } from '../js/data/index.js?v=49';
+import { EXPL } from '../js/data/explain.js?v=49';
+import { SCRIPTS } from '../js/data/scripts.js?v=49';
+import { missing, BANK } from '../js/data/wordq.js?v=49';
+import { QB } from '../js/review.js?v=49';
+import { LESSONS } from '../js/data/lessons.js?v=49';
 let bad = 0, n = 0; const ids = new Set();
 const err = (q, m) => { bad++; console.log('✗', q.id || q.q || q.s || q.line || JSON.stringify(q).slice(0, 60), '→', m); };
 const tagOk = t => !t || EXPL[t];
