@@ -7,17 +7,18 @@
 //    最後は「とどめ」の問題（並べ替え・入力）に正解しないと倒れない
 //  ・装備：準備クエストのランク（S/A/B/C）で、攻撃・守り・ヒント・回復アイテムが決まる
 // ============================================================
-import { S, stat, maxHP, save, dailyAdd } from './save.js?v=40';
-import { kitFor, ARCH } from './boss_kit.js?v=40';
-import { bondPerks, bondLv, statEffects, allyName } from './perks.js?v=40';
-import { h, btn, $, layer, hud, toast, face } from './ui.js?v=40';
-import { ask, explain, afterCorrect, statOf } from './quiz.js?v=40';
-import { record, buildSet, QB, UNIT, poolIds, unitOrder } from './review.js?v=40';
-import { sfx, play } from './audio.js?v=40';
-import * as stage from './stage.js?v=40';
-import { sleep, clamp, shuffle, vibrate, pick, esc } from './core.js?v=40';
-import { idle, stopSpeak } from './speech.js?v=40';
-import { CHARS } from './data/chars.js?v=40';
+import { S, stat, maxHP, save, dailyAdd } from './save.js?v=41';
+import { kitFor, ARCH } from './boss_kit.js?v=41';
+import { bondPerks, bondLv, statEffects, allyName } from './perks.js?v=41';
+import { todayHpBonus, comebackFor } from './daily.js?v=41';
+import { h, btn, $, layer, hud, toast, face } from './ui.js?v=41';
+import { ask, explain, afterCorrect, statOf } from './quiz.js?v=41';
+import { record, buildSet, QB, UNIT, poolIds, unitOrder } from './review.js?v=41';
+import { sfx, play } from './audio.js?v=41';
+import * as stage from './stage.js?v=41';
+import { sleep, clamp, shuffle, vibrate, pick, esc } from './core.js?v=41';
+import { idle, stopSpeak } from './speech.js?v=41';
+import { CHARS } from './data/chars.js?v=41';
 
 export const GEAR = {
   S: { name: 'ホライズン・ギア', atk: 1.5, def: 0.55, hints: 3, potions: 3, icon: '⚜️', ja: '機関の正式装備。攻撃 ×1.5、ヒント3回、回復3個' },
@@ -58,7 +59,9 @@ export function runBattle(opt) {
     const nUnits = Object.keys(UNIT).length;
     const minQ = isBoss ? (opt.big ? 50 : Math.round(30 + 10 * clamp(unitOrder((opt.unit && opt.unit.id) || '') / Math.max(1, nUnits - 1), 0, 1))) : 0;   // 中ボス30〜40問（序盤は少なく、だんだん多く）、大ボス50問
     // 最低問数は初回の撃破だけ。周回（一度倒したボス）では、履修が進むほど攻撃力が増して、少ない問題数でも倒せる
-    const floorQ = opt.replay ? 0 : minQ;
+    const dailyH = isTest ? 0 : todayHpBonus();                                        // 毎日開くボーナス：敵のHPが減る
+    const cbk = (isBoss && opt.node) ? comebackFor(opt.node.id) : null;               // 復帰ボーナス：久しぶりのユニットボスを大幅に楽にする
+    const floorQ = opt.replay ? 0 : Math.round(minQ * (1 - dailyH) * (1 - (cbk ? cbk.r : 0)));
     const mastery = clamp(opt.mastery || 0, 0, 1), mdm = isBoss ? 1 + (opt.replay ? 0.9 : 0.3) * mastery : 1;   // 履修度による攻撃力の倍率（初回は最大 ×1.3、周回は最大 ×1.9）
     if (isBoss) {
       const avg = (stat('VOC') + stat('GRM') + stat('LIS') + stat('RDG') + stat('EXP')) / 5;
@@ -67,6 +70,7 @@ export function runBattle(opt) {
       const avg = (stat('VOC') + stat('GRM') + stat('LIS') + stat('RDG') + stat('EXP')) / 5;
       enemyHp = Math.round(opt.n * 1.0 * (8 + avg * 0.6 + S.level * 0.8) * 1.15);
     }
+    enemyHp = Math.max(1, Math.round(enemyHp * (1 - dailyH) * (1 - (cbk ? cbk.r : 0))));
     const E = { ...opt.enemy, hp: enemyHp, max: enemyHp, atk: (opt.atk || (6 + (opt.termIndex || 0) * 2)) * (isBoss ? (opt.big ? 0.45 : 0.5) : 1) };   // ボス戦は長いので、1回あたりの攻撃は小さくして、長く戦えるようにする
     const mhp = Math.round(maxHP() * (1 + BP.hp));
     const P = { hp: mhp, max: mhp };
@@ -76,9 +80,9 @@ export function runBattle(opt) {
     //   （自動プレイで、正解率75%・序盤の中ボスは ×0.7 前後、後半の中ボスは ×1.35 前後で勝率が半々になることを確認して決めた。大ボスは少し弱め）
     {
       const prog = clamp(unitOrder((opt.unit && opt.unit.id) || '') / Math.max(1, nUnits - 1), 0, 1);
-      let k = clamp(0.30 + 1.14 * prog, 0.55, 1.5) * (opt.big ? 0.9 : 1);
+      let k = clamp(0.30 + 1.14 * prog, 0.55, 1.5) * (opt.big ? 0.82 : 1.08);
       const q = new URLSearchParams(location.search), bk = q.get('debug') && +q.get('bossk'); if (bk) k = bk;   // 開発用：倍率を指定
-      E.atk *= k;
+      E.atk *= k * (cbk ? 1 - 0.6 * cbk.r : 1);
     }
     const L = { total: 0, ok: 0, combo: 0, maxCombo: 0, gauge: 0, turn: 0, phase: 1, finisher: false, results: [], grow: {}, overcame: 0, fast: 0, form: 0, shield: 0, shieldMax: 0, burn: 0, stun: 0, limit: 0, healCd: 0, guardCd: 0 };
     // ボスの特性と変身（js/boss_kit.js）
@@ -153,7 +157,13 @@ export function runBattle(opt) {
     let special = false;
     draw();
 
-    if (opt.ally && !isTest && BP.lv >= 1) toast(`💞 ${allyName(opt.ally)}（親密度 Lv${BP.lv}）${BP.parts.length ? '：' + BP.parts.join('・') : ''}`);
+    {   // 戦闘のはじめの知らせ（トーストは1つだけなので、まとめて出す）
+      const msgs = [];
+      if (cbk) msgs.push('🏠 おかえりボーナス：敵のHP −' + Math.round(cbk.r * 100) + '%');
+      if (!isTest && dailyH > 0) msgs.push('🔥 毎日ボーナス：敵のHP −' + Math.round(dailyH * 100) + '%');
+      if (opt.ally && !isTest && BP.lv >= 1) msgs.push(`💞 ${allyName(opt.ally)}（親密度 Lv${BP.lv}）${BP.parts.length ? '：' + BP.parts.join('・') : ''}`);
+      if (msgs.length) toast(msgs.join('<br>'), 3200);
+    }
     if (opt.tutorial) { await tip('正しく答えた文だけが、刃になる。間違えれば反撃を受けるが、その場で解説が入る。――始めるわよ。'); }
 
     // ---- ボス戦の途中保存（変身のたび・8問ごと）と再開 ----
@@ -331,7 +341,7 @@ export function runBattle(opt) {
     if (!isTest && !win) { sfx('lose'); stage.fadeTo(0.5); await sleep(900); stage.fadeTo(0); }
     // 使った分のアイテムだけ減らす（装備ぶんを先に使う）
     if (itemOK) { S.items.potion = Math.max(0, (S.items.potion || 0) - Math.max(0, potUsed - potBase)); S.items.hint = Math.max(0, (S.items.hint || 0) - Math.max(0, (hint0 - hints.n) - hintBase)); save(); }
-    if (isBoss) { S.battleSave = null; save(); }
+    if (isBoss) { S.battleSave = null; if (cbk && win) S.comeback = null; save(); }
     // 仲間と戦うと親密度が上がる（勝てば多め）。レベルが上がったら知らせる
     if (opt.ally) {
       const b0 = bondLv(opt.ally); S.bond[opt.ally] = (S.bond[opt.ally] || 0) + (isTest ? 1 : (win ? 3 : 1)); const b1 = bondLv(opt.ally);

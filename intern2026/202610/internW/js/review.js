@@ -5,9 +5,9 @@
 //    時計（S.clock）はステージを1つ終えるたびに進む
 //  ・ステージの出題には、前のユニット・学期の問題（復習）を一定の割合で混ぜる。苦手なものを優先
 // ============================================================
-import { S } from './save.js?v=40';
-import { shuffle } from './core.js?v=40';
-import { TERMS } from './data/index.js?v=40';
+import { S } from './save.js?v=41';
+import { shuffle } from './core.js?v=41';
+import { TERMS } from './data/index.js?v=41';
 
 export const QB = {};       // id → 問題
 export const POOL = {};     // 'g1u1.p1' → [id]

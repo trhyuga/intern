@@ -3,24 +3,25 @@
 //  ・ステージは順番に開く。クリア済みは何度でも遊べる（周回でも力は伸び続ける）
 //  ・得点が低い／復習の時期が来たステージには「さび」の印
 // ============================================================
-import { S, save, stat, fmt, DAILY, daily, statSum, STATS, STAT_INFO, addXP, grow, xpNeed, maxHP, exportCode, importCode, reset, saveSlot, loadSlot, slotData, SLOTS } from './save.js?v=40';
-import { h, btn, layer, hud, toast, modal, confirmBox, alertBox, face, $ } from './ui.js?v=40';
-import { runBattle, GEAR, rankOf } from './battle.js?v=40';
-import { runTalk } from './talk.js?v=40';
-import { bondPerks, bondNext, bondPts, statEffects } from './perks.js?v=40';
-import { eventList, eventScript, eventTitle, markSeen, hasEvents } from './bond_events.js?v=40';
-import { NODE, ORDER, UNIT, poolIds, dueCount, weakTags, unitOrder, QB, unitMastery, CONQ, spellTier, spellProgress, weakness } from './review.js?v=40';
-import { TERMS } from './data/index.js?v=40';
-import { SCRIPTS } from './data/scripts.js?v=40';
-import { LESSONS, lessonScript } from './data/lessons.js?v=40';
-import { EXPL, TAGNAME } from './data/explain.js?v=40';
-import { CHARS } from './data/chars.js?v=40';
-import { sfx, play, applyVolume, setTermSongs } from './audio.js?v=40';
-import { speak } from './speech.js?v=40';
-import * as stage from './stage.js?v=40';
-import { G, esc, sleep } from './core.js?v=40';
-import { ending } from './cinema.js?v=40';
-import { teaGame, labGame, reportGame, SHOP, buy } from './minigames.js?v=40';
+import { S, save, stat, fmt, DAILY, daily, statSum, STATS, STAT_INFO, addXP, grow, xpNeed, maxHP, exportCode, importCode, reset, saveSlot, loadSlot, slotData, SLOTS } from './save.js?v=41';
+import { h, btn, layer, hud, toast, modal, confirmBox, alertBox, face, $ } from './ui.js?v=41';
+import { runBattle, GEAR, rankOf } from './battle.js?v=41';
+import { runTalk } from './talk.js?v=41';
+import { bondPerks, bondNext, bondPts, statEffects } from './perks.js?v=41';
+import { todayHpBonus, streakBonus } from './daily.js?v=41';
+import { eventList, eventScript, eventTitle, markSeen, hasEvents } from './bond_events.js?v=41';
+import { NODE, ORDER, UNIT, poolIds, dueCount, weakTags, unitOrder, QB, unitMastery, CONQ, spellTier, spellProgress, weakness } from './review.js?v=41';
+import { TERMS } from './data/index.js?v=41';
+import { SCRIPTS } from './data/scripts.js?v=41';
+import { LESSONS, lessonScript } from './data/lessons.js?v=41';
+import { EXPL, TAGNAME } from './data/explain.js?v=41';
+import { CHARS } from './data/chars.js?v=41';
+import { sfx, play, applyVolume, setTermSongs } from './audio.js?v=41';
+import { speak } from './speech.js?v=41';
+import * as stage from './stage.js?v=41';
+import { G, esc, sleep } from './core.js?v=41';
+import { ending } from './cinema.js?v=41';
+import { teaGame, labGame, reportGame, SHOP, buy } from './minigames.js?v=41';
 
 const ICON = { talk: '💬', battle: '⚔️', prep: '🛡️', boss: '👹', gate: '🧱' };
 const nodeIdx = id => ORDER.indexOf(id);
@@ -278,6 +279,7 @@ export function showStatus() {
     h('div', { class: 'xpbar big' }, h('i', { style: { width: (S.xp / xpNeed(S.level) * 100) + '%' } })),
     h('div', { class: 'small', text: `次のレベルまで EXP ${xpNeed(S.level) - S.xp}　／　HP ${maxHP()}　／　🪙 ${S.coins}` }),
     h('div', { class: 'card' }, h('b', { text: '5つの力' }), ...rows, h('div', { class: 'small', text: `合計 ${statSum()}。正解するたびに、その問題の種類の力が伸びます。苦手を克服すると大きく伸びます。` })),
+    streakCard(),
     effectsCard(),
     h('div', { class: 'card' }, h('b', { text: '文法ごとの正答率（低い順）' }), ...(tags.length ? tags.map(x => h('div', { class: 'trow' }, h('span', { text: EXPL[x.t] ? EXPL[x.t].t.slice(0, 28) + '…' : x.t }), h('b', { class: x.acc < 0.6 ? 'bad' : x.acc < 0.8 ? 'mid' : 'good', text: Math.round(x.acc * 100) + '%' }))) : [h('div', { class: 'small', text: 'まだデータがありません' })])),
     h('div', { class: 'card' }, h('b', { text: '仲間との絆' }), ...(bonds.length ? bonds : [h('div', { class: 'small', text: '会話の中で正しい返事をすると絆が深まります' })])),
@@ -285,6 +287,13 @@ export function showStatus() {
   layer().innerHTML = ''; layer().className = 'map'; layer().append(h('div', { class: 'mwrapper' }, el), navBar('status'));
 }
 
+// ---------- 毎日の連続ログイン ----------
+function streakCard() {
+  const st = S.streak || { count: 0, best: 0 }, today = todayHpBonus(), nx = streakBonus((st.count || 0) + 1);
+  const cb = S.comeback && NODE[S.comeback.node];
+  return h('div', { class: 'card' }, h('b', { text: '🔥 毎日の連続' }),
+    h('div', { class: 'small', html: `連続 <b>${st.count || 0}日</b>（最高 ${st.best || 0}日）<br>今日の戦闘：敵のHP −${Math.round(today * 100)}%<br>明日も来ると：敵のHP −${Math.round(nx * 100)}%（最大 −25%）${cb ? `<br>🏠 おかえりボーナス中：「${cb.node.title}」の敵のHP −${Math.round(S.comeback.r * 100)}%` : ''}` }));
+}
 // ---------- 5つの力の効き目 ----------
 function effectsCard() {
   const e = statEffects(), pc = v => Math.round(v * 100);

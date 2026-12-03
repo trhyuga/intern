@@ -15,6 +15,9 @@ export function fresh() {
     // 5つの力。表示は 10＋pts（小数を切り捨て）
     pts: { VOC: 0, GRM: 0, LIS: 0, RDG: 0, EXP: 0 },
     nodes: {},          // ステージごとの記録 { clear, best(%), rank, plays, last(clock) }
+    streak: { last: '', count: 0, best: 0 },   // 連続ログイン
+    todayBonus: null,   // 今日の敵HP軽減 { date, hp }
+    comeback: null,     // 復帰ボーナス { node, days, r }（次のユニットボスを楽にする）
     bondNew: [],        // 親密度が上がって、まだ聞いていない会話 [{id, lv}]
     bondSeen: {},       // 聞いた親密度イベント { 'eddy:1': true }
     spellSeen: 0,       // つづりの解禁を知らせた段階
