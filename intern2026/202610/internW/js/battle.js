@@ -72,7 +72,14 @@ export function runBattle(opt) {
     const P = { hp: mhp, max: mhp };
     // ボスの1回の攻撃は、プレイヤーの最大HPに対する割合の下限を持つ（学年が上がってHPが増えても、ボスが「脅威」であり続けるように）
     if (isBoss) E.atk = Math.max(E.atk, P.max * (opt.big ? 0.075 : 0.06));
-    { const q = new URLSearchParams(location.search), bk = q.get('debug') && +q.get('bossk'); if (bk) E.atk *= bk; }   // 開発用：ボスの攻撃の倍率を指定（難易度の調整に使う）
+    // 難易度の補正：学年が進むほど（プレイヤーが強くなるほど）ボスの攻撃を強くする。正解率70〜80%で、勝ったり負けたりする強さが目標
+    //   （自動プレイで、正解率75%・序盤の中ボスは ×0.7 前後、後半の中ボスは ×1.35 前後で勝率が半々になることを確認して決めた。大ボスは少し弱め）
+    {
+      const prog = clamp(unitOrder((opt.unit && opt.unit.id) || '') / Math.max(1, nUnits - 1), 0, 1);
+      let k = clamp(0.30 + 1.14 * prog, 0.55, 1.5) * (opt.big ? 0.9 : 1);
+      const q = new URLSearchParams(location.search), bk = q.get('debug') && +q.get('bossk'); if (bk) k = bk;   // 開発用：倍率を指定
+      E.atk *= k;
+    }
     const L = { total: 0, ok: 0, combo: 0, maxCombo: 0, gauge: 0, turn: 0, phase: 1, finisher: false, results: [], grow: {}, overcame: 0, fast: 0, form: 0, shield: 0, shieldMax: 0, burn: 0, stun: 0, limit: 0, healCd: 0, guardCd: 0 };
     // ボスの特性と変身（js/boss_kit.js）
     const kit = isBoss ? kitFor(E.name, opt.enemy, !!opt.big) : null;
