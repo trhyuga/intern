@@ -1,6 +1,6 @@
 // service worker：いつもネットから取りに行き、つながらないときだけ保存しておいたものを使う（internV と同じ方式）
 // 版を上げたら CACHE の名前を変える
-const CACHE = 'thz-v51';
+const CACHE = 'thz-v52';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(
   caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('thz-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())

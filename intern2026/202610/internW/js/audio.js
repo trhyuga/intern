@@ -5,8 +5,8 @@
 //  ・効果音：正解・ミス・攻撃・レベルアップなど
 //  ・iPhone で他のアプリから戻った時に音が止まる問題への手当ては internV の audio.js と同じ考え方
 // ============================================================
-import { IOS, seeded } from './core.js?v=51';
-import { S } from './save.js?v=51';
+import { IOS, seeded } from './core.js?v=52';
+import { S } from './save.js?v=52';
 
 const midi = n => 440 * Math.pow(2, (n - 69) / 12);
 let ctx = null, master = null, bgmG = null, seG = null, rev = null, noiseBuf = null, duck = null;
@@ -367,9 +367,14 @@ export function setTermSongs(songs) { TERMSONGS = songs || null; }
 const ALIASES = { talk: 'talk', town: 'map', prep: 'prep', battle: 'battle', gate: 'gate', boss: 'boss', bigboss: 'bigboss' };
 export function resolveSong(name) { if (TERMSONGS && ALIASES[name]) return TERMSONGS[ALIASES[name]] || name; return name; }
 function stopTimer() { if (timer) { clearInterval(timer); timer = null; } }
+// 戦闘・ボス・壁・準備クエストの曲かどうか（設定「戦闘中のBGMを消す」の対象）
+const isBattleSong = n => /(^|_)(battle|boss|bigboss|big|gate|prep)(_|$)/.test(String(n));
 export function play(name0) {
   const name = resolveSong(name0);
-  if (!ctx || songName === name) return;
+  if (!ctx) return;
+  // 設定で戦闘中の BGM を消しているときは、戦闘の曲に切りかわる所で止める（読み上げを聞き取りやすくする）。戦闘が終わって別の曲になれば、また鳴る
+  if (S.settings.battleBgmOff && isBattleSong(name)) { if (songName !== '__off') { stopTimer(); try { bgmG.gain.cancelScheduledValues(ctx.currentTime); bgmG.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.12); } catch (e) { } song = null; songName = '__off'; } return; }
+  if (songName === name) return;
   songName = name; song = compose(SONGS[name] || SONGS.town); step = 0; nextT = ctx.currentTime + 0.12;
   // 曲の変わり目：前の音をすばやく絞る
   bgmG.gain.cancelScheduledValues(ctx.currentTime); bgmG.gain.setValueAtTime(0.0001, ctx.currentTime); bgmG.gain.linearRampToValueAtTime(0.34 * S.settings.bgm, ctx.currentTime + 0.4);

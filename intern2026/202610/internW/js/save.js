@@ -35,7 +35,7 @@ export function fresh() {
     words: {},          // 図鑑に載った単語
     clock: 0,           // ステージを1つ終えるたびに 1 進む（復習の時期の目安）
     log: { answered: 0, correct: 0, bestCombo: 0, wins: 0, bossWins: 0, playMs: 0 },
-    settings: { bgm: 0.7, se: 0.9, ja: true, rate: 0.9, speak: true, wake: true, textSpeed: 1 },
+    settings: { bgm: 0.7, se: 0.9, battleBgmOff: false, ja: true, rate: 0.9, speak: true, wake: true, textSpeed: 1 },
   };
 }
 

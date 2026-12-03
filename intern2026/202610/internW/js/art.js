@@ -5,8 +5,8 @@
 //  ・ミュート（敵）：ぷるぷる動くので毎フレーム描く
 //  ・背景：場面ごとの止まった絵を一度だけ描いてしまい、上に動くもの（花びら・雪・霧）を重ねる
 // ============================================================
-import { CHARS } from './data/chars.js?v=51';
-import { seeded, hash } from './core.js?v=51';
+import { CHARS } from './data/chars.js?v=52';
+import { seeded, hash } from './core.js?v=52';
 
 const cache = new Map();
 const CACHE_MAX = 120;
@@ -189,7 +189,7 @@ export { star, mapleLeaf };
 // 顔の位置（UI の丸い顔写真に使う）：スプライトの高さに対する割合
 export const FACE_Y = 0.245;
 
-export { drawMonster } from './monsters.js?v=51';
+export { drawMonster } from './monsters.js?v=52';
 
 // ---------- 背景 ----------
 const bgCache = new Map();
@@ -354,11 +354,33 @@ function paintBg(c, theme, w, h) {
     case 'map': { // 夜の夕凪市
       sky(c, w, h, '#05060f', '#0d1430', '#24204a', 1);
       const r = seeded(71); c.fillStyle = '#fff'; for (let i = 0; i < 120; i++) { c.globalAlpha = r() * 0.6; c.fillRect(r() * w, r() * h * 0.5, 1.2, 1.2); } c.globalAlpha = 1;
-      for (let layerI = 0; layerI < 3; layerI++) {
-        const base = h * (0.55 + layerI * 0.12), col = ['#0e1230', '#0a0d24', '#06081a'][layerI];
-        let x = -10; while (x < w + 20) { const bw = 20 + r() * 50, bh = 40 + r() * (160 - layerI * 30); c.fillStyle = col; c.fillRect(x, base - bh, bw, h); c.fillStyle = 'rgba(255,210,120,.55)'; for (let k = 0; k < bh / 9; k++) if (r() < 0.25) c.fillRect(x + 3 + r() * (bw - 8), base - bh + 4 + k * 9, 3, 3); x += bw + 2; }
-      }
-      const hg = c.createLinearGradient(0, h * 0.45, 0, h * 0.62); hg.addColorStop(0, 'rgba(120,80,220,0)'); hg.addColorStop(1, 'rgba(120,80,220,.25)'); c.fillStyle = hg; c.fillRect(0, h * 0.45, w, h * 0.17);
+      // うっすらと「地図」を重ねる：方眼、陸地と等高線、川、旅の道（点線）、山・木・波の記号、方位記号
+      const mr = seeded(305);
+      c.save();
+      c.strokeStyle = 'rgba(140,190,255,.07)'; c.lineWidth = 1;
+      for (let gx = 0; gx < w; gx += 44) { c.beginPath(); c.moveTo(gx + .5, 0); c.lineTo(gx + .5, h); c.stroke(); }
+      for (let gy = 0; gy < h; gy += 44) { c.beginPath(); c.moveTo(0, gy + .5); c.lineTo(w, gy + .5); c.stroke(); }
+      // 陸地（ゆがんだ丸）と、内側へ縮む等高線
+      const blob = (cx, cy, rx, ry, k) => { const n = 14, pts = []; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, f = 0.78 + mr() * 0.4; pts.push([cx + Math.cos(a) * rx * f * k, cy + Math.sin(a) * ry * f * k]); } c.beginPath(); for (let i = 0; i < n; i++) { const p0 = pts[i], p1 = pts[(i + 1) % n], mx = (p0[0] + p1[0]) / 2, my = (p0[1] + p1[1]) / 2; if (i === 0) c.moveTo(mx, my); else c.quadraticCurveTo(p0[0], p0[1], mx, my); } c.closePath(); };
+      const lands = [[w * 0.3, h * 0.2, w * 0.36, h * 0.12], [w * 0.74, h * 0.46, w * 0.34, h * 0.14], [w * 0.28, h * 0.74, w * 0.38, h * 0.13], [w * 0.8, h * 0.88, w * 0.3, h * 0.1]];
+      lands.forEach(([cx, cy, rx, ry]) => {
+        blob(cx, cy, rx, ry, 1); c.fillStyle = 'rgba(80,130,210,.10)'; c.fill(); c.strokeStyle = 'rgba(150,200,255,.26)'; c.lineWidth = 1.6; c.stroke();
+        for (let k = 0.72; k > 0.3; k -= 0.2) { blob(cx, cy, rx, ry, k); c.strokeStyle = 'rgba(150,200,255,.11)'; c.lineWidth = 1; c.stroke(); }
+      });
+      // 川
+      c.strokeStyle = 'rgba(120,190,255,.2)'; c.lineWidth = 2.2;
+      [[0.12, 0.0, 0.2, 0.5], [0.62, 0.3, 0.8, 1.0]].forEach(([x0, y0, x1, y1]) => { c.beginPath(); c.moveTo(w * x0, h * y0); for (let i = 1; i <= 8; i++) { const t = i / 8; c.lineTo(w * (x0 + (x1 - x0) * t) + Math.sin(t * 9 + x0 * 7) * 16, h * (y0 + (y1 - y0) * t)); } c.stroke(); });
+      // 旅の道（点線）と、目印の丸
+      c.setLineDash([7, 9]); c.strokeStyle = 'rgba(255,210,130,.28)'; c.lineWidth = 2;
+      const route = [[0.18, 0.08], [0.42, 0.22], [0.66, 0.36], [0.56, 0.52], [0.3, 0.64], [0.4, 0.8], [0.74, 0.92]];
+      c.beginPath(); route.forEach(([x, y], i) => { if (i === 0) c.moveTo(w * x, h * y); else c.lineTo(w * x, h * y); }); c.stroke(); c.setLineDash([]);
+      route.forEach(([x, y], i) => { c.beginPath(); c.arc(w * x, h * y, i === route.length - 1 ? 7 : 4, 0, 7); c.fillStyle = 'rgba(255,210,130,.3)'; c.fill(); });
+      // 山・木・波の記号
+      c.strokeStyle = 'rgba(190,220,255,.22)'; c.lineWidth = 1.5; c.fillStyle = 'rgba(190,220,255,.1)';
+      for (let i = 0; i < 20; i++) { const [cx, cy, rx, ry] = lands[i % 4]; const x = cx + (mr() - 0.5) * rx * 1.2, y = cy + (mr() - 0.5) * ry * 1.2, k = i % 3; if (k === 0) { c.beginPath(); c.moveTo(x - 9, y + 6); c.lineTo(x, y - 8); c.lineTo(x + 9, y + 6); c.closePath(); c.fill(); c.stroke(); } else if (k === 1) { c.beginPath(); c.arc(x, y - 4, 5, 0, 7); c.fill(); c.stroke(); c.beginPath(); c.moveTo(x, y + 1); c.lineTo(x, y + 8); c.stroke(); } else { c.beginPath(); c.moveTo(x - 9, y); c.quadraticCurveTo(x - 4.5, y - 5, x, y); c.quadraticCurveTo(x + 4.5, y + 5, x + 9, y); c.stroke(); } }
+      // 方位記号（右上）
+      { const cx = w - 52, cy = 74, R = 26; c.strokeStyle = 'rgba(255,225,160,.34)'; c.lineWidth = 1.5; c.beginPath(); c.arc(cx, cy, R, 0, 7); c.stroke(); c.fillStyle = 'rgba(255,225,160,.34)'; c.beginPath(); c.moveTo(cx, cy - R - 8); c.lineTo(cx + 6, cy); c.lineTo(cx - 6, cy); c.closePath(); c.fill(); c.beginPath(); c.moveTo(cx, cy + R + 8); c.lineTo(cx + 5, cy); c.lineTo(cx - 5, cy); c.closePath(); c.strokeStyle = 'rgba(255,225,160,.3)'; c.stroke(); c.font = '800 11px sans-serif'; c.textAlign = 'center'; c.fillText('N', cx, cy - R - 12); }
+      c.restore();
       break;
     }
     default: sky(c, w, h, '#23305a', '#3a4a8a', '#6a7ac0');
