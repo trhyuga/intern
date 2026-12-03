@@ -154,7 +154,7 @@ function fresh() {
     skillLoadout: ['heal', 'shield'],
     fragments: [],                   // 聖印の欠片（0〜6）
     clears: 0, trueClear: false,
-    heirs: [], insured: false,       // 継承の祝福（次の出撃に持ち込む）／冒険者保険
+    heirs: [], insured: false, fails: 0,       // 継承の祝福（次の出撃に持ち込む）／冒険者保険
     vows: {},                        // 次の出撃で選んでいる誓約
     runs: 0, deaths: 0, kills: 0, bestChapter: 0, reached: 1,
     seenOpening: false, tutorialDone: false,
@@ -242,3 +242,14 @@ export const nodeCost = i => [1, 1, 2, 2, 3][i];
 export const tier = () => Math.min(3, S.clears);
 // 魔物の多様さの段階：周回するほど増え続ける（強さの段階 tier とは別。強さは3で頭打ち、種類と編成は8まで広がる）
 export const variety = () => Math.min(8, S.clears);
+
+// ギルドの加護：クリアできずに倒れ（または退き）続けると、段が上がって助けが入る。クリアすると 0 に戻る
+// 段ごとに：経験値+15%・魂晶+10%、魔物の体力-4%・攻撃-6%（下限あり）。2段から祝福を1つ、4段から2つ持って出撃。3段から全ボスの頭守りが一段ゆるむ・ルーンゲージ満タンで出撃
+export const aidLv = () => Math.min(5, Math.max(0, S.fails || 0));
+export const AID = {
+  xp: () => 1 + aidLv() * 0.15,
+  cr: () => 1 + aidLv() * 0.10,
+  hp: () => 1 - aidLv() * 0.04,
+  dmg: () => 1 - aidLv() * 0.06,
+  boons: () => aidLv() >= 4 ? 2 : aidLv() >= 2 ? 1 : 0,
+};
