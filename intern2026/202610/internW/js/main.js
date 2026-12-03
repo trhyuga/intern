@@ -54,6 +54,7 @@ tap.addEventListener('click', async () => {
   S.log.sessions = (S.log.sessions || 0) + 1;
   const ct = G.debug && G.q.get('clearto');
   if (ct && ORDER.includes(ct)) { S.seenOpening = true; ORDER.slice(0, ORDER.indexOf(ct)).forEach(id => { S.nodes[id] = S.nodes[id] || { clear: true, best: 0.8, rank: 'A', plays: 1 }; S.nodes[id].clear = true; }); save(); }
+  const lvq = G.debug && +G.q.get('level'); if (lvq) { S.level = Math.max(S.level, lvq); save(); }   // 開発用：レベルを指定
   const boost = G.debug && +G.q.get('boost');
   if (boost) { Object.keys(S.pts).forEach(k => { S.pts[k] = Math.max(S.pts[k] || 0, boost / 5); }); save(); }
   const node = G.debug && G.q.get('node');
