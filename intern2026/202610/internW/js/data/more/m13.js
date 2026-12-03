@@ -1,4 +1,4 @@
-import { C, R, O, TF, L, FX, F, RD } from '../q.js?v=42';
+import { C, R, O, TF, L, FX, F, RD } from '../q.js?v=43';
 
 // 正解の位置を自動で散らす小道具（誤答タグも位置に合わせて付ける）
 let k4 = 0, k3 = 0;
