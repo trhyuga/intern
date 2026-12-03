@@ -26,7 +26,7 @@ export const IDIOM_DATA = [
   ['take off', '〜を脱ぐ・離陸する', 'g1u7', 'Take them off here.', 'ここでそれらをぬいでください。'],
   ['pick up', '〜を拾う・車で迎えに行く', 'g2u3', 'I picked it up.', '私はそれを拾いました。'],
   ['give up', '（〜するのを）あきらめる', 'g2u3', 'Never give up your dream.', '自分の夢をあきらめてはいけません。'],
-  ['try one\'s best', '最善を尽くす', 'g2u3', 'I tried my best in the game.', '私は試合で最善を尽くしました。'],
+  ['do one\'s best', '最善を尽くす', 'g2u3', 'I did my best in the game.', '私は試合で最善を尽くしました。'],
   ['help A with B', 'AのBを手伝う', 'g2u2', 'Can you help me with my homework?', '宿題を手伝ってくれますか。'],
   ['ask A for B', 'AにBを求める・頼む', 'g3u3', 'She asked me for some advice.', '彼女は私に助言を求めました。'],
   ['thank A for B', 'BのことでAに感謝する', 'g2u2', 'I thanked her for the present.', '私は彼女にプレゼントのお礼を言いました。'],

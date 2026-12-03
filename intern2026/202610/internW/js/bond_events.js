@@ -4,13 +4,13 @@
 //  ・ほかの6人は、書いておいた会話（js/data/bond_tips_*.js）。シャドーイング、忘れる直前の復習、後ろ読み など
 //  ・親密度 Lv1〜5 に対応して5本ずつ。何度でも聞き返せる（図鑑の「話者たち」から）
 // ============================================================
-import { S, save, STATS, STAT_INFO } from './save.js?v=52';
-import { EXPL, TAGNAME } from './data/explain.js?v=52';
-import { QB } from './review.js?v=52';
-import { bondLv, allyName } from './perks.js?v=52';
-import A from './data/bond_tips_a.js?v=52';
-import B from './data/bond_tips_b.js?v=52';
-import C from './data/bond_tips_c.js?v=52';
+import { S, save, STATS, STAT_INFO } from './save.js?v=53';
+import { EXPL, TAGNAME } from './data/explain.js?v=53';
+import { QB } from './review.js?v=53';
+import { bondLv, allyName } from './perks.js?v=53';
+import A from './data/bond_tips_a.js?v=53';
+import B from './data/bond_tips_b.js?v=53';
+import C from './data/bond_tips_c.js?v=53';
 
 const TIPS = { ...A, ...B, ...C };
 const JUN_TITLES = ['分析開始', '間違いのくせ', '復習の優先順位', '伸びしろの分析', '総合診断'];

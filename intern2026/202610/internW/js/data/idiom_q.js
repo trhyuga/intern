@@ -3,8 +3,8 @@
 //  形式：英→日（e2j）、日→英（j2e）、語順（order）、聞き取り（listen）
 //  ・まぎらわしい選択肢は、先頭または末尾の語が同じもの・意味が重なるものを避けて選ぶ（種を決めた乱数で毎回同じ）
 // ============================================================
-import { IDIOM_DATA } from './idiom_data.js?v=52';
-import { seeded, hash } from '../core.js?v=52';
+import { IDIOM_DATA } from './idiom_data.js?v=53';
+import { seeded, hash } from '../core.js?v=53';
 
 const AVOID_PAIRS = [['get to', 'arrive at / in'], ['come from', 'be from'], ['take care of', 'show A around B'], ['be used to', 'used to'], ['get used to', 'used to'], ['be used to', 'get used to'], ['be known as', 'be known to / be known for'], ['be known to / be known for', 'be famous for'], ['be filled with', 'be full of'], ['be filled with', 'be covered with'], ['be made of', 'be made from'], ['a few', 'a little'], ['at last', 'in the end'], ['at first', 'for the first time'], ['in short', 'for example'], ['in conclusion / in short', 'for example'], ['a cup of / a glass of', 'a piece of'], ['would like to', 'want to be'], ['would like', 'would like to'], ['want A to', 'would like to'], ['tell A to', 'ask A to'], ['want A to', 'tell A to'], ['want A to', 'ask A to'], ['have been to', 'have gone to'], ['take a rest (break)', 'take a bath / shower'], ['in the morning / afternoon / evening', 'at night / at noon'], ['turn right / left', 'on the right / left'], ['go to school / go home', 'go shopping / fishing / swimming'], ['begin (start) to', 'try to'], ['try to', 'decide to'], ['enjoy ~ing', 'finish ~ing'], ['finish ~ing', 'stop ~ing'], ['stop ~ing', 'keep ~ing'], ['how many', 'how much'], ['how many', 'How long'], ['how much', 'How long'], ['what time', 'How long'], ['be late for', 'be ready for'], ['die out', 'cut down'], ['cut down', 'throw away'], ['hear from', 'hear of (about)'], ['write to', 'hear from'], ['have to', "don't have to"], ['have to', 'be able to'], ['be going to', 'would like to'], ['stand up / sit down', 'get up'], ['get on / get off', 'get to']];
 const AV = new Set(AVOID_PAIRS.flatMap(([a, b]) => [a + '|' + b, b + '|' + a]));
@@ -49,9 +49,18 @@ export function idiomQs(list) {
   return qs;
 }
 
-// 教科書（2025年度版）の単語テスト資料（otayori55.com。公開分は 中1 Unit0〜4、中2 Unit2〜3、中3 Unit0〜3）で、日本語訳と語数が合うと確かめられたユニット。
-// 資料にある単元の割り当て（別ゲームの熟語データ）より、こちらを優先する。ここにないものは、その資料の割り当てを仮に置いている
-export const PINNED = { 'be good at': 'g1u2', 'after school': 'g1u3', 'a lot of': 'g1u4', 'be interested in': 'g2u2' };
+// 手元の教科書（中1）で、初出のユニットが確認できたもの。資料にある単元の割り当て（別ゲームの熟語データ）より、こちらを優先する。
+// 単元の外（Stage Activity・コラム）で初めて出るものは、その直前のユニットに置いた。ここにないものは、資料の割り当てを仮に置いている（教科書では未確認）
+export const PINNED = {
+  'be good at': 'g1u2', 'after school': 'g1u3', 'a lot of': 'g1u4', 'how many': 'g1u4', 'a cup of / a glass of': 'g1u4', 'very much': 'g1u4',
+  'enjoy ~ing': 'g1u5',
+  'help A with B': 'g1u6', "Why don't we": 'g1u6', 'a little': 'g1u6',
+  'look for': 'g1u7', 'look forward to': 'g1u7',
+  'would like to': 'g1u8', 'would like': 'g1u8', 'try to': 'g1u8', 'for a long time': 'g1u8', 'in need': 'g1u8', "do one's best": 'g1u8', 'cheer up': 'g1u8',
+  'take care of': 'g1u9', 'for the first time': 'g1u9', 'go shopping / fishing / swimming': 'g1u9', 'have a good time': 'g1u9',
+  'at first': 'g1u10', 'take a rest (break)': 'g1u10', 'on one\'s way to': 'g1u10', 'be full of': 'g1u10', 'pick up': 'g1u10',
+  'be interested in': 'g2u2',   // 中2の教科書の単語テスト資料（otayori55.com）で確認
+};
 
 // ユニットへ配る
 export function addIdioms(TERMS) {
