@@ -4,14 +4,15 @@
 //  ・🔊 ボタンを押したときだけ、今の読み上げを止めて読み直す（interrupt）
 //  ・idle()：いま並んでいる読み上げが全部終わったら resolve（会話や戦闘は、これを待ってから先へ進む）
 // ============================================================
-import { S } from './save.js?v=62';
-import { duckBgm } from './audio.js?v=62';
+import { S } from './save.js?v=63';
+import { duckBgm } from './audio.js?v=63';
 
 let voice = null, VM = [], VF = [];
 // ---- 診断用の記録（設定 →「読み上げの診断」で見られる）
 const LOG = []; const T0 = Date.now();
 export function dlog(msg) { try { LOG.push(((Date.now() - T0) / 1000).toFixed(2) + ' ' + msg); if (LOG.length > 300) LOG.shift(); } catch (e) { } }
 export const speechLog = () => LOG;
+try { window.__dlog = dlog; } catch (e) { }
 const ss = () => { try { return (speechSynthesis.speaking ? 'S' : '-') + (speechSynthesis.pending ? 'P' : '-') + (speechSynthesis.paused ? 'Z' : '-'); } catch (e) { return '???'; } };
 export function speechState() { let n = -1, en = -1; try { const a = speechSynthesis.getVoices(); n = a.length; en = a.filter(v => /^en(-|_)/i.test(v.lang)).length; } catch (e) { } return { flags: ss(), voices: n, en, voice: voice ? voice.name + ' / ' + voice.lang + (voice.localService ? ' local' : ' remote') : '(なし)', fem: VF.map(v => v.name).join(', ') || '(なし)', busy, gen }; }
 export const voiceList = () => { try { return speechSynthesis.getVoices().filter(v => /^en(-|_)/i.test(v.lang)); } catch (e) { return []; } };
@@ -135,7 +136,7 @@ let stuckShown = false;
 function stuckNotice() {
   dlog('  → 固まっていると判断');
   if (stuckShown) return; stuckShown = true;
-  import('./ui.js?v=62').then(m => m.toast('読み上げが止まっています。Safari のタブを閉じて（ホーム画面のアプリは上にスワイプして終了して）開き直すと、直ることがあります', 6000)).catch(() => { });
+  import('./ui.js?v=63').then(m => m.toast('読み上げが止まっています。Safari のタブを閉じて（ホーム画面のアプリは上にスワイプして終了して）開き直すと、直ることがあります', 6000)).catch(() => { });
 }
 export function speakNow(text, who) {
   if (!canSpeak() || !text) return Promise.resolve();
