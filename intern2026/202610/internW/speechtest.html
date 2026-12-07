@@ -9,7 +9,7 @@ h2{font-size:13px;margin:14px 0 2px;color:#9fb4ff}
 pre{font:11px/1.45 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-all;background:#000;color:#cfe;border-radius:8px;padding:8px;min-height:120px;-webkit-user-select:text;user-select:text}
 </style></head><body>
 <h1>🔧 読み上げテスト（ゲームなし）</h1>
-<p>ゲームを使わずに、ゲームの音の仕組みを1つずつ足して読み上げます。「始める」を押したら、1つ読むたびに<b>聞こえたかどうか</b>を答えてください（約2分）。最後に「記録をコピー」。</p>
+<p>ゲームを使わずに、ゲームの音の仕組みを1つずつ足して読み上げます。「始める」を押したら、毎回「▶ 読む」をタップし、<b>聞こえたかどうか</b>を答えてください（約2分）。最後に「記録をコピー」。</p>
 <div id="stage"><button id="go">▶ 順番テストを始める</button></div>
 <button id="cp">📋 記録をコピー</button>
 <pre id="log"></pre>
@@ -54,10 +54,10 @@ $('go').onclick=async()=>{
   // タップの中で、あとで使う部品を作っておく
   try{const AC=window.AudioContext||window.webkitAudioContext;ctx=new AC();keeper=document.createElement('audio');keeper.src=silentWav();keeper.loop=true;keeper.setAttribute('playsinline','');keeper.volume=0.01}catch(e){log('準備 失敗 '+e.message)}
   for(let i=0;i<STEPS.length;i++){
-    stage.innerHTML='<p>テスト '+(i+1)+'/'+STEPS.length+'：'+STEPS[i][0]+' …読み上げ中（さわらず待つ）</p>';
+    stage.innerHTML='<p>テスト '+(i+1)+'/'+STEPS.length+'：'+STEPS[i][0]+' …準備中</p>';
     log('--- '+(i+1)+' '+STEPS[i][0]+' ---');
-    await resetAll();await STEPS[i][1]();await wait(1000);
-    const r=await say();const a=await ask();log('  結果='+r+' / 耳='+a);
+    await resetAll();await STEPS[i][1]();await wait(600);
+    const r=await new Promise(res=>{stage.innerHTML='<p>テスト '+(i+1)+'/'+STEPS.length+'：'+STEPS[i][0]+'</p>';const b=document.createElement('button');b.textContent='▶ 読む（タップ）';b.onclick=()=>{stage.innerHTML='<p>読み上げ中…（さわらず待つ）</p>';res(say())};stage.append(b)});const a=await ask();log('  結果='+r+' / 耳='+a);
   }
   await resetAll();stage.innerHTML='<p>終わりました。「記録をコピー」を押して、貼り付けてください。</p>';
 };

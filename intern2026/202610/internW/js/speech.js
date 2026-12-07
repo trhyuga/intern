@@ -4,8 +4,8 @@
 //  ・🔊 ボタンを押したときだけ、今の読み上げを止めて読み直す（interrupt）
 //  ・idle()：いま並んでいる読み上げが全部終わったら resolve（会話や戦闘は、これを待ってから先へ進む）
 // ============================================================
-import { S } from './save.js?v=59';
-import { duckBgm } from './audio.js?v=59';
+import { S } from './save.js?v=60';
+import { duckBgm } from './audio.js?v=60';
 
 let voice = null, VM = [], VF = [];
 // ---- 診断用の記録（設定 →「読み上げの診断」で見られる）
@@ -125,10 +125,36 @@ async function say(text, rate, who, lead = LEAD) {
     if (cs[i][1] && i < cs.length - 1) await wait(cs[i][1]);
   }
 }
+// タップの処理の中で、その場で読む（iPhone は、タップの中で直接 speak しないと受け付けないことがある：実機の記録で確認）。
+// 区切りの「間」は入れず、1つの発話でまとめて読む。🔊 ボタンと、最初のタップで使う
+export function speakNow(text, who) {
+  if (!canSpeak() || !text) return Promise.resolve();
+  gen++; chain = Promise.resolve(); busy = 0;
+  try { speechSynthesis.cancel(); speechSynthesis.resume(); } catch (e) { }
+  pickVoice();
+  const clean = String(text).replace(/[^\x00-\x7F’—–]/g, '').replace(/_{2,}/g, ' blank ').replace(/\s*[\/／]\s*/g, ', ').replace(/[—–]/g, ', ').replace(/\s+/g, ' ').trim();
+  if (!clean) return Promise.resolve();
+  const P = new Promise(res => {
+    let done = false, started = false; const fin = () => { if (done) return; done = true; busy = Math.max(0, busy - 1); lastEnd = Date.now(); if (!busy) duckBgm(false); res(); };
+    try {
+      const u = new SpeechSynthesisUtterance(clean); const vf = voiceFor(who);
+      u.lang = 'en-US'; if (vf.v) u.voice = vf.v; u.rate = S.settings.rate * (who ? vf.rate : 1); u.pitch = who ? vf.pitch : 1;
+      u.onstart = () => { started = true; dlog('  now start [' + ss() + ']'); }; u.onend = () => { dlog('  now end'); fin(); }; u.onerror = e => { dlog('  now ERROR ' + (e && e.error)); fin(); };
+      KEEP.push(u); if (KEEP.length > 8) KEEP.shift();
+      busy++; duckBgm(true);
+      dlog('now speak（タップの中）[' + ss() + '] v=' + (u.voice ? u.voice.name : 'default') + ' "' + clean.slice(0, 24) + '"');
+      speechSynthesis.speak(u);
+      setTimeout(() => { if (!done) dlog('  now 時間切れ（' + (started ? 'endが来ない' : 'startなし') + '） [' + ss() + ']'); fin(); }, 3000 + clean.length * 110 / (u.rate || 1));
+    } catch (e) { dlog('now THROW ' + e.message); fin(); }
+  });
+  chain = P.catch(() => { });   // このあとの自動の読み上げは、これが終わってから
+  return P;
+}
 // 読み上げ。順番に並べ、終わったら resolve
 export function speak(text, { rate, force, interrupt, recover, who, lead } = {}) {
   if (!canSpeak() || (!S.settings.speak && !force) || !text) return Promise.resolve();
-  if (recover) recoverSpeech(); else if (interrupt) stopSpeak();
+  if (recover) return speakNow(text, who);
+  if (interrupt) stopSpeak();
   busy++; duckBgm(true);
   const p = chain.then(() => say(text, rate, who, interrupt ? 120 : (lead != null ? lead : LEAD))).finally(() => { lastEnd = Date.now(); busy = Math.max(0, busy - 1); if (!busy) duckBgm(false); });
   chain = p.catch(() => { });
@@ -146,9 +172,11 @@ export function recoverSpeech() {
 export function stopSpeak() { gen++; dlog('stop [' + ss() + ']'); try { speechSynthesis.cancel(); } catch (e) { } chain = Promise.resolve(); busy = 0; duckBgm(false); }
 
 // iPhone などでは、最初の読み上げをタップの中で始めないと、あとから声が出ないことがある。タップのときに無音で一度「ならして」おく
-export function unlockSpeech() {
+export function unlockSpeech(text) {
+  // 以前は「空白・音量0」の発話でならしていたが、iPhone ではこれが始まらずに居座り、以降の読み上げを全部ふさぐことがあった（実機の記録）。
+  // いまは、タップの中で本物の短い英文をその場で読む
   dlog('unlock [' + ss() + ']');
-  try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; u.lang = 'en-US'; u.onstart = () => dlog('  unlock start'); u.onend = () => dlog('  unlock end'); u.onerror = e => dlog('  unlock ERROR ' + (e && e.error)); KEEP.push(u); speechSynthesis.speak(u); speechSynthesis.resume(); } catch (e) { }
+  if (text && S.settings.speak) speakNow(text, 'narr');
 }
 
 // 別のアプリから戻ってきたときは、止まっていた読み上げを片付けて再開できる状態にする（iPhone の対策）
