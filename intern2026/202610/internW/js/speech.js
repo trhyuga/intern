@@ -4,8 +4,8 @@
 //  ・🔊 ボタンを押したときだけ、今の読み上げを止めて読み直す（interrupt）
 //  ・idle()：いま並んでいる読み上げが全部終わったら resolve（会話や戦闘は、これを待ってから先へ進む）
 // ============================================================
-import { S } from './save.js?v=58';
-import { duckBgm } from './audio.js?v=58';
+import { S } from './save.js?v=59';
+import { duckBgm } from './audio.js?v=59';
 
 let voice = null, VM = [], VF = [];
 // ---- 診断用の記録（設定 →「読み上げの診断」で見られる）
@@ -148,7 +148,7 @@ export function stopSpeak() { gen++; dlog('stop [' + ss() + ']'); try { speechSy
 // iPhone などでは、最初の読み上げをタップの中で始めないと、あとから声が出ないことがある。タップのときに無音で一度「ならして」おく
 export function unlockSpeech() {
   dlog('unlock [' + ss() + ']');
-  try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; u.lang = 'en-US'; speechSynthesis.speak(u); speechSynthesis.resume(); } catch (e) { }
+  try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; u.lang = 'en-US'; u.onstart = () => dlog('  unlock start'); u.onend = () => dlog('  unlock end'); u.onerror = e => dlog('  unlock ERROR ' + (e && e.error)); KEEP.push(u); speechSynthesis.speak(u); speechSynthesis.resume(); } catch (e) { }
 }
 
 // 別のアプリから戻ってきたときは、止まっていた読み上げを片付けて再開できる状態にする（iPhone の対策）

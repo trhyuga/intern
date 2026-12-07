@@ -1,54 +1,81 @@
 // ============================================================
 //  読み上げの診断（設定 →「読み上げの診断」）
-//  iPhone で声が出ないときに、どこで止まっているかを切り分ける。記録はコピーして送れる
+//  iPhone で声が出ないときに、どこで止まっているかを切り分ける。
+//  1つずつ順に試し、毎回「聞こえた／聞こえない」を答える。記録はコピーして送れる
 // ============================================================
-import { h, btn, modal, toast } from './ui.js?v=58';
-import { VER } from './core.js?v=58';
-import { S } from './save.js?v=58';
-import { speak, dlog, speechLog, speechState, voiceList } from './speech.js?v=58';
-import { audioDiag, diagKeeper, diagSession, hush, unhush } from './audio.js?v=58';
+import { h, btn, modal, toast } from './ui.js?v=59';
+import { VER } from './core.js?v=59';
+import { S } from './save.js?v=59';
+import { speak, dlog, speechLog, speechState } from './speech.js?v=59';
+import { audioDiag, diagSession, diagCtx, init as audioInit } from './audio.js?v=59';
 
-// ゲームの仕組みを通さない、いちばん素の読み上げ（タップの中でそのまま呼ぶ）
-function raw(text, label, voice) {
-  try {
-    const u = new SpeechSynthesisUtterance(text); u.lang = 'en-US'; if (voice) u.voice = voice;
-    u.onstart = () => dlog('  [' + label + '] start'); u.onend = () => dlog('  [' + label + '] end'); u.onerror = e => dlog('  [' + label + '] ERROR ' + (e && e.error));
-    window.__diagKeep = (window.__diagKeep || []).concat(u).slice(-6);
-    dlog('TEST ' + label + ' v=' + (voice ? voice.name : 'default'));
-    speechSynthesis.speak(u);
-  } catch (e) { dlog('TEST ' + label + ' THROW ' + e.message); }
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const flags = () => { try { return (speechSynthesis.speaking ? 'S' : '-') + (speechSynthesis.pending ? 'P' : '-') + (speechSynthesis.paused ? 'Z' : '-'); } catch (e) { return '???'; } };
+const envText = () => { const a = audioDiag(); return '[' + flags() + '] ctx=' + a.ctx + ' loop=' + a.keeper + ' session=' + a.session; };
+// ゲームの仕組みを通さない素の読み上げ。終わるか、7秒たつまで待つ
+function raw(n) {
+  return new Promise(res => {
+    let st = false, done = false; const fin = r => { if (done) return; done = true; res(r); };
+    try {
+      const u = new SpeechSynthesisUtterance('Test ' + n + '. Can you hear me?'); u.lang = 'en-US';
+      u.onstart = () => { st = true; dlog('  T' + n + ' start'); }; u.onend = () => { dlog('  T' + n + ' end'); fin(st ? 'start→end' : 'endのみ'); }; u.onerror = e => { dlog('  T' + n + ' ERROR ' + (e && e.error)); fin('ERROR ' + (e && e.error)); };
+      window.__diagKeep = (window.__diagKeep || []).concat(u).slice(-6);
+      dlog('T' + n + ' speak ' + envText());
+      speechSynthesis.speak(u);
+    } catch (e) { dlog('T' + n + ' THROW ' + e.message); fin('THROW'); }
+    setTimeout(() => { if (!done) dlog('  T' + n + ' 7秒たっても終わらない（' + (st ? 'startあり' : 'startなし') + '） [' + flags() + ']'); fin(st ? '終わらない' : '始まらない'); }, 7000);
+  });
 }
+const clean = async () => { try { speechSynthesis.cancel(); speechSynthesis.resume(); } catch (e) { } await wait(800); };
+const STEPS = [
+  ['いまの状態のまま', async () => { }],
+  ['片付けてから（cancel）', clean],
+  ['Web Audio を一時停止して', async () => { await clean(); dlog('ctx→' + await diagCtx('suspend')); await wait(500); }],
+  ['Web Audio 再開＋音の種類 ambient', async () => { await clean(); diagSession('ambient'); dlog('ctx→' + await diagCtx('resume')); await wait(500); }],
+  ['Web Audio 再開＋音の種類 auto', async () => { await clean(); diagSession('auto'); await wait(500); }],
+  ['Web Audio 再開＋音の種類 playback（ゲームの通常）', async () => { await clean(); diagSession('playback'); await wait(500); }],
+  ['Web Audio を完全に閉じて', async () => { await clean(); dlog('ctx→' + await diagCtx('close')); diagSession('auto'); await wait(600); }],
+];
 
 export function showDiag() {
-  const info = h('pre', { class: 'dgpre' }), log = h('pre', { class: 'dgpre dglog' });
+  const info = h('pre', { class: 'dgpre' }), log = h('pre', { class: 'dgpre dglog' }), stage = h('div', { class: 'dgstage' });
   const text = () => {
     const s = speechState(), a = audioDiag();
     const st = (navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)) ? 'ホーム画面アプリ' : 'ブラウザ';
     return ['版: v' + VER + ' / ' + st, 'UA: ' + navigator.userAgent.replace(/Mozilla\/5\.0 /, ''),
-      '読み上げ: 状態=' + s.flags + '（S話し中 P待ち Z一時停止） busy=' + s.busy,
-      '声: 全' + s.voices + ' 英語' + s.en + ' / 選んだ声: ' + s.voice, '女声: ' + s.fem,
+      '読み上げ: 状態=' + s.flags + ' busy=' + s.busy + ' / 声: 全' + s.voices + ' 英語' + s.en + ' / ' + s.voice,
       '設定: 自動読み上げ=' + (S.settings.speak ? 'ON' : 'OFF') + ' 速さ=' + S.settings.rate + ' BGM=' + S.settings.bgm,
       '音: ctx=' + a.ctx + ' 無音ループ=' + a.keeper + ' session=' + a.session + ' 曲=' + a.song].join('\n');
   };
-  const draw = () => { info.textContent = text(); const L = speechLog(); log.textContent = L.slice(-120).join('\n') || '(記録なし)'; log.scrollTop = log.scrollHeight; };
+  const draw = () => { info.textContent = text(); log.textContent = speechLog().slice(-150).join('\n') || '(記録なし)'; log.scrollTop = log.scrollHeight; };
   const tm = setInterval(draw, 500);
-  const vs = voiceList();
-  let vi = 0;
-  const T = (label, fn) => btn(label, () => { fn(); setTimeout(draw, 50); }, 'sub dgb');
+  const ask = () => new Promise(res => { stage.innerHTML = ''; stage.append(h('div', { text: '声は聞こえましたか？' }), h('div', { class: 'row' }, btn('⭕ 聞こえた', () => res('聞こえた'), 'sub'), btn('❌ 聞こえない', () => res('聞こえない'), 'sub'))); });
+  const run = async () => {
+    dlog('===== 順番テスト 開始 =====');
+    for (let i = 0; i < STEPS.length; i++) {
+      stage.innerHTML = ''; stage.append(h('div', { text: `テスト ${i + 1}/${STEPS.length + 1}：${STEPS[i][0]} …読み上げ中（さわらず待つ）` }));
+      dlog('--- T' + (i + 1) + ' ' + STEPS[i][0] + ' ---');
+      await STEPS[i][1]();
+      const r = await raw(i + 1);
+      const a = await ask(); dlog('  T' + (i + 1) + ' 結果=' + r + ' / 耳=' + a);
+    }
+    // 最後：ゲームの読み上げ（音を元に戻してから）
+    const n = STEPS.length + 1;
+    stage.innerHTML = ''; stage.append(h('div', { text: `テスト ${n}/${n}：ゲームの読み上げ（🔊と同じ）…読み上げ中` }));
+    dlog('--- T' + n + ' ゲームの読み上げ ---');
+    await clean(); audioInit(true); diagSession('playback'); await wait(600);
+    await Promise.race([speak('Test ' + n + '. Can you hear me?', { force: true, interrupt: true, recover: true, who: 'chen' }), wait(9000)]);
+    dlog('  T' + n + ' 耳=' + await ask());
+    dlog('===== 順番テスト 終了 =====');
+    stage.innerHTML = ''; stage.append(h('div', { text: '終わりました。「記録をコピー」を押して、貼り付けてください。' }));
+  };
   const wrap = h('div', { class: 'diag' }, h('b', { text: '🔧 読み上げの診断' }),
-    h('div', { class: 'dgnote', text: '上から順に押して、声が出たか・出なかったかを確かめてください。最後に「記録をコピー」で送れます。' }),
-    info,
-    T('① 素の読み上げ（標準の声）', () => raw('Test one. Can you hear me?', '①素')),
-    T('② 片付けてから素の読み上げ', () => { try { speechSynthesis.cancel(); speechSynthesis.resume(); } catch (e) { } dlog('cancel+resume'); setTimeout(() => raw('Test two. Can you hear me?', '②片付け後'), 300); }),
-    T('③ ゲームの読み上げ（🔊と同じ）', () => speak('Test three. Can you hear me?', { force: true, interrupt: true, recover: true, who: 'chen' })),
-    T('④ BGMを止めて素の読み上げ', () => { hush(); diagKeeper(false); dlog('BGM停止・無音ループ停止'); setTimeout(() => raw('Test four. Can you hear me?', '④BGMなし'), 300); }),
-    T('⑤ BGMを戻す', () => { unhush(); diagKeeper(true); dlog('BGM再開'); }),
-    T('⑥ 声を順に変えて読む（押すたび次の声）', () => { if (!vs.length) { dlog('英語の声が0'); return; } const v = vs[vi++ % vs.length]; raw('Hello. This is ' + v.name + '.', '⑥声', v); }),
-    T('⑦ 音の種類を切り替えて読む（playback→ambient→auto）', () => { const types = ['playback', 'ambient', 'auto']; const t = types[(window.__dgT = ((window.__dgT || 0) + 1)) % 3]; diagSession(t); dlog('audioSession=' + t); setTimeout(() => raw('Test seven.', '⑦' + t), 300); }),
-    log,
+    h('div', { class: 'dgnote', text: '「順番テストを始める」を押すと、8通りの条件で1つずつ読み上げます。毎回、聞こえたかどうかを答えてください（1〜2分）。' }),
+    info, stage, log,
     h('div', { class: 'row' },
       btn('記録をコピー', () => { const c = text() + '\n----\n' + speechLog().join('\n'); if (navigator.clipboard) navigator.clipboard.writeText(c).then(() => toast('コピーしました'), () => prompt('コピーしてください', c)); else prompt('コピーしてください', c); }, 'sub'),
       btn('とじる', () => { clearInterval(tm); wrap.parentElement.close(); }, 'sub')));
+  stage.append(btn('▶ 順番テストを始める', run, 'wide'));
   draw();
   return modal(wrap, { cls: 'dgbox' });
 }

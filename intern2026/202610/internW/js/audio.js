@@ -5,8 +5,8 @@
 //  ・効果音：正解・ミス・攻撃・レベルアップなど
 //  ・iPhone で他のアプリから戻った時に音が止まる問題への手当ては internV の audio.js と同じ考え方
 // ============================================================
-import { IOS, seeded } from './core.js?v=58';
-import { S } from './save.js?v=58';
+import { IOS, seeded } from './core.js?v=59';
+import { S } from './save.js?v=59';
 
 const midi = n => 440 * Math.pow(2, (n - 69) / 12);
 let ctx = null, master = null, bgmG = null, seG = null, rev = null, noiseBuf = null, duck = null;
@@ -78,6 +78,7 @@ export function init(gesture) {
 // 診断用：音まわりの状態と、切り分けのための操作
 export function audioDiag() { let t = '(なし)'; try { if (navigator.audioSession) t = navigator.audioSession.type; } catch (e) { } return { ctx: ctx ? ctx.state : '(なし)', keeper: keeper ? (keeper.paused ? '停止' : '再生中') : '(なし)', session: t, song: songName || '(なし)' }; }
 export function diagKeeper(on) { try { if (!keeper) return; if (on) keeper.play().catch(() => { }); else keeper.pause(); } catch (e) { } }
+export async function diagCtx(mode) { try { if (!ctx) return 'なし'; if (mode === 'suspend') await ctx.suspend(); else if (mode === 'resume') await ctx.resume(); else if (mode === 'close') { stopTimer(); await ctx.close(); ctx = null; song = null; songName = null; return 'closed'; } return ctx.state; } catch (e) { return 'ERR ' + e.message; } }
 export function diagSession(type) { try { if (navigator.audioSession) navigator.audioSession.type = type; } catch (e) { } }
 export function applyVolume() {
   if (!ctx) return;
