@@ -4,10 +4,17 @@
 //  ・🔊 ボタンを押したときだけ、今の読み上げを止めて読み直す（interrupt）
 //  ・idle()：いま並んでいる読み上げが全部終わったら resolve（会話や戦闘は、これを待ってから先へ進む）
 // ============================================================
-import { S } from './save.js?v=56';
-import { duckBgm } from './audio.js?v=56';
+import { S } from './save.js?v=57';
+import { duckBgm } from './audio.js?v=57';
 
 let voice = null, VM = [], VF = [];
+// ---- 診断用の記録（設定 →「読み上げの診断」で見られる）
+const LOG = []; const T0 = Date.now();
+export function dlog(msg) { try { LOG.push(((Date.now() - T0) / 1000).toFixed(2) + ' ' + msg); if (LOG.length > 300) LOG.shift(); } catch (e) { } }
+export const speechLog = () => LOG;
+const ss = () => { try { return (speechSynthesis.speaking ? 'S' : '-') + (speechSynthesis.pending ? 'P' : '-') + (speechSynthesis.paused ? 'Z' : '-'); } catch (e) { return '???'; } };
+export function speechState() { let n = -1, en = -1; try { const a = speechSynthesis.getVoices(); n = a.length; en = a.filter(v => /^en(-|_)/i.test(v.lang)).length; } catch (e) { } return { flags: ss(), voices: n, en, voice: voice ? voice.name + ' / ' + voice.lang + (voice.localService ? ' local' : ' remote') : '(なし)', fem: VF.map(v => v.name).join(', ') || '(なし)', busy, gen }; }
+export const voiceList = () => { try { return speechSynthesis.getVoices().filter(v => /^en(-|_)/i.test(v.lang)); } catch (e) { return []; } };
 const FEM = /samantha|ava|allison|susan|victoria|karen|moira|tessa|serena|fiona|kate|zira|aria|jenny|michelle|emma|female|google us english|google uk english female|joanna|amy|salli|kendra|nicky|siri.*female/i;
 const MAL = /alex|tom\b|fred|daniel|aaron|evan|nathan|oliver|arthur|rishi|lee\b|guy|davis|tony|christopher|eric|brian|matthew|joey|justin|male|david|mark|james|ryan|siri.*male/i;
 function pickVoice() {
@@ -20,6 +27,7 @@ function pickVoice() {
     VF = pool.filter(v => FEM.test(v.name) && !MAL.test(v.name));
     VM = pool.filter(v => MAL.test(v.name) && !FEM.test(v.name));
   } catch (e) { voice = null; }
+  dlog('voices: en=' + (VF.length + '/' + VM.length) + ' pick=' + (voice ? voice.name : 'none'));
 }
 try { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; } catch (e) { }
 
@@ -57,16 +65,18 @@ function sayChunk(text, rate, who) {
       u.rate = (rate || S.settings.rate) * (who ? vf.rate : 1); u.pitch = who ? vf.pitch : 1;
       let done = false, started = false; const fin = () => { if (done) return; done = true; res(); };
       // 読み上げが返ってこない環境の保険（長さに応じて）
-      setTimeout(fin, 3200 + String(text).length * 95 / (u.rate || 1));
+      setTimeout(() => { if (!done) dlog('  時間切れ（' + (started ? 'endが来ない' : 'startもendも来ない') + '） [' + ss() + ']'); fin(); }, 3200 + String(text).length * 95 / (u.rate || 1));
       // iPhone の Safari は、発話オブジェクトが片付けられたり、声の指定に失敗したりして、声が出ないまま終わらないことがある。
       // 参照を持っておき、始まらなければ作り直して再試行する（1回目：同じ声／2回目：端末の標準の声）
       const go = (utt, n) => {
-        utt.onstart = () => { started = true; }; utt.onend = fin; utt.onerror = ev => { if (started || (ev && ev.error === 'interrupted') || (ev && ev.error === 'canceled')) fin(); };
+        utt.onstart = () => { started = true; dlog('  start#' + n + ' ' + ss()); }; utt.onend = () => { dlog('  end#' + n + (started ? '' : ' (startなし)')); fin(); }; utt.onerror = ev => { dlog('  ERROR#' + n + ' ' + (ev && ev.error)); if (started || (ev && ev.error === 'interrupted') || (ev && ev.error === 'canceled')) fin(); };
         KEEP.push(utt); if (KEEP.length > 8) KEEP.shift();
-        try { speechSynthesis.speak(utt); } catch (e) { }
+        dlog(' speak#' + n + ' [' + ss() + '] v=' + (utt.voice ? utt.voice.name : 'default') + ' "' + clean.slice(0, 24) + '"');
+        try { speechSynthesis.speak(utt); } catch (e) { dlog('  THROW ' + e.message); }
         if (n < 3) setTimeout(() => {
           if (done || started) return;
           try { if (speechSynthesis.speaking && !speechSynthesis.paused) return; } catch (e) { }
+          dlog('  1秒たっても始まらない → やり直し [' + ss() + ']');
           try { speechSynthesis.cancel(); speechSynthesis.resume(); } catch (e) { }
           const r = new SpeechSynthesisUtterance(clean); r.lang = 'en-US'; r.rate = u.rate; r.pitch = u.pitch;
           if (n === 1 && u.voice) r.voice = u.voice;
@@ -104,6 +114,7 @@ async function say(text, rate, who, lead = LEAD) {
   let cleared = hard; hard = false;
   // しばらく読み上げていなかったあとは、iPhone が裏で止めていることがあるので、最初に一度片付ける
   if (Date.now() - lastEnd > 20000) cleared = true;
+  dlog('say [' + ss() + ']' + (cleared ? ' 先に片付け' : '') + (document.hidden ? ' HIDDEN' : ''));
   try { if (cleared) speechSynthesis.cancel(); } catch (e) { }
   try { if (speechSynthesis.speaking || speechSynthesis.pending) { speechSynthesis.cancel(); cleared = true; } speechSynthesis.resume(); } catch (e) { }
   if (cleared) await wait(hard || cleared ? 220 : 120);   // cancel の直後にすぐ話し始めると、iPhone では声が落ちることがあるので、少し待つ
@@ -128,16 +139,17 @@ export function idle(max = 9000) { return Promise.race([chain, new Promise(r => 
 // 読み上げが効かなくなったときの立て直し：待ち行列も発話も声の一覧も作り直す（🔊 ボタンから呼ぶ）
 let lastEnd = 0, hard = false;
 export function recoverSpeech() {
-  gen++; hard = true;
+  gen++; hard = true; dlog('recover（🔊）[' + ss() + ']');
   try { speechSynthesis.cancel(); speechSynthesis.resume(); } catch (e) { }
   KEEP.length = 0; chain = Promise.resolve(); busy = 0; duckBgm(false); pickVoice();
 }
-export function stopSpeak() { gen++; try { speechSynthesis.cancel(); } catch (e) { } chain = Promise.resolve(); busy = 0; duckBgm(false); }
+export function stopSpeak() { gen++; dlog('stop [' + ss() + ']'); try { speechSynthesis.cancel(); } catch (e) { } chain = Promise.resolve(); busy = 0; duckBgm(false); }
 
 // iPhone などでは、最初の読み上げをタップの中で始めないと、あとから声が出ないことがある。タップのときに無音で一度「ならして」おく
 export function unlockSpeech() {
+  dlog('unlock [' + ss() + ']');
   try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; u.lang = 'en-US'; speechSynthesis.speak(u); speechSynthesis.resume(); } catch (e) { }
 }
 
 // 別のアプリから戻ってきたときは、止まっていた読み上げを片付けて再開できる状態にする（iPhone の対策）
-try { document.addEventListener('visibilitychange', () => { if (!document.hidden) { try { speechSynthesis.cancel(); speechSynthesis.resume(); } catch (e) { } } }); } catch (e) { }
+try { document.addEventListener('visibilitychange', () => { dlog('visibility: ' + (document.hidden ? 'hidden' : 'visible')); if (!document.hidden) { try { speechSynthesis.cancel(); speechSynthesis.resume(); } catch (e) { } } }); } catch (e) { }

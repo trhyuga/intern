@@ -3,25 +3,25 @@
 //  ・ステージは順番に開く。クリア済みは何度でも遊べる（周回でも力は伸び続ける）
 //  ・得点が低い／復習の時期が来たステージには「さび」の印
 // ============================================================
-import { S, save, stat, fmt, DAILY, daily, statSum, STATS, STAT_INFO, addXP, grow, xpNeed, maxHP, exportCode, importCode, reset, saveSlot, loadSlot, slotData, SLOTS } from './save.js?v=56';
-import { h, btn, layer, hud, toast, modal, confirmBox, alertBox, face, $ } from './ui.js?v=56';
-import { runBattle, GEAR, rankOf } from './battle.js?v=56';
-import { runTalk } from './talk.js?v=56';
-import { bondPerks, bondNext, bondPts, statEffects } from './perks.js?v=56';
-import { todayHpBonus, streakBonus } from './daily.js?v=56';
-import { eventList, eventScript, eventTitle, markSeen, hasEvents } from './bond_events.js?v=56';
-import { NODE, ORDER, UNIT, poolIds, dueCount, weakTags, unitOrder, QB, unitMastery, CONQ, spellTier, spellProgress, weakness } from './review.js?v=56';
-import { TERMS } from './data/index.js?v=56';
-import { SCRIPTS } from './data/scripts.js?v=56';
-import { LESSONS, lessonScript } from './data/lessons.js?v=56';
-import { EXPL, TAGNAME } from './data/explain.js?v=56';
-import { CHARS } from './data/chars.js?v=56';
-import { sfx, play, applyVolume, setTermSongs } from './audio.js?v=56';
-import { speak } from './speech.js?v=56';
-import * as stage from './stage.js?v=56';
-import { G, esc, sleep } from './core.js?v=56';
-import { ending } from './cinema.js?v=56';
-import { teaGame, labGame, reportGame, SHOP, buy } from './minigames.js?v=56';
+import { S, save, stat, fmt, DAILY, daily, statSum, STATS, STAT_INFO, addXP, grow, xpNeed, maxHP, exportCode, importCode, reset, saveSlot, loadSlot, slotData, SLOTS } from './save.js?v=57';
+import { h, btn, layer, hud, toast, modal, confirmBox, alertBox, face, $ } from './ui.js?v=57';
+import { runBattle, GEAR, rankOf } from './battle.js?v=57';
+import { runTalk } from './talk.js?v=57';
+import { bondPerks, bondNext, bondPts, statEffects } from './perks.js?v=57';
+import { todayHpBonus, streakBonus } from './daily.js?v=57';
+import { eventList, eventScript, eventTitle, markSeen, hasEvents } from './bond_events.js?v=57';
+import { NODE, ORDER, UNIT, poolIds, dueCount, weakTags, unitOrder, QB, unitMastery, CONQ, spellTier, spellProgress, weakness } from './review.js?v=57';
+import { TERMS } from './data/index.js?v=57';
+import { SCRIPTS } from './data/scripts.js?v=57';
+import { LESSONS, lessonScript } from './data/lessons.js?v=57';
+import { EXPL, TAGNAME } from './data/explain.js?v=57';
+import { CHARS } from './data/chars.js?v=57';
+import { sfx, play, applyVolume, setTermSongs } from './audio.js?v=57';
+import { speak } from './speech.js?v=57';
+import * as stage from './stage.js?v=57';
+import { G, esc, sleep } from './core.js?v=57';
+import { ending } from './cinema.js?v=57';
+import { teaGame, labGame, reportGame, SHOP, buy } from './minigames.js?v=57';
 
 const ICON = { talk: '💬', battle: '⚔️', prep: '🛡️', boss: '👹', gate: '🧱' };
 const nodeIdx = id => ORDER.indexOf(id);
@@ -402,6 +402,7 @@ export function showSettings() {
   const slots = h('div', {}, ...Array.from({ length: SLOTS }, (_, k) => { const n = k + 1, d = slotData(n); return h('div', { class: 'slot' }, h('span', { text: `枠${n}：` + (d ? `${d.profile.name || '?'} Lv${d.profile.level}（${new Date(d.date).toLocaleDateString()}）` : 'からっぽ') }), btn('保存', () => { saveSlot(n); toast('保存しました'); showSettings(); }, 'small'), d ? btn('読込', async () => { if (await confirmBox('この枠の記録を読み込みますか？')) { loadSlot(n); location.reload(); } }, 'small sub') : null); }));
   const el = h('div', { class: 'page' }, h('h2', { text: '⚙️ 設定' }),
     h('div', { class: 'card' }, range('BGM の音量', 'bgm', 0, 1, 0.05, applyVolume), toggle('戦闘中の BGM を消す（読み上げを聞きやすく）', 'battleBgmOff'), range('効果音の音量', 'se', 0, 1, 0.05, applyVolume), toggle('英語を自動で読み上げる', 'speak'), range('読み上げの速さ', 'rate', 0.6, 1.2, 0.05), toggle('日本語訳を表示する', 'ja'), range('文字の速さ', 'textSpeed', 0.5, 3, 0.25), toggle('画面を消さない', 'wake')),
+    h('div', { class: 'card' }, btn('🔧 読み上げの診断（声が出ないとき）', () => import('./diag.js?v=57').then(m => m.showDiag()), 'wide sub')),
     h('div', { class: 'card' }, h('b', { text: '記録' }), slots,
       btn('記録を書き出す（コピー）', () => { const c = exportCode(); if (navigator.clipboard) navigator.clipboard.writeText(c).then(() => toast('コピーしました'), () => prompt('コピーしてください', c)); else prompt('コピーしてください', c); }, 'wide sub'),
       btn('記録を読み込む', async () => { const c = prompt('書き出した記録を貼り付けてください'); if (!c) return; if (importCode(c)) { toast('読み込みました'); setTimeout(() => location.reload(), 600); } else alertBox('読み込めませんでした'); }, 'wide sub'),

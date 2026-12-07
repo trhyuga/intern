@@ -5,8 +5,8 @@
 //  ・効果音：正解・ミス・攻撃・レベルアップなど
 //  ・iPhone で他のアプリから戻った時に音が止まる問題への手当ては internV の audio.js と同じ考え方
 // ============================================================
-import { IOS, seeded } from './core.js?v=56';
-import { S } from './save.js?v=56';
+import { IOS, seeded } from './core.js?v=57';
+import { S } from './save.js?v=57';
 
 const midi = n => 440 * Math.pow(2, (n - 69) / 12);
 let ctx = null, master = null, bgmG = null, seG = null, rev = null, noiseBuf = null, duck = null;
@@ -72,6 +72,10 @@ export function init(gesture) {
   const nd = noiseBuf.getChannelData(0); for (let i = 0; i < nl; i++) nd[i] = Math.random() * 2 - 1;
   ctx.onstatechange = () => { if (ctx && ctx.state === 'interrupted') wasAway = true; };
 }
+// 診断用：音まわりの状態と、切り分けのための操作
+export function audioDiag() { let t = '(なし)'; try { if (navigator.audioSession) t = navigator.audioSession.type; } catch (e) { } return { ctx: ctx ? ctx.state : '(なし)', keeper: keeper ? (keeper.paused ? '停止' : '再生中') : '(なし)', session: t, song: songName || '(なし)' }; }
+export function diagKeeper(on) { try { if (!keeper) return; if (on) keeper.play().catch(() => { }); else keeper.pause(); } catch (e) { } }
+export function diagSession(type) { try { if (navigator.audioSession) navigator.audioSession.type = type; } catch (e) { } }
 export function applyVolume() {
   if (!ctx) return;
   bgmG.gain.setTargetAtTime(0.34 * S.settings.bgm, ctx.currentTime, 0.1);

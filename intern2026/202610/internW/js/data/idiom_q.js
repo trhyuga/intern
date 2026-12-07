@@ -3,8 +3,8 @@
 //  形式：英→日（e2j）、日→英（j2e）、語順（order）、聞き取り（listen）
 //  ・まぎらわしい選択肢は、先頭または末尾の語が同じもの・意味が重なるものを避けて選ぶ（種を決めた乱数で毎回同じ）
 // ============================================================
-import { IDIOM_DATA } from './idiom_data.js?v=56';
-import { seeded, hash } from '../core.js?v=56';
+import { IDIOM_DATA } from './idiom_data.js?v=57';
+import { seeded, hash } from '../core.js?v=57';
 
 const AVOID_PAIRS = [['get to', 'arrive at / in'], ['come from', 'be from'], ['take care of', 'show A around B'], ['be used to', 'used to'], ['get used to', 'used to'], ['be used to', 'get used to'], ['be known as', 'be known to / be known for'], ['be known to / be known for', 'be famous for'], ['be filled with', 'be full of'], ['be filled with', 'be covered with'], ['be made of', 'be made from'], ['a few', 'a little'], ['at last', 'in the end'], ['at first', 'for the first time'], ['in short', 'for example'], ['in conclusion / in short', 'for example'], ['a cup of / a glass of', 'a piece of'], ['would like to', 'want to be'], ['would like', 'would like to'], ['want A to', 'would like to'], ['tell A to', 'ask A to'], ['want A to', 'tell A to'], ['want A to', 'ask A to'], ['have been to', 'have gone to'], ['take a rest (break)', 'take a bath / shower'], ['in the morning / afternoon / evening', 'at night / at noon'], ['turn right / left', 'on the right / left'], ['go to school / go home', 'go shopping / fishing / swimming'], ['begin (start) to', 'try to'], ['try to', 'decide to'], ['enjoy ~ing', 'finish ~ing'], ['finish ~ing', 'stop ~ing'], ['stop ~ing', 'keep ~ing'], ['how many', 'how much'], ['how many', 'How long'], ['how much', 'How long'], ['what time', 'How long'], ['be late for', 'be ready for'], ['die out', 'cut down'], ['cut down', 'throw away'], ['hear from', 'hear of (about)'], ['write to', 'hear from'], ['have to', "don't have to"], ['have to', 'be able to'], ['be going to', 'would like to'], ['stand up / sit down', 'get up'], ['get on / get off', 'get to']];
 const AV = new Set(AVOID_PAIRS.flatMap(([a, b]) => [a + '|' + b, b + '|' + a]));

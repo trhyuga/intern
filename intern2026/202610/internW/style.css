@@ -444,3 +444,9 @@ button{font-family:inherit;color:inherit}
 .exsp b{font-weight:800}
 .exsp b.bad{color:#fff;background:#d9435a;border-radius:4px;padding:0 3px;text-decoration:underline}
 .exsp b.gap{color:#ffb3bb;background:none;text-decoration:none;opacity:.8}
+.dgbox{max-height:92dvh;overflow:auto;width:min(96vw,460px)}
+.diag{display:flex;flex-direction:column;gap:6px;text-align:left}
+.dgnote{font-size:12px;opacity:.85}
+.dgpre{font:11px/1.45 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-all;background:rgba(0,0,0,.45);color:#cfe;border-radius:8px;padding:6px;margin:0;user-select:text;-webkit-user-select:text}
+.dglog{max-height:30dvh;overflow:auto}
+.dgb{font-size:13px;padding:8px 10px;text-align:left}
