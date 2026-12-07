@@ -4,8 +4,8 @@
 //  ・🔊 ボタンを押したときだけ、今の読み上げを止めて読み直す（interrupt）
 //  ・idle()：いま並んでいる読み上げが全部終わったら resolve（会話や戦闘は、これを待ってから先へ進む）
 // ============================================================
-import { S } from './save.js?v=57';
-import { duckBgm } from './audio.js?v=57';
+import { S } from './save.js?v=58';
+import { duckBgm } from './audio.js?v=58';
 
 let voice = null, VM = [], VF = [];
 // ---- 診断用の記録（設定 →「読み上げの診断」で見られる）

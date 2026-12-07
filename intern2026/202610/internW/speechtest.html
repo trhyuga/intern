@@ -9,17 +9,21 @@ h2{font-size:13px;margin:14px 0 2px;color:#9fb4ff}
 pre{font:11px/1.45 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-all;background:#000;color:#cfe;border-radius:8px;padding:8px;min-height:120px;-webkit-user-select:text;user-select:text}
 </style></head><body>
 <h1>🔧 読み上げテスト（ゲームなし）</h1>
-<p>ゲームの音の仕組みをいっさい使わないページです。<b>まず A だけ</b>押して、声が出るか確かめてください。出たら B 以降を上から順に、1つ押すたびに声が出たか確かめてください。最後に「記録をコピー」。</p>
+<p>ゲームの音の仕組みをいっさい使わないページです。<b>まず A だけ</b>押して、声が出るか確かめてください。出たら B 以降を上から順に、1つ押すたびに声が出たか確かめてください。最後に「記録をコピー」。<b>声が終わるまで次を押さないでください。</b></p>
 <h2>1. 何も足さない状態</h2>
 <button id="a">A. 読む（標準の声）</button>
 <button id="b">B. 片付けてから読む（cancel → 読む）</button>
 <button id="c">C. Samantha を指定して読む</button>
-<h2>2. ゲームと同じ仕組みを1つずつ足す（足したあと声が出るか）</h2>
-<button id="d">D. 無音の音声ループを開始 → 読む</button>
-<button id="e">E. Web Audio を開始してピッと鳴らす → 読む</button>
-<button id="f">F. 音の種類を playback にする → 読む</button>
-<button id="g">G. 無音の「ならし」発話（空白・音量0）→ 読む</button>
-<h2>3. 戻す</h2>
+<h2>2. ゲームの仕組みを1つだけ足す（毎回いったん全部止めてから足します。押して3秒ほど待つ）</h2>
+<button id="d">D. 無音の音声ループだけ → 読む</button>
+<button id="e">E. Web Audio だけ（ピッ）→ 読む</button>
+<button id="f">F. 音の種類 playback だけ → 読む</button>
+<button id="g">G. 無音の「ならし」発話だけ → 読む</button>
+<h2>3. 組み合わせ</h2>
+<button id="i">I. 新しいゲームと同じ（Web Audio＋playback、ループなし）→ 読む</button>
+<button id="j">J. 前のゲームと同じ（ループ＋Web Audio＋playback）→ 読む</button>
+<button id="k">K. J のまま、ループを再生し直すのと同時に読む</button>
+<h2>4. 戻す</h2>
 <button id="h">H. 足したものを全部止める → 読む</button>
 <button id="cp">📋 記録をコピー</button>
 <pre id="log"></pre>
@@ -48,11 +52,22 @@ const later=(f)=>setTimeout(f,400);
 $('a').onclick=()=>say('A');
 $('b').onclick=()=>{try{speechSynthesis.cancel();speechSynthesis.resume()}catch(e){}log('cancel+resume');later(()=>say('B'))};
 $('c').onclick=()=>say('C','Samantha');
-$('d').onclick=()=>{try{if(!keeper){keeper=document.createElement('audio');keeper.src=silentWav();keeper.loop=true;keeper.setAttribute('playsinline','');keeper.volume=0.01}keeper.play().then(()=>log('無音ループ 再生開始'),e=>log('無音ループ 失敗 '+e.message))}catch(e){log('D THROW '+e.message)}later(()=>say('D'))};
-$('e').onclick=()=>{try{const AC=window.AudioContext||window.webkitAudioContext;if(!ctx)ctx=new AC();ctx.resume();const o=ctx.createOscillator(),g=ctx.createGain();g.gain.value=.1;o.connect(g);g.connect(ctx.destination);o.start();o.stop(ctx.currentTime+.15);log('Web Audio ピッ ctx='+ctx.state)}catch(e){log('E THROW '+e.message)}later(()=>say('E'))};
-$('f').onclick=()=>{try{if(navigator.audioSession){navigator.audioSession.type='playback';log('audioSession=playback')}else log('audioSession なし')}catch(e){log('F THROW '+e.message)}later(()=>say('F'))};
-$('g').onclick=()=>{try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;u.lang='en-US';u.onstart=()=>log('  ならし start');u.onend=()=>log('  ならし end');u.onerror=e=>log('  ならし ERROR '+(e&&e.error));KEEP.push(u);speechSynthesis.speak(u);log('ならし発話 ['+ss()+']')}catch(e){log('G THROW '+e.message)}later(()=>say('G'))};
-$('h').onclick=()=>{try{if(keeper)keeper.pause();if(ctx)ctx.suspend();if(navigator.audioSession)navigator.audioSession.type='auto';speechSynthesis.cancel()}catch(e){}log('全部止めた');later(()=>say('H'))};
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function resetAll(){try{if(keeper)keeper.pause();if(ctx&&ctx.state==='running')await ctx.suspend();if(navigator.audioSession)navigator.audioSession.type='auto';speechSynthesis.cancel()}catch(e){log('reset '+e.message)}await wait(700)}
+async function loopOn(){try{if(!keeper){keeper=document.createElement('audio');keeper.src=silentWav();keeper.loop=true;keeper.setAttribute('playsinline','');keeper.volume=0.01}await keeper.play();log('無音ループ 再生開始')}catch(e){log('無音ループ 失敗 '+e.message)}}
+async function ctxOn(){try{const AC=window.AudioContext||window.webkitAudioContext;if(!ctx)ctx=new AC();await ctx.resume();const o=ctx.createOscillator(),g=ctx.createGain();g.gain.value=.1;o.connect(g);g.connect(ctx.destination);o.start();o.stop(ctx.currentTime+.15);log('Web Audio ピッ ctx='+ctx.state)}catch(e){log('WebAudio 失敗 '+e.message)}}
+function sessOn(){try{if(navigator.audioSession){navigator.audioSession.type='playback';log('audioSession=playback')}else log('audioSession なし')}catch(e){log('session 失敗 '+e.message)}}
+// タップの中で先に AudioContext と audio を「起こして」おく（あとの await で権利が切れないように）
+function prime(needLoop,needCtx){try{if(needCtx){const AC=window.AudioContext||window.webkitAudioContext;if(!ctx)ctx=new AC()}if(needLoop&&!keeper){keeper=document.createElement('audio');keeper.src=silentWav();keeper.loop=true;keeper.setAttribute('playsinline','');keeper.volume=0.01}}catch(e){}}
+const test=(label,o)=>async()=>{log('--- '+label+' ---');prime(o.loop,o.ctx);const lp=o.loop?loopOn():null,cp=o.ctx?ctxOn():null;if(o.sess)sessOn();await lp;await cp;await wait(1200);say(label)};
+$('d').onclick=async()=>{await resetAll();test('D',{loop:1})()};
+$('e').onclick=async()=>{await resetAll();test('E',{ctx:1})()};
+$('f').onclick=async()=>{await resetAll();test('F',{sess:1})()};
+$('g').onclick=async()=>{await resetAll();log('--- G ---');try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;u.lang='en-US';u.onstart=()=>log('  ならし start');u.onend=()=>log('  ならし end');u.onerror=e=>log('  ならし ERROR '+(e&&e.error));KEEP.push(u);speechSynthesis.speak(u);log('ならし発話 ['+ss()+']')}catch(e){log('G THROW '+e.message)}await wait(1200);say('G')};
+$('i').onclick=test('I',{ctx:1,sess:1});
+$('j').onclick=test('J',{loop:1,ctx:1,sess:1});
+$('k').onclick=()=>{log('--- K ---');try{if(keeper){keeper.pause();keeper.play().then(()=>log('ループ再生し直し OK'),e=>log('ループ再生し直し 失敗 '+e.message))}else log('先に J を押してください')}catch(e){}say('K')};
+$('h').onclick=async()=>{await resetAll();log('全部止めた');say('H')};
 $('cp').onclick=()=>{const c='UA: '+navigator.userAgent+'\n'+L.join('\n');if(navigator.clipboard)navigator.clipboard.writeText(c).then(()=>alert('コピーしました'),()=>prompt('コピーしてください',c));else prompt('コピーしてください',c)};
 try{speechSynthesis.onvoiceschanged=()=>log('voiceschanged 声'+speechSynthesis.getVoices().length)}catch(e){}
 document.addEventListener('visibilitychange',()=>log('visibility '+(document.hidden?'hidden':'visible')));

@@ -2,11 +2,11 @@
 //  読み上げの診断（設定 →「読み上げの診断」）
 //  iPhone で声が出ないときに、どこで止まっているかを切り分ける。記録はコピーして送れる
 // ============================================================
-import { h, btn, modal, toast } from './ui.js?v=57';
-import { VER } from './core.js?v=57';
-import { S } from './save.js?v=57';
-import { speak, dlog, speechLog, speechState, voiceList } from './speech.js?v=57';
-import { audioDiag, diagKeeper, diagSession, hush, unhush } from './audio.js?v=57';
+import { h, btn, modal, toast } from './ui.js?v=58';
+import { VER } from './core.js?v=58';
+import { S } from './save.js?v=58';
+import { speak, dlog, speechLog, speechState, voiceList } from './speech.js?v=58';
+import { audioDiag, diagKeeper, diagSession, hush, unhush } from './audio.js?v=58';
 
 // ゲームの仕組みを通さない、いちばん素の読み上げ（タップの中でそのまま呼ぶ）
 function raw(text, label, voice) {
