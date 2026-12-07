@@ -4,8 +4,8 @@
 //  ・🔊 ボタンを押したときだけ、今の読み上げを止めて読み直す（interrupt）
 //  ・idle()：いま並んでいる読み上げが全部終わったら resolve（会話や戦闘は、これを待ってから先へ進む）
 // ============================================================
-import { S } from './save.js?v=60';
-import { duckBgm } from './audio.js?v=60';
+import { S } from './save.js?v=61';
+import { duckBgm } from './audio.js?v=61';
 
 let voice = null, VM = [], VF = [];
 // ---- 診断用の記録（設定 →「読み上げの診断」で見られる）
@@ -127,6 +127,13 @@ async function say(text, rate, who, lead = LEAD) {
 }
 // タップの処理の中で、その場で読む（iPhone は、タップの中で直接 speak しないと受け付けないことがある：実機の記録で確認）。
 // 区切りの「間」は入れず、1つの発話でまとめて読む。🔊 ボタンと、最初のタップで使う
+// タップの中で読ませても始まらないときは、このタブの読み上げが固まっている（再読み込みでは直らない：実機の記録）。一度だけ知らせる
+let stuckShown = false;
+function stuckNotice() {
+  dlog('  → 固まっていると判断');
+  if (stuckShown) return; stuckShown = true;
+  import('./ui.js?v=61').then(m => m.toast('読み上げが止まっています。Safari のタブを閉じて（ホーム画面のアプリは上にスワイプして終了して）開き直すと、直ることがあります', 6000)).catch(() => { });
+}
 export function speakNow(text, who) {
   if (!canSpeak() || !text) return Promise.resolve();
   gen++; chain = Promise.resolve(); busy = 0;
@@ -144,6 +151,7 @@ export function speakNow(text, who) {
       busy++; duckBgm(true);
       dlog('now speak（タップの中）[' + ss() + '] v=' + (u.voice ? u.voice.name : 'default') + ' "' + clean.slice(0, 24) + '"');
       speechSynthesis.speak(u);
+      setTimeout(() => { if (!started) stuckNotice(); }, 2500);
       setTimeout(() => { if (!done) dlog('  now 時間切れ（' + (started ? 'endが来ない' : 'startなし') + '） [' + ss() + ']'); fin(); }, 3000 + clean.length * 110 / (u.rate || 1));
     } catch (e) { dlog('now THROW ' + e.message); fin(); }
   });

@@ -3,11 +3,11 @@
 //  iPhone で声が出ないときに、どこで止まっているかを切り分ける。
 //  1つずつ順に試し、毎回「聞こえた／聞こえない」を答える。記録はコピーして送れる
 // ============================================================
-import { h, btn, modal, toast } from './ui.js?v=60';
-import { VER } from './core.js?v=60';
-import { S } from './save.js?v=60';
-import { speak, dlog, speechLog, speechState } from './speech.js?v=60';
-import { audioDiag, diagSession, diagCtx, init as audioInit } from './audio.js?v=60';
+import { h, btn, modal, toast } from './ui.js?v=61';
+import { VER } from './core.js?v=61';
+import { S } from './save.js?v=61';
+import { speak, dlog, speechLog, speechState } from './speech.js?v=61';
+import { audioDiag, diagSession, diagCtx, init as audioInit } from './audio.js?v=61';
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const flags = () => { try { return (speechSynthesis.speaking ? 'S' : '-') + (speechSynthesis.pending ? 'P' : '-') + (speechSynthesis.paused ? 'Z' : '-'); } catch (e) { return '???'; } };
