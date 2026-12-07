@@ -4,8 +4,8 @@
 //  ・🔊 ボタンを押したときだけ、今の読み上げを止めて読み直す（interrupt）
 //  ・idle()：いま並んでいる読み上げが全部終わったら resolve（会話や戦闘は、これを待ってから先へ進む）
 // ============================================================
-import { S } from './save.js?v=61';
-import { duckBgm } from './audio.js?v=61';
+import { S } from './save.js?v=62';
+import { duckBgm } from './audio.js?v=62';
 
 let voice = null, VM = [], VF = [];
 // ---- 診断用の記録（設定 →「読み上げの診断」で見られる）
@@ -83,7 +83,10 @@ function sayChunk(text, rate, who) {
           setTimeout(() => { if (!done && !started) go(r, n + 1); }, 200);
         }, 1000);
       };
-      go(u, 1);
+      // 前の発話の end が来ずに残っているときは、その上に積まない（積むと固まりやすい：実機の記録）。片付けてから話す
+      let left = false; try { left = speechSynthesis.speaking || speechSynthesis.pending; } catch (e) { }
+      if (left) { dlog('  前の発話が残っている → 片付けてから [' + ss() + ']'); try { speechSynthesis.cancel(); } catch (e) { } setTimeout(() => { if (!done) go(u, 1); }, 150); }
+      else go(u, 1);
     } catch (e) { res(); }
   });
 }
@@ -132,7 +135,7 @@ let stuckShown = false;
 function stuckNotice() {
   dlog('  → 固まっていると判断');
   if (stuckShown) return; stuckShown = true;
-  import('./ui.js?v=61').then(m => m.toast('読み上げが止まっています。Safari のタブを閉じて（ホーム画面のアプリは上にスワイプして終了して）開き直すと、直ることがあります', 6000)).catch(() => { });
+  import('./ui.js?v=62').then(m => m.toast('読み上げが止まっています。Safari のタブを閉じて（ホーム画面のアプリは上にスワイプして終了して）開き直すと、直ることがあります', 6000)).catch(() => { });
 }
 export function speakNow(text, who) {
   if (!canSpeak() || !text) return Promise.resolve();
