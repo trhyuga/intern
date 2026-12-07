@@ -4,13 +4,13 @@
 //  形式：choice / listen / reply / order / spell / tf / match / fixit / fill / read
 //  間違えたときの解説は explain()（すぐに出して理解をうながす）
 // ============================================================
-import { h, btn, blanks, face, modal } from './ui.js?v=55';
-import { esc, qa, shuffle, sleep, vibrate } from './core.js?v=55';
-import { sfx } from './audio.js?v=55';
-import { speak, idle, stopSpeak } from './speech.js?v=55';
-import { EXPL } from './data/explain.js?v=55';
-import { CHARS } from './data/chars.js?v=55';
-import { S } from './save.js?v=55';
+import { h, btn, blanks, face, modal } from './ui.js?v=56';
+import { esc, qa, shuffle, sleep, vibrate } from './core.js?v=56';
+import { sfx } from './audio.js?v=56';
+import { speak, idle, stopSpeak } from './speech.js?v=56';
+import { EXPL } from './data/explain.js?v=56';
+import { CHARS } from './data/chars.js?v=56';
+import { S } from './save.js?v=56';
 
 // 正しい答えの英文（解説や読み上げに使う）
 export function answerText(q) {
@@ -162,7 +162,7 @@ function prompt(box, label, main, sub) {
   if (main) box.append(h('div', { class: 'qmain', html: qw(main) }));
   if (sub && S.settings.ja) box.append(h('div', { class: 'qsub', html: qa(esc(sub)) }));
 }
-function sayBtn(text, cls = '', who) { const b = h('button', { class: 'say ' + cls, html: '🔊' }); b.onclick = () => speak(text, { force: true, interrupt: true, who }); return b; }
+function sayBtn(text, cls = '', who) { const b = h('button', { class: 'say ' + cls, html: '🔊' }); b.onclick = () => speak(text, { force: true, interrupt: true, recover: true, who }); return b; }
 
 const RENDER = {
   choice(box, q, fin, opt) {
@@ -178,7 +178,7 @@ const RENDER = {
   },
   listen(box, q, fin, opt) {
     box.append(h('div', { class: 'qlabel', html: q.p || '🎧 Listen ／ 聞き取れ' }));
-    const big = h('button', { class: 'bigsay', html: '🔊<small>もう一度</small>' }); big.onclick = () => speak(q.say, { force: true, interrupt: true });
+    const big = h('button', { class: 'bigsay', html: '🔊<small>もう一度</small>' }); big.onclick = () => speak(q.say, { force: true, interrupt: true, recover: true });
     box.append(big);
     announce(q, q.say, opt);
     const bs = choices(box, q.o, (i, b, bs) => { mark(bs, i, q.a); fin(i === q.a, i, q.x && q.x[i]); }, opt);

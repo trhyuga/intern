@@ -4,15 +4,15 @@
 //  ・「スキップ」だけは読み上げを止めて最後まで飛ばす
 //  ・途中に「返事を選ぶ」問題が入る
 // ============================================================
-import { S, save } from './save.js?v=55';
-import { h, btn, layer, hud, typeText } from './ui.js?v=55';
-import { ask, explain, afterCorrect } from './quiz.js?v=55';
-import { sfx, play } from './audio.js?v=55';
-import { speak, stopSpeak, idle } from './speech.js?v=55';
-import * as stage from './stage.js?v=55';
-import { CHARS, speakerName } from './data/chars.js?v=55';
-import { sleep, esc, qa } from './core.js?v=55';
-import { pairs } from './split.js?v=55';
+import { S, save } from './save.js?v=56';
+import { h, btn, layer, hud, typeText } from './ui.js?v=56';
+import { ask, explain, afterCorrect } from './quiz.js?v=56';
+import { sfx, play } from './audio.js?v=56';
+import { speak, stopSpeak, idle } from './speech.js?v=56';
+import * as stage from './stage.js?v=56';
+import { CHARS, speakerName } from './data/chars.js?v=56';
+import { sleep, esc, qa } from './core.js?v=56';
+import { pairs } from './split.js?v=56';
 
 export async function runTalk(script, { mobs = {}, skippable = true } = {}) {
   stage.ST.ground = 0.84;
@@ -50,7 +50,7 @@ export async function runTalk(script, { mobs = {}, skippable = true } = {}) {
       nameEl.style.display = name ? '' : 'none';
       box.classList.toggle('narr', who === 'narr');
       if (CHARS[who]) { stage.speaking(who); if (expr) stage.actorExpr(who, expr); } else stage.ST.actors.forEach(a => a.speaking = undefined);
-      say.style.display = en ? '' : 'none'; say.onclick = () => speak(en, { force: true, interrupt: true, who });
+      say.style.display = en ? '' : 'none'; say.onclick = () => speak(en, { force: true, interrupt: true, recover: true, who });
       enEl.style.display = en ? '' : 'none'; enEl.textContent = '';
       jaEl.style.display = ja && (S.settings.ja || !en) ? '' : 'none'; jaEl.textContent = '';
       const spoken = en ? speak(en, { who }) : Promise.resolve();
