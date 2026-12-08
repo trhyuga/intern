@@ -4,13 +4,13 @@
 //  形式：choice / listen / reply / order / spell / tf / match / fixit / fill / read
 //  間違えたときの解説は explain()（すぐに出して理解をうながす）
 // ============================================================
-import { h, btn, blanks, face, modal } from './ui.js?v=66';
-import { esc, qa, shuffle, sleep, vibrate } from './core.js?v=66';
-import { sfx } from './audio.js?v=66';
-import { speak, idle, stopSpeak } from './speech.js?v=66';
-import { EXPL } from './data/explain.js?v=66';
-import { CHARS } from './data/chars.js?v=66';
-import { S } from './save.js?v=66';
+import { h, btn, blanks, face, modal } from './ui.js?v=67';
+import { esc, qa, shuffle, sleep, vibrate } from './core.js?v=67';
+import { sfx } from './audio.js?v=67';
+import { speak, idle, stopSpeak } from './speech.js?v=67';
+import { EXPL } from './data/explain.js?v=67';
+import { CHARS } from './data/chars.js?v=67';
+import { S } from './save.js?v=67';
 
 // 正しい答えの英文（解説や読み上げに使う）
 export function answerText(q) {
@@ -61,7 +61,7 @@ export function ask(host, q0, opt = {}) {
     const finish = (ok, picked, tag) => {
       if (done) return; done = true;
       stopSpeak();   // 答えたら、読み上げ待ちの残りは捨てる（サクサク答える人を、読み上げが待たせない）
-      resolve({ ok, picked, tag: ok ? (q.g || '') : (tag || q.g || 'word'), ms: performance.now() - t0 });
+      resolve({ ok, picked, shown: q, tag: ok ? (q.g || '') : (tag || q.g || 'word'), ms: performance.now() - t0 });
     };
     host.innerHTML = '';
     const box = h('div', { class: 'quiz q-' + q.t });
@@ -298,6 +298,29 @@ const RENDER = {
 // 正解：答えの英文を読み上げる（短く）。不正解：解説をすぐに出す
 export function afterCorrect(q) { if (speakable(q)) return new Promise(r => setTimeout(() => r(speak(answerText(q))), 380)); return Promise.resolve(); }
 
+// 間違えたときに「問題」と「自分の答え」を見返せるようにする（選択肢の並びは、出題したときのもの res.shown を使う）
+function reviewBox(q0, res) {
+  const q = res.shown || q0, P = res.picked;
+  let ques = '', mine = null;
+  const opt = (o, i) => (o && typeof i === 'number' && o[i] != null ? o[i] : null);
+  switch (q.t) {
+    case 'choice': ques = q.q; mine = opt(q.o, P); break;
+    case 'listen': ques = '🎧 ' + q.say; mine = opt(q.o, P); break;
+    case 'reply': ques = '💬 ' + q.line; mine = opt(q.o, P); break;
+    case 'read': ques = q.sub.q; mine = opt(q.sub.o, P); break;
+    case 'order': ques = q.ja || ''; mine = typeof P === 'string' ? P + (q.end || '.') : null; break;
+    case 'tf': ques = q.s; mine = P === true ? '⭕ 正しい' : P === false ? '❌ まちがい' : null; break;
+    case 'fixit': ques = q.w.map((w, i) => i === P ? `[${w}]` : w).join(' ') + (q.end || '.'); mine = opt(q.w, P) != null ? `「${q.w[P]}」がまちがい` : null; break;
+    case 'fill': ques = q.q; break;   // 自分の答えは、文字の比較の行で出す
+    default: return null;
+  }
+  if (!ques && mine == null) return null;
+  const box = h('div', { class: 'exq' });
+  if (ques) box.append(h('div', { class: 'exqk', text: '問題' }), h('div', { class: 'exqv', html: qa(esc(ques)).replace(/_{2,}/g, '＿＿＿').replace(/\[([^\]]+)\]/g, '<u class="exbad">$1</u>') }));
+  if (q.ja && q.t !== 'order') box.append(h('div', { class: 'exqja', text: '（' + q.ja + '）' }));
+  if (mine != null) box.append(h('div', { class: 'exans exmine' }, h('span', { class: 'exk', text: 'あなた' }), h('span', { class: 'exv', html: esc(mine) })));
+  return box;
+}
 export function explain(q, res) {
   const tag = res.tag || q.g || 'word';
   const E = EXPL[tag] || EXPL[q.g] || EXPL.word;
@@ -306,6 +329,7 @@ export function explain(q, res) {
   const wrap = h('div', { class: 'explain' });
   const head = h('div', { class: 'exhead' }, face(who, 'think', 72), h('div', {}, h('div', { class: 'exwho', text: (CHARS[who] || CHARS.chen).name + (who === 'chen' ? '「Again.」' : '') }), h('div', { class: 'ext', text: E.t })));
   wrap.append(head);
+  const rv = reviewBox(q, res); if (rv) wrap.append(rv);
   const ansRow = h('div', { class: 'exans' }, h('span', { class: 'exk', text: '正解' }), h('span', { class: 'exv', html: esc(ans) }));
   if (speakable(q)) ansRow.append(sayBtn(ans, 'mini'));
   if ((q.t === 'spell' || q.t === 'fill') && typeof res.picked === 'string' && res.picked) {
@@ -329,7 +353,7 @@ export function explain(q, res) {
     }
   }
   wrap.append(ansRow);
-  if (q.ja && q.t !== 'spell') wrap.append(h('div', { class: 'exja', text: '（' + q.ja + '）' }));
+  if (q.ja && q.t !== 'spell' && !rv) wrap.append(h('div', { class: 'exja', text: '（' + q.ja + '）' }));
   if (q.e) wrap.append(h('div', { class: 'exnote', html: '📝 ' + esc(q.e) }));
   if (E.ex) wrap.append(h('div', { class: 'exex', html: '例：' + qa(esc(E.ex)) }));
   let box;
