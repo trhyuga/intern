@@ -4,8 +4,8 @@
 //  ・🔊 ボタンを押したときだけ、今の読み上げを止めて読み直す（interrupt）
 //  ・idle()：いま並んでいる読み上げが全部終わったら resolve（会話や戦闘は、これを待ってから先へ進む）
 // ============================================================
-import { S } from './save.js?v=63';
-import { duckBgm } from './audio.js?v=63';
+import { S } from './save.js?v=64';
+import { duckBgm } from './audio.js?v=64';
 
 let voice = null, VM = [], VF = [];
 // ---- 診断用の記録（設定 →「読み上げの診断」で見られる）
@@ -136,7 +136,7 @@ let stuckShown = false;
 function stuckNotice() {
   dlog('  → 固まっていると判断');
   if (stuckShown) return; stuckShown = true;
-  import('./ui.js?v=63').then(m => m.toast('読み上げが止まっています。Safari のタブを閉じて（ホーム画面のアプリは上にスワイプして終了して）開き直すと、直ることがあります', 6000)).catch(() => { });
+  import('./ui.js?v=64').then(m => m.toast('読み上げが止まっています。Safari のタブを閉じて（ホーム画面のアプリは上にスワイプして終了して）開き直すと、直ることがあります', 6000)).catch(() => { });
 }
 export function speakNow(text, who) {
   if (!canSpeak() || !text) return Promise.resolve();
