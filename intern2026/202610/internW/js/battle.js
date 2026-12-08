@@ -7,18 +7,18 @@
 //    最後は「とどめ」の問題（並べ替え・入力）に正解しないと倒れない
 //  ・装備：準備クエストのランク（S/A/B/C）で、攻撃・守り・ヒント・回復アイテムが決まる
 // ============================================================
-import { S, stat, maxHP, save, dailyAdd } from './save.js?v=65';
-import { kitFor, ARCH } from './boss_kit.js?v=65';
-import { bondPerks, bondLv, statEffects, allyName } from './perks.js?v=65';
-import { todayHpBonus, comebackFor } from './daily.js?v=65';
-import { h, btn, $, layer, hud, toast, face } from './ui.js?v=65';
-import { ask, explain, afterCorrect, statOf } from './quiz.js?v=65';
-import { record, buildSet, QB, UNIT, poolIds, unitOrder } from './review.js?v=65';
-import { sfx, play } from './audio.js?v=65';
-import * as stage from './stage.js?v=65';
-import { sleep, clamp, shuffle, vibrate, pick, esc } from './core.js?v=65';
-import { idle, stopSpeak } from './speech.js?v=65';
-import { CHARS } from './data/chars.js?v=65';
+import { S, stat, maxHP, save, dailyAdd } from './save.js?v=66';
+import { kitFor, ARCH } from './boss_kit.js?v=66';
+import { bondPerks, bondLv, statEffects, allyName } from './perks.js?v=66';
+import { todayHpBonus, comebackFor } from './daily.js?v=66';
+import { h, btn, $, layer, hud, toast, face } from './ui.js?v=66';
+import { ask, explain, afterCorrect, statOf } from './quiz.js?v=66';
+import { record, buildSet, QB, UNIT, poolIds, unitOrder } from './review.js?v=66';
+import { sfx, play } from './audio.js?v=66';
+import * as stage from './stage.js?v=66';
+import { sleep, clamp, shuffle, vibrate, pick, esc } from './core.js?v=66';
+import { idle, stopSpeak } from './speech.js?v=66';
+import { CHARS } from './data/chars.js?v=66';
 
 export const GEAR = {
   S: { name: 'ホライズン・ギア', atk: 1.5, def: 0.55, hints: 3, potions: 3, icon: '⚜️', ja: '機関の正式装備。攻撃 ×1.5、ヒント3回、回復3個' },
@@ -132,8 +132,11 @@ export function runBattle(opt) {
     const panel = h('div', { class: 'bpanel' }, bottomInfo, tools, qhost);
     layer().innerHTML = ''; layer().className = 'battle'; layer().append(panel);
 
+    // ボスのHPバーは、「実際のHP」と「倒せるまでに残っている問題数」の多いほうで表示する。
+    // 初回のボスは最低問数に届くまで倒れない（HP 1 で粘る）ため、実際のHPのままだとバーが空なのに戦いが続いてしまう
+    const shown = () => { const r = Math.max(0, E.hp / E.max); if (!isBoss || floorQ <= 0 || L.finisher) return r; return Math.max(r, clamp((floorQ - L.total) / floorQ, 0, 1)); };
     const draw = () => {
-      ebar.firstChild.style.width = (E.hp / E.max * 100) + '%';
+      ebar.firstChild.style.width = (shown() * 100) + '%';
       if (isBoss) {
         ename.textContent = '👹 ' + E.name;
         sbar.style.display = L.shield > 0 ? '' : 'none'; sbar.firstChild.style.width = (L.shieldMax ? L.shield / L.shieldMax * 100 : 0) + '%';
@@ -290,7 +293,7 @@ export function runBattle(opt) {
           // 仲間の援護（3コンボごと）
           if (ally && L.combo > 0 && L.combo % 3 === 0 && E.hp > 0) await allyAssist(ally, E, p);
           // ボスの変身（HPが一定を切るたびに、姿・特性が変わる）
-          if (isBoss && L.form < kit.forms.length - 1 && E.hp > 0 && E.hp <= E.max * kit.thr[L.form]) await formUp();
+          if (isBoss && L.form < kit.forms.length - 1 && E.hp > 0 && shown() <= kit.thr[L.form]) await formUp();   // 変身も、表示されているHPバーに合わせる
         } else {
           stage.burst(stage.size().w / 2, stage.size().h * 0.3, '#ffd23f', 12);
           if (ally) stage.bounce(ally);

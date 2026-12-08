@@ -3,8 +3,8 @@
 //  ・毎日開く：連続日数が増えるほど、その日の戦闘で敵のHPが減る（1日目 −3%、1日ごとに +3%、最大 −25%）。ログインボーナスもある
 //  ・3日以上空けて戻ってきた：次のユニットボス（中ボス）を、日数が空くほど大幅に攻略しやすくする（敵のHPと攻撃を下げ、最低問数も短くする）
 // ============================================================
-import { S, save } from './save.js?v=65';
-import { ORDER, NODE } from './review.js?v=65';
+import { S, save } from './save.js?v=66';
+import { ORDER, NODE } from './review.js?v=66';
 
 const isClear = id => !!(S.nodes[id] && S.nodes[id].clear);
 export const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
