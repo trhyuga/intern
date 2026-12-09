@@ -1,0 +1,459 @@
+/* サイコス — 画面と進行（iPhone縦画面向け） */
+(function () {
+  const S = SAI;
+  const $ = (s, r = document) => r.querySelector(s);
+  const PCOL = ['#ff7a59', '#4cc9f0', '#9be564', '#c77dff'];
+  const app = $('#app');
+  let G = null;
+  const UI = { phase: 'idle', tab: 'slots', viewPos: {}, hl: {}, log: [], speed: 1, rollRes: null, endRes: null, cur: 0, tiles: [], finalSaid: false };
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms * UI.speed));
+
+  function h(tag, props, ...kids) {
+    const e = document.createElement(tag);
+    if (props) for (const k in props) {
+      const v = props[k];
+      if (v == null || v === false) continue;
+      if (k === 'class') e.className = v; else if (k === 'html') e.innerHTML = v;
+      else if (k === 'style') e.style.cssText = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+      else e.setAttribute(k, v === true ? '' : v);
+    }
+    for (const kid of kids.flat(9)) { if (kid == null || kid === false) continue; e.append(kid.nodeType ? kid : document.createTextNode(kid)); }
+    return e;
+  }
+  const icon = (n, cls = '') => h('span', { class: 'ic ' + cls, html: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${S.ICONS[n]}</svg>` });
+  const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+  const face = (n, cls = '') => h('div', { class: 'dieface ' + cls }, PIPS[n].map((i) => h('i', { style: `left:${[24, 50, 76][i % 3]}%;top:${[24, 50, 76][(i / 3) | 0]}%` })));
+  const fa = (n, css, cls = '') => { const e = face(n, cls); e.style.cssText = css; return e; };
+  const cur = () => G.players[G.cur];
+  const humans = () => G.players.filter((p) => !p.cpu).length;
+  const pc = (p) => PCOL[p.id % 4];
+
+  /* ---------- 共通部品 ---------- */
+  function sheet(render, o = {}) {
+    return new Promise((res) => {
+      const ov = h('div', { class: 'ov' + (o.center ? ' center' : '') });
+      const box = h('div', { class: 'sheet' });
+      const close = (v) => { ov.classList.add('out'); setTimeout(() => ov.remove(), 220); res(v); };
+      box.append(render(close));
+      ov.append(box);
+      if (!o.lock) ov.addEventListener('click', (e) => { if (e.target === ov) close(null); });
+      app.append(ov);
+      requestAnimationFrame(() => requestAnimationFrame(() => ov.classList.add('in')));
+    });
+  }
+  function toast(t) { const e = h('div', { class: 'toast' }, t); app.append(e); setTimeout(() => e.remove(), 1800); }
+  function say(t) { UI.log.unshift(t); if (UI.log.length > 80) UI.log.pop(); const m = $('#msg'); if (m) m.textContent = t; if (UI.tab === 'log') renderPanel(); }
+  function floatText(t, color) { const b = $('#board'); if (!b) return; const e = h('div', { class: 'float', style: color ? `color:${color}` : '' }, t); b.append(e); setTimeout(() => e.remove(), 1200); }
+  function cardEl(c, o = {}) {
+    const d = S.def(c);
+    return h('div', { class: `card t${c.tier} k-${c.kind}${o.big ? ' big' : ''}${o.dis ? ' dis' : ''}`, onclick: o.onclick },
+      h('div', { class: 'cband' }, h('span', { class: 'kind' }, c.kind === 'move' ? '移動' : 'バトル'), h('span', { class: 'cost' }, S.cost(c))),
+      icon(d.i, 'cic'), h('div', { class: 'cn' + (d.n.length > 6 ? ' long' : '') }, d.n), h('div', { class: 'cd' }, S.desc(c)), h('div', { class: 'ctier' }, S.TIERS[c.tier].n));
+  }
+  const miniEl = (c) => h('span', { class: `mc t${c.tier} k-${c.kind}` }, icon(S.def(c).i));
+
+  /* ---------- タイトル ---------- */
+  function showTitle() {
+    app.innerHTML = '';
+    const st = { n: 3, cpu: [false, true, true, true] };
+    const sec = h('section', { id: 'title', class: 'screen' });
+    const rows = h('div'), seg = h('div', { class: 'seg' });
+    function draw() {
+      seg.innerHTML = '';
+      [2, 3, 4].forEach((n) => seg.append(h('button', { class: st.n === n ? 'on' : '', onclick: () => { st.n = n; draw(); } }, n + '人')));
+      rows.innerHTML = '';
+      for (let i = 0; i < st.n; i++) rows.append(h('div', { class: 'prow' },
+        h('i', { class: 'dot', style: `background:${PCOL[i]};color:${PCOL[i]}` }), h('div', { class: 'nm' }, 'プレイヤー ' + (i + 1)),
+        h('button', { class: 'tg' + (st.cpu[i] ? ' cpu' : ''), onclick: () => { st.cpu[i] = !st.cpu[i]; draw(); } }, st.cpu[i] ? 'CPU' : '人間')));
+    }
+    draw();
+    sec.append(
+      h('div', { class: 'tdice' }, [[3, -8], [5, 4], [2, -3]].map(([n, r]) => fa(n, `--r:${r}deg`))),
+      h('div', { class: 'logo' }, 'サイコス'),
+      h('div', { class: 'sub' }, 'ダイス × デッキ構築 すごろく'),
+      h('div', { class: 'setup' }, h('h4', {}, 'プレイ人数'), seg, rows),
+      h('div', { class: 'tbtns' }, h('button', { class: 'btn sub2 small', onclick: showRules }, 'ルール'), h('button', { class: 'btn', onclick: () => start(st) }, 'ゲーム開始')));
+    app.append(sec);
+  }
+  function showRules() {
+    sheet((close) => h('div', {}, h('h3', {}, 'あそびかた'), h('div', { class: 'rules', html: `
+      <h4>目的</h4><p>コインを得点に交換して <b>100点</b> を目指します。20ラウンド終了でも終わり、いちばん得点が高い人の勝ちです。</p>
+      <h4>1手番の流れ</h4><ul><li><b>① ロール</b>：サイコロを振り、出目と同じ番号のスロットにあるカード（移動用）が発動。連鎖もあり、同じカードは1手番に1回まで。</li><li><b>② 移動</b>：出目の数だけ進み、止まったマスの効果。</li><li><b>③ ショップ</b>：場のカードは競売、伏せの山札は固定価格。1手番に最大5枚。</li><li><b>④ ビルド</b>：手札をスロットに置く（コスト無し・枚数制限なし）。外すときはコストの半額を払い、捨て札へ。</li></ul>
+      <h4>マス</h4><ul><li>コイン：額＋自分の周回数（スタートの通過回数）</li><li>カード：山から1枚引く（スタートは中、ほかは小）</li><li>バトル：相手を1人選び、掛け金を決めて勝負</li></ul>
+      <h4>バトル</h4><p>止まった人が先攻。HPは20。交互にサイコロを振り、出目がダメージ。出目のスロットのバトル用カードも発動。勝者は掛け金を奪い、銀行から少額ももらいます。</p>
+      <h4>得点</h4><p>コインは手番中いつでも 1コイン＝1点 に交換できます。交換したぶんは戻せません。</p>
+      <h4>競売</h4><p>開始価格はカードのコスト。最低1コインずつ上乗せして、誰も上げなくなったら最高額の人が落札。</p>
+      <p style="margin-top:12px;color:#8d97bb">※カードの効果の数値は試作用の叩き台です。</p>` }),
+      h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => close() }, '閉じる'))));
+  }
+
+  /* ---------- 開始 ---------- */
+  async function start(st) {
+    let cfg = Array.from({ length: st.n }, (_, i) => ({ cpu: st.cpu[i] }));
+    const hc = cfg.filter((c) => !c.cpu).length;
+    let hi = 0, ci = 0;
+    cfg.forEach((c, i) => { c.name = c.cpu ? 'CPU' + (++ci) : (hc === 1 ? 'あなた' : 'プレイヤー' + (++hi)); c.seat = i; });
+    // 先手決め：サイコロで大きい出目の人から（同点は振り直し）
+    let cand = cfg.map((_, i) => i), shown = [];
+    while (cand.length > 1) {
+      const rolls = cand.map((i) => ({ i, r: S.rnd(6) + 1 })); shown.push(rolls);
+      const mx = Math.max(...rolls.map((x) => x.r)); cand = rolls.filter((x) => x.r === mx).map((x) => x.i);
+    }
+    const first = cand[0];
+    await sheet((close) => h('div', {}, h('h3', {}, '先手決め'), h('p', { class: 'lead' }, 'サイコロの大きい目の人から始めます'),
+      shown.map((rs, k) => h('div', { class: 'srow', style: 'justify-content:center;gap:16px' }, k ? h('small', { style: 'color:#8d97bb' }, '振り直し') : null,
+        rs.map((x) => h('div', { style: 'text-align:center' }, h('div', { style: 'font-size:11px;color:#8d97bb;margin-bottom:4px' }, cfg[x.i].name), fa(x.r, 'width:46px;height:46px;border-radius:13px'))))),
+      h('p', { class: 'lead', style: 'margin-top:14px' }, `先手は ${cfg[first].name}`),
+      h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => close() }, 'はじめる'))), { lock: true, center: true });
+    cfg = cfg.slice(first).concat(cfg.slice(0, first));
+    G = S.newGame(cfg);
+    Object.assign(UI, { phase: 'idle', tab: 'slots', viewPos: {}, hl: {}, log: [], cur: 0, finalSaid: false });
+    buildGame();
+    say(`${cur().name}の番からスタート`);
+    loop();
+  }
+
+  /* ---------- ゲーム画面の骨組み ---------- */
+  function buildGame() {
+    app.innerHTML = '';
+    const g = h('section', { id: 'game', class: 'screen' },
+      h('div', { class: 'hud' }, h('div', { class: 'rd', id: 'rd' }),
+        h('div', { class: 'hb' }, h('button', { id: 'spd', onclick: () => { UI.speed = UI.speed === 1 ? 0.4 : 1; $('#spd').textContent = UI.speed === 1 ? '×1' : '×2'; } }, '×1'),
+          h('button', { onclick: showRules }, 'ルール'), h('button', { onclick: quit }, '中断'))),
+      h('div', { class: 'players', id: 'players' }),
+      h('div', { id: 'boardWrap' }, h('div', { id: 'board' }, h('svg', { id: 'ring' }), h('div', { id: 'center' }, h('button', { id: 'die', onclick: () => rollClick() }, face(6)), h('div', { id: 'hint' })))),
+      h('div', { id: 'msg' }),
+      h('div', { id: 'dock' }, h('div', { class: 'tabs', id: 'tabs' }), h('div', { id: 'panel' })),
+      h('div', { id: 'bar' }));
+    app.append(g);
+    const b = $('#board');
+    UI.tiles = S.BOARD.map((t, i) => {
+      const e = h('div', { class: 'tile ' + (t.t === 'card' ? 'tcard d' + t.d : t.t) });
+      e.append(h('span', { class: 'ix' }, i + 1));
+      if (t.t === 'coin') e.append(h('span', { class: 'tn' }, t.v));
+      else if (t.t === 'card') e.append(icon('card'), h('span', { class: 'tt' }, S.TIERS[t.d].n));
+      else e.append(icon('swords'));
+      if (t.start) e.append(icon('flag', 'flag'));
+      b.append(e); return e;
+    });
+    UI.tokens = G.players.map((p) => { const e = h('div', { class: 'token', style: `--c:${pc(p)}` }, p.name.replace(/[^A-Za-z0-9]/g, '').slice(-1) || p.name[0]); b.append(e); return e; });
+    new ResizeObserver(layout).observe($('#boardWrap'));
+    render(); layout();
+  }
+  function quit() { sheet((close) => h('div', {}, h('h3', {}, 'ゲームを中断しますか？'), h('p', { class: 'lead' }, '進行中のゲームは保存されません。'),
+    h('div', { class: 'row' }, h('button', { class: 'btn sub2', onclick: () => close() }, 'つづける'), h('button', { class: 'btn danger', onclick: () => location.reload() }, '中断する'))), { center: true }); }
+
+  let geo = null;
+  function layout() {
+    const b = $('#board'); if (!b || !G) return;
+    const W = b.clientWidth, H = b.clientHeight, ts = Math.max(34, Math.min(46, W * 0.115));
+    const rx = W / 2 - ts / 2 - 4, ry = H / 2 - ts / 2 - 4, n = S.BOARD.length;
+    geo = { W, H, ts, pos: [] };
+    b.style.setProperty('--ts', ts + 'px');
+    UI.tiles.forEach((e, i) => {
+      const th = ((i - S.START) / n) * 2 * Math.PI + Math.PI / 2;
+      const x = W / 2 + rx * Math.cos(th), y = H / 2 + ry * Math.sin(th);
+      geo.pos[i] = [x, y]; e.style.cssText = `left:${x}px;top:${y}px;width:${ts}px;height:${ts}px`;
+    });
+    const ring = $('#ring'); ring.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    ring.innerHTML = `<ellipse cx="${W / 2}" cy="${H / 2}" rx="${rx}" ry="${ry}" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="2" stroke-dasharray="3 7"/>`;
+    placeTokens();
+  }
+  function placeTokens() {
+    if (!geo) return;
+    const at = {};
+    G.players.forEach((p) => { const pos = UI.viewPos[p.id] != null ? UI.viewPos[p.id] : p.pos; (at[pos] = at[pos] || []).push(p); });
+    for (const pos in at) at[pos].forEach((p, k, a) => {
+      const [x, y] = geo.pos[pos], off = a.length > 1 ? (k - (a.length - 1) / 2) * 13 : 0;
+      const t = UI.tokens[p.id]; t.style.left = x + off + 'px'; t.style.top = y + (a.length > 1 ? (k % 2 ? 7 : -7) : 0) + 'px';
+      t.classList.toggle('act', p === cur() && !G.ended);
+    });
+  }
+
+  /* ---------- 描画 ---------- */
+  function render() {
+    if (!G || !$('#rd')) return;
+    $('#rd').innerHTML = `ラウンド <b>${G.round}</b> / ${S.ROUNDS}` + (G.final ? '<span class="fin">最終ラウンド</span>' : '');
+    const pl = $('#players'); pl.innerHTML = '';
+    G.players.forEach((p) => pl.append(h('button', { class: 'chip' + (p === cur() ? ' act' : ''), style: `--c:${pc(p)}`, onclick: () => viewPlayer(p) },
+      h('div', { class: 'top' }, h('i'), p.name, p.laps ? `・${p.laps}周` : ''), h('div', { class: 'sc' }, p.score, h('small', {}, '点')),
+      h('div', { class: 'co' }, icon('coin'), p.coins), h('div', { class: 'bar', style: `width:${Math.min(100, p.score)}%` }))));
+    const cp = cur();
+    UI.tiles.forEach((e, i) => { if (S.BOARD[i].t === 'coin') $('.tn', e).textContent = S.coinAt(cp, i); });
+    placeTokens(); renderPanel(); renderBar();
+    const d = $('#die'); d.classList.toggle('can', UI.phase === 'roll' && !cp.cpu);
+    $('#hint').textContent = UI.phase === 'roll' && !cp.cpu ? 'タップして振る' : '';
+  }
+  function renderPanel() {
+    const p = cur(), tabs = $('#tabs'), pn = $('#panel'); if (!tabs) return;
+    tabs.innerHTML = '';
+    [['slots', 'スロット'], ['hand', `手札 ${p.hand.length}`], ['log', 'ログ']].forEach(([k, t]) => tabs.append(h('button', { class: UI.tab === k ? 'on' : '', onclick: () => { UI.tab = k; renderPanel(); } }, t)));
+    pn.innerHTML = '';
+    if (UI.tab === 'slots') pn.append(slotsEl(p, (s) => slotSheet(p, s)));
+    else if (UI.tab === 'hand') pn.append(h('div', { class: 'hand' }, p.hand.length ? p.hand.map((c) => cardEl(c, { onclick: () => handSheet(p, c) })) : h('div', { class: 'none' }, '手札はありません')));
+    else pn.append(h('div', { class: 'log' }, UI.log.map((t) => h('div', {}, t))));
+  }
+  function slotsEl(p, onclick) {
+    return h('div', { class: 'slots' }, p.slots.map((cs, s) => h('button', { class: 'slot' + (UI.hl[p.id + ':' + s] ? ' hl' : ''), onclick: () => onclick(s) },
+      face(s + 1, 'sm pip'), cs.length ? h('div', { class: 'stack' }, cs.slice(0, 6).map(miniEl)) : h('div', { class: 'empty' }, '空'), cs.length ? h('span', { class: 'n' }, cs.length + '枚') : null)));
+  }
+  function renderBar() {
+    const bar = $('#bar'); bar.innerHTML = ''; const p = cur(), mine = !p.cpu && !G.ended;
+    const conv = h('button', { class: 'btn sub2 conv', disabled: !mine || !['roll', 'shop', 'build'].includes(UI.phase) || p.coins < 1, onclick: () => convertSheet(p) }, icon('coin'), '得点へ');
+    let main;
+    if (UI.phase === 'roll' && mine) main = h('button', { class: 'btn', onclick: rollClick }, icon('dice'), 'サイコロを振る');
+    else if (UI.phase === 'build' && mine) main = h('button', { class: 'btn', onclick: endClick }, 'ターン終了');
+    else main = h('button', { class: 'btn sub2', disabled: true }, p.cpu ? `${p.name} が考え中…` : '…');
+    bar.append(conv, main);
+  }
+  function viewPlayer(p) {
+    sheet((close) => h('div', {}, h('h3', {}, `${p.name}`), h('p', { class: 'lead' }, `${p.score}点 ・ コイン${p.coins} ・ 手札${p.hand.length}枚 ・ ${p.laps}周`),
+      h('div', { style: 'height:170px;border-radius:16px;background:rgba(0,0,0,.25)' }, slotsEl(p, () => { })), h('div', { class: 'row' }, h('button', { class: 'btn sub2', onclick: () => close() }, '閉じる'))));
+  }
+  function slotSheet(p, s) {
+    const canEdit = UI.phase === 'build' && p === cur() && !p.cpu;
+    sheet((close) => {
+      const box = h('div', {}, h('h3', {}, `スロット ${s + 1}`), h('p', { class: 'lead' }, `出目が${s + 1}のときに発動（${p.slots[s].length}枚）`));
+      if (!p.slots[s].length) box.append(h('p', { class: 'lead' }, '何も置かれていません'));
+      p.slots[s].forEach((c, i) => box.append(h('div', { class: 'cardrow' }, miniEl(c),
+        h('div', { class: 'tx' }, h('b', {}, `${S.name(c)}（${S.TIERS[c.tier].n}）`), h('div', {}, S.desc(c) + (c.target != null ? ` 〔先：${[].concat(c.target).map((x) => x + 1).join('・')}〕` : ''))),
+        canEdit ? h('button', { class: 'btn sub2', disabled: p.coins < S.removeCost(c), onclick: () => { if (S.remove(G, p, s, i)) { say(`${p.name}：「${S.name(c)}」を外した（-${S.removeCost(c)}コイン）`); close(); render(); } } }, `外す ${S.removeCost(c)}`) : null)));
+      box.append(h('div', { class: 'row' }, h('button', { class: 'btn sub2', onclick: () => close() }, '閉じる')));
+      return box;
+    });
+  }
+  async function handSheet(p, c) {
+    const canPlace = UI.phase === 'build' && p === cur() && !p.cpu;
+    const slot = await sheet((close) => {
+      const box = h('div', {}, h('h3', {}, S.name(c)), h('p', { class: 'lead' }, `${S.TIERS[c.tier].n} ・ ${c.kind === 'move' ? '移動用' : 'バトル用'} ・ コスト${S.cost(c)}`), h('div', { class: 'center-card' }, cardEl(c, { big: true })));
+      if (canPlace) {
+        box.append(h('p', { class: 'lead', style: 'margin:0' }, 'どのスロットに置く？'),
+          h('div', { class: 'grid6' }, p.slots.map((cs, s) => h('button', { onclick: () => close(s) }, face(s + 1, 'sm'), `${cs.length}枚`))));
+      } else box.append(h('p', { class: 'lead' }, 'ビルドの時間にスロットへ置けます'));
+      box.append(h('div', { class: 'row' }, h('button', { class: 'btn sub2', onclick: () => close(null) }, '閉じる')));
+      return box;
+    });
+    if (slot == null) return;
+    let target = null; const d = S.def(c);
+    if (c.kind === 'move' && d.k === 'pick') {
+      const need = d.tn[c.tier]; const chosen = [];
+      while (chosen.length < need) {
+        const t = await sheet((close) => h('div', {}, h('h3', {}, '発動先のスロット'), h('p', { class: 'lead' }, `出目が${slot + 1}のとき、続けて発動させるスロットを選びます（${chosen.length + 1}/${need}）`),
+          h('div', { class: 'grid6' }, p.slots.map((cs, s) => h('button', { class: chosen.includes(s) ? 'on' : '', onclick: () => close(s) }, face(s + 1, 'sm'), `${cs.length}枚`)))));
+        if (t == null) return; chosen.push(t);
+      }
+      target = chosen;
+    }
+    const idx = p.hand.indexOf(c); S.place(G, p, idx, slot, target);
+    say(`${p.name}：「${S.name(c)}」をスロット${slot + 1}に置いた`); render();
+  }
+  function convertSheet(p) {
+    let n = p.coins;
+    sheet((close) => {
+      const val = h('b', {}, n), rng = h('input', { type: 'range', class: 'rng', min: 1, max: p.coins, value: n, oninput: (e) => { n = +e.target.value; val.textContent = n; } });
+      return h('div', {}, h('h3', {}, 'コインを得点にする'), h('p', { class: 'lead' }, `1コイン＝1点。現在 ${p.score}点 / コイン${p.coins}。交換は戻せません。`),
+        h('div', { class: 'stepper' }, h('button', { onclick: () => { n = Math.max(1, n - 1); rng.value = n; val.textContent = n; } }, '−'), val, h('button', { onclick: () => { n = Math.min(p.coins, n + 1); rng.value = n; val.textContent = n; } }, '＋')),
+        rng, h('div', { class: 'row' }, h('button', { class: 'btn sub2', onclick: () => close() }, 'やめる'), h('button', { class: 'btn', onclick: () => { S.convert(G, p, n); say(`${p.name}：${n}コインを${n}点に交換`); floatText(`+${n}点`); close(); render(); } }, '交換する')));
+    }, { center: true });
+  }
+
+  /* ---------- 進行 ---------- */
+  async function loop() {
+    while (!G.ended) {
+      await playTurn(cur());
+      S.endTurn(G); UI.phase = 'idle'; render();
+    }
+    showResult();
+  }
+  async function playTurn(p) {
+    UI.tab = 'slots'; UI.phase = 'idle'; render();
+    if (!p.cpu && humans() > 1) await sheet((close) => h('div', {}, h('h3', {}, `${p.name}の番です`), h('p', { class: 'lead' }, '端末を渡してください'), h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => close() }, '開始'))), { lock: true, center: true });
+    say(`${p.name}の番`);
+    UI.phase = 'roll'; render();
+    if (p.cpu) await wait(700); else await new Promise((r) => { UI.rollRes = r; });
+    UI.phase = 'busy'; render();
+    // ① ロール
+    const R = S.doRoll(G, p);
+    await rollAnim(R.roll); say(`${p.name}：出目 ${R.roll}`); await wait(350);
+    await playEvents(R.ctx.ev, p); render();
+    // ② 移動
+    const steps = R.roll + R.ctx.move;
+    const M = S.movePlayer(G, p, steps);
+    say(`${p.name}：${steps}マス進む`);
+    for (const pos of M.path) { UI.viewPos[p.id] = pos; placeTokens(); await wait(210); }
+    delete UI.viewPos[p.id];
+    if (M.lapped) { say(`${p.name}：スタート通過！周回数 ${p.laps}（コインマスの額 +1）`); floatText('周回 ' + p.laps, '#fff'); await wait(500); }
+    await landing(p); render();
+    // ③ ショップ
+    UI.phase = 'shop'; render();
+    if (G.round < S.ROUNDS + 1) { if (p.cpu) await cpuShop(p); else await humanShop(p); }
+    // ④ ビルド
+    if (p.cpu) {
+      S.AI.build(G, p); S.AI.convert(G, p); render(); await wait(500);
+    } else {
+      UI.phase = 'build'; UI.tab = p.hand.length ? 'hand' : 'slots'; render();
+      say('手札をスロットに置いて「ターン終了」');
+      await new Promise((r) => { UI.endRes = r; });
+    }
+    if (G.final && !UI.finalSaid) { UI.finalSaid = true; say('100点到達！このラウンドを終えて決着'); toast('最終ラウンド'); }
+  }
+  function rollClick() { if (UI.phase === 'roll' && UI.rollRes && !cur().cpu) { const r = UI.rollRes; UI.rollRes = null; r(); } }
+  async function endClick() {
+    const p = cur();
+    const last = G.final || G.round >= S.ROUNDS;
+    if (p.coins > 0 && last) {
+      const a = await sheet((close) => h('div', {}, h('h3', {}, 'コインが残っています'), h('p', { class: 'lead' }, `得点になるのは交換したぶんだけです（残り${p.coins}コイン）。`),
+        h('div', { class: 'row' }, h('button', { class: 'btn sub2', onclick: () => close('back') }, '戻る'), h('button', { class: 'btn sub2', onclick: () => close('end') }, 'そのまま終了'), h('button', { class: 'btn', onclick: () => close('conv') }, '全部交換して終了'))), { center: true, lock: true });
+      if (a === 'back') return; if (a === 'conv') S.convert(G, p, p.coins);
+    }
+    if (UI.endRes) { const r = UI.endRes; UI.endRes = null; r(); }
+  }
+  async function rollAnim(v) {
+    const d = $('#die'); d.classList.add('rolling');
+    for (let i = 0; i < 8; i++) { d.innerHTML = ''; d.append(face(S.rnd(6) + 1)); await wait(70); }
+    d.classList.remove('rolling'); d.innerHTML = ''; d.append(face(v));
+  }
+  async function playEvents(ev, p) {
+    for (const e of ev) {
+      if (e.t === 'fire') {
+        const k = p.id + ':' + e.slot; UI.hl[k] = 1; renderPanelSlots(); say(`${e.slot + 1}番「${S.name(e.card)}」が発動`); await wait(560); delete UI.hl[k]; renderPanelSlots();
+      } else if (e.t === 'coin') { floatText((e.n > 0 ? '+' : '') + e.n, e.n > 0 ? '#f0c862' : '#ff8a97'); say(`${e.n > 0 ? '+' : ''}${e.n}コイン`); await wait(300); }
+      else if (e.t === 'extraRoll') { await rollAnim(e.r); say(`追加ロール：${e.r}${e.ok === false ? '（無効）' : ''}`); await wait(350); }
+      else if (e.t === 'step') say(`追加移動 +${e.n}マス`);
+      else if (e.t === 'draw') { say(`${S.name(e.card)}（${S.TIERS[e.card.tier].n}）を引いた`); await wait(300); }
+      else if (e.t === 'note') say(e.s);
+    }
+    render();
+  }
+  function renderPanelSlots() { if (UI.tab === 'slots') renderPanel(); }
+  async function landing(p) {
+    const L = S.landing(G, p); render();
+    if (L.t === 'coin') { say(`${p.name}：コインマス +${L.n}コイン`); floatText('+' + L.n, '#f0c862'); await wait(650); }
+    else if (L.t === 'card') {
+      if (!L.card) { say('山札がありません'); await wait(500); return; }
+      say(`${p.name}：${S.TIERS[L.d].n}の山から「${S.name(L.card)}」を引いた`);
+      if (!p.cpu) await sheet((close) => h('div', {}, h('h3', {}, 'カードを獲得！'), h('p', { class: 'lead' }, `${S.TIERS[L.d].n}の山から引きました`), h('div', { class: 'center-card' }, cardEl(L.card, { big: true })), h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => close() }, '手札に加える'))), { lock: true, center: true });
+      else await wait(650);
+    } else await doBattle(p);
+  }
+
+  /* ---------- バトル ---------- */
+  async function doBattle(p) {
+    say(`${p.name}：バトルマス！`);
+    const opps = G.players.filter((x) => x !== p);
+    let opp, bet;
+    if (p.cpu) { opp = S.AI.pickOpp(G, p); bet = S.AI.bet(G, p, opp); await wait(500); }
+    else {
+      opp = await sheet((close) => h('div', {}, h('h3', {}, 'バトルする相手は？'), h('p', { class: 'lead' }, '1人を指名します'),
+        opps.map((o) => h('button', { class: 'opp', style: `--c:${pc(o)}`, onclick: () => close(o) }, h('i'), h('span', { class: 'nm' }, o.name), h('small', {}, `${o.score}点 ・ ${o.coins}コイン`)))), { lock: true });
+      const mx = Math.min(p.coins, opp.coins); bet = 0;
+      if (mx > 0) bet = await sheet((close) => {
+        let n = Math.min(mx, Math.ceil(mx / 3)); const val = h('b', {}, n);
+        const rng = h('input', { type: 'range', class: 'rng', min: 0, max: mx, value: n, oninput: (e) => { n = +e.target.value; val.textContent = n; } });
+        return h('div', {}, h('h3', {}, '掛け金'), h('p', { class: 'lead' }, `${opp.name}との勝負。勝てば掛け金を奪い、負ければ失います（最大${mx}）`),
+          h('div', { class: 'stepper' }, h('button', { onclick: () => { n = Math.max(0, n - 1); rng.value = n; val.textContent = n; } }, '−'), val, h('button', { onclick: () => { n = Math.min(mx, n + 1); rng.value = n; val.textContent = n; } }, '＋')),
+          rng, h('div', { class: 'row' }, h('button', { class: 'btn danger', onclick: () => close(n) }, '勝負！')));
+      }, { lock: true });
+    }
+    const R = S.runBattle(G, p, opp, bet);
+    await battleView(p, opp, bet, R); render();
+  }
+  async function battleView(a, b, bet, R) {
+    let skip = false;
+    await sheet((close) => {
+      const hpb = {}, hpv = {}, fi = {};
+      const fighter = (x) => { hpb[x.id] = h('div', { style: 'width:100%' }); hpv[x.id] = h('div', { class: 'hv' }, `HP ${S.HP}/${S.HP}`); fi[x.id] = h('div', { class: 'fi', style: `--c:${pc(x)}` }, h('div', { class: 'nm' }, h('i'), x.name), h('div', { class: 'hpb' }, hpb[x.id]), hpv[x.id]); return fi[x.id]; };
+      const dieBox = h('div', { class: 'bd' }, face(6)), line = h('div', { class: 'bl' }, `掛け金 ${bet}コイン`), okb = h('button', { class: 'btn', disabled: true, onclick: () => close() }, 'OK'), skb = h('button', { class: 'btn sub2', onclick: () => { skip = true; } }, 'スキップ');
+      const box = h('div', { class: 'battle' }, h('h3', {}, 'バトル'), h('div', { class: 'arena' }, fighter(a), h('div', { class: 'vs' }, 'VS'), fighter(b)), dieBox, line, h('div', { class: 'row' }, skb, okb));
+      (async () => {
+        await wait(500);
+        for (const r of R.rounds) {
+          const at = r.atk === a.id ? a : b, df = at === a ? b : a;
+          for (let i = 0; i < (skip ? 1 : 6); i++) { dieBox.innerHTML = ''; dieBox.append(face(S.rnd(6) + 1)); await wait(60); }
+          dieBox.innerHTML = ''; dieBox.append(face(r.roll));
+          const names = r.ev.filter((e) => e.t === 'fire').map((e) => S.name(e.card));
+          let t = `${at.name}の攻撃！ 出目${r.roll}${r.bonus ? `＋${r.bonus}` : ''}`;
+          if (names.length) t += `／${names.join('・')}`;
+          t += `<br>→ ${r.dmg}ダメージ` + (r.red ? `（防御-${r.red}）` : '') + (r.back ? `　カウンター${r.back}！` : '');
+          line.innerHTML = t; fi[df.id].classList.add('hit'); setTimeout(() => fi[df.id].classList.remove('hit'), 420);
+          [a, b].forEach((x) => { const v = r.hp[x.id]; hpb[x.id].style.width = (v / S.HP * 100) + '%'; hpb[x.id].parentNode.classList.toggle('low', v <= 6); hpv[x.id].textContent = `HP ${v}/${S.HP}`; });
+          await wait(skip ? 120 : 1000);
+        }
+        line.innerHTML = `<b style="color:#f0c862">${R.winner.name} の勝利！</b><br>掛け金 ${R.win}コイン＋銀行 ${R.bonus}コイン`;
+        say(`${R.winner.name}がバトルに勝利（+${R.win + R.bonus}コイン）`);
+        skb.style.display = 'none'; okb.disabled = false;
+        if (a.cpu && b.cpu) { await wait(1600); close(); }
+      })();
+      return box;
+    }, { lock: true });
+  }
+
+  /* ---------- ショップ ---------- */
+  async function askBid(q, price, card, leader) {
+    if (q.cpu) { await wait(300); const b = S.AI.bid(G, q, price, card); if (b) say(`${q.name}：${b}コインで入札`); else say(`${q.name}：パス`); return b; }
+    return sheet((close) => {
+      let n = price + 1; const val = h('b', {});
+      const upd = () => { val.textContent = n; }; upd();
+      return h('div', {}, h('h3', {}, `${q.name}：入札しますか？`), h('p', { class: 'lead' }, `「${S.name(card)}」現在 ${price}コイン（${leader.name}）／所持 ${q.coins}コイン`),
+        h('div', { class: 'center-card' }, cardEl(card)),
+        h('div', { class: 'stepper' }, h('button', { onclick: () => { n = Math.max(price + 1, n - 1); upd(); } }, '−'), val, h('button', { onclick: () => { n = Math.min(q.coins, n + 1); upd(); } }, '＋')),
+        h('div', { class: 'row' }, h('button', { class: 'btn sub2', onclick: () => close(0) }, 'パス'), h('button', { class: 'btn', onclick: () => close(n) }, '入札')));
+    }, { lock: true, center: true });
+  }
+  async function runAuction(buyer, t, i) {
+    const card = G.shop[t][i];
+    say(`${buyer.name}：「${S.name(card)}」の競売を開始（${S.cost(card)}コイン〜）`); await wait(500);
+    const r = await S.auction(G, buyer, card, askBid);
+    S.buyFaceUp(G, r.winner, t, i, r.price);
+    say(`${r.winner.name}が${r.price}コインで落札`); render(); await wait(600);
+    return r;
+  }
+  async function cpuShop(p) {
+    await S.AI.shop(G, p, {
+      auction: (pp, t, i) => runAuction(pp, t, i),
+      deck: async (pp, t) => { const c = S.buyDeck(G, pp, t); if (c) { say(`${pp.name}：${S.TIERS[t].n}の山札から購入`); render(); await wait(600); } }
+    });
+  }
+  async function humanShop(p) {
+    let bought = 0;
+    await sheet((close) => {
+      const box = h('div', { class: 'shop' });
+      function draw() {
+        box.innerHTML = '';
+        box.append(h('h3', {}, 'ショップ'), h('div', { class: 'sh-top' }, h('span', {}, `購入 ${bought}/${S.MAX_BUY}（競り勝った分）`), h('span', {}, 'コイン ', h('b', {}, p.coins))));
+        for (let t = 0; t < 3; t++) {
+          const fr = S.TIERS[t].n, full = bought >= S.MAX_BUY;
+          box.append(h('div', { class: `srow t${t}` }, h('div', { class: 'lab' }, fr),
+            G.shop[t].map((c, i) => h('button', { onclick: () => buyUp(t, i), disabled: full }, cardEl(c, { dis: full || p.coins < S.cost(c) }))),
+            h('button', { class: 'deckbtn', disabled: full || p.coins < S.DECK_PRICE[t], onclick: () => buyDeck(t) }, icon('card'), `山札`, h('small', {}, S.DECK_PRICE[t] + 'コイン'))));
+        }
+        box.append(h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => close() }, 'ショップを終える')));
+        render();
+      }
+      async function buyUp(t, i) {
+        const c = G.shop[t][i]; if (!c) return;
+        if (p.coins < S.cost(c)) { toast('コインが足りません'); return; }
+        const ok = await sheet((cl) => h('div', {}, h('h3', {}, '競売を始める'), h('div', { class: 'center-card' }, cardEl(c, { big: true })),
+          h('p', { class: 'lead' }, `開始価格 ${S.cost(c)}コイン。ほかの人が上乗せしなければ落札です`), h('div', { class: 'row' }, h('button', { class: 'btn sub2', onclick: () => cl(false) }, 'やめる'), h('button', { class: 'btn', onclick: () => cl(true) }, '開始'))), { center: true, lock: true });
+        if (!ok) return;
+        const r = await runAuction(p, t, i);
+        if (r.winner === p) bought++;
+        draw();
+      }
+      async function buyDeck(t) { const c = S.buyDeck(G, p, t); if (c) { bought++; say(`${S.TIERS[t].n}の山札から「${S.name(c)}」を購入`); await sheet((cl) => h('div', {}, h('h3', {}, 'カードを獲得！'), h('div', { class: 'center-card' }, cardEl(c, { big: true })), h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => cl() }, 'OK'))), { center: true, lock: true }); } draw(); }
+      draw(); return box;
+    }, { lock: true });
+  }
+
+  /* ---------- 結果 ---------- */
+  function showResult() {
+    const rk = S.ranking(G), top = rk[0].score;
+    sheet((close) => h('div', {}, h('h3', {}, 'ゲーム終了'), h('p', { class: 'lead' }, G.final ? '100点に到達しました' : `${S.ROUNDS}ラウンドが終わりました`),
+      rk.map((p, i) => h('div', { class: 'rank' + (p.score === top ? ' first' : '') }, h('div', { class: 'no' }, p.score === top ? '👑' : i + 1), h('div', { class: 'nm', style: `color:${pc(p)}` }, p.name, h('small', {}, `コイン${p.coins}・${p.laps}周`)), h('div', { class: 'pt' }, p.score + '点'))),
+      h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => location.reload() }, 'もう一度遊ぶ'))), { lock: true, center: true });
+  }
+
+  const q = new URLSearchParams(location.search);
+  if (q.has('fast')) UI.speed = 0.03;
+  if (q.has('demo')) { window.addEventListener('load', () => start({ n: 3, cpu: [true, true, true, true] })); } else showTitle();
+})();
