@@ -69,8 +69,7 @@
     draw();
     sec.append(
       h('div', { class: 'hero' }, h('img', { src: 'img/board.jpg', alt: '', draggable: 'false' })),
-      h('div', { class: 'logo' }, 'サイコス'),
-      h('div', { class: 'sub' }, 'ダイス × デッキ構築 すごろく'),
+      h('div', { class: 'logowrap' }, h('div', { class: 'logo' }, h('span', { class: 'lb' }, 'サイコス'), h('span', { class: 'lf' }, 'サイコス')), h('div', { class: 'logoline' }, h('i'), h('b', {}, 'SAIKOSU'), h('i'))),
       h('div', { class: 'setup' }, h('h4', {}, 'プレイ人数'), seg, rows),
       h('div', { class: 'tbtns' }, h('button', { class: 'btn sub2 small', onclick: showRules }, 'ルール'), h('button', { class: 'btn', onclick: () => start(st) }, 'ゲーム開始')));
     app.append(sec);

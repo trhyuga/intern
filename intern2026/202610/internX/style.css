@@ -19,10 +19,16 @@ svg{display:block}
 
 /* ---------- タイトル ---------- */
 #title{align-items:center;justify-content:center;padding:calc(var(--safe-t) + 20px) 22px calc(var(--safe-b) + 22px);text-align:center;gap:6px}
-.logo{font-size:64px;font-weight:800;letter-spacing:.14em;margin-left:.14em;line-height:1.1;
-  background:linear-gradient(180deg,#fff3c4,#f0c862 55%,#b9852a);-webkit-background-clip:text;background-clip:text;color:transparent;
-  filter:drop-shadow(0 6px 22px rgba(240,200,98,.35))}
-.sub{color:var(--mute);font-size:13px;letter-spacing:.18em;margin-bottom:22px}
+.logowrap{margin:2px 0 26px;display:flex;flex-direction:column;align-items:center;gap:10px}
+.logo{position:relative;font-size:min(68px,17.5vw);font-weight:900;letter-spacing:.06em;line-height:1.05;white-space:nowrap;transform:skewX(-9deg);
+  font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,sans-serif}
+.logo .lb,.logo .lf{display:block;padding:0 .1em}
+.logo .lb{position:absolute;left:0;top:0;color:transparent;-webkit-text-stroke:10px #4a2e08;text-shadow:0 8px 0 #2e1c04,0 14px 26px rgba(0,0,0,.6),0 0 34px rgba(240,200,98,.45)}
+.logo .lf{position:relative;background:linear-gradient(180deg,#fffbe0 0%,#ffe9a0 30%,#f0c862 48%,#a8741c 50%,#e9b94a 72%,#fff0b0 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.logoline{display:flex;align-items:center;gap:10px;width:100%;max-width:300px}
+.logoline i{flex:1;height:1px;background:linear-gradient(90deg,transparent,#f0c862)}
+.logoline i:last-child{background:linear-gradient(270deg,transparent,#f0c862)}
+.logoline b{font-size:12px;font-weight:700;letter-spacing:.5em;margin-right:-.5em;color:#f0c862}
 .hero{width:100%;max-width:360px;aspect-ratio:16/8.6;border-radius:20px;overflow:hidden;margin:0 0 20px;position:relative;box-shadow:0 14px 40px rgba(0,0,0,.55),0 0 0 1px rgba(240,200,98,.35),0 0 36px rgba(240,200,98,.18)}
 .hero img{width:100%;height:100%;object-fit:cover;display:block}
 .hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 55%,rgba(10,15,31,.55))}
