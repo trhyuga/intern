@@ -246,3 +246,25 @@ svg{display:block}
 .tbtns{flex-wrap:wrap;justify-content:center}
 #title>.hero{margin-top:auto}#title>.tbtns{margin-bottom:auto;flex:none}#title>*{flex-shrink:0}
 .prow.mdrow.slim small{display:none}.prow.mdrow.slim{padding:6px 4px}
+
+/* ボードの背景（森と遺跡） */
+#boardWrap{border-radius:22px;box-shadow:0 0 0 1px rgba(240,200,98,.22),0 10px 30px rgba(0,0,0,.45)}
+.scene{position:absolute;inset:0;border-radius:22px;overflow:hidden;pointer-events:none}
+.scene svg{width:100%;height:100%;display:block}
+.scene .ff{animation:ff 3.6s ease-in-out infinite}
+@keyframes ff{0%,100%{opacity:.15}50%{opacity:.95}}
+.tile{box-shadow:0 4px 12px rgba(0,0,0,.55)}
+/* マスの豪華さ：もらえるコインが多い・良い山札ほど、枠と光が増えて少し大きくなる */
+.tile.coin.r1{background:radial-gradient(circle at 35% 30%,#e6cf94,#bd9a4a 50%,#7a5d22);transform:translate(-50%,-50%) scale(.94)}
+.tile.coin.r2{box-shadow:0 0 0 2px #fff3c4,0 4px 12px rgba(0,0,0,.5)}
+.tile.coin.r3{transform:translate(-50%,-50%) scale(1.07);box-shadow:0 0 0 2px #fff3c4,0 0 0 4px #b4842a,0 0 16px rgba(255,214,102,.75),0 4px 12px rgba(0,0,0,.5)}
+.tile.coin.r4{transform:translate(-50%,-50%) scale(1.16);box-shadow:0 0 0 2px #fffbe0,0 0 0 5px #c99a2e,0 0 0 7px rgba(255,236,160,.55),0 0 28px rgba(255,214,102,.95),0 4px 12px rgba(0,0,0,.5);animation:glint 2.2s ease-in-out infinite}
+.tile.coin.r3::after,.tile.coin.r4::after{content:"✦";position:absolute;right:-5px;top:-9px;font-size:calc(var(--ts)*.36);color:#fff7d0;text-shadow:0 0 6px #ffd35a,0 0 12px #ffb92e}
+.tile.coin.r4::before{content:"♛";position:absolute;left:50%;top:calc(var(--ts)*-.42);transform:translateX(-50%);font-size:calc(var(--ts)*.42);color:#ffe27a;text-shadow:0 1px 2px #5a3a00,0 0 8px #ffb92e}
+@keyframes glint{50%{filter:brightness(1.25)}}
+.tile.tcard.d0{box-shadow:0 0 0 2px #7a4524,0 4px 12px rgba(0,0,0,.5)}
+.tile.tcard.d1{transform:translate(-50%,-50%) scale(1.1);box-shadow:0 0 0 2px #fff3c4,0 0 0 4px var(--gold2),0 0 22px rgba(240,200,98,.8),0 4px 12px rgba(0,0,0,.5)}
+.tile.tcard.d1::after{content:"✦";position:absolute;right:-5px;top:-9px;font-size:calc(var(--ts)*.36);color:#fff7d0;text-shadow:0 0 6px #ffd35a,0 0 12px #ffb92e}
+.tile.battle{box-shadow:0 0 0 2px #ffd3d8,0 0 14px rgba(239,91,108,.7),0 4px 12px rgba(0,0,0,.5)}
+.hud .rd,.hud .hb button{white-space:nowrap}
+@media (max-width:360px){.hud{padding:8px 8px 4px}.hud .rd{font-size:11px}.hud .rd b{font-size:13px}.hud .hb{gap:4px}.hud .hb button{padding:0 7px;min-width:28px;font-size:11px}}

@@ -182,6 +182,36 @@
     loop();
   }
 
+
+  /* ---------- 盤面の背景（森と遺跡）。SVGで描く ---------- */
+  function sceneSVG() {
+    let seed = 7; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+    const pine = (x, y, sc, c1, c2) => `<g transform="translate(${x} ${y}) scale(${sc})"><rect x="-3" y="22" width="6" height="12" fill="#1a1109"/><path d="M0-34 L15-6 H-15Z" fill="${c1}"/><path d="M0-22 L19 8 H-19Z" fill="${c2}"/><path d="M0-8 L23 24 H-23Z" fill="${c1}"/></g>`;
+    const oak = (x, y, sc, c) => `<g transform="translate(${x} ${y}) scale(${sc})"><rect x="-4" y="6" width="8" height="26" fill="#22160b"/><circle cx="0" cy="-6" r="19" fill="${c}"/><circle cx="-13" cy="4" r="13" fill="${c}"/><circle cx="13" cy="4" r="13" fill="${c}"/><circle cx="-5" cy="-12" r="9" fill="rgba(255,255,255,.07)"/></g>`;
+    const pillar = (x, y, hgt, broken) => `<g transform="translate(${x} ${y})"><rect x="-9" y="${-hgt}" width="18" height="${hgt}" fill="#6f8478"/><rect x="-9" y="${-hgt}" width="6" height="${hgt}" fill="rgba(255,255,255,.14)"/><rect x="-12" y="-4" width="24" height="6" fill="#586b60"/>${broken ? `<path d="M-9 ${-hgt} l5 -5 l4 4 l5 -6 l5 7Z" fill="#6f8478"/>` : `<rect x="-12" y="${-hgt - 6}" width="24" height="7" fill="#7f958a"/>`}<path d="M-9 ${-hgt / 2} q5 8 0 16" stroke="#3f7a43" stroke-width="3" fill="none"/></g>`;
+    let t = '';
+    // 外周の木（奥→手前）
+    const spots = [[18, 18], [60, 8], [110, 14], [170, 6], [235, 12], [290, 8], [345, 16], [382, 24], [10, 80], [392, 90], [8, 160], [394, 170], [10, 250], [392, 262], [10, 340], [392, 350], [16, 420], [60, 432], [120, 426], [190, 434], [250, 428], [315, 432], [370, 424], [394, 416]];
+    spots.forEach(([x, y], i) => { const sc = 0.9 + rnd() * 0.6; t += i % 3 === 0 ? oak(x, y + 10, sc, i % 2 ? '#2a5a35' : '#1f4a2b') : pine(x, y + 14, sc, i % 2 ? '#1d4d2f' : '#17402a', '#256339'); });
+    // 中央の遺跡（石の広場・柱・アーチ）
+    const ruins = `<ellipse cx="200" cy="225" rx="118" ry="132" fill="rgba(120,150,130,.10)" stroke="rgba(170,205,185,.30)" stroke-width="2"/>
+      <ellipse cx="200" cy="225" rx="96" ry="108" fill="none" stroke="rgba(170,205,185,.20)" stroke-width="1.5" stroke-dasharray="3 7"/>
+      <ellipse cx="200" cy="225" rx="66" ry="74" fill="rgba(10,25,18,.35)" stroke="rgba(240,200,98,.22)" stroke-width="2"/>
+      ${Array.from({ length: 16 }, (_, i) => { const a = i / 16 * Math.PI * 2; return `<circle cx="${200 + Math.cos(a) * 82}" cy="${225 + Math.sin(a) * 92}" r="2" fill="rgba(240,200,98,.35)"/>`; }).join('')}
+      ${pillar(120, 168, 54, true)}${pillar(282, 172, 62, false)}${pillar(112, 300, 40, true)}${pillar(290, 296, 48, true)}
+      <path d="M156 118 V86 a44 44 0 0 1 88 0 V118" fill="none" stroke="#6f8478" stroke-width="9" opacity=".75"/><path d="M156 118 V86 a44 44 0 0 1 88 0 V118" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="3" opacity=".75"/>`;
+    // 蛍
+    let ff = ''; for (let i = 0; i < 14; i++) ff += `<circle class="ff" style="animation-delay:${(rnd() * 4).toFixed(1)}s" cx="${(30 + rnd() * 340).toFixed(0)}" cy="${(30 + rnd() * 380).toFixed(0)}" r="${(1.4 + rnd() * 1.4).toFixed(1)}" fill="#e8ff9a"/>`;
+    return `<svg viewBox="0 0 400 450" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+      <defs><radialGradient id="gr" cx="50%" cy="48%" r="70%"><stop offset="0" stop-color="#2c5a3d"/><stop offset=".55" stop-color="#16382a"/><stop offset="1" stop-color="#0a1c14"/></radialGradient>
+      <radialGradient id="gl" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="rgba(240,220,140,.28)"/><stop offset="1" stop-color="rgba(240,220,140,0)"/></radialGradient></defs>
+      <rect width="400" height="450" fill="url(#gr)"/>
+      <ellipse cx="200" cy="225" rx="170" ry="190" fill="url(#gl)"/>
+      ${t}${ruins}
+      <ellipse cx="90" cy="360" rx="120" ry="26" fill="rgba(200,230,210,.07)"/><ellipse cx="320" cy="110" rx="110" ry="22" fill="rgba(200,230,210,.07)"/>
+      ${ff}</svg>`;
+  }
+
   /* ---------- ゲーム画面の骨組み ---------- */
   function buildGame() {
     app.innerHTML = '';
@@ -190,14 +220,14 @@
         h('div', { class: 'hb' }, h('button', { id: 'spd', onclick: () => { UI.speed = UI.speed === 1 ? 0.4 : 1; $('#spd').textContent = UI.speed === 1 ? '×1' : '×2'; } }, '×1'),
           h('button', { onclick: showDex }, '図鑑'), h('button', { onclick: showRules }, 'ルール'), h('button', { onclick: showSound }, '音'), h('button', { onclick: quit }, '中断'))),
       h('div', { class: 'players', id: 'players' }),
-      h('div', { id: 'boardWrap' }, h('div', { id: 'board' }, h('svg', { id: 'ring' }), h('div', { id: 'center' }, h('button', { id: 'die', onclick: () => rollClick() }, face(6)), h('div', { id: 'hint' })))),
+      h('div', { id: 'boardWrap' }, h('div', { id: 'board' }, h('div', { class: 'scene', html: sceneSVG() }), h('svg', { id: 'ring' }), h('div', { id: 'center' }, h('button', { id: 'die', onclick: () => rollClick() }, face(6)), h('div', { id: 'hint' })))),
       h('div', { id: 'msg' }),
       h('div', { id: 'dock' }, h('div', { class: 'tabs', id: 'tabs' }), h('div', { id: 'panel' })),
       h('div', { id: 'bar' }));
     app.append(g);
     const b = $('#board');
     UI.tiles = S.BOARD.map((t, i) => {
-      const e = h('div', { class: 'tile ' + (t.t === 'card' ? 'tcard d' + t.d : t.t) });
+      const e = h('div', { class: 'tile ' + (t.t === 'card' ? 'tcard d' + t.d : t.t) + (t.t === 'coin' ? ' r' + Math.min(4, t.v) : '') });
       e.append(h('span', { class: 'ix' }, i + 1));
       if (t.t === 'coin') e.append(h('span', { class: 'tn' }, t.v));
       else if (t.t === 'card') e.append(icon('card'), h('span', { class: 'tt' }, S.TIERS[t.d].n));
