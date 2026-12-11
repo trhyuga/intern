@@ -6,6 +6,7 @@
   S.rnd = rnd;
   function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
+  S.START_MOVE = [0, 1, 2]; // 初期手札の移動カードになれる種類（S.MOVE の番号：隣連鎖・指定連鎖・追加ロール）
   S.newGame = function (cfg) {
     const G = { players: [], decks: [[], [], []], disc: [[], [], []], shop: [[], [], []], round: 1, cur: 0, uid: 0, final: false, ended: false };
     for (let t = 0; t < 3; t++) {
@@ -13,7 +14,12 @@
       shuffle(G.decks[t]);
     }
     cfg.forEach((c, i) => G.players.push({ id: i, name: c.name, cpu: !!c.cpu, coins: 3, score: 0, pos: S.START, laps: 0, hand: [], slots: [[], [], [], [], [], []], hp: 0, nextRoll: 0, guard: 0, counter: 0, betBonus: 0 }));
-    G.players.forEach((p) => { for (let i = 0; i < 2; i++) { const c = S.draw(G, 1); if (c) p.hand.push(c); } });
+    // 初期手札：「中」の山から2枚。1枚は 隣連鎖／指定連鎖／追加ロール、もう1枚はバトルカード（運の差を小さくするため）
+    const pull = (pred) => { const i = G.decks[1].findIndex(pred); return i >= 0 ? G.decks[1].splice(i, 1)[0] : S.draw(G, 1); };
+    G.players.forEach((p) => {
+      const m = pull((c) => c.kind === 'move' && S.START_MOVE.indexOf(c.type) >= 0), b = pull((c) => c.kind === 'battle');
+      [m, b].forEach((c) => { if (c) p.hand.push(c); });
+    });
     S.refill(G);
     return G;
   };
