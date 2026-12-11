@@ -1,6 +1,7 @@
 /* サイコス — 画面と進行（iPhone縦画面向け） */
 (function () {
   const S = SAI;
+  const SND = S.snd;
   const $ = (s, r = document) => r.querySelector(s);
   const PCOL = ['#ff7a59', '#4cc9f0', '#9be564', '#c77dff'];
   const app = $('#app');
@@ -52,6 +53,43 @@
   }
   const miniEl = (c) => h('span', { class: `mc t${c.tier} k-${c.kind}` }, icon(S.def(c).i));
 
+
+  /* ---------- サウンド設定・カード図鑑 ---------- */
+  function togRow(label, sub, key, slim) {
+    const b = h('button', { class: 'tg mdt' }, '');
+    const paint = () => { b.textContent = SND.st[key] ? 'ON' : 'OFF'; b.className = 'tg mdt' + (SND.st[key] ? ' on' : ''); };
+    b.onclick = () => { SND.unlock(); SND.toggle(key); paint(); };
+    paint();
+    return h('div', { class: 'prow mdrow' + (slim ? ' slim' : '') }, h('div', { class: 'nm' }, h('div', {}, label), h('small', {}, sub)), b);
+  }
+  const soundRows = (slim) => [togRow('効果音', 'カード・移動・ダメージなどの音', 'sfx', slim), togRow('BGM', 'タイトルとゲーム中の音楽', 'bgm', slim)];
+  function showSound() {
+    sheet((close) => h('div', {}, h('h3', {}, 'サウンド'), h('div', { class: 'setup', style: 'max-width:none;margin-top:8px' }, soundRows()),
+      h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => close() }, '閉じる'))));
+  }
+  function showDex() {
+    let kind = 'move';
+    sheet((close) => {
+      const list = h('div', { class: 'dex' }), tabs = h('div', { class: 'seg' });
+      function draw() {
+        tabs.innerHTML = '';
+        [['move', '移動カード'], ['battle', 'バトルカード']].forEach(([k, n]) => tabs.append(h('button', { class: kind === k ? 'on' : '', onclick: () => { kind = k; draw(); } }, n)));
+        list.innerHTML = '';
+        (kind === 'move' ? S.MOVE : S.BATTLE).forEach((d, type) => {
+          const cs = [0, 1, 2].map((tier) => ({ kind, type, tier }));
+          list.append(h('div', { class: 'dexc k-' + kind },
+            h('div', { class: 'dh' }, icon(d.i, 'dic'), h('b', {}, d.n), h('small', {}, kind === 'move' ? '移動' : 'バトル')),
+            cs.map((c) => h('div', { class: 'dr t' + c.tier }, h('span', { class: 'dt' }, S.TIERS[c.tier].n), h('span', { class: 'dd' }, S.desc(c)), h('span', { class: 'dp' }, 'コスト' + S.cost(c))))));
+        });
+        list.scrollTop = 0;
+      }
+      draw();
+      return h('div', {}, h('h3', {}, 'カード図鑑'),
+        h('p', { class: 'lead' }, '全16種類。小・中・強で、効果の大きさとコストが変わります'), tabs, list,
+        h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => close() }, '閉じる')));
+    });
+  }
+
   /* ---------- タイトル ---------- */
   function showTitle() {
     app.innerHTML = '';
@@ -74,8 +112,9 @@
     sec.append(
       h('div', { class: 'hero' }, h('img', { src: 'img/board.jpg', alt: '', draggable: 'false' })),
       h('div', { class: 'logowrap' }, h('div', { class: 'logo' }, h('span', { class: 'lb' }, 'サイコス'), h('span', { class: 'lf' }, 'サイコス')), h('div', { class: 'logoline' }, h('i'), h('b', {}, 'SAIKOSU'), h('i'))),
-      h('div', { class: 'setup' }, h('h4', {}, 'プレイ人数'), seg, rows, mdRow),
-      h('div', { class: 'tbtns' }, h('button', { class: 'btn sub2 small', onclick: showRules }, 'ルール'), h('button', { class: 'btn', onclick: () => start(st) }, 'ゲーム開始')));
+      h('div', { class: 'setup' }, h('h4', {}, 'プレイ人数'), seg, rows, mdRow, soundRows(true)),
+      h('div', { class: 'tbtns' }, h('button', { class: 'btn sub2 small', onclick: showRules }, 'ルール'), h('button', { class: 'btn sub2 small', onclick: showDex }, 'カード図鑑'), h('button', { class: 'btn', onclick: () => start(st) }, 'ゲーム開始')));
+    SND.bgm('title');
     app.append(sec);
   }
   function showRules() {
@@ -136,6 +175,7 @@
     }
     cfg = cfg.slice(first).concat(cfg.slice(0, first));
     G = S.newGame(cfg);
+    SND.bgm('game');
     Object.assign(UI, { phase: 'idle', tab: 'slots', viewPos: {}, hl: {}, log: [], cur: 0, finalSaid: false });
     buildGame();
     say(`${cur().name}の番からスタート`);
@@ -148,7 +188,7 @@
     const g = h('section', { id: 'game', class: 'screen' },
       h('div', { class: 'hud' }, h('div', { class: 'rd', id: 'rd' }),
         h('div', { class: 'hb' }, h('button', { id: 'spd', onclick: () => { UI.speed = UI.speed === 1 ? 0.4 : 1; $('#spd').textContent = UI.speed === 1 ? '×1' : '×2'; } }, '×1'),
-          h('button', { onclick: showRules }, 'ルール'), h('button', { onclick: quit }, '中断'))),
+          h('button', { onclick: showDex }, '図鑑'), h('button', { onclick: showRules }, 'ルール'), h('button', { onclick: showSound }, '音'), h('button', { onclick: quit }, '中断'))),
       h('div', { class: 'players', id: 'players' }),
       h('div', { id: 'boardWrap' }, h('div', { id: 'board' }, h('svg', { id: 'ring' }), h('div', { id: 'center' }, h('button', { id: 'die', onclick: () => rollClick() }, face(6)), h('div', { id: 'hint' })))),
       h('div', { id: 'msg' }),
@@ -297,7 +337,7 @@
   async function playTurn(p) {
     UI.tab = 'slots'; UI.phase = 'idle'; render();
     if (!p.cpu && humans() > 1) await sheet((close) => h('div', {}, h('h3', {}, `${p.name}の番です`), h('p', { class: 'lead' }, '端末を渡してください'), h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => close() }, '開始'))), { lock: true, center: true });
-    say(`${p.name}の番`);
+    say(`${p.name}の番`); if (!p.cpu) SND.sfx('turn');
     UI.phase = 'roll'; render();
     if (p.cpu) await wait(700); else await new Promise((r) => { UI.rollRes = r; });
     UI.phase = 'busy'; render();
@@ -309,9 +349,9 @@
     const steps = R.roll + R.ctx.move;
     const M = S.movePlayer(G, p, steps);
     say(`${p.name}：${steps}マス進む`);
-    for (const pos of M.path) { UI.viewPos[p.id] = pos; placeTokens(); await wait(210); }
+    for (const pos of M.path) { UI.viewPos[p.id] = pos; placeTokens(); SND.sfx('step'); await wait(210); }
     delete UI.viewPos[p.id];
-    if (M.lapped) { say(`${p.name}：スタート通過！周回数 ${p.laps}（コインマスの額 +1）`); floatText('周回 ' + p.laps, '#fff'); await wait(500); }
+    if (M.lapped) { say(`${p.name}：スタート通過！周回数 ${p.laps}（コインマスの額 +1）`); floatText('周回 ' + p.laps, '#fff'); SND.sfx('lap'); await wait(500); }
     await landing(p); render();
     // ③ ショップ
     UI.phase = 'shop'; render();
@@ -338,18 +378,18 @@
     if (UI.endRes) { const r = UI.endRes; UI.endRes = null; r(); }
   }
   async function rollAnim(v) {
-    const d = $('#die'); d.classList.add('rolling');
+    const d = $('#die'); d.classList.add('rolling'); SND.sfx('roll');
     for (let i = 0; i < 8; i++) { d.innerHTML = ''; d.append(face(S.rnd(6) + 1)); await wait(70); }
-    d.classList.remove('rolling'); d.innerHTML = ''; d.append(face(v));
+    d.classList.remove('rolling'); d.innerHTML = ''; d.append(face(v)); SND.sfx('land');
   }
   async function playEvents(ev, p) {
     for (const e of ev) {
       if (e.t === 'fire') {
-        const k = p.id + ':' + e.slot; UI.hl[k] = 1; renderPanelSlots(); say(`${e.slot + 1}番「${S.name(e.card)}」が発動`); await wait(560); delete UI.hl[k]; renderPanelSlots();
-      } else if (e.t === 'coin') { floatText((e.n > 0 ? '+' : '') + e.n, e.n > 0 ? '#f0c862' : '#ff8a97'); say(`${e.n > 0 ? '+' : ''}${e.n}コイン`); await wait(300); }
+        const k = p.id + ':' + e.slot; UI.hl[k] = 1; renderPanelSlots(); say(`${e.slot + 1}番「${S.name(e.card)}」が発動`); SND.sfx('fire'); await wait(560); delete UI.hl[k]; renderPanelSlots();
+      } else if (e.t === 'coin') { SND.sfx(e.n > 0 ? 'coin' : 'lose'); floatText((e.n > 0 ? '+' : '') + e.n, e.n > 0 ? '#f0c862' : '#ff8a97'); say(`${e.n > 0 ? '+' : ''}${e.n}コイン`); await wait(300); }
       else if (e.t === 'extraRoll') { await rollAnim(e.r); say(`追加ロール：${e.r}${e.ok === false ? '（無効）' : ''}`); await wait(350); }
       else if (e.t === 'step') say(`追加移動 +${e.n}マス`);
-      else if (e.t === 'draw') { say(`${S.name(e.card)}（${S.TIERS[e.card.tier].n}）を引いた`); await wait(300); }
+      else if (e.t === 'draw') { SND.sfx('card'); say(`${S.name(e.card)}（${S.TIERS[e.card.tier].n}）を引いた`); await wait(300); }
       else if (e.t === 'note') say(e.s);
     }
     render();
@@ -357,10 +397,10 @@
   function renderPanelSlots() { if (UI.tab === 'slots') renderPanel(); }
   async function landing(p) {
     const L = S.landing(G, p); render();
-    if (L.t === 'coin') { say(`${p.name}：コインマス +${L.n}コイン`); floatText('+' + L.n, '#f0c862'); await wait(650); }
+    if (L.t === 'coin') { SND.sfx('coin'); say(`${p.name}：コインマス +${L.n}コイン`); floatText('+' + L.n, '#f0c862'); await wait(650); }
     else if (L.t === 'card') {
       if (!L.card) { say('山札がありません'); await wait(500); return; }
-      say(`${p.name}：${S.TIERS[L.d].n}の山から「${S.name(L.card)}」を引いた`);
+      say(`${p.name}：${S.TIERS[L.d].n}の山から「${S.name(L.card)}」を引いた`); SND.sfx('card');
       if (!p.cpu) await sheet((close) => h('div', {}, h('h3', {}, 'カードを獲得！'), h('p', { class: 'lead' }, `${S.TIERS[L.d].n}の山から引きました`), h('div', { class: 'center-card' }, cardEl(L.card, { big: true })), h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => close() }, '手札に加える'))), { lock: true, center: true });
       else await wait(650);
     } else await doBattle(p);
@@ -368,7 +408,7 @@
 
   /* ---------- バトル ---------- */
   async function doBattle(p) {
-    say(`${p.name}：バトルマス！`);
+    say(`${p.name}：バトルマス！`); SND.sfx('battle');
     const opps = G.players.filter((x) => x !== p);
     let opp, bet;
     if (p.cpu) { opp = S.AI.pickOpp(G, p); bet = S.AI.bet(G, p, opp); await wait(500); }
@@ -405,18 +445,19 @@
             await new Promise((r) => { tapRes = r; });
             rlb.style.display = 'none'; okb.style.display = '';
           }
+          if (!skip) SND.sfx('roll');
           for (let i = 0; i < (skip ? 1 : 6); i++) { dieBox.innerHTML = ''; dieBox.append(face(S.rnd(6) + 1)); await wait(60); }
           dieBox.innerHTML = ''; dieBox.append(face(r.roll));
           const names = r.ev.filter((e) => e.t === 'fire').map((e) => S.name(e.card));
           let t = `${at.name}の攻撃！ 出目${r.roll}${r.bonus ? `＋${r.bonus}` : ''}`;
           if (names.length) t += `／${names.join('・')}`;
           t += `<br>→ ${r.dmg}ダメージ` + (r.red ? `（防御-${r.red}）` : '') + (r.back ? `　カウンター${r.back}！` : '');
-          line.innerHTML = t; fi[df.id].classList.add('hit'); setTimeout(() => fi[df.id].classList.remove('hit'), 420);
+          line.innerHTML = t; SND.sfx(r.dmg > 0 ? 'hit' : 'block'); fi[df.id].classList.add('hit'); setTimeout(() => fi[df.id].classList.remove('hit'), 420);
           [a, b].forEach((x) => { const v = r.hp[x.id]; hpb[x.id].style.width = (v / S.HP * 100) + '%'; hpb[x.id].parentNode.classList.toggle('low', v <= 6); hpv[x.id].textContent = `HP ${v}/${S.HP}`; });
           await wait(skip ? 120 : 1000);
         }
         line.innerHTML = `<b style="color:#f0c862">${R.winner.name} の勝利！</b><br>掛け金 ${R.win}コイン＋銀行 ${R.bonus}コイン`;
-        say(`${R.winner.name}がバトルに勝利（+${R.win + R.bonus}コイン）`);
+        say(`${R.winner.name}がバトルに勝利（+${R.win + R.bonus}コイン）`); SND.sfx(R.winner.cpu ? 'lose' : 'win');
         skb.style.display = 'none'; okb.disabled = false;
         if (a.cpu && b.cpu) { await wait(1600); close(); }
       })();
@@ -484,6 +525,7 @@
   /* ---------- 結果 ---------- */
   function showResult() {
     const rk = S.ranking(G), top = rk[0].score;
+    SND.bgm(null); SND.sfx(rk[0].cpu ? 'bad' : 'win');
     sheet((close) => h('div', {}, h('h3', {}, 'ゲーム終了'), h('p', { class: 'lead' }, G.final ? '100点に到達しました' : `${S.ROUNDS}ラウンドが終わりました`),
       rk.map((p, i) => h('div', { class: 'rank' + (p.score === top ? ' first' : '') }, h('div', { class: 'no' }, p.score === top ? '👑' : i + 1), h('div', { class: 'nm', style: `color:${pc(p)}` }, p.name, h('small', {}, `コイン${p.coins}・${p.laps}周`)), h('div', { class: 'pt' }, p.score + '点'))),
       h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => location.reload() }, 'もう一度遊ぶ'))), { lock: true, center: true });
@@ -491,5 +533,7 @@
 
   const q = new URLSearchParams(location.search);
   if (q.has('fast')) UI.speed = 0.03;
-  if (q.has('demo')) { window.addEventListener('load', () => start({ n: 3, cpu: [true, true, true, true] })); } else showTitle();
+  document.addEventListener('pointerdown', () => SND.unlock());
+  document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('button') && !e.target.closest('#die')) SND.sfx('click'); });
+  if (q.has('demo')) { SND.disable(); window.addEventListener('load', () => start({ n: 3, cpu: [true, true, true, true] })); } else showTitle();
 })();
