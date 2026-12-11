@@ -270,3 +270,8 @@ svg{display:block}
 @media (max-width:360px){.hud{padding:8px 8px 4px}.hud .rd{font-size:11px}.hud .rd b{font-size:13px}.hud .hb{gap:4px}.hud .hb button{padding:0 7px;min-width:28px;font-size:11px}}
 .card .cost.sale{background:radial-gradient(circle at 35% 30%,#d6ffe5,#4cd68a);color:#05361c;box-shadow:0 0 8px rgba(76,214,138,.8)}
 .saleNote{margin:2px 0 8px;font-size:11px;color:var(--mute);text-align:center;line-height:1.5}
+/* 画面が低いとき（横向きなど）にプレイヤー表示が縮んでボードの後ろに隠れる不具合の対策 */
+#game{overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch}
+#game>*{flex-shrink:0}
+#game>#boardWrap{flex:1 0 auto;min-height:210px}
+.players{position:relative;z-index:20;min-height:73px}
