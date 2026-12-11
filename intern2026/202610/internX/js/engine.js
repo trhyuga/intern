@@ -28,8 +28,10 @@
     return G.decks[t].pop() || null;
   };
   S.refill = function (G) {
-    for (let t = 0; t < 3; t++) while (G.shop[t].length < 3) { const c = S.draw(G, t); if (!c) break; G.shop[t].push(c); }
+    for (let t = 0; t < 3; t++) while (G.shop[t].length < 3) { const c = S.draw(G, t); if (!c) break; c.age = 0; G.shop[t].push(c); }
   };
+  // 場のカードの販売価格：売れ残って2ラウンド経つごとに1コイン安くなる（最低でもコストの半分・切り上げ）。カード自体のコスト（外す費用など）は変わらない
+  S.price = (c) => Math.max(Math.ceil(S.cost(c) / 2), S.cost(c) - Math.floor((c.age || 0) / 2));
   S.checkFinal = (G) => { if (G.players.some((p) => p.score >= S.GOAL)) G.final = true; };
 
   /* ---- スロット発動 ---- */
@@ -136,7 +138,7 @@
   };
   // 競売：開始＝カードのコスト（開始者が最初の入札者）。askBid(p, price, card, leader) -> 入札額 or 0
   S.auction = async function (G, buyer, card, askBid) {
-    let price = S.cost(card), leader = buyer;
+    let price = S.price(card), leader = buyer;
     const n = G.players.length; let i = (buyer.id + 1) % n, idle = 0;
     while (idle < n - 1) {
       const p = G.players[i]; i = (i + 1) % n;
@@ -163,7 +165,7 @@
 
   S.endTurn = function (G) {
     G.cur++;
-    if (G.cur >= G.players.length) { G.cur = 0; if (G.final || G.round >= S.ROUNDS) G.ended = true; else G.round++; }
+    if (G.cur >= G.players.length) { G.cur = 0; if (G.final || G.round >= S.ROUNDS) G.ended = true; else { G.round++; G.shop.forEach((row) => row.forEach((c) => { c.age = (c.age || 0) + 1; })); } }
   };
   S.ranking = (G) => G.players.slice().sort((a, b) => b.score - a.score || b.coins - a.coins);
 })(typeof window !== 'undefined' ? window : globalThis);

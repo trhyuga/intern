@@ -48,7 +48,7 @@
   function cardEl(c, o = {}) {
     const d = S.def(c);
     return h('div', { class: `card t${c.tier} k-${c.kind}${o.big ? ' big' : ''}${o.dis ? ' dis' : ''}`, onclick: o.onclick },
-      h('div', { class: 'cband' }, h('span', { class: 'kind' }, c.kind === 'move' ? '移動' : 'バトル'), h('span', { class: 'cost' }, S.cost(c))),
+      h('div', { class: 'cband' }, h('span', { class: 'kind' }, c.kind === 'move' ? '移動' : 'バトル'), h('span', { class: 'cost' + (o.price != null && o.price < S.cost(c) ? ' sale' : '') }, o.price != null ? o.price : S.cost(c))),
       icon(d.i, 'cic'), h('div', { class: 'cn' + (d.n.length > 6 ? ' long' : '') }, d.n), h('div', { class: 'cd' }, S.desc(c)), h('div', { class: 'ctier' }, S.TIERS[c.tier].n));
   }
   const miniEl = (c) => h('span', { class: `mc t${c.tier} k-${c.kind}` }, icon(S.def(c).i));
@@ -126,7 +126,7 @@
       <h4>カード</h4><p>枠の色が強さです：<b>銅＝小</b>／<b>銀＝中</b>／<b>金＝強</b>。青い帯が移動用、赤い帯がバトル用。</p>
       <div class="pics"><img src="img/cards_move.jpg" alt=""><img src="img/cards_battle.jpg" alt=""></div>
       <h4>得点</h4><p>コインは手番中いつでも 1コイン＝1点 に交換できます。交換したぶんは戻せません。</p>
-      <h4>競売</h4><p>開始価格はカードのコスト。最低1コインずつ上乗せして、誰も上げなくなったら最高額の人が落札。</p>
+      <h4>競売</h4><p>開始価格はカードのコスト。ただし場に売れ残ったカードは、2ラウンドごとに1コインずつ安くなります（最低でもコストの半分・切り上げ）。最低1コインずつ上乗せして、誰も上げなくなったら最高額の人が落札。</p>
       <p style="margin-top:12px;color:#8d97bb">※カードの効果の数値は試作用の叩き台です。</p>` }),
       h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => close() }, '閉じる'))));
   }
@@ -509,7 +509,7 @@
   }
   async function runAuction(buyer, t, i) {
     const card = G.shop[t][i];
-    say(`${buyer.name}：「${S.name(card)}」の競売を開始（${S.cost(card)}コイン〜）`); await wait(500);
+    say(`${buyer.name}：「${S.name(card)}」の競売を開始（${S.price(card)}コイン〜）`); await wait(500);
     const r = await S.auction(G, buyer, card, askBid);
     S.buyFaceUp(G, r.winner, t, i, r.price);
     say(`${r.winner.name}が${r.price}コインで落札`); render(); await wait(600);
@@ -527,11 +527,11 @@
       const box = h('div', { class: 'shop' });
       function draw() {
         box.innerHTML = '';
-        box.append(h('h3', {}, 'ショップ'), h('div', { class: 'sh-top' }, h('span', {}, `購入 ${bought}/${S.MAX_BUY}（競り勝った分）`), h('span', {}, 'コイン ', h('b', {}, p.coins))));
+        box.append(h('h3', {}, 'ショップ'), h('div', { class: 'sh-top' }, h('span', {}, `購入 ${bought}/${S.MAX_BUY}（競り勝った分）`), h('span', {}, 'コイン ', h('b', {}, p.coins))), h('p', { class: 'saleNote' }, '売れ残りの場のカードは、2ラウンドごとに開始価格が1コイン下がります（最低でもコストの半分）'));
         for (let t = 0; t < 3; t++) {
           const fr = S.TIERS[t].n, full = bought >= S.MAX_BUY;
           box.append(h('div', { class: `srow t${t}` }, h('div', { class: 'lab' }, fr),
-            G.shop[t].map((c, i) => h('button', { onclick: () => buyUp(t, i), disabled: full }, cardEl(c, { dis: full || p.coins < S.cost(c) }))),
+            G.shop[t].map((c, i) => h('button', { onclick: () => buyUp(t, i), disabled: full }, cardEl(c, { dis: full || p.coins < S.price(c), price: S.price(c) }))),
             h('button', { class: 'deckbtn', disabled: full || p.coins < S.DECK_PRICE[t], onclick: () => buyDeck(t) }, icon('card'), `山札`, h('small', {}, S.DECK_PRICE[t] + 'コイン'))));
         }
         box.append(h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => close() }, 'ショップを終える')));
@@ -539,9 +539,9 @@
       }
       async function buyUp(t, i) {
         const c = G.shop[t][i]; if (!c) return;
-        if (p.coins < S.cost(c)) { toast('コインが足りません'); return; }
+        if (p.coins < S.price(c)) { toast('コインが足りません'); return; }
         const ok = await sheet((cl) => h('div', {}, h('h3', {}, '競売を始める'), h('div', { class: 'center-card' }, cardEl(c, { big: true })),
-          h('p', { class: 'lead' }, `開始価格 ${S.cost(c)}コイン。ほかの人が上乗せしなければ落札です`), h('div', { class: 'row' }, h('button', { class: 'btn sub2', onclick: () => cl(false) }, 'やめる'), h('button', { class: 'btn', onclick: () => cl(true) }, '開始'))), { center: true, lock: true });
+          h('p', { class: 'lead' }, `開始価格 ${S.price(c)}コイン${S.price(c) < S.cost(c) ? `（売れ残りで ${S.cost(c)} から値下がり）` : ''}。ほかの人が上乗せしなければ落札です`), h('div', { class: 'row' }, h('button', { class: 'btn sub2', onclick: () => cl(false) }, 'やめる'), h('button', { class: 'btn', onclick: () => cl(true) }, '開始'))), { center: true, lock: true });
         if (!ok) return;
         const r = await runAuction(p, t, i);
         if (r.winner === p) bought++;

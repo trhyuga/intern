@@ -19,7 +19,7 @@
     while (bought < 2) {
       let best = null;
       for (let t = 0; t < 3; t++) G.shop[t].forEach((c, i) => {
-        const cost = S.cost(c); if (cost > p.coins) return;
+        const cost = S.price(c); if (cost > p.coins) return;
         const sc = A.value(c) - cost; if (sc >= 1 && (!best || sc > best.sc)) best = { kind: 'up', t, i, sc };
       });
       if (!best) for (let t = 0; t < 3; t++) { const pr = S.DECK_PRICE[t]; if (pr <= p.coins && p.coins >= pr + 1 && (!best || t > best.t)) best = { kind: 'deck', t, sc: 1 }; }

@@ -268,3 +268,5 @@ svg{display:block}
 .tile.battle{box-shadow:0 0 0 2px #ffd3d8,0 0 14px rgba(239,91,108,.7),0 4px 12px rgba(0,0,0,.5)}
 .hud .rd,.hud .hb button{white-space:nowrap}
 @media (max-width:360px){.hud{padding:8px 8px 4px}.hud .rd{font-size:11px}.hud .rd b{font-size:13px}.hud .hb{gap:4px}.hud .hb button{padding:0 7px;min-width:28px;font-size:11px}}
+.card .cost.sale{background:radial-gradient(circle at 35% 30%,#d6ffe5,#4cd68a);color:#05361c;box-shadow:0 0 8px rgba(76,214,138,.8)}
+.saleNote{margin:2px 0 8px;font-size:11px;color:var(--mute);text-align:center;line-height:1.5}
