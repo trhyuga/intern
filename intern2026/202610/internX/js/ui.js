@@ -55,7 +55,8 @@
   /* ---------- タイトル ---------- */
   function showTitle() {
     app.innerHTML = '';
-    const st = { n: 3, cpu: [false, true, true, true] };
+    let manual = true; try { manual = localStorage.getItem('saikosu.manualDice') !== '0'; } catch (e) {}
+    const st = { n: 3, cpu: [false, true, true, true], manual };
     const sec = h('section', { id: 'title', class: 'screen' });
     const rows = h('div'), seg = h('div', { class: 'seg' });
     function draw() {
@@ -67,10 +68,13 @@
         h('button', { class: 'tg' + (st.cpu[i] ? ' cpu' : ''), onclick: () => { st.cpu[i] = !st.cpu[i]; draw(); } }, st.cpu[i] ? 'CPU' : '人間')));
     }
     draw();
+    const mdBtn = h('button', { class: 'tg' + (st.manual ? '' : ' cpu'), onclick: () => { st.manual = !st.manual; try { localStorage.setItem('saikosu.manualDice', st.manual ? '1' : '0'); } catch (e) {} mdBtn.textContent = st.manual ? 'ON' : 'OFF'; mdBtn.className = 'tg mdt' + (st.manual ? ' on' : ''); } }, st.manual ? 'ON' : 'OFF');
+    mdBtn.className = 'tg mdt' + (st.manual ? ' on' : '');
+    const mdRow = h('div', { class: 'prow mdrow' }, h('div', { class: 'nm' }, h('div', {}, 'ダイスを自分で振る'), h('small', {}, '先手決め・バトルで、人間のプレイヤーがボタンで振ります')), mdBtn);
     sec.append(
       h('div', { class: 'hero' }, h('img', { src: 'img/board.jpg', alt: '', draggable: 'false' })),
       h('div', { class: 'logowrap' }, h('div', { class: 'logo' }, h('span', { class: 'lb' }, 'サイコス'), h('span', { class: 'lf' }, 'サイコス')), h('div', { class: 'logoline' }, h('i'), h('b', {}, 'SAIKOSU'), h('i'))),
-      h('div', { class: 'setup' }, h('h4', {}, 'プレイ人数'), seg, rows),
+      h('div', { class: 'setup' }, h('h4', {}, 'プレイ人数'), seg, rows, mdRow),
       h('div', { class: 'tbtns' }, h('button', { class: 'btn sub2 small', onclick: showRules }, 'ルール'), h('button', { class: 'btn', onclick: () => start(st) }, 'ゲーム開始')));
     app.append(sec);
   }
@@ -90,6 +94,7 @@
 
   /* ---------- 開始 ---------- */
   async function start(st) {
+    UI.manual = !!st.manual && !q.has('demo');
     let cfg = Array.from({ length: st.n }, (_, i) => ({ cpu: st.cpu[i] }));
     const hc = cfg.filter((c) => !c.cpu).length;
     let hi = 0, ci = 0;
@@ -101,11 +106,34 @@
       const mx = Math.max(...rolls.map((x) => x.r)); cand = rolls.filter((x) => x.r === mx).map((x) => x.i);
     }
     const first = cand[0];
-    await sheet((close) => h('div', {}, h('h3', {}, '先手決め'), h('p', { class: 'lead' }, 'サイコロの大きい目の人から始めます'),
-      shown.map((rs, k) => h('div', { class: 'srow', style: 'justify-content:center;gap:16px' }, k ? h('small', { style: 'color:#8d97bb' }, '振り直し') : null,
-        rs.map((x) => h('div', { style: 'text-align:center' }, h('div', { style: 'font-size:11px;color:#8d97bb;margin-bottom:4px' }, cfg[x.i].name), fa(x.r, 'width:46px;height:46px;border-radius:13px'))))),
-      h('p', { class: 'lead', style: 'margin-top:14px' }, `先手は ${cfg[first].name}`),
-      h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => close() }, 'はじめる'))), { lock: true, center: true });
+    const dieCell = (x, fixed) => h('div', { style: 'text-align:center' }, h('div', { style: 'font-size:11px;color:#8d97bb;margin-bottom:4px' }, cfg[x.i].name), fixed ? fa(x.r, 'width:46px;height:46px;border-radius:13px') : h('div', { class: 'qdie' }, '?'));
+    if (!(UI.manual && hc > 0)) {
+      await sheet((close) => h('div', {}, h('h3', {}, '先手決め'), h('p', { class: 'lead' }, 'サイコロの大きい目の人から始めます'),
+        shown.map((rs, k) => h('div', { class: 'srow', style: 'justify-content:center;gap:16px' }, k ? h('small', { style: 'color:#8d97bb' }, '振り直し') : null, rs.map((x) => dieCell(x, true)))),
+        h('p', { class: 'lead', style: 'margin-top:14px' }, `先手は ${cfg[first].name}`),
+        h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => close() }, 'はじめる'))), { lock: true, center: true });
+    } else {
+      // 人間がボタンで振る（出目は先に決めた乱数のとおり。確率やルールは変わらない）
+      await sheet((close) => {
+        const list = h('div'), foot = h('p', { class: 'lead', style: 'margin-top:14px;min-height:22px' }), row = h('div', { class: 'row' });
+        const box = h('div', {}, h('h3', {}, '先手決め'), h('p', { class: 'lead' }, 'サイコロの大きい目の人から始めます'), list, foot, row);
+        (async () => {
+          for (let k = 0; k < shown.length; k++) {
+            const rs = shown[k], cells = rs.map((x) => dieCell(x, false));
+            list.append(h('div', { class: 'srow', style: 'justify-content:center;gap:16px' }, k ? h('small', { style: 'color:#8d97bb' }, '振り直し') : null, cells));
+            const b = h('button', { class: 'btn' }, 'サイコロを振る'); row.innerHTML = ''; row.append(b);
+            await new Promise((r) => { b.onclick = r; });
+            row.innerHTML = '';
+            for (let i = 0; i < 8; i++) { cells.forEach((c) => { c.lastChild.replaceWith(fa(S.rnd(6) + 1, 'width:46px;height:46px;border-radius:13px')); }); await wait(70); }
+            rs.forEach((x, j) => cells[j].lastChild.replaceWith(fa(x.r, 'width:46px;height:46px;border-radius:13px')));
+            await wait(400);
+          }
+          foot.textContent = `先手は ${cfg[first].name}`;
+          row.append(h('button', { class: 'btn', onclick: () => close() }, 'はじめる'));
+        })();
+        return box;
+      }, { lock: true, center: true });
+    }
     cfg = cfg.slice(first).concat(cfg.slice(0, first));
     G = S.newGame(cfg);
     Object.assign(UI, { phase: 'idle', tab: 'slots', viewPos: {}, hl: {}, log: [], cur: 0, finalSaid: false });
@@ -364,12 +392,19 @@
     await sheet((close) => {
       const hpb = {}, hpv = {}, fi = {};
       const fighter = (x) => { hpb[x.id] = h('div', { style: 'width:100%' }); hpv[x.id] = h('div', { class: 'hv' }, `HP ${S.HP}/${S.HP}`); fi[x.id] = h('div', { class: 'fi', style: `--c:${pc(x)}` }, h('div', { class: 'nm' }, h('i'), x.name), h('div', { class: 'hpb' }, hpb[x.id]), hpv[x.id]); return fi[x.id]; };
-      const dieBox = h('div', { class: 'bd' }, face(6)), line = h('div', { class: 'bl' }, `掛け金 ${bet}コイン`), okb = h('button', { class: 'btn', disabled: true, onclick: () => close() }, 'OK'), skb = h('button', { class: 'btn sub2', onclick: () => { skip = true; } }, 'スキップ');
-      const box = h('div', { class: 'battle' }, h('h3', {}, 'バトル'), h('div', { class: 'arena' }, fighter(a), h('div', { class: 'vs' }, 'VS'), fighter(b)), dieBox, line, h('div', { class: 'row' }, skb, okb));
+      const dieBox = h('div', { class: 'bd' }, face(6)), line = h('div', { class: 'bl' }, `掛け金 ${bet}コイン`), okb = h('button', { class: 'btn', disabled: true, onclick: () => close() }, 'OK'), skb = h('button', { class: 'btn sub2', onclick: () => { skip = true; if (tapRes) { const f = tapRes; tapRes = null; f(); } } }, 'スキップ');
+      let tapRes = null;
+      const rlb = h('button', { class: 'btn', style: 'display:none', onclick: () => { if (tapRes) { const f = tapRes; tapRes = null; f(); } } }, 'ダイスを振る');
+      const box = h('div', { class: 'battle' }, h('h3', {}, 'バトル'), h('div', { class: 'arena' }, fighter(a), h('div', { class: 'vs' }, 'VS'), fighter(b)), dieBox, line, h('div', { class: 'row' }, skb, rlb, okb));
       (async () => {
         await wait(500);
         for (const r of R.rounds) {
           const at = r.atk === a.id ? a : b, df = at === a ? b : a;
+          if (UI.manual && !at.cpu && !skip) {
+            line.innerHTML = `${at.name}の攻撃！<br>ダイスを振ってください`; rlb.style.display = ''; okb.style.display = 'none';
+            await new Promise((r) => { tapRes = r; });
+            rlb.style.display = 'none'; okb.style.display = '';
+          }
           for (let i = 0; i < (skip ? 1 : 6); i++) { dieBox.innerHTML = ''; dieBox.append(face(S.rnd(6) + 1)); await wait(60); }
           dieBox.innerHTML = ''; dieBox.append(face(r.roll));
           const names = r.ev.filter((e) => e.t === 'fire').map((e) => S.name(e.card));
