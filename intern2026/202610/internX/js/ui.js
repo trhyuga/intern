@@ -413,15 +413,36 @@
     d.classList.remove('rolling'); d.innerHTML = ''; d.append(face(v)); SND.sfx('land');
   }
   async function playEvents(ev, p) {
-    for (const e of ev) {
+    let fx = null, fxbox = null, combo = null, nfx = 0;
+    const labelOf = (k) => {
+      const lab = [];
+      for (let j = k + 1; j < ev.length && ev[j].t !== 'fire'; j++) {
+        const x = ev[j];
+        if (x.t === 'coin') lab.push(`${x.n > 0 ? '＋' : '−'}${Math.abs(x.n)}コイン`); else if (x.t === 'step') lab.push(`＋${x.n}マス`);
+        else if (x.t === 'draw') lab.push('カード獲得'); else if (x.t === 'extraRoll') lab.push(`追加出目${x.r}${x.ok === false ? '（無効）' : ''}`);
+        else if (x.t === 'note') lab.push(x.s);
+      }
+      return lab;
+    };
+    for (let k = 0; k < ev.length; k++) {
+      const e = ev[k];
       if (e.t === 'fire') {
-        const k = p.id + ':' + e.slot; UI.hl[k] = 1; renderPanelSlots(); say(`${e.slot + 1}番「${S.name(e.card)}」が発動`); SND.sfx('fire'); await wait(560); delete UI.hl[k]; renderPanelSlots();
+        const key = p.id + ':' + e.slot; UI.hl[key] = 1; renderPanelSlots(); say(`${e.slot + 1}番「${S.name(e.card)}」が発動`); SND.sfx('fire');
+        const board = $('#board');
+        if (board && !fx) { fxbox = h('div', { class: 'fxbox' }); combo = h('div', { class: 'combo' }); fx = h('div', { class: 'fxwrap mfx' }, fxbox, combo); board.append(fx); }
+        if (fx) {
+          nfx++; const lab = labelOf(k); if (!lab.length) lab.push(S.def(e.card).k === 'chain' ? '連鎖！' : '発動');
+          fxbox.append(h('div', { class: 'fxc' }, h('span', { class: 'fxs' }, `${e.slot + 1}番`), cardEl(e.card, { mini: true }), h('i', { class: 'burst' }), h('div', { class: 'fxl' }, lab.join('　'))));
+          if (nfx >= 2) { combo.textContent = `COMBO ×${nfx}`; combo.className = 'combo on'; combo.style.animation = 'none'; void combo.offsetWidth; combo.style.animation = ''; if (nfx >= 3) SND.sfx('lap'); }
+        }
+        await wait(nfx >= 2 ? 520 : 560); delete UI.hl[key]; renderPanelSlots();
       } else if (e.t === 'coin') { SND.sfx(e.n > 0 ? 'coin' : 'lose'); floatText((e.n > 0 ? '+' : '') + e.n, e.n > 0 ? '#f0c862' : '#ff8a97'); say(`${e.n > 0 ? '+' : ''}${e.n}コイン`); await wait(300); }
       else if (e.t === 'extraRoll') { await rollAnim(e.r); say(`追加ロール：${e.r}${e.ok === false ? '（無効）' : ''}`); await wait(350); }
       else if (e.t === 'step') say(`追加移動 +${e.n}マス`);
       else if (e.t === 'draw') { SND.sfx('card'); say(`${S.name(e.card)}（${S.TIERS[e.card.tier].n}）を引いた`); await wait(300); }
       else if (e.t === 'note') say(e.s);
     }
+    if (fx) { await wait(nfx >= 2 ? 650 : 250); fx.classList.add('out'); setTimeout(() => fx.remove(), 250); }
     render();
   }
   function renderPanelSlots() { if (UI.tab === 'slots') renderPanel(); }

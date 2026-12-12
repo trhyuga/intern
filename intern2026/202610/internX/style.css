@@ -374,3 +374,10 @@ svg{display:block}
 #title .prow.mdrow.slim{padding:clamp(3px,.8vh,6px) 4px}
 #title .tbtns{margin-top:clamp(10px,1.8vh,18px)}
 @media (max-height:700px){#title>.hero{height:50px;margin-bottom:8px}#title .logoline{display:none}#title .logo{font-size:min(56px,15vw,8vh)}#title .tbtns .btn{min-height:44px;height:44px}}
+
+/* 移動時のカード連鎖演出（盤面の中央に重ねて表示） */
+.mfx{position:absolute;left:6px;right:6px;top:50%;transform:translateY(-50%);z-index:12;min-height:0;margin:0;padding:22px 6px 10px;border-radius:16px;pointer-events:none;
+  background:radial-gradient(ellipse at 50% 50%,rgba(6,10,24,.86),rgba(6,10,24,.62));box-shadow:0 0 0 1px rgba(240,200,98,.35),0 10px 30px rgba(0,0,0,.55);transition:opacity .25s}
+.mfx.out{opacity:0}
+.mfx .combo{top:2px;right:10px}
+.mfx .fxs{font-size:10px;font-weight:800;color:#cfd6f5;margin-bottom:2px;text-shadow:0 1px 2px #000}
