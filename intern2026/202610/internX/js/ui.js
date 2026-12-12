@@ -541,6 +541,14 @@
     };
     o.refresh(); return o;
   }
+  // CPUの考える時間：即決のこともあれば、迷って数秒かかることもある（接戦ほど長い）
+  function thinkMs(q, price, card) {
+    const margin = S.AI.value(card, G, q) - price;           // 余裕が小さいほど悩む
+    if (Math.random() < 0.2) return 500 + Math.random() * 300;  // たまに即決
+    let ms = 1100 + Math.random() * 1300;
+    if (margin <= 1.5) ms += 700 + Math.random() * 1200;
+    return Math.min(ms, 3800);
+  }
   function passWhy(q, price, card) {
     if (q.coins <= price + 1) return '資金が心もとない';
     if (S.AI.value(card, G, q) <= price) return 'この値段では割に合わない';
@@ -548,7 +556,8 @@
   }
   async function askBid(q, price, card, leader) {
     if (q.cpu) {
-      if (stage) { stage.status(q, '考え中…', 'think'); await wait(650); } else await wait(300);
+      if (stage && stage.hold) { const w = stage.hold; stage.hold = 0; await wait(w); }
+      if (stage) { stage.status(q, '考え中…', 'think'); await wait(thinkMs(q, price, card)); } else await wait(300);
       const b = S.AI.bid(G, q, price, card, leader);
       if (b) { say(`${q.name}：${b}コインで入札`); if (stage) { SND.sfx('bid'); stage.set(b, q); stage.status(q, '最高入札'); stage.log(`${q.name}が ${b}コインで入札`, 'bidl'); } }
       else { say(`${q.name}：パス`); if (stage) { stage.status(q, 'パス', 'pass'); stage.log(`${q.name}はパス（${passWhy(q, price, card)}）`); } }
@@ -577,11 +586,11 @@
   async function runAuction(buyer, t, i) {
     const card = G.shop[t][i];
     say(`${buyer.name}：「${S.name(card)}」の競売を開始（${S.price(card)}コイン〜）`);
-    if (hasHuman()) { stage = openStage(card, buyer, S.price(card)); stage.log(`${buyer.name}が「${S.name(card)}」の競売を開始（${S.price(card)}コイン〜）`); SND.sfx('bid'); await wait(750); } else await wait(500);
+    if (hasHuman()) { stage = openStage(card, buyer, S.price(card)); stage.log(`${buyer.name}が「${S.name(card)}」の競売を開始（${S.price(card)}コイン〜）`); SND.sfx('bid'); await wait(buyer.cpu ? 1800 : 900); } else await wait(500);
     const noted = new Set();
     const onSkip = (q, price) => {
       const key = q.id + ':' + price; if (!stage || noted.has(key)) return; noted.add(key);
-      stage.status(q, '資金不足', 'pass'); stage.log(q.cpu ? `${q.name}は資金不足で参加できません（所持${q.coins}コイン）` : `あなたは所持${q.coins}コインのため、${price}コイン超の入札はできません`);
+      stage.status(q, '資金不足', 'pass'); if (!q.cpu) stage.hold = 1400; stage.log(q.cpu ? `${q.name}は資金不足で参加できません（所持${q.coins}コイン）` : `あなたは所持${q.coins}コインのため、${price}コイン超の入札はできません`);
     };
     const r = await S.auction(G, buyer, card, askBid, onSkip);
     S.buyFaceUp(G, r.winner, t, i, r.price);
