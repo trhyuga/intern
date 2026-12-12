@@ -13,13 +13,23 @@
     if (ctx || disabled) return !!ctx;
     const AC = g.AudioContext || g.webkitAudioContext; if (!AC) { disabled = true; return false; }
     try {
-      ctx = new AC(); master = ctx.createGain(); master.gain.value = 0.9; master.connect(ctx.destination);
+      ctx = new AC(); ctx.onstatechange = () => { if (ctx.state === 'running' && song && timer) nextT = Math.max(nextT, ctx.currentTime + 0.05); }; master = ctx.createGain(); master.gain.value = 0.9; master.connect(ctx.destination);
       sfxG = ctx.createGain(); sfxG.gain.value = 0.55; sfxG.connect(master);
       bgmG = ctx.createGain(); bgmG.gain.value = 0.2; bgmG.connect(master);
     } catch (e) { disabled = true; ctx = null; return false; }
     return true;
   }
-  function unlock() { if (!init()) return; if (ctx.state === 'suspended') ctx.resume(); applyBgm(); }
+  // 音が出る状態へ戻す。iOSでは suspended 以外に interrupted（通話・バックグラウンド復帰後）にもなる
+  function wake() {
+    if (!ctx || ctx.state === 'running') return;
+    try { const r = ctx.resume(); if (r && r.catch) r.catch(() => {}); } catch (e) {}
+  }
+  function silent() { try { const b = ctx.createBuffer(1, 1, 22050), n = ctx.createBufferSource(); n.buffer = b; n.connect(ctx.destination); n.start(0); } catch (e) {} }
+  function unlock() {
+    if (!init()) return;
+    if (ctx.state !== 'running') { silent(); wake(); }
+    applyBgm();
+  }
 
   /* ---- 音の部品 ---- */
   function tone(out, f, dur, type, vol, t, to) {
@@ -60,7 +70,9 @@
     turn: (t) => { tone(sfxG, 660, 0.1, 'sine', 0.25, t); tone(sfxG, 880, 0.22, 'sine', 0.25, t + 0.1); }
   };
   function sfx(name) {
-    if (!st.sfx || disabled || !ctx || ctx.state !== 'running' || !SFX[name]) return;
+    if (!st.sfx || disabled || !SFX[name]) return;
+    if (!ctx) return;
+    if (ctx.state !== 'running') { wake(); return; }   // 止まっていたら起こす（この1音は鳴らない）。次の操作から鳴る
     try { SFX[name](ctx.currentTime + 0.01); } catch (e) {}
   }
 
@@ -117,7 +129,10 @@
   }
   function bgm(name) { want = name; applyBgm(); }
 
-  document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) ctx.suspend(); else if (ctx.state === 'suspended') ctx.resume(); });
+  document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) { try { ctx.suspend(); } catch (e) {} } else wake(); });
+  // 画面に触れるたびに、止まっていれば起こす（iOSは touchend / click でないと解除されないことがある）
+  ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'].forEach((ev) => document.addEventListener(ev, () => { if (ctx && ctx.state !== 'running') { silent(); wake(); } }, { passive: true, capture: true }));
+  g.addEventListener('pageshow', () => wake());
 
   S.snd = {
     st, unlock, sfx, bgm, ready: () => !!ctx && ctx.state === 'running',
