@@ -23,6 +23,7 @@ js/engine.js    ルールエンジン（DOMなし）
 js/ai.js        CPUの思考
 js/ui.js        画面と進行
 js/audio.js     効果音とBGM（音声ファイルなし。ブラウザ内で合成）
+icon.svg / icon-*.png / manifest.webmanifest   ホーム画面に追加するときのアイコン
 feedback/       要望フィードバックのページ（index.html と data.js）
 ```
 

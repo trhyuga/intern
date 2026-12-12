@@ -47,7 +47,7 @@
   function floatText(t, color) { const b = $('#board'); if (!b) return; const e = h('div', { class: 'float', style: color ? `color:${color}` : '' }, t); b.append(e); setTimeout(() => e.remove(), 1200); }
   function cardEl(c, o = {}) {
     const d = S.def(c);
-    return h('div', { class: `card t${c.tier} k-${c.kind}${o.big ? ' big' : ''}${o.dis ? ' dis' : ''}`, onclick: o.onclick },
+    return h('div', { class: `card t${c.tier} k-${c.kind}${o.big ? ' big' : ''}${o.mini ? ' mini' : ''}${o.dis ? ' dis' : ''}`, onclick: o.onclick },
       h('div', { class: 'cband' }, h('span', { class: 'kind' }, c.kind === 'move' ? '移動' : 'バトル'), h('span', { class: 'cost' + (o.price != null && o.price < S.cost(c) ? ' sale' : '') }, o.price != null ? o.price : S.cost(c))),
       icon(d.i, 'cic'), h('div', { class: 'cn' + (d.n.length > 6 ? ' long' : '') }, d.n), h('div', { class: 'cd' }, S.desc(c)), h('div', { class: 'ctier' }, S.TIERS[c.tier].n));
   }
@@ -465,7 +465,8 @@
       const dieBox = h('div', { class: 'bd' }, face(6)), line = h('div', { class: 'bl' }, `掛け金 ${bet}コイン`), okb = h('button', { class: 'btn', disabled: true, onclick: () => close() }, 'OK'), skb = h('button', { class: 'btn sub2', onclick: () => { skip = true; if (tapRes) { const f = tapRes; tapRes = null; f(); } } }, 'スキップ');
       let tapRes = null;
       const rlb = h('button', { class: 'btn', style: 'display:none', onclick: () => { if (tapRes) { const f = tapRes; tapRes = null; f(); } } }, 'ダイスを振る');
-      const box = h('div', { class: 'battle' }, h('h3', {}, 'バトル'), h('div', { class: 'arena' }, fighter(a), h('div', { class: 'vs' }, 'VS'), fighter(b)), dieBox, line, h('div', { class: 'row' }, skb, rlb, okb));
+      const fxbox = h('div', { class: 'fxbox' }), combo = h('div', { class: 'combo' });
+      const box = h('div', { class: 'battle' }, h('h3', {}, 'バトル'), h('div', { class: 'arena' }, fighter(a), h('div', { class: 'vs' }, 'VS'), fighter(b)), dieBox, h('div', { class: 'fxwrap' }, fxbox, combo), line, h('div', { class: 'row' }, skb, rlb, okb));
       (async () => {
         await wait(500);
         for (const r of R.rounds) {
@@ -478,6 +479,25 @@
           if (!skip) SND.sfx('roll');
           for (let i = 0; i < (skip ? 1 : 6); i++) { dieBox.innerHTML = ''; dieBox.append(face(S.rnd(6) + 1)); await wait(60); }
           dieBox.innerHTML = ''; dieBox.append(face(r.roll));
+          // カード効果を1枚ずつ叩きつけて見せる（連鎖が続くとコンボ表示）
+          fxbox.innerHTML = ''; combo.className = 'combo'; combo.textContent = '';
+          const fires = r.ev.map((e, k) => ({ e, k })).filter((x) => x.e.t === 'fire');
+          if (!fires.length) fxbox.append(h('div', { class: 'fxnone' }, `出目${r.roll}${r.bonus ? `＋${r.bonus}` : ''}：発動するカードなし`));
+          let nfx = 0;
+          for (const { e, k } of fires) {
+            const lab = [];
+            for (let j = k + 1; j < r.ev.length && r.ev[j].t !== 'fire'; j++) {
+              const x = r.ev[j];
+              if (x.t === 'dmg') lab.push(`＋${x.n}ダメージ`); else if (x.t === 'heal') lab.push(`HP＋${x.n}`);
+              else if (x.t === 'note') lab.push(x.s); else if (x.t === 'extraRoll') lab.push(`追加出目${x.r}${x.ok === false ? '（無効）' : ''}`);
+            }
+            const dk = S.def(e.card).k;
+            if (!lab.length) lab.push(dk === 'chain' ? '連鎖！' : '発動');
+            nfx++;
+            fxbox.append(h('div', { class: 'fxc' + (skip ? ' quick' : '') }, cardEl(e.card, { mini: true }), h('i', { class: 'burst' }), h('div', { class: 'fxl' }, lab.join('　'))));
+            if (nfx >= 2) { combo.textContent = `COMBO ×${nfx}`; combo.className = 'combo on'; combo.style.animation = 'none'; void combo.offsetWidth; combo.style.animation = ''; }
+            if (!skip) { SND.sfx('fire'); await wait(460); } else await wait(30);
+          }
           const names = r.ev.filter((e) => e.t === 'fire').map((e) => S.name(e.card));
           let t = `${at.name}の攻撃！ 出目${r.roll}${r.bonus ? `＋${r.bonus}` : ''}`;
           if (names.length) t += `／${names.join('・')}`;
