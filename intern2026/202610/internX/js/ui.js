@@ -108,7 +108,7 @@
     draw();
     const mdBtn = h('button', { class: 'tg' + (st.manual ? '' : ' cpu'), onclick: () => { st.manual = !st.manual; try { localStorage.setItem('saikosu.manualDice', st.manual ? '1' : '0'); } catch (e) {} mdBtn.textContent = st.manual ? 'ON' : 'OFF'; mdBtn.className = 'tg mdt' + (st.manual ? ' on' : ''); } }, st.manual ? 'ON' : 'OFF');
     mdBtn.className = 'tg mdt' + (st.manual ? ' on' : '');
-    const mdRow = h('div', { class: 'prow mdrow' }, h('div', { class: 'nm' }, h('div', {}, 'ダイスを自分で振る'), h('small', {}, '先手決め・バトルで、人間のプレイヤーがボタンで振ります')), mdBtn);
+    const mdRow = h('div', { class: 'prow mdrow slim' }, h('div', { class: 'nm' }, h('div', {}, 'ダイスを自分で振る')), mdBtn);
     sec.append(
       h('div', { class: 'hero' }, h('img', { src: 'img/board.jpg', alt: '', draggable: 'false' })),
       h('div', { class: 'logowrap' }, h('div', { class: 'logo' }, h('span', { class: 'lb' }, 'サイコス'), h('span', { class: 'lf' }, 'サイコス')), h('div', { class: 'logoline' }, h('i'), h('b', {}, 'SAIKOSU'), h('i'))),

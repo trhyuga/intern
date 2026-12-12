@@ -360,3 +360,17 @@ svg{display:block}
 .alog div:first-child{color:#fff}.alog .bidl{color:var(--gold)}
 .aact{margin-top:6px}.aact .lead{margin:6px 0 0}
 .awin{margin-top:8px;text-align:center;font-size:18px;font-weight:800;color:var(--gold);animation:pricepop .5s ease}
+
+/* タイトル画面：縦持ちでも「ゲーム開始」まで1画面に収める（画面の高さに合わせて縮める） */
+#title{padding-top:calc(var(--safe-t) + 12px);padding-bottom:calc(var(--safe-b) + 14px)}
+#title>.hero{aspect-ratio:auto;height:clamp(64px,15vh,150px);margin-bottom:clamp(8px,1.8vh,16px)}
+#title .logo{font-size:min(68px,17.5vw,8vh)}
+#title .logowrap{margin:0 0 clamp(6px,1.6vh,14px);gap:clamp(4px,1vh,10px)}
+#title .setup{padding:clamp(8px,1.4vh,14px) 14px}
+#title .setup h4{margin-bottom:clamp(4px,1vh,10px)}
+#title .seg{margin-bottom:clamp(4px,1vh,10px)}
+#title .seg button{padding:clamp(5px,1vh,9px) 0}
+#title .prow{padding:clamp(3px,.8vh,8px) 4px}
+#title .prow.mdrow.slim{padding:clamp(3px,.8vh,6px) 4px}
+#title .tbtns{margin-top:clamp(10px,1.8vh,18px)}
+@media (max-height:700px){#title>.hero{height:50px;margin-bottom:8px}#title .logoline{display:none}#title .logo{font-size:min(56px,15vw,8vh)}#title .tbtns .btn{min-height:44px;height:44px}}
