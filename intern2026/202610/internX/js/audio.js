@@ -65,6 +65,13 @@
     hit: (t) => { noise(sfxG, 0.2, 0.7, t, 'lowpass', 1800, 200); tone(sfxG, 160, 0.22, 'sine', 0.8, t, 45); tone(sfxG, 880, 0.06, 'square', 0.15, t); },
     block: (t) => { tone(sfxG, 300, 0.18, 'square', 0.2, t); tone(sfxG, 450, 0.12, 'square', 0.15, t + 0.02); noise(sfxG, 0.08, 0.2, t, 'highpass', 3000); },
     win: (t) => [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(sfxG, f, i > 3 ? 0.32 : 0.16, 'triangle', 0.3, t + i * 0.13)),
+    fanfare: (t) => {
+      const n = (f, d, o, v = 0.24) => { tone(sfxG, f, d, 'sawtooth', v * 0.55, t + o); tone(sfxG, f * 2, d, 'square', v * 0.22, t + o); tone(sfxG, f / 2, d, 'triangle', v * 0.5, t + o); };
+      [[392, 0.11, 0], [392, 0.11, 0.14], [392, 0.11, 0.28], [523, 0.5, 0.42], [659, 0.11, 1.05], [659, 0.11, 1.19], [659, 0.11, 1.33], [784, 1.0, 1.47]].forEach((x) => n(x[0], x[1], x[2]));
+      [523, 659, 784].forEach((f) => tone(sfxG, f, 1.3, 'triangle', 0.16, t + 1.47));
+      kick(sfxG, t, 0.9); kick(sfxG, t + 0.42, 0.8); kick(sfxG, t + 1.47, 1.0); noise(sfxG, 1.4, 0.32, t + 1.47, 'highpass', 5000);
+      [1047, 1319, 1568, 2093, 1568, 2093].forEach((f, i) => tone(sfxG, f, 0.2, 'triangle', 0.16, t + 2.55 + i * 0.09));
+    },
     bad: (t) => [392, 330, 262].forEach((f, i) => tone(sfxG, f, 0.3, 'sawtooth', 0.14, t + i * 0.16)),
     bid: (t) => { tone(sfxG, 880, 0.08, 'square', 0.12, t); tone(sfxG, 1175, 0.12, 'square', 0.12, t + 0.08); },
     turn: (t) => { tone(sfxG, 660, 0.1, 'sine', 0.25, t); tone(sfxG, 880, 0.22, 'sine', 0.25, t + 0.1); }

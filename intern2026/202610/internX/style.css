@@ -382,3 +382,19 @@ svg{display:block}
 .mfx .combo{top:2px;right:10px}
 .mfx .fxs{font-size:10px;font-weight:800;color:#cfd6f5;margin-bottom:2px;text-shadow:0 1px 2px #000}
 #title .setup h4 .hint{font-weight:400;letter-spacing:0;font-size:11px}
+
+/* 勝利演出（100点到達） */
+.vict{position:absolute;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(ellipse at 50% 45%,rgba(60,40,5,.9),rgba(4,6,16,.96));opacity:0;transition:opacity .35s}
+.vict.in{opacity:1}.vict.out{opacity:0}
+.vict .rays{position:absolute;left:50%;top:44%;width:900px;height:900px;margin:-450px 0 0 -450px;background:repeating-conic-gradient(from 0deg,rgba(240,200,98,.22) 0 7deg,transparent 7deg 22deg);-webkit-mask:radial-gradient(circle,#000 8%,transparent 62%);mask:radial-gradient(circle,#000 8%,transparent 62%);animation:spin 14s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.vict i{position:absolute;top:-16px;width:9px;height:15px;border-radius:2px;opacity:.95;animation:conf linear infinite}
+@keyframes conf{to{top:105%;margin-left:30px}}
+.vbox{position:relative;text-align:center;padding:0 20px;animation:vpop .8s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes vpop{0%{transform:scale(.2);opacity:0}100%{transform:none;opacity:1}}
+.vcrown{font-size:64px;animation:vb 1s ease-in-out infinite alternate;filter:drop-shadow(0 6px 14px rgba(240,200,98,.7))}
+@keyframes vb{to{transform:translateY(-10px) rotate(-6deg)}}
+.vt{font-size:min(60px,15vw);font-weight:900;font-style:italic;letter-spacing:.06em;background:linear-gradient(180deg,#fffbe0 0%,#ffe9a0 35%,#f0c862 50%,#b27a1c 52%,#f0c862 75%,#fff0b0);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 0 #4a2e08) drop-shadow(0 0 22px rgba(240,200,98,.6))}
+.vn{margin-top:6px;font-size:30px;font-weight:900;text-shadow:0 0 18px currentColor,0 2px 4px #000}
+.vs{margin-top:6px;font-size:15px;color:#f0c862;font-weight:700}
+.vbox small{display:block;margin-top:26px;color:#8d97bb;font-size:11px}

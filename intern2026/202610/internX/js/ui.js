@@ -147,6 +147,7 @@
     const first = cand[0];
     const dieCell = (x, fixed) => h('div', { style: 'text-align:center' }, h('div', { style: 'font-size:11px;color:#8d97bb;margin-bottom:4px' }, cfg[x.i].name), fixed ? fa(x.r, 'width:46px;height:46px;border-radius:13px') : h('div', { class: 'qdie' }, '?'));
     if (!(UI.manual && hc > 0)) {
+      SND.sfx('roll'); setTimeout(() => SND.sfx('land'), 420 * UI.speed);
       await sheet((close) => h('div', {}, h('h3', {}, '先手決め'), h('p', { class: 'lead' }, 'サイコロの大きい目の人から始めます'),
         shown.map((rs, k) => h('div', { class: 'srow', style: 'justify-content:center;gap:16px' }, k ? h('small', { style: 'color:#8d97bb' }, '振り直し') : null, rs.map((x) => dieCell(x, true)))),
         h('p', { class: 'lead', style: 'margin-top:14px' }, `先手は ${cfg[first].name}`),
@@ -162,9 +163,9 @@
             list.append(h('div', { class: 'srow', style: 'justify-content:center;gap:16px' }, k ? h('small', { style: 'color:#8d97bb' }, '振り直し') : null, cells));
             const b = h('button', { class: 'btn' }, 'サイコロを振る'); row.innerHTML = ''; row.append(b);
             await new Promise((r) => { b.onclick = r; });
-            row.innerHTML = '';
+            row.innerHTML = ''; SND.sfx('roll');
             for (let i = 0; i < 8; i++) { cells.forEach((c) => { c.lastChild.replaceWith(fa(S.rnd(6) + 1, 'width:46px;height:46px;border-radius:13px')); }); await wait(70); }
-            rs.forEach((x, j) => cells[j].lastChild.replaceWith(fa(x.r, 'width:46px;height:46px;border-radius:13px')));
+            rs.forEach((x, j) => cells[j].lastChild.replaceWith(fa(x.r, 'width:46px;height:46px;border-radius:13px'))); SND.sfx('land');
             await wait(400);
           }
           foot.textContent = `先手は ${cfg[first].name}`;
@@ -657,9 +658,21 @@
   }
 
   /* ---------- 結果 ---------- */
-  function showResult() {
+  // 100点到達：ファンファーレと勝利演出（タップで飛ばせる）
+  async function victory(w) {
+    const colors = ['#f0c862', '#ff6b7a', '#5ec8ff', '#8be36a', '#c79bff', '#fff3c0'];
+    const conf = Array.from({ length: 46 }, () => h('i', { style: `left:${Math.random() * 100}%;background:${colors[S.rnd(colors.length)]};animation-delay:${(Math.random() * 1.6).toFixed(2)}s;animation-duration:${(2.2 + Math.random() * 1.6).toFixed(2)}s;transform:rotate(${S.rnd(360)}deg)` }));
+    const ov = h('div', { class: 'vict' }, h('div', { class: 'rays' }), ...conf,
+      h('div', { class: 'vbox' }, h('div', { class: 'vcrown' }, '👑'), h('div', { class: 'vt' }, 'VICTORY'), h('div', { class: 'vn', style: `color:${pc(w)}` }, w.name), h('div', { class: 'vs' }, `${w.score}点 ・ 100点に到達！`), h('small', {}, 'タップでスキップ')));
+    app.append(ov); requestAnimationFrame(() => ov.classList.add('in'));
+    SND.bgm(null); SND.sfx('fanfare');
+    await new Promise((r) => { ov.onclick = r; wait(4200).then(r); });
+    ov.classList.add('out'); setTimeout(() => ov.remove(), 300);
+  }
+  async function showResult() {
     const rk = S.ranking(G), top = rk[0].score;
-    SND.bgm(null); SND.sfx(rk[0].cpu ? 'bad' : 'win');
+    if (G.final && rk[0].score >= S.GOAL) await victory(rk[0]);
+    SND.bgm(null); if (!(G.final && rk[0].score >= S.GOAL && !rk[0].cpu)) SND.sfx(rk[0].cpu ? 'bad' : 'win');
     sheet((close) => h('div', {}, h('h3', {}, 'ゲーム終了'), h('p', { class: 'lead' }, G.final ? '100点に到達しました' : `${S.ROUNDS}ラウンドが終わりました`),
       rk.map((p, i) => h('div', { class: 'rank' + (p.score === top ? ' first' : '') }, h('div', { class: 'no' }, p.score === top ? '👑' : i + 1), h('div', { class: 'nm', style: `color:${pc(p)}` }, p.name, h('small', {}, `コイン${p.coins}・${p.laps}周`)), h('div', { class: 'pt' }, p.score + '点'))),
       h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => location.reload() }, 'もう一度遊ぶ'))), { lock: true, center: true });
