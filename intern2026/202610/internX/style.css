@@ -398,3 +398,10 @@ svg{display:block}
 .vn{margin-top:6px;font-size:30px;font-weight:900;text-shadow:0 0 18px currentColor,0 2px 4px #000}
 .vs{margin-top:6px;font-size:15px;color:#f0c862;font-weight:700}
 .vbox small{display:block;margin-top:26px;color:#8d97bb;font-size:11px}
+
+/* モンスターマス */
+.tile.monster{background:linear-gradient(160deg,#b58cff,#4a2a96);color:#fff;box-shadow:0 0 0 2px #e4d3ff,0 0 16px rgba(160,110,255,.75),0 4px 12px rgba(0,0,0,.5)}
+.tile.monster .ic{font-size:calc(var(--ts)*.5)}
+.tile.monster .tt{position:absolute;left:0;right:0;bottom:1px;text-align:center;font-size:8px;font-weight:800;opacity:.9;letter-spacing:.02em}
+.mon-big{margin-top:10px;font-size:76px;text-align:center;line-height:1.1;animation:vb 1s ease-in-out infinite alternate;filter:drop-shadow(0 8px 14px rgba(0,0,0,.6))}
+.mon-n{text-align:center;font-size:22px;font-weight:900;color:#e4d3ff;margin-bottom:6px}

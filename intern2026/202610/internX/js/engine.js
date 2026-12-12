@@ -95,17 +95,23 @@
     const b = S.BOARD[p.pos];
     if (b.t === 'coin') { const n = S.coinAt(p, p.pos); p.coins += n; return { t: 'coin', n }; }
     if (b.t === 'card') { const c = S.draw(G, b.d); if (c) p.hand.push(c); return { t: 'card', card: c, d: b.d }; }
+    if (b.t === 'monster') return { t: 'monster', m: S.pickMonster() };
     return { t: 'battle' };
+  };
+  S.pickMonster = function () {
+    const tot = S.MONSTERS.reduce((a, m) => a + m.w, 0); let r = Math.random() * tot;
+    for (const m of S.MONSTERS) { r -= m.w; if (r < 0) return m; }
+    return S.MONSTERS[0];
   };
 
   /* ---- バトル（結果を最後まで計算し、ラウンドの記録を返す） ---- */
   S.runBattle = function (G, a, b, bet) {
-    [a, b].forEach((x) => { x.hp = S.HP; x.nextRoll = 0; x.guard = 0; x.counter = 0; x.betBonus = 0; });
+    [a, b].forEach((x) => { x.hp = x.maxHp || S.HP; x.nextRoll = 0; x.guard = 0; x.counter = 0; x.betBonus = 0; });
     bet = Math.max(0, Math.min(bet, a.coins, b.coins));
     const rounds = []; let atk = a, def = b, winner = null;
     for (let n = 0; n < 60 && !winner; n++) {
       const ctx = { kind: 'battle', fired: new Set(), ev: [], dmg: 0 };
-      const r = rnd(6) + 1, bonus = atk.nextRoll; atk.nextRoll = 0;
+      const r = rnd(6) + 1, bonus = atk.nextRoll + (atk.atkBonus || 0); atk.nextRoll = 0;
       ctx.dmg = r + bonus;
       fireSlot(G, atk, r - 1, ctx);
       let dmg = ctx.dmg; const red = Math.min(def.guard, dmg); dmg -= red; if (red) def.guard = 0;
@@ -123,6 +129,15 @@
     const bonus = S.BANK_BONUS + winner.betBonus; winner.coins += bonus;
     [a, b].forEach((x) => { x.nextRoll = 0; x.guard = 0; x.counter = 0; x.betBonus = 0; });
     return { rounds, winner, loser, bet, win, bonus };
+  };
+
+  // モンスター戦：バトルと同じ方式（先攻は止まった人）。勝てば銀行から報酬、負ければ少額を失う
+  S.runMonster = function (G, p, m) {
+    const mon = { id: 'm', name: m.e + ' ' + m.n, cpu: true, monster: true, def: m, slots: [[], [], [], [], [], []], coins: 0, score: 0, laps: 0, maxHp: m.hp, atkBonus: m.atk, hp: m.hp, nextRoll: 0, guard: 0, counter: 0, betBonus: 0 };
+    const R = S.runBattle(G, p, mon, 0);
+    R.monster = m; R.mon = mon; R.reward = 0; R.penalty = 0;
+    if (R.winner === p) { R.reward = m.reward; p.coins += m.reward; } else { R.penalty = Math.min(p.coins, m.penalty); p.coins -= R.penalty; }
+    return R;
   };
 
   /* ---- ショップ ---- */

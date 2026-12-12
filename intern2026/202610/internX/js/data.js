@@ -18,11 +18,19 @@
   // 周回ボード15マス（1〜15）。coin=お金 / card=カード（d=山 0小 1中） / battle
   // 配置はルール v0.1：1=カード中（スタート）／2=コイン1／3=コイン2／4=カード小／5=バトル／6=コイン3／7=カード小／8=コイン2／9=カード小／10=コイン1／11=バトル／12=コイン3／13=カード小／14=コイン4／15=バトル
   S.BOARD = [
-    { t: 'card', d: 1, start: true }, { t: 'coin', v: 1 }, { t: 'coin', v: 2 }, { t: 'card', d: 0 }, { t: 'battle' },
+    { t: 'card', d: 1, start: true }, { t: 'monster' }, { t: 'coin', v: 2 }, { t: 'card', d: 0 }, { t: 'battle' },
     { t: 'coin', v: 3 }, { t: 'card', d: 0 }, { t: 'coin', v: 2 }, { t: 'card', d: 0 }, { t: 'coin', v: 1 },
     { t: 'battle' }, { t: 'coin', v: 3 }, { t: 'card', d: 0 }, { t: 'coin', v: 4 }, { t: 'battle' }
   ];
   S.START = 0;
+
+  // モンスターマス（要望により追加。コインマス1つをモンスターマスに置き換え、1周15マスは変えない）
+  // hp=体力 / atk=攻撃のたびに出目へ足す値 / reward=倒したときに銀行からもらうコイン（強いほど多い）/ penalty=負けたときに失うコイン / w=出やすさ
+  S.MONSTERS = [
+    { id: 'slime', n: 'スライム', e: '🟢', hp: 14, atk: 0, reward: 2, penalty: 1, w: 6 },
+    { id: 'golem', n: 'ゴーレム', e: '🗿', hp: 18, atk: 1, reward: 5, penalty: 2, w: 3 },
+    { id: 'dragon', n: 'ドラゴン', e: '🐉', hp: 24, atk: 2, reward: 9, penalty: 3, w: 1 }
+  ];
 
   const chainTxt = ['右隣のスロットも発動', '両隣のスロットも発動', '両隣と2つ先のスロットも発動'];
 
@@ -72,6 +80,7 @@
     heart: '<path d="M12 20.5s-7.5-4.6-7.5-10.3A4.2 4.2 0 0 1 12 7.7a4.2 4.2 0 0 1 7.5 2.5c0 5.7-7.5 10.3-7.5 10.3z"/>',
     bet: '<circle cx="12" cy="12" r="8.2"/><path d="M12 7.4l1.5 3.1 3.3.4-2.4 2.3.6 3.3-3-1.6-3 1.6.6-3.3-2.4-2.3 3.3-.4z"/>',
     counter: '<path d="M20 12a8 8 0 1 1-2.6-5.9M20.4 3.8V9h-5.2"/>',
+    monster: '<path d="M5 20V11a7 7 0 0 1 14 0v9l-2.3-2-2.4 2-2.3-2-2.3 2-2.4-2z"/><circle cx="9.5" cy="11.5" r="1.3" fill="currentColor"/><circle cx="14.5" cy="11.5" r="1.3" fill="currentColor"/><path d="M6.5 5.5L4.5 2.5M17.5 5.5l2-3"/>',
     flag: '<path d="M6 21V4M6 5h11l-2.4 3.5L17 12H6"/>',
     swords: '<path d="M5 5l14 14M19 5L5 19M5 5h4M5 5v4M19 5h-4M19 5v4"/>',
     card: '<rect x="5.5" y="3" width="13" height="18" rx="2.5"/><path d="M9 8.5h6M9 12h6"/>'

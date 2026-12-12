@@ -27,7 +27,7 @@
   const fa = (n, css, cls = '') => { const e = face(n, cls); e.style.cssText = css; return e; };
   const cur = () => G.players[G.cur];
   const humans = () => G.players.filter((p) => !p.cpu).length;
-  const pc = (p) => PCOL[p.id % 4];
+  const pc = (p) => (p.monster ? '#ff6b7a' : PCOL[p.id % 4]);
 
   /* ---------- 共通部品 ---------- */
   function sheet(render, o = {}) {
@@ -121,7 +121,7 @@
     sheet((close) => h('div', {}, h('h3', {}, 'あそびかた'), h('div', { class: 'rules', html: `
       <h4>目的</h4><p>コインを得点に交換して <b>100点</b> を目指します。20ラウンド終了でも終わり、いちばん得点が高い人の勝ちです。</p>
       <h4>1手番の流れ</h4><ul><li><b>① ロール</b>：サイコロを振り、出目と同じ番号のスロットにあるカード（移動用）が発動。連鎖もあり、同じカードは1手番に1回まで。</li><li><b>② 移動</b>：出目の数だけ進み、止まったマスの効果。</li><li><b>③ ショップ</b>：場のカードは競売、伏せの山札は固定価格。1手番に最大5枚。</li><li><b>④ ビルド</b>：手札をスロットに置く（コスト無し・枚数制限なし）。外すときはコストの半額を払い、捨て札へ。</li></ul>
-      <h4>マス</h4><ul><li>コイン：額＋自分の周回数（スタートの通過回数）</li><li>カード：山から1枚引く（スタートは中、ほかは小）</li><li>バトル：相手を1人選び、掛け金を決めて勝負</li></ul>
+      <h4>マス</h4><ul><li>コイン：額＋自分の周回数（スタートの通過回数）</li><li>カード：山から1枚引く（スタートは中、ほかは小）</li><li>バトル：相手を1人選び、掛け金を決めて勝負</li><li>モンスター：スライム・ゴーレム・ドラゴンのどれかがランダムに現れ、1対1で戦う（強いほど出にくい）。勝つと銀行から報酬、負けると少しだけコインを失う</li></ul>
       <h4>バトル</h4><p>止まった人が先攻。HPは20。交互にサイコロを振り、出目がダメージ。出目のスロットのバトル用カードも発動。勝者は掛け金を奪い、銀行から少額ももらいます。</p>
       <h4>カード</h4><p>枠の色が強さです：<b>銅＝小</b>／<b>銀＝中</b>／<b>金＝強</b>。青い帯が移動用、赤い帯がバトル用。</p>
       <div class="pics"><img src="img/cards_move.jpg" alt=""><img src="img/cards_battle.jpg" alt=""></div>
@@ -232,6 +232,7 @@
       e.append(h('span', { class: 'ix' }, i + 1));
       if (t.t === 'coin') e.append(h('span', { class: 'tn' }, t.v));
       else if (t.t === 'card') e.append(icon('card'), h('span', { class: 'tt' }, S.TIERS[t.d].n));
+      else if (t.t === 'monster') e.append(icon('monster'), h('span', { class: 'tt' }, '魔物'));
       else e.append(icon('swords'));
       if (t.start) e.append(icon('flag', 'flag'));
       b.append(e); return e;
@@ -455,7 +456,8 @@
       say(`${p.name}：${S.TIERS[L.d].n}の山から「${S.name(L.card)}」を引いた`); SND.sfx('card');
       if (!p.cpu) await sheet((close) => h('div', {}, h('h3', {}, 'カードを獲得！'), h('p', { class: 'lead' }, `${S.TIERS[L.d].n}の山から引きました`), h('div', { class: 'center-card' }, cardEl(L.card, { big: true })), h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => close() }, '手札に加える'))), { lock: true, center: true });
       else await wait(650);
-    } else await doBattle(p);
+    } else if (L.t === 'monster') await doMonster(p, L.m);
+    else await doBattle(p);
   }
 
   /* ---------- バトル ---------- */
@@ -479,12 +481,21 @@
     const R = S.runBattle(G, p, opp, bet);
     await battleView(p, opp, bet, R); render();
   }
+  async function doMonster(p, m) {
+    say(`${p.name}：モンスターマス！ ${m.e}${m.n}が現れた`); SND.sfx('battle');
+    if (!p.cpu) await sheet((close) => h('div', {}, h('h3', {}, 'モンスター出現！'), h('div', { class: 'mon-big' }, m.e), h('div', { class: 'mon-n' }, m.n),
+      h('p', { class: 'lead' }, `体力 ${m.hp} ／ 攻撃 出目＋${m.atk} ／ 倒すと ${m.reward}コイン（＋銀行）／ 負けると ${m.penalty}コイン失う`),
+      h('div', { class: 'row' }, h('button', { class: 'btn danger', onclick: () => close() }, '戦う！'))), { lock: true, center: true });
+    else await wait(600);
+    const R = S.runMonster(G, p, m);
+    await battleView(p, R.mon, 0, R); render();
+  }
   async function battleView(a, b, bet, R) {
     let skip = false;
     await sheet((close) => {
       const hpb = {}, hpv = {}, fi = {};
-      const fighter = (x) => { hpb[x.id] = h('div', { style: 'width:100%' }); hpv[x.id] = h('div', { class: 'hv' }, `HP ${S.HP}/${S.HP}`); fi[x.id] = h('div', { class: 'fi', style: `--c:${pc(x)}` }, h('div', { class: 'nm' }, h('i'), x.name), h('div', { class: 'hpb' }, hpb[x.id]), hpv[x.id]); return fi[x.id]; };
-      const dieBox = h('div', { class: 'bd' }, face(6)), line = h('div', { class: 'bl' }, `掛け金 ${bet}コイン`), okb = h('button', { class: 'btn', disabled: true, onclick: () => close() }, 'OK'), skb = h('button', { class: 'btn sub2', onclick: () => { skip = true; if (tapRes) { const f = tapRes; tapRes = null; f(); } } }, 'スキップ');
+      const fighter = (x) => { hpb[x.id] = h('div', { style: 'width:100%' }); hpv[x.id] = h('div', { class: 'hv' }, `HP ${x.maxHp || S.HP}/${x.maxHp || S.HP}`); fi[x.id] = h('div', { class: 'fi', style: `--c:${pc(x)}` }, h('div', { class: 'nm' }, h('i'), x.name), h('div', { class: 'hpb' }, hpb[x.id]), hpv[x.id]); return fi[x.id]; };
+      const dieBox = h('div', { class: 'bd' }, face(6)), line = h('div', { class: 'bl' }, R.monster ? `${R.monster.n}（倒すと${R.monster.reward}コイン）` : `掛け金 ${bet}コイン`), okb = h('button', { class: 'btn', disabled: true, onclick: () => close() }, 'OK'), skb = h('button', { class: 'btn sub2', onclick: () => { skip = true; if (tapRes) { const f = tapRes; tapRes = null; f(); } } }, 'スキップ');
       let tapRes = null;
       const rlb = h('button', { class: 'btn', style: 'display:none', onclick: () => { if (tapRes) { const f = tapRes; tapRes = null; f(); } } }, 'ダイスを振る');
       const fxbox = h('div', { class: 'fxbox' }), combo = h('div', { class: 'combo' });
@@ -525,11 +536,17 @@
           if (names.length) t += `／${names.join('・')}`;
           t += `<br>→ ${r.dmg}ダメージ` + (r.red ? `（防御-${r.red}）` : '') + (r.back ? `　カウンター${r.back}！` : '');
           line.innerHTML = t; SND.sfx(r.dmg > 0 ? 'hit' : 'block'); fi[df.id].classList.add('hit'); setTimeout(() => fi[df.id].classList.remove('hit'), 420);
-          [a, b].forEach((x) => { const v = r.hp[x.id]; hpb[x.id].style.width = (v / S.HP * 100) + '%'; hpb[x.id].parentNode.classList.toggle('low', v <= 6); hpv[x.id].textContent = `HP ${v}/${S.HP}`; });
+          [a, b].forEach((x) => { const v = r.hp[x.id], mx = x.maxHp || S.HP; hpb[x.id].style.width = (v / mx * 100) + '%'; hpb[x.id].parentNode.classList.toggle('low', v <= 6); hpv[x.id].textContent = `HP ${v}/${mx}`; });
           await wait(skip ? 120 : 1000);
         }
+        if (R.monster) {
+          const won = R.winner === a;
+          line.innerHTML = won ? `<b style="color:#f0c862">${R.monster.n}を倒した！</b><br>報酬 ${R.reward}コイン＋銀行 ${R.bonus}コイン` : `<b style="color:#ff8a97">${R.monster.n}に敗れた…</b><br>${R.penalty}コイン失った`;
+          say(won ? `${a.name}が${R.monster.n}を倒した（+${R.reward + R.bonus}コイン）` : `${a.name}は${R.monster.n}に敗れた（-${R.penalty}コイン）`); SND.sfx(won ? (a.cpu ? 'lose' : 'win') : (a.cpu ? 'win' : 'lose'));
+          if (won && R.monster.id === 'dragon') floatText('ドラゴン討伐！', '#f0c862');
+        } else {
         line.innerHTML = `<b style="color:#f0c862">${R.winner.name} の勝利！</b><br>掛け金 ${R.win}コイン＋銀行 ${R.bonus}コイン`;
-        say(`${R.winner.name}がバトルに勝利（+${R.win + R.bonus}コイン）`); SND.sfx(R.winner.cpu ? 'lose' : 'win');
+        say(`${R.winner.name}がバトルに勝利（+${R.win + R.bonus}コイン）`); SND.sfx(R.winner.cpu ? 'lose' : 'win'); }
         skb.style.display = 'none'; okb.disabled = false;
         if (a.cpu && b.cpu) { await wait(1600); close(); }
       })();
