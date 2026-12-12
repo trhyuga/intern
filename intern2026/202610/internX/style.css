@@ -336,3 +336,27 @@ svg{display:block}
 @keyframes burst{0%{transform:scale(.3);opacity:1}100%{transform:scale(9);opacity:0}}
 @keyframes pop{0%{transform:scale(.4);opacity:0}70%{transform:scale(1.18);opacity:1}100%{transform:scale(1);opacity:1}}
 @keyframes cpulse{0%{transform:scale(2.2) rotate(-8deg)}100%{transform:scale(1) rotate(0)}}
+
+/* 競売ステージ */
+.auc .sheet{padding:14px 14px 16px}
+.acard{display:flex;gap:14px;align-items:center;justify-content:center;margin:6px 0 10px}
+.acard .card{flex:0 0 auto;transform:scale(.82);transform-origin:center;margin:-10px -8px}
+.aprice{text-align:center}.aprice small{display:block;color:var(--mute);font-size:11px}
+.aprice div{font-size:15px;color:var(--mute)}
+.aprice b{display:inline-block;font-size:44px;color:var(--gold);font-variant-numeric:tabular-nums;line-height:1.1}
+.aprice b.pop{animation:pricepop .45s ease}
+@keyframes pricepop{0%{transform:scale(1.7);filter:brightness(1.8)}100%{transform:none;filter:none}}
+.arows{display:flex;flex-direction:column;gap:5px}
+.arow{display:grid;grid-template-columns:minmax(0,1fr) auto auto 78px;gap:8px;align-items:center;padding:7px 10px;border-radius:12px;background:rgba(255,255,255,.06);font-size:13px;border:1px solid transparent}
+.arow.top{border-color:var(--gold);background:rgba(240,200,90,.12)}
+.arow.me .an{color:#9fe3ff}
+.arow .an{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+.arow .at{font-size:11px;color:var(--mute);background:rgba(255,255,255,.08);border-radius:8px;padding:1px 6px;white-space:nowrap}
+.arow .ac b{margin-left:3px;font-variant-numeric:tabular-nums}
+.arow em{font-style:normal;font-size:11px;text-align:right;color:var(--gold);white-space:nowrap}
+.arow em.pass{color:var(--mute)}.arow em.think{color:#9fe3ff;animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.35}}
+.alog{margin-top:10px;min-height:44px;font-size:12px;line-height:1.6;color:var(--mute)}
+.alog div:first-child{color:#fff}.alog .bidl{color:var(--gold)}
+.aact{margin-top:6px}.aact .lead{margin:6px 0 0}
+.awin{margin-top:8px;text-align:center;font-size:18px;font-weight:800;color:var(--gold);animation:pricepop .5s ease}

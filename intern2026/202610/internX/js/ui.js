@@ -516,8 +516,55 @@
   }
 
   /* ---------- ショップ ---------- */
+  /* ---- 競売ステージ（人間が参加している対局では、CPU同士の競りも見えるように表示する） ---- */
+  let stage = null;
+  const hasHuman = () => G.players.some((x) => !x.cpu);
+  function openStage(card, buyer, price) {
+    const ov = h('div', { class: 'ov center auc' }), box = h('div', { class: 'sheet' });
+    const priceB = h('b', {}), leadS = h('span', {}), logE = h('div', { class: 'alog' }), act = h('div', { class: 'aact' });
+    const rows = {};
+    G.players.forEach((q) => {
+      const coin = h('b', {}), st = h('em', {});
+      rows[q.id] = { el: h('div', { class: 'arow' + (q.cpu ? '' : ' me') }, h('span', { class: 'an' }, q.name), h('span', { class: 'at' }, q.cpu ? `${S.AI.tag(q)}` : 'あなた'), h('span', { class: 'ac' }, '💰', coin), st), coin, st };
+    });
+    box.append(h('h3', {}, '競売'), h('div', { class: 'acard' }, cardEl(card, { price: S.price(card) }), h('div', { class: 'aprice' }, h('small', {}, '現在の価格'), h('div', {}, priceB, ' コイン'), h('small', {}, '最高入札：', leadS))),
+      h('div', { class: 'arows' }, ...G.players.map((q) => rows[q.id].el)), logE, act);
+    ov.append(box); app.append(ov); requestAnimationFrame(() => requestAnimationFrame(() => ov.classList.add('in')));
+    const o = {
+      price, leader: buyer,
+      refresh() { priceB.textContent = o.price; leadS.textContent = o.leader.name; G.players.forEach((q) => { rows[q.id].coin.textContent = q.coins; rows[q.id].el.classList.toggle('top', q === o.leader); if (q === o.leader) rows[q.id].st.textContent = '最高入札'; else if (rows[q.id].st.textContent === '最高入札') rows[q.id].st.textContent = ''; }); },
+      set(price2, leader) { const up = price2 !== o.price; o.price = price2; o.leader = leader; o.refresh(); if (up) { priceB.classList.remove('pop'); void priceB.offsetWidth; priceB.classList.add('pop'); } },
+      status(q, t, cls) { rows[q.id].st.textContent = t; rows[q.id].st.className = cls || ''; },
+      log(t, cls) { logE.prepend(h('div', { class: cls || '' }, t)); while (logE.children.length > 6) logE.lastChild.remove(); },
+      act(node) { act.innerHTML = ''; if (node) act.append(node); },
+      close() { ov.classList.add('out'); setTimeout(() => ov.remove(), 220); stage = null; }
+    };
+    o.refresh(); return o;
+  }
+  function passWhy(q, price, card) {
+    if (q.coins <= price + 1) return '資金が心もとない';
+    if (S.AI.value(card, G, q) <= price) return 'この値段では割に合わない';
+    return '様子見';
+  }
   async function askBid(q, price, card, leader) {
-    if (q.cpu) { await wait(300); const b = S.AI.bid(G, q, price, card); if (b) say(`${q.name}：${b}コインで入札`); else say(`${q.name}：パス`); return b; }
+    if (q.cpu) {
+      if (stage) { stage.status(q, '考え中…', 'think'); await wait(650); } else await wait(300);
+      const b = S.AI.bid(G, q, price, card, leader);
+      if (b) { say(`${q.name}：${b}コインで入札`); if (stage) { SND.sfx('bid'); stage.set(b, q); stage.status(q, '最高入札'); stage.log(`${q.name}が ${b}コインで入札`, 'bidl'); } }
+      else { say(`${q.name}：パス`); if (stage) { stage.status(q, 'パス', 'pass'); stage.log(`${q.name}はパス（${passWhy(q, price, card)}）`); } }
+      return b;
+    }
+    if (stage) {
+      return new Promise((res) => {
+        let n = price + 1; const val = h('b', {});
+        const upd = () => { val.textContent = n; }; upd();
+        stage.status(q, 'あなたの番', 'think');
+        stage.act(h('div', {}, h('p', { class: 'lead' }, `${q.name}：入札しますか？（所持 ${q.coins}コイン）`),
+          h('div', { class: 'stepper' }, h('button', { onclick: () => { n = Math.max(price + 1, n - 1); upd(); } }, '−'), val, h('button', { onclick: () => { n = Math.min(q.coins, n + 1); upd(); } }, '＋')),
+          h('div', { class: 'row' }, h('button', { class: 'btn sub2', onclick: () => { stage.act(null); stage.status(q, 'パス', 'pass'); stage.log(`${q.name}はパス`); res(0); } }, 'パス'),
+            h('button', { class: 'btn', onclick: () => { stage.act(null); SND.sfx('bid'); stage.set(n, q); stage.log(`${q.name}が ${n}コインで入札`, 'bidl'); res(n); } }, '入札'))));
+      });
+    }
     return sheet((close) => {
       let n = price + 1; const val = h('b', {});
       const upd = () => { val.textContent = n; }; upd();
@@ -529,10 +576,17 @@
   }
   async function runAuction(buyer, t, i) {
     const card = G.shop[t][i];
-    say(`${buyer.name}：「${S.name(card)}」の競売を開始（${S.price(card)}コイン〜）`); await wait(500);
-    const r = await S.auction(G, buyer, card, askBid);
+    say(`${buyer.name}：「${S.name(card)}」の競売を開始（${S.price(card)}コイン〜）`);
+    if (hasHuman()) { stage = openStage(card, buyer, S.price(card)); stage.log(`${buyer.name}が「${S.name(card)}」の競売を開始（${S.price(card)}コイン〜）`); SND.sfx('bid'); await wait(750); } else await wait(500);
+    const noted = new Set();
+    const onSkip = (q, price) => {
+      const key = q.id + ':' + price; if (!stage || noted.has(key)) return; noted.add(key);
+      stage.status(q, '資金不足', 'pass'); stage.log(q.cpu ? `${q.name}は資金不足で参加できません（所持${q.coins}コイン）` : `あなたは所持${q.coins}コインのため、${price}コイン超の入札はできません`);
+    };
+    const r = await S.auction(G, buyer, card, askBid, onSkip);
     S.buyFaceUp(G, r.winner, t, i, r.price);
-    say(`${r.winner.name}が${r.price}コインで落札`); render(); await wait(600);
+    say(`${r.winner.name}が${r.price}コインで落札`);
+    if (stage) { SND.sfx('coin'); stage.set(r.price, r.winner); stage.act(h('div', { class: 'awin' }, `${r.winner.name}が ${r.price}コインで落札！`)); stage.log(`${r.winner.name}が ${r.price}コインで落札`, 'bidl'); render(); await wait(1100); stage.close(); await wait(250); } else { render(); await wait(600); }
     return r;
   }
   async function cpuShop(p) {

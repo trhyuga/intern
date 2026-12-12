@@ -137,13 +137,13 @@
     G.shop[t].splice(i, 1); p.coins -= price; p.hand.push(c); S.refill(G); return c;
   };
   // 競売：開始＝カードのコスト（開始者が最初の入札者）。askBid(p, price, card, leader) -> 入札額 or 0
-  S.auction = async function (G, buyer, card, askBid) {
+  S.auction = async function (G, buyer, card, askBid, onSkip) {
     let price = S.price(card), leader = buyer;
     const n = G.players.length; let i = (buyer.id + 1) % n, idle = 0;
     while (idle < n - 1) {
       const p = G.players[i]; i = (i + 1) % n;
       if (p === leader) continue;
-      if (p.coins <= price) { idle++; continue; }
+      if (p.coins <= price) { idle++; if (onSkip) onSkip(p, price, leader); continue; }
       const bid = await askBid(p, price, card, leader);
       if (bid && bid > price && bid <= p.coins) { price = bid; leader = p; idle = 0; } else idle++;
     }
