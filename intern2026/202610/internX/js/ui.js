@@ -144,7 +144,6 @@
     NET.onLobby = null; UI.netGone = false;
     // 接続が切れた：同じ端末で開き直して、同じ席に戻る（部屋が残っていれば親に、親がいなければ後継の親に自動でつなぎ直す）
     const reconnect = (title, text) => {
-      NET.tr('reconnect ' + title);
       if (UI.netGone) return; UI.netGone = true; SND.quiet(false);
       sheet((close) => h('div', {}, h('h3', {}, title), h('p', { class: 'lead' }, text), h('div', { class: 'row' }, h('button', { class: 'btn sub2', onclick: () => { NET.session.clear(); location.href = location.pathname; } }, 'やめる'),
         h('button', { class: 'btn', onclick: () => location.reload() }, '今すぐ再接続'))), { lock: true, center: true });
@@ -192,11 +191,11 @@
       (async () => {
         try { await NET.load(); } catch (e) { return fail('PeerJSを読み込めませんでした。通信状況を確かめてください。'); }
         const gaveUp = (e) => { fail(netErr(e) + '（「やめる」でタイトルへ）'); };
-        if (rec.role === 'guest') return asGuest([rec.code, rec.nextCode].filter(Boolean), rec.token, 90000, gaveUp);
+        if (rec.role === 'guest') return asGuest(NET.codesFor(rec, true), rec.token, 90000, gaveUp);
         // 親だった端末：後継の親が引き継いでいれば、その部屋に参加者として入る。いなければ、同じ部屋を作り直す
         const tk = rec.tokens || {};
         const hostAgain = () => { msg.textContent = '部屋を作り直しています…'; NET.hostResume(rec, (ev) => { if (ev.error) fail(netErr(ev.error)); else if (ev.ready) { close(); startOnline({ seed: rec.seed, n: rec.n, seat: rec.seat, names: rec.names, resume: true }); } }); };
-        if (rec.nextCode) asGuest([rec.nextCode], tk[rec.seat], 12000, hostAgain); else hostAgain();
+        asGuest(NET.codesFor(rec, false), tk[rec.seat], 3500, hostAgain);
       })();
       return h('div', {}, h('h3', {}, '対戦に戻る'), msg, h('div', { class: 'row' }, h('button', { class: 'btn sub2', onclick: quit }, 'やめる')));
     }, { lock: true, center: true });
@@ -886,7 +885,7 @@
   document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('button') && !e.target.closest('#die')) SND.sfx('click'); });
   let sess0 = NET.session.get();
   const room0 = (q.get('room') || '').toUpperCase();
-  if (sess0 && room0 && room0 !== sess0.gcode && room0 !== sess0.code && room0 !== sess0.nextCode) { NET.session.clear(); sess0 = null; }   // 別の部屋の招待リンクなら、古い記録は捨てる
+  if (sess0 && room0 && room0 !== sess0.gcode && room0 !== sess0.code && !NET.codesFor(sess0, false).includes(room0)) { NET.session.clear(); sess0 = null; }   // 別の部屋の招待リンクなら、古い記録は捨てる
   if (sess0 && !q.has('demo')) { showTitle(); resumeFlow(sess0); }
   else if (room0 && !q.has('demo')) { showTitle(); showOnline(room0); } else if (q.has('demo')) { SND.disable(); window.addEventListener('load', () => start({ n: 3, cpu: [true, true, true, true] })); } else showTitle();
 })();

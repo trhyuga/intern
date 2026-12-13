@@ -19,25 +19,34 @@
   let log = [];               // 全員：ゲーム中の全操作の記録
   let autoOn = {};            // 親用：いまCPU代行中の席
   let lobbyCb = null, hostName = '', roomCode = '', myToken = null, nextCode = '', succ = -1, tokens = {};
-  let gcode = '', leaving = false, timer = null, lastHost = 0, lost = false, saveT = null, autoAllOnCaught = false, joinSeq = 0;
+  let epoch = 0, gcode = '', leaving = false, timer = null, lastHost = 0, lost = false, saveT = null, autoAllOnCaught = false, joinSeq = 0;
 
   /* ---- ニックネーム：記号などを除き、8文字まで（相手の画面にも出るので、画面を壊す文字は入れない） ---- */
   N.clean = (s) => String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f<>&"'`\\]/g, '').trim().slice(0, 8);
   const NICK = 'saikosu.nick';
   N.nick = { get() { try { return N.clean(localStorage.getItem(NICK) || ''); } catch (e) { return ''; } }, set(v) { try { localStorage.setItem(NICK, N.clean(v)); } catch (e) {} } };
-  const tr = (t) => { try { const a = JSON.parse(localStorage.getItem('saikosu.trace') || '[]'); a.push((Date.now() % 100000) + ' ' + t); localStorage.setItem('saikosu.trace', JSON.stringify(a.slice(-40))); } catch (e) {} };
   /* ---- 復帰用の記録（この端末だけ） ---- */
   const SESS = 'saikosu.sess';
   N.session = {
     get() { try { const v = JSON.parse(localStorage.getItem(SESS) || 'null'); if (v && v.role && v.code && Date.now() - v.t < 6 * 3600 * 1000) return v; } catch (e) {} return null; },
     set(v) { try { localStorage.setItem(SESS, JSON.stringify(Object.assign({ t: Date.now() }, v))); } catch (e) {} },
-    clear() { tr('CLEAR ' + new Error().stack.split('\n').slice(2, 4).map((x) => x.replace(/.*\//, '')).join('|')); try { localStorage.removeItem(SESS); } catch (e) {} }
+    clear() { try { localStorage.removeItem(SESS); } catch (e) {} }
   };
   const rnd = (len) => { const a = new Uint8Array(len); if (g.crypto && g.crypto.getRandomValues) g.crypto.getRandomValues(a); else a.forEach((_, i) => { a[i] = Math.random() * 256; }); return Array.from(a, (x) => ALPHA[x % ALPHA.length]).join(''); };
   const newCode = () => rnd(5);
+  // 親が交代するたびに「世代(epoch)」が1つ進む。次の世代の部屋コードは、ゲームの元の部屋コード＋世代から全員が同じ計算で求められる
+  // （連絡が途中で途切れても、全員が同じ次の部屋を探せる）
+  function codeFor(gc, e) {
+    let h = 2166136261; const str = gc + '#' + e;
+    for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    let out = ''; for (let i = 0; i < 5; i++) { out += ALPHA[h % ALPHA.length]; h = (Math.imul(h, 1103515245) + 12345) >>> 0; }
+    return out;
+  }
+  // 記録から、これから試す部屋コードの並び（取り逃した交代が数回あっても追えるよう、数世代先まで）
+  N.codesFor = (rec, self) => { const gc = rec.gcode || rec.code, e = rec.epoch || 0, a = self ? [rec.code] : []; for (let i = 1; i <= 3; i++) a.push(codeFor(gc, e + i)); return a; };
   function doSave() {
     clearTimeout(saveT); saveT = null; if (!N.on || leaving) return;
-    N.session.set({ role: N.host ? 'host' : 'guest', gcode, code: roomCode, nextCode, succ, seat: N.me, token: myToken, tokens: (N.host || N.me === succ) ? tokens : undefined,
+    N.session.set({ role: N.host ? 'host' : 'guest', gcode, epoch, code: roomCode, nextCode, succ, seat: N.me, token: myToken, tokens: (N.host || N.me === succ) ? tokens : undefined,
       names: N.names, seed: N.seed, n: N.n, wasHost: N.wasHost, log });
   }
   const save = (now) => { if (!N.on) return; if (now) doSave(); else if (!saveT) saveT = setTimeout(doSave, 1500); };
@@ -59,7 +68,7 @@
   };
   // ページを閉じる・離れるときは、記録を保存し、相手にすぐ切れたことが伝わるよう自分から閉じる
   g.addEventListener('pagehide', () => { try { doSave(); leaving = true; if (hostConn) hostConn.close(); Object.keys(guests).forEach((s) => { if (guests[s].c) guests[s].c.close(); }); if (peer) peer.destroy(); } catch (e) {} });
-  g.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });   // 戻る操作などで古い状態が復元されたら、読み込み直す
+  g.addEventListener('pageshow', (e) => { if (e.persisted || leaving) location.reload(); });   // 戻る操作などで古い状態が復元されたら、読み込み直す
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') doSave(); });
 
   /* ---- 受信：席ごとのFIFOキュー（親の合図 ctl だけは専用のキュー） ---- */
@@ -103,7 +112,7 @@
   function reject(c) { try { c.send({ k: 'lobby', full: true }); } catch (e) {} setTimeout(() => { try { c.close(); } catch (e) {} }, 300); }
   function deriveAuto() { const a = {}; log.forEach((e) => { if (e.k === 'auto') a[e.from] = true; else if (e.k === 'ctl' && e.back) a[e.seat] = false; }); return a; }
   function injectAuto(seat) {
-    if (autoOn[seat]) return; autoOn[seat] = true; 
+    if (autoOn[seat]) return; autoOn[seat] = true;
     const m = { k: 'auto', from: seat }; record(m); bcast(m); push(m);
   }
   // 後継の親（接続している若番の参加者）を決めて、全員に知らせる。後継には、引き継ぎに必要な合言葉の表も渡す
@@ -111,7 +120,7 @@
     if (!N.host) return;
     const cand = Object.keys(guests).map(Number).filter((s) => guests[s].c).sort((a, b) => a - b);
     if (!force && succ >= 0 && guests[succ] && guests[succ].c) return;
-    succ = cand.length ? cand[0] : -1; nextCode = newCode();
+    succ = cand.length ? cand[0] : -1; nextCode = codeFor(gcode, epoch + 1);
     const base = { k: 'succ', seat: succ, code: nextCode };
     Object.keys(guests).forEach((s) => { const c = guests[s].c; if (c) try { c.send(+s === succ ? Object.assign({ tokens }, base) : base); } catch (e) {} });
     save();
@@ -133,9 +142,24 @@
     const gg = guests[seat], old = gg.c;
     if (old && old !== c) { injectAuto(seat); gg.c = null; try { old.close(); } catch (e) {} }  // 切れたのに気づけていなかった場合
     gg.c = c; gg.seen = Date.now(); gg.pending = 0; gg.grace = Date.now() + 120000;
-    try { c.send({ k: 'resume', seed: N.seed, n: N.n, seat, names: N.names, log, gcode, nextCode, succ, tokens: seat === succ ? tokens : undefined }); } catch (e) {}
+    try { c.send({ k: 'resume', seed: N.seed, n: N.n, seat, names: N.names, log, gcode, epoch, nextCode, succ, tokens: seat === succ ? tokens : undefined }); } catch (e) {}
     if (N.onPeer) N.onPeer(seat, true);
     announceSucc();
+  }
+  // 操作の中身が常識の範囲か（整数・範囲）を確かめる。変な値で全員の画面が止まらないように
+  const I = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+  function valid(m) {
+    switch (m.k) {
+      case 'roll': case 'shopdone': case 'end': return true;
+      case 'convert': return I(m.n, 1, 99999);
+      case 'bid': return I(m.n, 0, 99999);
+      case 'bet': return I(m.opp, 0, 3) && I(m.n, 0, 99999);
+      case 'place': return I(m.hi, 0, 99) && I(m.slot, 0, 5) && (m.target == null || (Array.isArray(m.target) && m.target.length <= 6 && m.target.every((x) => I(x, 0, 5))));
+      case 'remove': return I(m.s, 0, 5) && I(m.i, 0, 99);
+      case 'deck': return I(m.t, 0, 2);
+      case 'up': return I(m.t, 0, 2) && I(m.i, 0, 9);
+    }
+    return false;
   }
   function onHostData(c, m) {
     if (!m || typeof m !== 'object') return;
@@ -143,9 +167,9 @@
     const seat = seatOf(c); if (seat >= 0) guests[seat].seen = Date.now();
     if (seat < 0 || !N.on) return;
     if (m.k === 'caught') { guests[seat].grace = 0; return; }
-    if (m.k === 'handback') return migrateTo(seat);
-    if (INGAME.indexOf(m.k) < 0) return;
-    m = Object.assign({}, m, { from: seat });        // 送り主は接続から決める（なりすまし防止）
+    if (m.k === 'handback') { if (seat === 0) migrateTo(seat); return; }   // 元の親（席0）からの依頼だけ受け付ける
+    if (INGAME.indexOf(m.k) < 0 || !valid(m)) return;
+    m = Object.assign({ k: m.k }, m, { from: seat });        // 送り主は接続から決める（なりすまし防止）
     record(m); bcast(m, c); push(m);
   }
   function onHostClose(c) {
@@ -190,7 +214,7 @@
     const names = [hostName].concat(seats.map((s, i) => ng[i + 1].name)).map((nm, i) => {
       let t = nm || ('プレイヤー' + (i + 1)); if (used[t]) { let k = 2; while (used[t + '(' + k + ')']) k++; t += '(' + k + ')'; } used[t] = 1; return t;
     });
-    N.seed = (Math.random() * 4294967296) >>> 0; N.n = n; N.names = names; N.me = 0; N.wasHost = true; gcode = roomCode; log = []; autoOn = {}; N.on = true; lobbyCb = null;
+    N.seed = (Math.random() * 4294967296) >>> 0; N.n = n; N.names = names; N.me = 0; N.wasHost = true; gcode = roomCode; epoch = 0; log = []; autoOn = {}; N.on = true; lobbyCb = null;
     myToken = rnd(12); tokens = { 0: myToken }; Object.keys(guests).forEach((s) => { tokens[s] = guests[s].token; });
     const now = Date.now(); Object.keys(guests).forEach((s) => { guests[s].seen = now; });
     Object.keys(guests).forEach((s) => { try { guests[s].c.send({ k: 'start', seed: N.seed, n, seat: +s, names, gcode }); } catch (e) {} });
@@ -210,9 +234,8 @@
   N.connected = (seat) => !!(guests[seat] && guests[seat].c);
 
   /* ---- 親の引き継ぎ（後継の親が、その場で新しい部屋を作る） ---- */
-  function becomeHost(code, tk) {
-    tr('becomeHost ' + code);
-    clearInterval(timer); timer = null; lost = false;
+  function becomeHost(code, tk, ep) {
+    epoch = ep; clearInterval(timer); timer = null; lost = false;
     try { hostConn && hostConn.close(); } catch (e) {} hostConn = null; try { peer && peer.destroy(); } catch (e) {} peer = null;
     N.host = true; roomCode = code; if (tk) tokens = tk; myToken = tokens[N.me] || myToken; autoOn = deriveAuto();
     guests = {}; const t = Date.now();
@@ -226,35 +249,33 @@
         for (let s = 0; s < N.n; s++) if (s !== N.me) injectAuto(s);   // ほかの席は、再接続してくるまでCPU代行
         save(true); if (N.onTakeover) N.onTakeover();
       });
-      peer.on('error', (e) => { if (e.type === 'unavailable-id' && tries++ < 8) { try { peer.destroy(); } catch (x) {} setTimeout(open, 2500); } else { tr('becomeHost err ' + e.type); if (N.onClose) N.onClose('lost'); } });
+      peer.on('error', (e) => { if (e.type === 'unavailable-id' && tries++ < 8) { try { peer.destroy(); } catch (x) {} setTimeout(open, 2500); } else { if (N.onClose) N.onClose('lost'); } });
     };
     open();
   }
   // 親を、参加者の一人（target）に渡す（元の親が戻ってきて、戻りたいと言ったとき）
   function migrateTo(target) {
     if (!N.host || !guests[target]) return;
-    const code = newCode();
-    Object.keys(guests).forEach((s) => { const c = guests[s].c; if (c) try { c.send({ k: 'migrate', seat: target, code, tokens: +s === target ? tokens : undefined }); } catch (e) {} });
-    N.session.set({ role: 'guest', gcode, code, nextCode: roomCode, succ: -1, seat: N.me, token: myToken, names: N.names, seed: N.seed, n: N.n, wasHost: N.wasHost, log: [] });
+    const ep = epoch + 1, code = codeFor(gcode, ep);
+    Object.keys(guests).forEach((s) => { const c = guests[s].c; if (c) try { c.send({ k: 'migrate', seat: target, code, epoch: ep, tokens: +s === target ? tokens : undefined }); } catch (e) {} });
+    N.session.set({ role: 'guest', gcode, epoch: ep, code, nextCode: roomCode, succ: -1, seat: N.me, token: myToken, names: N.names, seed: N.seed, n: N.n, wasHost: N.wasHost, log: [] });
     lost = true; N.on = false; clearInterval(timer);
     setTimeout(() => { if (N.onClose) N.onClose('migrate'); }, 900);
   }
-  N.dbg = () => ({ host: N.host, me: N.me, on: N.on, catching: N.catching, lost, succ, nextCode, roomCode, logLen: log.length, tail: log.slice(-26).map((e) => (e.k === 'ctl' ? 'ctl' + e.seat + (e.back ? '+' : '-') : e.from + e.k)).join(' '), q: Object.keys(queues).map((k) => k + ':' + queues[k].length), w: Object.keys(waiters).filter((k) => waiters[k]), auto: autoOn, guests: Object.keys(guests).map((s) => s + (guests[s].c ? '+' : '-')) });
-  N.tr = tr;
   N.handback = () => { if (hostConn) try { hostConn.send({ k: 'handback' }); } catch (e) {} };
 
   /* ---- 参加者 ---- */
   function hostLost() {
     if (lost || N.host) return;
     if (!N.on) { lost = true; if (N.onLobby) N.onLobby({ k: 'gone' }); return; }
-    lost = true; tr('hostLost me=' + N.me + ' succ=' + succ);
+    lost = true;
     if (N.me === succ && succ >= 0 && Object.keys(tokens).length) {
       // 後継：まず元の親がまだ生きていないか数回確かめ、だめなら自分が親を引き継ぐ
       let i = 0;
       const tryOld = () => {
         probe(roomCode, 3500, (ok) => {
-          tr('probe ' + roomCode + ' ok=' + ok); if (ok) { if (N.onClose) N.onClose('lost'); return; }
-          if (++i < 3) setTimeout(tryOld, 500); else becomeHost(nextCode, null);
+          if (ok) { if (N.onClose) N.onClose('lost'); return; }
+          if (++i < 3) setTimeout(tryOld, 500); else becomeHost(codeFor(gcode, epoch + 1), null, epoch + 1);
         });
       };
       tryOld(); return;
@@ -283,11 +304,11 @@
       log.forEach(push);
       if (N.onLobby) N.onLobby(m); return;
     }
-    if (m.k === 'succ') { succ = m.seat; nextCode = m.code || ''; if (m.tokens) tokens = m.tokens; save(); return; }
+    if (m.k === 'succ') { succ = m.seat; nextCode = codeFor(gcode, epoch + 1); if (m.tokens) tokens = m.tokens; save(); return; }
     if (m.k === 'migrate') {
       lost = true;
-      if (m.seat === N.me && m.tokens) { becomeHost(m.code, m.tokens); return; }
-      N.session.set({ role: 'guest', gcode, code: m.code, nextCode: roomCode, succ: -1, seat: N.me, token: myToken, names: N.names, seed: N.seed, n: N.n, wasHost: N.wasHost, log: [] });
+      if (m.seat === N.me && m.tokens) { becomeHost(m.code, m.tokens, m.epoch); return; }
+      N.session.set({ role: 'guest', gcode, epoch: m.epoch, code: m.code, nextCode: roomCode, succ: -1, seat: N.me, token: myToken, names: N.names, seed: N.seed, n: N.n, wasHost: N.wasHost, log: [] });
       N.on = false; if (N.onClose) N.onClose('migrate'); return;
     }
     if (m.k === 'auto' && m.from === N.me && N.on && !N.catching) { if (N.onKicked) N.onKicked(); return; }   // 自分の席がCPU代行にされた
@@ -340,15 +361,16 @@
     start();
   };
   N.begin = (m) => {
-    N.on = true; N.n = m.n; N.me = m.seat; N.names = m.names || []; N.seed = m.seed;
+    N.on = true; N.n = m.n; N.me = m.seat; N.names = (m.names || []).map((x) => N.clean(x)); N.seed = m.seed;
     if (m.gcode) gcode = m.gcode;
+    epoch = m.epoch || 0;
     if (m.nextCode != null) nextCode = m.nextCode; if (m.succ != null) succ = m.succ; if (m.tokens) tokens = m.tokens;
     save(true);
   };
   // 親が再読み込みなどで落ちたあと、この端末に残した記録から同じ部屋を作り直す（以前の部屋コードをそのまま使う）
   N.hostResume = (rec, cb) => { // cb({ready}) / cb({error})
     N.reset(); N.host = true; N.on = true; N.me = rec.seat; N.n = rec.n; N.names = rec.names || []; N.seed = rec.seed; N.wasHost = true;
-    gcode = rec.gcode || rec.code; tokens = rec.tokens || {}; myToken = tokens[N.me]; nextCode = rec.nextCode || ''; succ = rec.succ == null ? -1 : rec.succ; roomCode = rec.code;
+    gcode = rec.gcode || rec.code; epoch = rec.epoch || 0; tokens = rec.tokens || {}; myToken = tokens[N.me]; nextCode = rec.nextCode || ''; succ = rec.succ == null ? -1 : rec.succ; roomCode = rec.code;
     log = (rec.log || []).filter((e) => e && typeof e === 'object'); autoOn = deriveAuto(); log.forEach(push);
     N.catching = true; autoAllOnCaught = true;
     guests = {}; const t = Date.now();
