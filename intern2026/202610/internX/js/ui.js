@@ -27,6 +27,11 @@
   const fa = (n, css, cls = '') => { const e = face(n, cls); e.style.cssText = css; return e; };
   const cur = () => G.players[G.cur];
   const humans = () => G.players.filter((p) => !p.cpu).length;
+  const NET = S.net;
+  const crnd = (n) => Math.floor(Math.random() * n);                     // 見た目だけの乱数（ゲームの乱数列は使わない）
+  const isMe = (p) => !p.cpu && (!NET.on || p.id === UI.me);              // この端末で操作する人
+  const isRemote = (p) => NET.on && !p.cpu && p.id !== UI.me;             // 別の端末で操作する人
+  const send = (m) => { if (NET.on) NET.send(m); };
   const pc = (p) => (p.monster ? '#ff6b7a' : PCOL[p.id % 4]);
 
   /* ---------- 共通部品 ---------- */
@@ -113,9 +118,71 @@
       h('div', { class: 'hero' }, h('img', { src: 'img/board.jpg', alt: '', draggable: 'false' })),
       h('div', { class: 'logowrap' }, h('div', { class: 'logo' }, h('span', { class: 'lb' }, 'サイコス'), h('span', { class: 'lf' }, 'サイコス')), h('div', { class: 'logoline' }, h('i'), h('b', {}, 'SAIKOSU'), h('i'))),
       h('div', { class: 'setup' }, h('h4', {}, 'プレイ人数', h('span', { class: 'hint' }, '　人間を2人以上にすると1台を回して対戦')), seg, rows, mdRow, soundRows(true)),
-      h('div', { class: 'tbtns' }, h('button', { class: 'btn sub2 small', onclick: showRules }, 'ルール'), h('button', { class: 'btn sub2 small', onclick: showDex }, 'カード図鑑'), h('button', { class: 'btn', onclick: () => start(st) }, 'ゲーム開始')));
+      h('div', { class: 'tbtns' }, h('button', { class: 'btn sub2 small', onclick: showRules }, 'ルール'), h('button', { class: 'btn sub2 small', onclick: showDex }, 'カード図鑑'), h('button', { class: 'btn sub2 small', onclick: () => showOnline() }, 'オンライン'), h('button', { class: 'btn', onclick: () => start(st) }, 'ゲーム開始')));
     SND.bgm('title');
     app.append(sec);
+  }
+
+  /* ---------- オンライン対戦（ロビー） ---------- */
+  function startOnline(info) {
+    let manual = true; try { manual = localStorage.getItem('saikosu.manualDice') !== '0'; } catch (e) {}
+    NET.onLobby = null;
+    NET.onClose = (who) => {
+      if (UI.netGone) return; UI.netGone = true;
+      sheet((close) => h('div', {}, h('h3', {}, '接続が切れました'), h('p', { class: 'lead' }, 'オンライン対戦の相手との接続が切れたため、ここで終了します。'),
+        h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => location.reload() }, 'タイトルへ戻る'))), { lock: true, center: true });
+    };
+    UI.netGone = false;
+    start({ n: info.n, cpu: Array(info.n).fill(false), manual }, { seed: info.seed, seat: info.seat, n: info.n });
+  }
+  const NET_ERR = { 'peer-unavailable': '部屋が見つかりません。コードを確かめてください（部屋をつくった人が画面を開いたままか確認してください）。', network: 'ネットワークに接続できません。', 'server-error': '取り次ぎサーバーに接続できません。', 'socket-error': '取り次ぎサーバーに接続できません。', 'socket-closed': '取り次ぎサーバーとの接続が切れました。', 'browser-incompatible': 'このブラウザはオンライン対戦に対応していません。' };
+  const netErr = (t) => NET_ERR[t] || `接続できませんでした（${t}）`;
+  function showOnline(prefill) {
+    sheet((close) => {
+      const body = h('div', {});
+      const quit = () => { NET.onLobby = null; NET.reset(); close(); };
+      const set = (...kids) => { body.innerHTML = ''; body.append(...kids); };
+      const row = (...b) => h('div', { class: 'row' }, ...b);
+      const note = h('p', { class: 'lead sm' }, '接続の取り次ぎには PeerJS 公式のクラウドサーバーを使います。対戦中のデータは端末同士で直接やりとりします。');
+      function menu() {
+        NET.onLobby = null; NET.reset();
+        set(h('h3', {}, 'オンライン対戦'), h('p', { class: 'lead' }, '別々のスマホ同士で対戦します（2〜4人）。部屋をつくった人が「親」になり、ほかの人は部屋コードで入ります。全員がこのページを開いておいてください。'), note,
+          row(h('button', { class: 'btn', onclick: hostFlow }, '部屋をつくる'), h('button', { class: 'btn', onclick: () => joinFlow() }, '部屋に入る')), row(h('button', { class: 'btn sub2', onclick: quit }, '閉じる')));
+      }
+      async function hostFlow() {
+        set(h('h3', {}, '部屋をつくる'), h('p', { class: 'lead' }, '準備中…'));
+        try { await NET.load(); } catch (e) { return fail('PeerJSを読み込めませんでした。通信状況を確かめてください。'); }
+        let code = null, count = 1;
+        const draw = () => {
+          const link = location.origin + location.pathname + '?room=' + code;
+          const inp = h('input', { class: 'roomlink', readonly: 'readonly', value: link, onclick: (e) => e.target.select() });
+          const cp = h('button', { class: 'btn sub2 small', onclick: async () => { try { await navigator.clipboard.writeText(link); cp.textContent = 'コピーしました'; } catch (e) { inp.select(); cp.textContent = '選択しました'; } } }, 'リンクをコピー');
+          set(h('h3', {}, '部屋をつくる'), h('p', { class: 'lead' }, 'ほかの人に、この部屋コードかリンクを伝えてください'), h('div', { class: 'roomcode' }, code), h('div', { class: 'rl' }, inp, cp),
+            h('p', { class: 'lead' }, `参加者 ${count} / 4 人（あなたを含む）`),
+            row(h('button', { class: 'btn sub2', onclick: menu }, 'やめる'), h('button', { class: 'btn', disabled: count < 2, onclick: () => { const info = NET.startGame(); close(); startOnline(info); } }, count < 2 ? '2人以上で開始' : `${count}人で開始`)));
+        };
+        NET.hostRoom((ev) => { if (ev.error) return fail(netErr(ev.error)); if (ev.code) code = ev.code; if (ev.count) count = ev.count; if (code) draw(); });
+      }
+      async function joinFlow(code0) {
+        const inp = h('input', { class: 'roomin', maxlength: 8, placeholder: '部屋コード', autocapitalize: 'characters', value: code0 || '' });
+        const msg = h('p', { class: 'lead' }, 'ホストに教えてもらったコードを入力してください');
+        const go = async () => {
+          const code = inp.value.trim(); if (!code) return;
+          msg.textContent = '接続しています…';
+          try { await NET.load(); } catch (e) { msg.textContent = 'PeerJSを読み込めませんでした。通信状況を確かめてください。'; return; }
+          NET.onLobby = (m) => {
+            if (m.k === 'lobby') { if (m.full) { msg.textContent = 'この部屋は満員か、すでに始まっています。'; NET.reset(); } else msg.textContent = `接続しました。参加者 ${m.count} 人。ホストが開始するのを待っています…`; }
+            else if (m.k === 'start') { NET.begin(m); close(); startOnline({ seed: m.seed, n: m.n, seat: m.seat }); }
+          };
+          NET.joinRoom(code, (ev) => { if (ev.error) { msg.textContent = netErr(ev.error); NET.reset(); } else if (ev.connected) msg.textContent = '接続しました。ホストが開始するのを待っています…'; });
+        };
+        set(h('h3', {}, '部屋に入る'), inp, msg, row(h('button', { class: 'btn sub2', onclick: menu }, '戻る'), h('button', { class: 'btn', onclick: go }, 'つなぐ')));
+        if (code0) go();
+      }
+      function fail(t) { set(h('h3', {}, 'オンライン対戦'), h('p', { class: 'lead' }, t), row(h('button', { class: 'btn', onclick: menu }, '戻る'))); }
+      if (prefill) joinFlow(prefill); else menu();
+      return body;
+    }, { lock: true, center: true });
   }
   function showRules() {
     sheet((close) => h('div', {}, h('h3', {}, 'あそびかた'), h('div', { class: 'rules', html: `
@@ -132,12 +199,13 @@
   }
 
   /* ---------- 開始 ---------- */
-  async function start(st) {
+  async function start(st, net) {
     UI.manual = !!st.manual && !q.has('demo');
+    if (net) S.seed(net.seed); else S.unseed();   // オンライン対戦は全員が同じ種の乱数で動かす
     let cfg = Array.from({ length: st.n }, (_, i) => ({ cpu: st.cpu[i] }));
     const hc = cfg.filter((c) => !c.cpu).length;
     let hi = 0, ci = 0;
-    cfg.forEach((c, i) => { c.name = c.cpu ? 'CPU' + (++ci) : (hc === 1 ? 'あなた' : 'プレイヤー' + (++hi)); c.seat = i; });
+    cfg.forEach((c, i) => { c.name = c.cpu ? 'CPU' + (++ci) : (hc === 1 ? 'あなた' : 'プレイヤー' + (++hi)); c.seat = i; if (net) c.name = i === net.seat ? 'あなた' : 'プレイヤー' + (i + 1); });
     // 先手決め：サイコロで大きい出目の人から（同点は振り直し）
     let cand = cfg.map((_, i) => i), shown = [];
     while (cand.length > 1) {
@@ -146,7 +214,7 @@
     }
     const first = cand[0];
     const dieCell = (x, fixed) => h('div', { style: 'text-align:center' }, h('div', { style: 'font-size:11px;color:#8d97bb;margin-bottom:4px' }, cfg[x.i].name), fixed ? fa(x.r, 'width:46px;height:46px;border-radius:13px') : h('div', { class: 'qdie' }, '?'));
-    if (!(UI.manual && hc > 0)) {
+    if (!(UI.manual && hc > 0 && !net)) {
       SND.sfx('roll'); setTimeout(() => SND.sfx('land'), 420 * UI.speed);
       await sheet((close) => h('div', {}, h('h3', {}, '先手決め'), h('p', { class: 'lead' }, 'サイコロの大きい目の人から始めます'),
         shown.map((rs, k) => h('div', { class: 'srow', style: 'justify-content:center;gap:16px' }, k ? h('small', { style: 'color:#8d97bb' }, '振り直し') : null, rs.map((x) => dieCell(x, true)))),
@@ -164,7 +232,7 @@
             const b = h('button', { class: 'btn' }, 'サイコロを振る'); row.innerHTML = ''; row.append(b);
             await new Promise((r) => { b.onclick = r; });
             row.innerHTML = ''; SND.sfx('roll');
-            for (let i = 0; i < 8; i++) { cells.forEach((c) => { c.lastChild.replaceWith(fa(S.rnd(6) + 1, 'width:46px;height:46px;border-radius:13px')); }); await wait(70); }
+            for (let i = 0; i < 8; i++) { cells.forEach((c) => { c.lastChild.replaceWith(fa(crnd(6) + 1, 'width:46px;height:46px;border-radius:13px')); }); await wait(70); }
             rs.forEach((x, j) => cells[j].lastChild.replaceWith(fa(x.r, 'width:46px;height:46px;border-radius:13px'))); SND.sfx('land');
             await wait(400);
           }
@@ -176,6 +244,8 @@
     }
     cfg = cfg.slice(first).concat(cfg.slice(0, first));
     G = S.newGame(cfg);
+    G.players.forEach((p, i) => { p.seat = cfg[i].seat; });
+    UI.me = net ? cfg.findIndex((c) => c.seat === net.seat) : 0;
     SND.bgm('game');
     Object.assign(UI, { phase: 'idle', tab: 'slots', viewPos: {}, hl: {}, log: [], cur: 0, finalSaid: false });
     buildGame();
@@ -282,11 +352,11 @@
     const cp = cur();
     UI.tiles.forEach((e, i) => { if (S.BOARD[i].t === 'coin') $('.tn', e).textContent = S.coinAt(cp, i); });
     placeTokens(); renderPanel(); renderBar();
-    const d = $('#die'); d.classList.toggle('can', UI.phase === 'roll' && !cp.cpu);
-    $('#hint').textContent = UI.phase === 'roll' && !cp.cpu ? 'タップして振る' : '';
+    const d = $('#die'); d.classList.toggle('can', UI.phase === 'roll' && isMe(cp));
+    $('#hint').textContent = UI.phase === 'roll' && isMe(cp) ? 'タップして振る' : '';
   }
   function renderPanel() {
-    const p = cur(), tabs = $('#tabs'), pn = $('#panel'); if (!tabs) return;
+    const p = NET.on ? G.players[UI.me] : cur(), tabs = $('#tabs'), pn = $('#panel'); if (!tabs) return;
     tabs.innerHTML = '';
     [['slots', 'スロット'], ['hand', `手札 ${p.hand.length}`], ['log', 'ログ']].forEach(([k, t]) => tabs.append(h('button', { class: UI.tab === k ? 'on' : '', onclick: () => { UI.tab = k; renderPanel(); } }, t)));
     pn.innerHTML = '';
@@ -299,12 +369,12 @@
       face(s + 1, 'sm pip'), cs.length ? h('div', { class: 'stack' }, cs.slice(0, 6).map(miniEl)) : h('div', { class: 'empty' }, '空'), cs.length ? h('span', { class: 'n' }, cs.length + '枚') : null)));
   }
   function renderBar() {
-    const bar = $('#bar'); bar.innerHTML = ''; const p = cur(), mine = !p.cpu && !G.ended;
+    const bar = $('#bar'); bar.innerHTML = ''; const p = cur(), mine = isMe(p) && !G.ended;
     const conv = h('button', { class: 'btn sub2 conv', disabled: !mine || !['roll', 'shop', 'build'].includes(UI.phase) || p.coins < 1, onclick: () => convertSheet(p) }, icon('coin'), '得点へ');
     let main;
     if (UI.phase === 'roll' && mine) main = h('button', { class: 'btn', onclick: rollClick }, icon('dice'), 'サイコロを振る');
     else if (UI.phase === 'build' && mine) main = h('button', { class: 'btn', onclick: endClick }, 'ターン終了');
-    else main = h('button', { class: 'btn sub2', disabled: true }, p.cpu ? `${p.name} が考え中…` : '…');
+    else main = h('button', { class: 'btn sub2', disabled: true }, p.cpu || isRemote(p) ? `${p.name} が考え中…` : '…');
     bar.append(conv, main);
   }
   function viewPlayer(p) {
@@ -312,19 +382,19 @@
       h('div', { style: 'height:170px;border-radius:16px;background:rgba(0,0,0,.25)' }, slotsEl(p, () => { })), h('div', { class: 'row' }, h('button', { class: 'btn sub2', onclick: () => close() }, '閉じる'))));
   }
   function slotSheet(p, s) {
-    const canEdit = UI.phase === 'build' && p === cur() && !p.cpu;
+    const canEdit = UI.phase === 'build' && p === cur() && isMe(p);
     sheet((close) => {
       const box = h('div', {}, h('h3', {}, `スロット ${s + 1}`), h('p', { class: 'lead' }, `出目が${s + 1}のときに発動（${p.slots[s].length}枚）`));
       if (!p.slots[s].length) box.append(h('p', { class: 'lead' }, '何も置かれていません'));
       p.slots[s].forEach((c, i) => box.append(h('div', { class: 'cardrow' }, miniEl(c),
         h('div', { class: 'tx' }, h('b', {}, `${S.name(c)}（${S.TIERS[c.tier].n}）`), h('div', {}, S.desc(c) + (c.target != null ? ` 〔先：${[].concat(c.target).map((x) => x + 1).join('・')}〕` : ''))),
-        canEdit ? h('button', { class: 'btn sub2', disabled: p.coins < S.removeCost(c), onclick: () => { if (S.remove(G, p, s, i)) { say(`${p.name}：「${S.name(c)}」を外した（-${S.removeCost(c)}コイン）`); close(); render(); } } }, `外す ${S.removeCost(c)}`) : null)));
+        canEdit ? h('button', { class: 'btn sub2', disabled: p.coins < S.removeCost(c), onclick: () => { if (S.remove(G, p, s, i)) { send({ k: 'remove', s, i }); say(`${p.name}：「${S.name(c)}」を外した（-${S.removeCost(c)}コイン）`); close(); render(); } } }, `外す ${S.removeCost(c)}`) : null)));
       box.append(h('div', { class: 'row' }, h('button', { class: 'btn sub2', onclick: () => close() }, '閉じる')));
       return box;
     });
   }
   async function handSheet(p, c) {
-    const canPlace = UI.phase === 'build' && p === cur() && !p.cpu;
+    const canPlace = UI.phase === 'build' && p === cur() && isMe(p);
     const slot = await sheet((close) => {
       const box = h('div', {}, h('h3', {}, S.name(c)), h('p', { class: 'lead' }, `${S.TIERS[c.tier].n} ・ ${c.kind === 'move' ? '移動用' : 'バトル用'} ・ コスト${S.cost(c)}`), h('div', { class: 'center-card' }, cardEl(c, { big: true })));
       if (canPlace) {
@@ -345,7 +415,7 @@
       }
       target = chosen;
     }
-    const idx = p.hand.indexOf(c); S.place(G, p, idx, slot, target);
+    const idx = p.hand.indexOf(c); S.place(G, p, idx, slot, target); send({ k: 'place', hi: idx, slot, target });
     say(`${p.name}：「${S.name(c)}」をスロット${slot + 1}に置いた`); render();
   }
   function convertSheet(p) {
@@ -354,7 +424,7 @@
       const val = h('b', {}, n), rng = h('input', { type: 'range', class: 'rng', min: 1, max: p.coins, value: n, oninput: (e) => { n = +e.target.value; val.textContent = n; } });
       return h('div', {}, h('h3', {}, 'コインを得点にする'), h('p', { class: 'lead' }, `1コイン＝1点。現在 ${p.score}点 / コイン${p.coins}。交換は戻せません。`),
         h('div', { class: 'stepper' }, h('button', { onclick: () => { n = Math.max(1, n - 1); rng.value = n; val.textContent = n; } }, '−'), val, h('button', { onclick: () => { n = Math.min(p.coins, n + 1); rng.value = n; val.textContent = n; } }, '＋')),
-        rng, h('div', { class: 'row' }, h('button', { class: 'btn sub2', onclick: () => close() }, 'やめる'), h('button', { class: 'btn', onclick: () => { S.convert(G, p, n); say(`${p.name}：${n}コインを${n}点に交換`); floatText(`+${n}点`); close(); render(); } }, '交換する')));
+        rng, h('div', { class: 'row' }, h('button', { class: 'btn sub2', onclick: () => close() }, 'やめる'), h('button', { class: 'btn', onclick: () => { S.convert(G, p, n); send({ k: 'convert', n }); say(`${p.name}：${n}コインを${n}点に交換`); floatText(`+${n}点`); close(); render(); } }, '交換する')));
     }, { center: true });
   }
 
@@ -368,10 +438,10 @@
   }
   async function playTurn(p) {
     UI.tab = 'slots'; UI.phase = 'idle'; render();
-    if (!p.cpu && humans() > 1) await sheet((close) => h('div', {}, h('h3', {}, `${p.name}の番です`), h('p', { class: 'lead' }, '端末を渡してください'), h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => close() }, '開始'))), { lock: true, center: true });
-    say(`${p.name}の番`); if (!p.cpu) SND.sfx('turn');
+    if (!NET.on && !p.cpu && humans() > 1) await sheet((close) => h('div', {}, h('h3', {}, `${p.name}の番です`), h('p', { class: 'lead' }, '端末を渡してください'), h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => close() }, '開始'))), { lock: true, center: true });
+    say(`${p.name}の番`); if (isMe(p)) SND.sfx('turn');
     UI.phase = 'roll'; render();
-    if (p.cpu) await wait(700); else await new Promise((r) => { UI.rollRes = r; });
+    if (p.cpu) await wait(700); else if (isMe(p)) await new Promise((r) => { UI.rollRes = r; }); else await NET.pump(p.seat, 'roll', (m) => applyCmd(p, m));
     UI.phase = 'busy'; render();
     // ① ロール
     const R = S.doRoll(G, p);
@@ -387,31 +457,45 @@
     await landing(p); render();
     // ③ ショップ
     UI.phase = 'shop'; render();
-    if (G.round < S.ROUNDS + 1) { if (p.cpu) await cpuShop(p); else await humanShop(p); }
+    if (G.round < S.ROUNDS + 1) { if (p.cpu) await cpuShop(p); else if (isMe(p)) { await humanShop(p); send({ k: 'shopdone' }); } else await NET.pump(p.seat, 'shopdone', (m) => applyCmd(p, m)); }
     // ④ ビルド
     if (p.cpu) {
       S.AI.build(G, p); S.AI.convert(G, p); render(); await wait(500);
-    } else {
+    } else if (isMe(p)) {
       UI.phase = 'build'; UI.tab = p.hand.length ? 'hand' : 'slots'; render();
       say('手札をスロットに置いて「ターン終了」');
       await new Promise((r) => { UI.endRes = r; });
+      send({ k: 'end' });
+    } else {
+      UI.phase = 'build'; render(); say(`${p.name}が手札を置いています…`);
+      await NET.pump(p.seat, 'end', (m) => applyCmd(p, m));
+      render();
     }
     if (G.final && !UI.finalSaid) { UI.finalSaid = true; say('100点到達！このラウンドを終えて決着'); toast('最終ラウンド'); }
   }
-  function rollClick() { if (UI.phase === 'roll' && UI.rollRes && !cur().cpu) { const r = UI.rollRes; UI.rollRes = null; r(); } }
+  function rollClick() { if (UI.phase === 'roll' && UI.rollRes && isMe(cur())) { send({ k: 'roll' }); const r = UI.rollRes; UI.rollRes = null; r(); } }
+  // 別の端末の人の操作を、こちらの画面にも反映する（オンライン対戦）
+  async function applyCmd(p, m) {
+    if (m.k === 'convert') { S.convert(G, p, m.n); say(`${p.name}：${m.n}コインを${m.n}点に交換`); floatText(`+${m.n}点`); }
+    else if (m.k === 'place') { const c = p.hand[m.hi]; S.place(G, p, m.hi, m.slot, m.target); if (c) say(`${p.name}：「${S.name(c)}」をスロット${m.slot + 1}に置いた`); }
+    else if (m.k === 'remove') { const c = p.slots[m.s] && p.slots[m.s][m.i]; if (S.remove(G, p, m.s, m.i) && c) say(`${p.name}：「${S.name(c)}」を外した`); }
+    else if (m.k === 'deck') { const c = S.buyDeck(G, p, m.t); if (c) say(`${p.name}：${S.TIERS[m.t].n}の山札から購入`); }
+    else if (m.k === 'up') await runAuction(p, m.t, m.i);
+    render();
+  }
   async function endClick() {
     const p = cur();
     const last = G.final || G.round >= S.ROUNDS;
     if (p.coins > 0 && last) {
       const a = await sheet((close) => h('div', {}, h('h3', {}, 'コインが残っています'), h('p', { class: 'lead' }, `得点になるのは交換したぶんだけです（残り${p.coins}コイン）。`),
         h('div', { class: 'row' }, h('button', { class: 'btn sub2', onclick: () => close('back') }, '戻る'), h('button', { class: 'btn sub2', onclick: () => close('end') }, 'そのまま終了'), h('button', { class: 'btn', onclick: () => close('conv') }, '全部交換して終了'))), { center: true, lock: true });
-      if (a === 'back') return; if (a === 'conv') S.convert(G, p, p.coins);
+      if (a === 'back') return; if (a === 'conv') { send({ k: 'convert', n: p.coins }); S.convert(G, p, p.coins); }
     }
     if (UI.endRes) { const r = UI.endRes; UI.endRes = null; r(); }
   }
   async function rollAnim(v) {
     const d = $('#die'); d.classList.add('rolling'); SND.sfx('roll');
-    for (let i = 0; i < 8; i++) { d.innerHTML = ''; d.append(face(S.rnd(6) + 1)); await wait(70); }
+    for (let i = 0; i < 8; i++) { d.innerHTML = ''; d.append(face(crnd(6) + 1)); await wait(70); }
     d.classList.remove('rolling'); d.innerHTML = ''; d.append(face(v)); SND.sfx('land');
   }
   async function playEvents(ev, p) {
@@ -454,7 +538,7 @@
     else if (L.t === 'card') {
       if (!L.card) { say('山札がありません'); await wait(500); return; }
       say(`${p.name}：${S.TIERS[L.d].n}の山から「${S.name(L.card)}」を引いた`); SND.sfx('card');
-      if (!p.cpu) await sheet((close) => h('div', {}, h('h3', {}, 'カードを獲得！'), h('p', { class: 'lead' }, `${S.TIERS[L.d].n}の山から引きました`), h('div', { class: 'center-card' }, cardEl(L.card, { big: true })), h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => close() }, '手札に加える'))), { lock: true, center: true });
+      if (isMe(p)) await sheet((close) => h('div', {}, h('h3', {}, 'カードを獲得！'), h('p', { class: 'lead' }, `${S.TIERS[L.d].n}の山から引きました`), h('div', { class: 'center-card' }, cardEl(L.card, { big: true })), h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => close() }, '手札に加える'))), { lock: true, center: true });
       else await wait(650);
     } else if (L.t === 'monster') await doMonster(p, L.m);
     else await doBattle(p);
@@ -466,8 +550,10 @@
     const opps = G.players.filter((x) => x !== p);
     let opp, bet;
     if (p.cpu) { opp = S.AI.pickOpp(G, p); bet = S.AI.bet(G, p, opp); await wait(500); }
-    else {
-      opp = await sheet((close) => h('div', {}, h('h3', {}, 'バトルする相手は？'), h('p', { class: 'lead' }, '1人を指名します'),
+    else if (isRemote(p)) {
+      const m = await NET.pump(p.seat, 'bet', (mm) => applyCmd(p, mm)); opp = G.players[m.opp]; bet = m.n; await wait(400);
+    } else {
+      opp = opps.length === 1 ? opps[0] : await sheet((close) => h('div', {}, h('h3', {}, 'バトルする相手は？'), h('p', { class: 'lead' }, '1人を指名します'),
         opps.map((o) => h('button', { class: 'opp', style: `--c:${pc(o)}`, onclick: () => close(o) }, h('i'), h('span', { class: 'nm' }, o.name), h('small', {}, `${o.score}点 ・ ${o.coins}コイン`)))), { lock: true });
       const mx = Math.min(p.coins, opp.coins); bet = 0;
       if (mx > 0) bet = await sheet((close) => {
@@ -477,13 +563,14 @@
           h('div', { class: 'stepper' }, h('button', { onclick: () => { n = Math.max(0, n - 1); rng.value = n; val.textContent = n; } }, '−'), val, h('button', { onclick: () => { n = Math.min(mx, n + 1); rng.value = n; val.textContent = n; } }, '＋')),
           rng, h('div', { class: 'row' }, h('button', { class: 'btn danger', onclick: () => close(n) }, '勝負！')));
       }, { lock: true });
+      send({ k: 'bet', opp: opp.id, n: bet });
     }
     const R = S.runBattle(G, p, opp, bet);
     await battleView(p, opp, bet, R); render();
   }
   async function doMonster(p, m) {
     say(`${p.name}：モンスターマス！ ${m.e}${m.n}が現れた`); SND.sfx('battle');
-    if (!p.cpu) await sheet((close) => h('div', {}, h('h3', {}, 'モンスター出現！'), h('div', { class: 'mon-big' }, m.e), h('div', { class: 'mon-n' }, m.n),
+    if (isMe(p)) await sheet((close) => h('div', {}, h('h3', {}, 'モンスター出現！'), h('div', { class: 'mon-big' }, m.e), h('div', { class: 'mon-n' }, m.n),
       h('p', { class: 'lead' }, `体力 ${m.hp} ／ 攻撃 出目＋${m.atk} ／ 倒すと ${m.reward}コイン（＋銀行）／ 負けると ${m.penalty}コイン失う`),
       h('div', { class: 'row' }, h('button', { class: 'btn danger', onclick: () => close() }, '戦う！'))), { lock: true, center: true });
     else await wait(600);
@@ -504,13 +591,13 @@
         await wait(500);
         for (const r of R.rounds) {
           const at = r.atk === a.id ? a : b, df = at === a ? b : a;
-          if (UI.manual && !at.cpu && !skip) {
+          if (UI.manual && isMe(at) && !skip) {
             line.innerHTML = `${at.name}の攻撃！<br>ダイスを振ってください`; rlb.style.display = ''; okb.style.display = 'none';
             await new Promise((r) => { tapRes = r; });
             rlb.style.display = 'none'; okb.style.display = '';
           }
           if (!skip) SND.sfx('roll');
-          for (let i = 0; i < (skip ? 1 : 6); i++) { dieBox.innerHTML = ''; dieBox.append(face(S.rnd(6) + 1)); await wait(60); }
+          for (let i = 0; i < (skip ? 1 : 6); i++) { dieBox.innerHTML = ''; dieBox.append(face(crnd(6) + 1)); await wait(60); }
           dieBox.innerHTML = ''; dieBox.append(face(r.roll));
           // カード効果を1枚ずつ叩きつけて見せる（連鎖が続くとコンボ表示）
           fxbox.innerHTML = ''; combo.className = 'combo'; combo.textContent = '';
@@ -546,7 +633,7 @@
           if (won && R.monster.id === 'dragon') floatText('ドラゴン討伐！', '#f0c862');
         } else {
         line.innerHTML = `<b style="color:#f0c862">${R.winner.name} の勝利！</b><br>掛け金 ${R.win}コイン＋銀行 ${R.bonus}コイン`;
-        say(`${R.winner.name}がバトルに勝利（+${R.win + R.bonus}コイン）`); SND.sfx(R.winner.cpu ? 'lose' : 'win'); }
+        say(`${R.winner.name}がバトルに勝利（+${R.win + R.bonus}コイン）`); SND.sfx((NET.on ? R.winner.id !== UI.me : R.winner.cpu) ? 'lose' : 'win'); }
         skb.style.display = 'none'; okb.disabled = false;
         if (a.cpu && b.cpu) { await wait(1600); close(); }
       })();
@@ -564,7 +651,7 @@
     const rows = {};
     G.players.forEach((q) => {
       const coin = h('b', {}), st = h('em', {});
-      rows[q.id] = { el: h('div', { class: 'arow' + (q.cpu ? '' : ' me') }, h('span', { class: 'an' }, q.name), h('span', { class: 'at' }, q.cpu ? `${S.AI.tag(q)}` : (G.players.filter((x) => !x.cpu).length > 1 ? '人間' : 'あなた')), h('span', { class: 'ac' }, '💰', coin), st), coin, st };
+      rows[q.id] = { el: h('div', { class: 'arow' + (q.cpu ? '' : ' me') }, h('span', { class: 'an' }, q.name), h('span', { class: 'at' }, q.cpu ? `${S.AI.tag(q)}` : (NET.on ? (q.id === UI.me ? 'あなた' : 'ライバル') : (G.players.filter((x) => !x.cpu).length > 1 ? '人間' : 'あなた'))), h('span', { class: 'ac' }, '💰', coin), st), coin, st };
     });
     box.append(h('h3', {}, '競売'), h('div', { class: 'acard' }, cardEl(card, { price: S.price(card) }), h('div', { class: 'aprice' }, h('small', {}, '現在の価格'), h('div', {}, priceB, ' コイン'), h('small', {}, '最高入札：', leadS))),
       h('div', { class: 'arows' }, ...G.players.map((q) => rows[q.id].el)), logE, act);
@@ -602,15 +689,22 @@
       else { say(`${q.name}：パス`); if (stage) { stage.status(q, 'パス', 'pass'); stage.log(`${q.name}はパス（${passWhy(q, price, card)}）`); } }
       return b;
     }
+    if (isRemote(q)) {
+      stage.status(q, '考え中…', 'think');
+      const m = await NET.pump(q.seat, 'bid', (mm) => applyCmd(q, mm));
+      if (m.n) { SND.sfx('bid'); stage.set(m.n, q); stage.status(q, '最高入札'); stage.log(`${q.name}が ${m.n}コインで入札`, 'bidl'); say(`${q.name}：${m.n}コインで入札`); }
+      else { stage.status(q, 'パス', 'pass'); stage.log(`${q.name}はパス`); say(`${q.name}：パス`); }
+      return m.n;
+    }
     if (stage) {
       return new Promise((res) => {
         let n = price + 1; const val = h('b', {});
         const upd = () => { val.textContent = n; }; upd();
-        stage.status(q, G.players.filter((x) => !x.cpu).length > 1 ? '入札の番' : 'あなたの番', 'think');
+        stage.status(q, !NET.on && G.players.filter((x) => !x.cpu).length > 1 ? '入札の番' : 'あなたの番', 'think');
         stage.act(h('div', {}, h('p', { class: 'lead' }, `${q.name}：入札しますか？（所持 ${q.coins}コイン）`),
           h('div', { class: 'stepper' }, h('button', { onclick: () => { n = Math.max(price + 1, n - 1); upd(); } }, '−'), val, h('button', { onclick: () => { n = Math.min(q.coins, n + 1); upd(); } }, '＋')),
-          h('div', { class: 'row' }, h('button', { class: 'btn sub2', onclick: () => { stage.act(null); stage.status(q, 'パス', 'pass'); stage.log(`${q.name}はパス`); res(0); } }, 'パス'),
-            h('button', { class: 'btn', onclick: () => { stage.act(null); SND.sfx('bid'); stage.set(n, q); stage.log(`${q.name}が ${n}コインで入札`, 'bidl'); res(n); } }, '入札'))));
+          h('div', { class: 'row' }, h('button', { class: 'btn sub2', onclick: () => { stage.act(null); stage.status(q, 'パス', 'pass'); stage.log(`${q.name}はパス`); send({ k: 'bid', n: 0 }); res(0); } }, 'パス'),
+            h('button', { class: 'btn', onclick: () => { stage.act(null); SND.sfx('bid'); stage.set(n, q); stage.log(`${q.name}が ${n}コインで入札`, 'bidl'); send({ k: 'bid', n }); res(n); } }, '入札'))));
       });
     }
     return sheet((close) => {
@@ -629,7 +723,7 @@
     const noted = new Set();
     const onSkip = (q, price) => {
       const key = q.id + ':' + price; if (!stage || noted.has(key)) return; noted.add(key);
-      stage.status(q, '資金不足', 'pass'); if (!q.cpu) stage.hold = 1400; stage.log(q.cpu ? `${q.name}は資金不足で参加できません（所持${q.coins}コイン）` : `${G.players.filter((x) => !x.cpu).length > 1 ? q.name : 'あなた'}は所持${q.coins}コインのため、${price}コイン超の入札はできません`);
+      stage.status(q, '資金不足', 'pass'); if (isMe(q)) stage.hold = 1400; stage.log(q.cpu ? `${q.name}は資金不足で参加できません（所持${q.coins}コイン）` : `${!NET.on && G.players.filter((x) => !x.cpu).length > 1 ? q.name : (isMe(q) ? 'あなた' : q.name)}は所持${q.coins}コインのため、${price}コイン超の入札はできません`);
     };
     const r = await S.auction(G, buyer, card, askBid, onSkip);
     S.buyFaceUp(G, r.winner, t, i, r.price);
@@ -665,11 +759,12 @@
         const ok = await sheet((cl) => h('div', {}, h('h3', {}, '競売を始める'), h('div', { class: 'center-card' }, cardEl(c, { big: true })),
           h('p', { class: 'lead' }, `開始価格 ${S.price(c)}コイン${S.price(c) < S.cost(c) ? `（売れ残りで ${S.cost(c)} から値下がり）` : ''}。ほかの人が上乗せしなければ落札です`), h('div', { class: 'row' }, h('button', { class: 'btn sub2', onclick: () => cl(false) }, 'やめる'), h('button', { class: 'btn', onclick: () => cl(true) }, '開始'))), { center: true, lock: true });
         if (!ok) return;
+        send({ k: 'up', t, i });
         const r = await runAuction(p, t, i);
         if (r.winner === p) bought++;
         draw();
       }
-      async function buyDeck(t) { const c = S.buyDeck(G, p, t); if (c) { bought++; say(`${S.TIERS[t].n}の山札から「${S.name(c)}」を購入`); await sheet((cl) => h('div', {}, h('h3', {}, 'カードを獲得！'), h('div', { class: 'center-card' }, cardEl(c, { big: true })), h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => cl() }, 'OK'))), { center: true, lock: true }); } draw(); }
+      async function buyDeck(t) { const c = S.buyDeck(G, p, t); if (c) { send({ k: 'deck', t }); bought++; say(`${S.TIERS[t].n}の山札から「${S.name(c)}」を購入`); await sheet((cl) => h('div', {}, h('h3', {}, 'カードを獲得！'), h('div', { class: 'center-card' }, cardEl(c, { big: true })), h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => cl() }, 'OK'))), { center: true, lock: true }); } draw(); }
       draw(); return box;
     }, { lock: true });
   }
@@ -678,7 +773,7 @@
   // 100点到達：ファンファーレと勝利演出（タップで飛ばせる）
   async function victory(w) {
     const colors = ['#f0c862', '#ff6b7a', '#5ec8ff', '#8be36a', '#c79bff', '#fff3c0'];
-    const conf = Array.from({ length: 46 }, () => h('i', { style: `left:${Math.random() * 100}%;background:${colors[S.rnd(colors.length)]};animation-delay:${(Math.random() * 1.6).toFixed(2)}s;animation-duration:${(2.2 + Math.random() * 1.6).toFixed(2)}s;transform:rotate(${S.rnd(360)}deg)` }));
+    const conf = Array.from({ length: 46 }, () => h('i', { style: `left:${Math.random() * 100}%;background:${colors[crnd(colors.length)]};animation-delay:${(Math.random() * 1.6).toFixed(2)}s;animation-duration:${(2.2 + Math.random() * 1.6).toFixed(2)}s;transform:rotate(${crnd(360)}deg)` }));
     const ov = h('div', { class: 'vict' }, h('div', { class: 'rays' }), ...conf,
       h('div', { class: 'vbox' }, h('div', { class: 'vcrown' }, '👑'), h('div', { class: 'vt' }, 'VICTORY'), h('div', { class: 'vn', style: `color:${pc(w)}` }, w.name), h('div', { class: 'vs' }, `${w.score}点 ・ 100点に到達！`), h('small', {}, 'タップでスキップ')));
     app.append(ov); requestAnimationFrame(() => ov.classList.add('in'));
@@ -699,5 +794,5 @@
   if (q.has('fast')) UI.speed = 0.03;
   document.addEventListener('pointerdown', () => SND.unlock());
   document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('button') && !e.target.closest('#die')) SND.sfx('click'); });
-  if (q.has('demo')) { SND.disable(); window.addEventListener('load', () => start({ n: 3, cpu: [true, true, true, true] })); } else showTitle();
+  if (q.get('room') && !q.has('demo')) { showTitle(); showOnline(q.get('room')); } else if (q.has('demo')) { SND.disable(); window.addEventListener('load', () => start({ n: 3, cpu: [true, true, true, true] })); } else showTitle();
 })();

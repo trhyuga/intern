@@ -373,7 +373,7 @@ svg{display:block}
 #title .prow{padding:clamp(3px,.8vh,8px) 4px}
 #title .prow.mdrow.slim{padding:clamp(3px,.8vh,6px) 4px}
 #title .tbtns{margin-top:clamp(10px,1.8vh,18px)}
-@media (max-height:700px){#title>.hero{height:50px;margin-bottom:8px}#title .logoline{display:none}#title .logo{font-size:min(56px,15vw,8vh)}#title .tbtns .btn{min-height:44px;height:44px}}
+@media (max-height:830px){#title>.hero{height:50px;margin-bottom:8px}#title .logoline{display:none}#title .logo{font-size:min(56px,15vw,8vh)}#title .tbtns .btn{min-height:44px;height:44px}}
 
 /* 移動時のカード連鎖演出（盤面の中央に重ねて表示） */
 .mfx{position:absolute;left:6px;right:6px;top:50%;transform:translateY(-50%);z-index:12;min-height:0;margin:0;padding:22px 6px 10px;border-radius:16px;pointer-events:none;
@@ -405,3 +405,10 @@ svg{display:block}
 .tile.monster .tt{position:absolute;left:0;right:0;bottom:1px;text-align:center;font-size:8px;font-weight:800;opacity:.9;letter-spacing:.02em}
 .mon-big{margin-top:10px;font-size:76px;text-align:center;line-height:1.1;animation:vb 1s ease-in-out infinite alternate;filter:drop-shadow(0 8px 14px rgba(0,0,0,.6))}
 .mon-n{text-align:center;font-size:22px;font-weight:900;color:#e4d3ff;margin-bottom:6px}
+
+/* オンライン対戦（ロビー） */
+.lead.sm{font-size:11px;margin-top:-6px}
+.roomcode{text-align:center;font-size:44px;font-weight:900;letter-spacing:.18em;color:var(--gold);margin:4px 0 8px;font-variant-numeric:tabular-nums;text-shadow:0 0 18px rgba(240,200,98,.4)}
+.rl{display:flex;gap:8px;align-items:center;margin-bottom:6px}
+.roomlink,.roomin{flex:1;min-width:0;background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:12px;color:#fff;padding:10px 12px;font-size:13px}
+.roomin{display:block;width:100%;box-sizing:border-box;text-align:center;font-size:26px;font-weight:800;letter-spacing:.2em;text-transform:uppercase;margin:6px 0 4px}
