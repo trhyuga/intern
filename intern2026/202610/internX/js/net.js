@@ -18,7 +18,7 @@
   let guests = {};            // 親用：席 → { c: 接続(切れていれば null), token, name, seen, pending }
   let log = [];               // 全員：ゲーム中の全操作の記録
   let autoOn = {};            // 親用：いまCPU代行中の席
-  let lobbyCb = null, hostName = '', roomCode = '', myToken = null, nextCode = '', succ = -1, tokens = {};
+  let cpuN = 0, lobbyCb = null, hostName = '', roomCode = '', myToken = null, nextCode = '', succ = -1, tokens = {};
   let epoch = 0, gcode = '', leaving = false, timer = null, lastHost = 0, lost = false, saveT = null, autoAllOnCaught = false, joinSeq = 0;
 
   /* ---- ニックネーム：記号などを除き、8文字まで（相手の画面にも出るので、画面を壊す文字は入れない） ---- */
@@ -47,7 +47,7 @@
   function doSave() {
     clearTimeout(saveT); saveT = null; if (!N.on || leaving) return;
     N.session.set({ role: N.host ? 'host' : 'guest', gcode, epoch, code: roomCode, nextCode, succ, seat: N.me, token: myToken, tokens: (N.host || N.me === succ) ? tokens : undefined,
-      names: N.names, seed: N.seed, n: N.n, wasHost: N.wasHost, log });
+      names: N.names, seed: N.seed, n: N.n, cpu: N.cpu || 0, wasHost: N.wasHost, log });
   }
   const save = (now) => { if (!N.on) return; if (now) doSave(); else if (!saveT) saveT = setTimeout(doSave, 1500); };
   N.save = save;
@@ -64,10 +64,14 @@
   });
   N.reset = () => {
     try { peer && peer.destroy(); } catch (e) {} peer = null; hostConn = null; queues = {}; waiters = {}; guests = {}; log = []; autoOn = {}; tokens = {}; nextCode = ''; succ = -1;
-    N.on = false; N.ready = false; N.catching = false; N.host = false; lobbyCb = null; clearInterval(timer); timer = null; lost = false; autoAllOnCaught = false; joinSeq++;
+    N.on = false; N.ready = false; N.catching = false; N.host = false; lobbyCb = null; cpuN = 0; N.cpu = 0; clearInterval(timer); timer = null; lost = false; autoAllOnCaught = false; joinSeq++;
   };
   // ページを閉じる・離れるときは、記録を保存し、相手にすぐ切れたことが伝わるよう自分から閉じる
-  g.addEventListener('pagehide', () => { try { doSave(); leaving = true; if (hostConn) hostConn.close(); Object.keys(guests).forEach((s) => { if (guests[s].c) guests[s].c.close(); }); if (peer) peer.destroy(); } catch (e) {} });
+  g.addEventListener('pagehide', () => { try { if (!N.on) return; doSave(); leaving = true; if (hostConn) hostConn.close(); Object.keys(guests).forEach((s) => { if (guests[s].c) guests[s].c.close(); }); if (peer) peer.destroy(); } catch (e) {} });
+  // アプリを切り替えている間に取り次ぎサーバーとの接続が切れても、戻ったらすぐ・また一定間隔で、同じ部屋コードのまま張り直す
+  const revive = () => { try { if (peer && !peer.destroyed && peer.disconnected) peer.reconnect(); } catch (e) {} };
+  setInterval(revive, 2500);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { revive(); setTimeout(revive, 600); } });
   g.addEventListener('pageshow', (e) => { if (e.persisted || leaving) location.reload(); });   // 戻る操作などで古い状態が復元されたら、読み込み直す
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') doSave(); });
 
@@ -82,7 +86,7 @@
   N.endCatch = (skipSelf) => {
     if (!N.catching) return; N.catching = false; lastHost = Date.now();
     if (!N.host && hostConn) try { hostConn.send({ k: 'caught' }); } catch (e) {}   // 追いついた（親は、追いつくまでの沈黙を切断とみなさない）
-    if (autoAllOnCaught) { autoAllOnCaught = false; for (let s = 0; s < N.n; s++) { if (skipSelf && s === N.me) continue; injectAuto(s); } }   // 親が再起動した：全員の席をいったんCPU代行にして、戻ってきた人から人間に返す
+    if (autoAllOnCaught) { autoAllOnCaught = false; for (let s = 0; s < N.n - (N.cpu | 0); s++) { if (skipSelf && s === N.me) continue; injectAuto(s); } }   // 親が再起動した：全員の席をいったんCPU代行にして、戻ってきた人から人間に返す
     if (N.onCaught) N.onCaught();
   };
   N.next = (key) => new Promise((res) => {
@@ -106,8 +110,8 @@
   const rosterNames = () => [hostName || ''].concat(Object.keys(guests).map(Number).sort().map((s) => guests[s].name || ''));
   function lobbyBroadcast() {
     const names = rosterNames();
-    Object.keys(guests).forEach((s) => { const c = guests[s].c; if (c) try { c.send({ k: 'lobby', count: names.length, names, seat: +s }); } catch (e) {} });
-    if (lobbyCb) lobbyCb({ count: names.length, names });
+    Object.keys(guests).forEach((s) => { const c = guests[s].c; if (c) try { c.send({ k: 'lobby', count: names.length, names, seat: +s, cpu: cpuN }); } catch (e) {} });
+    if (lobbyCb) lobbyCb({ count: names.length, names, cpu: cpuN });
   }
   function reject(c) { try { c.send({ k: 'lobby', full: true }); } catch (e) {} setTimeout(() => { try { c.close(); } catch (e) {} }, 300); }
   function deriveAuto() { const a = {}; log.forEach((e) => { if (e.k === 'auto') a[e.from] = true; else if (e.k === 'ctl' && e.back) a[e.seat] = false; }); return a; }
@@ -132,7 +136,7 @@
       if (s != null && s !== false && s !== undefined) return rejoin(c, +s);
       return reject(c);
     }
-    const free = [1, 2, 3].find((s) => !guests[s]);
+    const free = [1, 2, 3].find((s) => s <= 3 - cpuN && !guests[s]);
     if (!free) return reject(c);
     guests[free] = { c, token: rnd(12), name: N.clean(m.name) };
     try { c.send({ k: 'welcome', seat: free, token: guests[free].token }); } catch (e) {}
@@ -142,7 +146,7 @@
     const gg = guests[seat], old = gg.c;
     if (old && old !== c) { injectAuto(seat); gg.c = null; try { old.close(); } catch (e) {} }  // 切れたのに気づけていなかった場合
     gg.c = c; gg.seen = Date.now(); gg.pending = 0; gg.grace = Date.now() + 120000;
-    try { c.send({ k: 'resume', seed: N.seed, n: N.n, seat, names: N.names, log, gcode, epoch, nextCode, succ, tokens: seat === succ ? tokens : undefined }); } catch (e) {}
+    try { c.send({ k: 'resume', seed: N.seed, n: N.n, cpu: N.cpu || 0, seat, names: N.names, log, gcode, epoch, nextCode, succ, tokens: seat === succ ? tokens : undefined }); } catch (e) {}
     if (N.onPeer) N.onPeer(seat, true);
     announceSucc();
   }
@@ -207,19 +211,21 @@
     attachHost(); roomCode = code;
     return code;
   };
+  // 参加人数に足りない席をCPUで埋める（人間＋CPUで最大4人）。いまの人間の数を超えない範囲で決める
+  N.setCpu = (k) => { const humans = 1 + Object.keys(guests).length; cpuN = Math.max(0, Math.min(k | 0, 4 - humans)); lobbyBroadcast(); return cpuN; };
   N.startGame = () => {
-    const seats = Object.keys(guests).map(Number).sort(), n = seats.length + 1;
+    const seats = Object.keys(guests).map(Number).sort(), n = seats.length + 1 + cpuN;
     const ng = {}; seats.forEach((s, i) => { ng[i + 1] = guests[s]; }); guests = ng;         // 席を詰める
     const used = {};
-    const names = [hostName].concat(seats.map((s, i) => ng[i + 1].name)).map((nm, i) => {
+    const names = [hostName].concat(seats.map((s, i) => ng[i + 1].name), Array.from({ length: cpuN }, (_, i) => 'CPU' + (i + 1))).map((nm, i) => {
       let t = nm || ('プレイヤー' + (i + 1)); if (used[t]) { let k = 2; while (used[t + '(' + k + ')']) k++; t += '(' + k + ')'; } used[t] = 1; return t;
     });
-    N.seed = (Math.random() * 4294967296) >>> 0; N.n = n; N.names = names; N.me = 0; N.wasHost = true; gcode = roomCode; epoch = 0; log = []; autoOn = {}; N.on = true; lobbyCb = null;
+    N.seed = (Math.random() * 4294967296) >>> 0; N.n = n; N.cpu = cpuN; N.names = names; N.me = 0; N.wasHost = true; gcode = roomCode; epoch = 0; log = []; autoOn = {}; N.on = true; lobbyCb = null;
     myToken = rnd(12); tokens = { 0: myToken }; Object.keys(guests).forEach((s) => { tokens[s] = guests[s].token; });
     const now = Date.now(); Object.keys(guests).forEach((s) => { guests[s].seen = now; });
-    Object.keys(guests).forEach((s) => { try { guests[s].c.send({ k: 'start', seed: N.seed, n, seat: +s, names, gcode }); } catch (e) {} });
+    Object.keys(guests).forEach((s) => { try { guests[s].c.send({ k: 'start', seed: N.seed, n, seat: +s, names, gcode, cpu: cpuN }); } catch (e) {} });
     hostTimers(); succ = -1; announceSucc(true); save(true);
-    return { seed: N.seed, n, seat: 0, names };
+    return { seed: N.seed, n, seat: 0, names, cpu: cpuN };
   };
   // 自動で戻すかどうかの合図（親だけが出す）。接続が戻っている席なら、人間に操作を返す。
   // 親が交代した直後など、前の親が出した合図がまだ読まれていなければ、それを先に使う
@@ -246,7 +252,7 @@
       peer = new g.Peer(PREFIX + code, peerOptions());
       peer.on('open', () => {
         N.ready = true; hostTimers(); attachHost();
-        for (let s = 0; s < N.n; s++) if (s !== N.me) injectAuto(s);   // ほかの席は、再接続してくるまでCPU代行
+        for (let s = 0; s < N.n - (N.cpu | 0); s++) if (s !== N.me) injectAuto(s);   // ほかの席は、再接続してくるまでCPU代行
         save(true); if (N.onTakeover) N.onTakeover();
       });
       peer.on('error', (e) => { if (e.type === 'unavailable-id' && tries++ < 8) { try { peer.destroy(); } catch (x) {} setTimeout(open, 2500); } else { if (N.onClose) N.onClose('lost'); } });
@@ -258,7 +264,7 @@
     if (!N.host || !guests[target]) return;
     const ep = epoch + 1, code = codeFor(gcode, ep);
     Object.keys(guests).forEach((s) => { const c = guests[s].c; if (c) try { c.send({ k: 'migrate', seat: target, code, epoch: ep, tokens: +s === target ? tokens : undefined }); } catch (e) {} });
-    N.session.set({ role: 'guest', gcode, epoch: ep, code, nextCode: roomCode, succ: -1, seat: N.me, token: myToken, names: N.names, seed: N.seed, n: N.n, wasHost: N.wasHost, log: [] });
+    N.session.set({ role: 'guest', gcode, epoch: ep, code, nextCode: roomCode, succ: -1, seat: N.me, token: myToken, names: N.names, seed: N.seed, n: N.n, cpu: N.cpu || 0, wasHost: N.wasHost, log: [] });
     lost = true; N.on = false; clearInterval(timer);
     setTimeout(() => { if (N.onClose) N.onClose('migrate'); }, 900);
   }
@@ -308,7 +314,7 @@
     if (m.k === 'migrate') {
       lost = true;
       if (m.seat === N.me && m.tokens) { becomeHost(m.code, m.tokens, m.epoch); return; }
-      N.session.set({ role: 'guest', gcode, epoch: m.epoch, code: m.code, nextCode: roomCode, succ: -1, seat: N.me, token: myToken, names: N.names, seed: N.seed, n: N.n, wasHost: N.wasHost, log: [] });
+      N.session.set({ role: 'guest', gcode, epoch: m.epoch, code: m.code, nextCode: roomCode, succ: -1, seat: N.me, token: myToken, names: N.names, seed: N.seed, n: N.n, cpu: N.cpu || 0, wasHost: N.wasHost, log: [] });
       N.on = false; if (N.onClose) N.onClose('migrate'); return;
     }
     if (m.k === 'auto' && m.from === N.me && N.on && !N.catching) { if (N.onKicked) N.onKicked(); return; }   // 自分の席がCPU代行にされた
@@ -361,7 +367,7 @@
     start();
   };
   N.begin = (m) => {
-    N.on = true; N.n = m.n; N.me = m.seat; N.names = (m.names || []).map((x) => N.clean(x)); N.seed = m.seed;
+    N.on = true; N.n = m.n; N.cpu = m.cpu | 0; N.me = m.seat; N.names = (m.names || []).map((x) => N.clean(x)); N.seed = m.seed;
     if (m.gcode) gcode = m.gcode;
     epoch = m.epoch || 0;
     if (m.nextCode != null) nextCode = m.nextCode; if (m.succ != null) succ = m.succ; if (m.tokens) tokens = m.tokens;
@@ -369,7 +375,7 @@
   };
   // 親が再読み込みなどで落ちたあと、この端末に残した記録から同じ部屋を作り直す（以前の部屋コードをそのまま使う）
   N.hostResume = (rec, cb) => { // cb({ready}) / cb({error})
-    N.reset(); N.host = true; N.on = true; N.me = rec.seat; N.n = rec.n; N.names = rec.names || []; N.seed = rec.seed; N.wasHost = true;
+    N.reset(); N.host = true; N.on = true; N.me = rec.seat; N.n = rec.n; N.cpu = rec.cpu | 0; N.names = rec.names || []; N.seed = rec.seed; N.wasHost = true;
     gcode = rec.gcode || rec.code; epoch = rec.epoch || 0; tokens = rec.tokens || {}; myToken = tokens[N.me]; nextCode = rec.nextCode || ''; succ = rec.succ == null ? -1 : rec.succ; roomCode = rec.code;
     log = (rec.log || []).filter((e) => e && typeof e === 'object'); autoOn = deriveAuto(); log.forEach(push);
     N.catching = true; autoAllOnCaught = true;

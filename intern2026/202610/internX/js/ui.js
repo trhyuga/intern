@@ -167,7 +167,7 @@
       if (UI.speed0 != null) { UI.speed = UI.speed0; UI.speed0 = null; } SND.quiet(false); if (UI.replay) say('再接続しました。あなたの番になったら操作できます');
       if (NET.wasHost && !NET.host && !UI.offered) { UI.offered = true; setTimeout(offerHandback, 600); }
     };
-    start({ n: info.n, cpu: Array(info.n).fill(false), manual }, { seed: info.seed, seat: info.seat, n: info.n, names: info.names, resume: !!info.resume });
+    start({ n: info.n, cpu: Array.from({ length: info.n }, (_, i) => i >= info.n - (info.cpu | 0)), manual }, { seed: info.seed, seat: info.seat, n: info.n, names: info.names, resume: !!info.resume });
   }
   // 元の親が戻ってきて、いまの状況に追いついた：親に戻るかどうかを尋ねる
   function offerHandback() {
@@ -181,7 +181,7 @@
       const msg = h('p', { class: 'lead' }, '対戦に戻っています…');
       const quit = () => { NET.session.clear(); NET.onLobby = null; NET.reset(); close(); };
       const fail = (t) => { msg.textContent = t; };
-      const begin = (m) => { close(); startOnline({ seed: m.seed, n: m.n, seat: m.seat, names: m.names, resume: true }); };
+      const begin = (m) => { close(); startOnline({ seed: m.seed, n: m.n, seat: m.seat, names: m.names, cpu: m.cpu, resume: true }); };
       NET.onLobby = (m) => {
         if (m.k === 'resume') begin(m);
         else if (m.k === 'lobby' && m.full) { NET.session.clear(); fail('この対戦には戻れませんでした（終わった、または席が無効です）。'); NET.reset(); }
@@ -194,7 +194,7 @@
         if (rec.role === 'guest') return asGuest(NET.codesFor(rec, true), rec.token, 90000, gaveUp);
         // 親だった端末：後継の親が引き継いでいれば、その部屋に参加者として入る。いなければ、同じ部屋を作り直す
         const tk = rec.tokens || {};
-        const hostAgain = () => { msg.textContent = '部屋を作り直しています…'; NET.hostResume(rec, (ev) => { if (ev.error) fail(netErr(ev.error)); else if (ev.ready) { close(); startOnline({ seed: rec.seed, n: rec.n, seat: rec.seat, names: rec.names, resume: true }); } }); };
+        const hostAgain = () => { msg.textContent = '部屋を作り直しています…'; NET.hostResume(rec, (ev) => { if (ev.error) fail(netErr(ev.error)); else if (ev.ready) { close(); startOnline({ seed: rec.seed, n: rec.n, seat: rec.seat, names: rec.names, cpu: rec.cpu, resume: true }); } }); };
         asGuest(NET.codesFor(rec, false), tk[rec.seat], 3500, hostAgain);
       })();
       return h('div', {}, h('h3', {}, '対戦に戻る'), msg, h('div', { class: 'row' }, h('button', { class: 'btn sub2', onclick: quit }, 'やめる')));
@@ -221,16 +221,17 @@
         const name = myNick();
         set(h('h3', {}, '部屋をつくる'), h('p', { class: 'lead' }, '準備中…'));
         try { await NET.load(); } catch (e) { return fail('PeerJSを読み込めませんでした。通信状況を確かめてください。'); }
-        let code = null, names = [name];
+        let code = null, names = [name], cpu = 0;
         const draw = () => {
-          const link = location.origin + location.pathname + '?room=' + code, count = names.length;
+          const link = location.origin + location.pathname + '?room=' + code, count = names.length, total = count + cpu;
           const inp = h('input', { class: 'roomlink', readonly: 'readonly', value: link, onclick: (e) => e.target.select() });
           const cp = h('button', { class: 'btn sub2 small', onclick: async () => { try { await navigator.clipboard.writeText(link); cp.textContent = 'コピーしました'; } catch (e) { inp.select(); cp.textContent = '選択しました'; } } }, 'リンクをコピー');
           set(h('h3', {}, '部屋をつくる'), h('p', { class: 'lead' }, 'ほかの人に、この部屋コードかリンクを伝えてください'), h('div', { class: 'roomcode' }, code), h('div', { class: 'rl' }, inp, cp),
-            h('p', { class: 'lead' }, `参加者 ${count} / 4 人`), roster(names, 0),
-            row(h('button', { class: 'btn sub2', onclick: menu }, 'やめる'), h('button', { class: 'btn', disabled: count < 2, onclick: () => { const info = NET.startGame(); close(); startOnline(info); } }, count < 2 ? '2人以上で開始' : `${count}人で開始`)));
+            h('p', { class: 'lead' }, `参加者 ${count} 人 ＋ CPU ${cpu} 人（合計 ${total} / 4 人）`), roster(names.concat(Array.from({ length: cpu }, (_, i) => 'CPU' + (i + 1))), 0),
+            h('div', { class: 'row' }, h('span', { class: 'lead sm' }, 'CPUの人数'), h('button', { class: 'btn sub2 small', disabled: cpu <= 0, onclick: () => { cpu = NET.setCpu(cpu - 1); draw(); } }, '−'), h('b', {}, String(cpu)), h('button', { class: 'btn sub2 small', disabled: count + cpu >= 4, onclick: () => { cpu = NET.setCpu(cpu + 1); draw(); } }, '＋')),
+            row(h('button', { class: 'btn sub2', onclick: menu }, 'やめる'), h('button', { class: 'btn', disabled: total < 2, onclick: () => { const info = NET.startGame(); close(); startOnline(info); } }, total < 2 ? '2人以上で開始' : `${total}人で開始`)));
         };
-        NET.hostRoom(name, (ev) => { if (ev.error) return fail(netErr(ev.error)); if (ev.code) code = ev.code; if (ev.names) names = ev.names; if (code) draw(); });
+        NET.hostRoom(name, (ev) => { if (ev.error) return fail(netErr(ev.error)); if (ev.code) code = ev.code; if (ev.names) names = ev.names; if (ev.cpu != null) cpu = ev.cpu; if (code) draw(); });
       }
       async function joinFlow(code0) {
         const inp = h('input', { class: 'roomin', maxlength: 8, placeholder: '部屋コード', autocapitalize: 'characters', value: code0 || '' });
@@ -243,9 +244,9 @@
           NET.onLobby = (m) => {
             if (m.k === 'lobby') {
               if (m.full) { msg.textContent = 'この部屋は満員か、すでに始まっています。'; NET.reset(); }
-              else set(h('h3', {}, '部屋に入りました'), h('p', { class: 'lead' }, `参加者 ${m.count} / 4 人。ホストが開始するのを待っています…`), roster(m.names || [], m.seat), row(h('button', { class: 'btn sub2', onclick: () => { quit(); } }, 'やめる')));
+              else set(h('h3', {}, '部屋に入りました'), h('p', { class: 'lead' }, `参加者 ${m.count} 人${m.cpu ? ' ＋ CPU ' + m.cpu + ' 人' : ''}。ホストが開始するのを待っています…`), roster((m.names || []).concat(Array.from({ length: m.cpu | 0 }, (_, i) => 'CPU' + (i + 1))), m.seat), row(h('button', { class: 'btn sub2', onclick: () => { quit(); } }, 'やめる')));
             }
-            else if (m.k === 'start') { close(); startOnline({ seed: m.seed, n: m.n, seat: m.seat, names: m.names }); }
+            else if (m.k === 'start') { close(); startOnline({ seed: m.seed, n: m.n, seat: m.seat, names: m.names, cpu: m.cpu }); }
             else if (m.k === 'gone') msg.textContent = '接続が切れました。';
           };
           NET.joinRoom(code, name, (ev) => { if (ev.error) { msg.textContent = netErr(ev.error); NET.reset(); } else if (ev.connected) msg.textContent = '接続しました。ホストが開始するのを待っています…'; });
