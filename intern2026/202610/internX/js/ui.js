@@ -208,14 +208,13 @@
       const quit = () => { NET.onLobby = null; NET.reset(); close(); };
       const set = (...kids) => { body.innerHTML = ''; body.append(...kids); };
       const row = (...b) => h('div', { class: 'row' }, ...b);
-      const note = h('p', { class: 'lead sm' }, '接続の取り次ぎには PeerJS 公式のクラウドサーバーを使います。対戦中のデータは端末同士で直接やりとりします。');
       const nick = h('input', { class: 'roomin nick', maxlength: 8, placeholder: 'ニックネーム', value: NET.nick.get(), autocomplete: 'off' });
       const nickRow = () => h('div', { class: 'nickrow' }, h('label', {}, '名前（ニックネーム）'), nick);
       const myNick = () => { const v = NET.clean(nick.value); NET.nick.set(v); return v; };
       const roster = (names, me) => h('div', { class: 'roster' }, names.map((nm, i) => h('div', { class: 'rr' + (i === me ? ' me' : '') }, h('span', { class: 'rn' }, i + 1), h('span', {}, nm || 'プレイヤー' + (i + 1)), i === 0 ? h('small', {}, '親') : null, i === me ? h('small', {}, 'あなた') : null)));
       function menu() {
         NET.onLobby = null; NET.reset();
-        set(h('h3', {}, 'オンライン対戦'), h('p', { class: 'lead' }, '別々のスマホ同士で対戦します（2〜4人）。部屋をつくった人が「親」になり、ほかの人は部屋コードで入ります。全員がこのページを開いておいてください。'), nickRow(), note,
+        set(h('h3', {}, 'オンライン対戦'), h('p', { class: 'lead' }, '別々のスマホ同士で対戦します（2〜4人）。部屋をつくった人が「親」になり、ほかの人は部屋コードで入ります。全員がこのページを開いておいてください。'), nickRow(),
           row(h('button', { class: 'btn', onclick: hostFlow }, '部屋をつくる'), h('button', { class: 'btn', onclick: () => joinFlow() }, '部屋に入る')), row(h('button', { class: 'btn sub2', onclick: quit }, '閉じる')));
       }
       async function hostFlow() {
