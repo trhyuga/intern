@@ -412,3 +412,12 @@ svg{display:block}
 .rl{display:flex;gap:8px;align-items:center;margin-bottom:6px}
 .roomlink,.roomin{flex:1;min-width:0;background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:12px;color:#fff;padding:10px 12px;font-size:13px}
 .roomin{display:block;width:100%;box-sizing:border-box;text-align:center;font-size:26px;font-weight:800;letter-spacing:.2em;text-transform:uppercase;margin:6px 0 4px}
+.roomin.nick{font-size:18px;letter-spacing:.04em;text-transform:none;margin:4px 0 10px}
+.nickrow{margin:6px 0 4px;text-align:left}
+.nickrow label{font-size:12px;color:#8d97bb}
+.roster{display:flex;flex-direction:column;gap:6px;margin:8px 0 12px}
+.roster .rr{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:15px;font-weight:700;text-align:left}
+.roster .rr.me{border-color:var(--gold)}
+.roster .rn{width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.12);display:inline-flex;align-items:center;justify-content:center;font-size:12px}
+.roster small{margin-left:auto;font-size:11px;color:#8d97bb;font-weight:600}
+.roster small+small{margin-left:6px}

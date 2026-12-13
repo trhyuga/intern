@@ -6,7 +6,7 @@
   try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); if (v) { st.sfx = v.sfx !== false; st.bgm = v.bgm !== false; } } catch (e) {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
 
-  let ctx = null, master = null, sfxG = null, bgmG = null, disabled = false, want = null, timer = null, song = null, nextT = 0, step = 0;
+  let quiet = false, ctx = null, master = null, sfxG = null, bgmG = null, disabled = false, want = null, timer = null, song = null, nextT = 0, step = 0;
   const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
 
   function init() {
@@ -77,7 +77,7 @@
     turn: (t) => { tone(sfxG, 660, 0.1, 'sine', 0.25, t); tone(sfxG, 880, 0.22, 'sine', 0.25, t + 0.1); }
   };
   function sfx(name) {
-    if (!st.sfx || disabled || !SFX[name]) return;
+    if (quiet || !st.sfx || disabled || !SFX[name]) return;
     if (!ctx) return;
     if (ctx.state !== 'running') { wake(); return; }   // 止まっていたら起こす（この1音は鳴らない）。次の操作から鳴る
     try { SFX[name](ctx.currentTime + 0.01); } catch (e) {}
@@ -144,6 +144,7 @@
   S.snd = {
     st, unlock, sfx, bgm, ready: () => !!ctx && ctx.state === 'running',
     disable() { disabled = true; stopBgm(); },
+    quiet(v) { quiet = !!v; },
     set(k, v) { st[k] = !!v; save(); if (k === 'bgm') applyBgm(); },
     toggle(k) { S.snd.set(k, !st[k]); return st[k]; }
   };

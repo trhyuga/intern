@@ -7,7 +7,9 @@
   const app = $('#app');
   let G = null;
   const UI = { phase: 'idle', tab: 'slots', viewPos: {}, hl: {}, log: [], speed: 1, rollRes: null, endRes: null, cur: 0, tiles: [], finalSaid: false };
-  const wait = (ms) => new Promise((r) => setTimeout(r, ms * UI.speed));
+  let wn = 0;
+  // 復帰して記録を早送りしているあいだは待たない（ときどきだけ画面を休ませる）
+  const wait = (ms) => (NET.catching && ++wn % 40 ? Promise.resolve() : new Promise((r) => setTimeout(r, NET.catching ? 0 : ms * UI.speed)));
 
   function h(tag, props, ...kids) {
     const e = document.createElement(tag);
@@ -29,8 +31,21 @@
   const humans = () => G.players.filter((p) => !p.cpu).length;
   const NET = S.net;
   const crnd = (n) => Math.floor(Math.random() * n);                     // 見た目だけの乱数（ゲームの乱数列は使わない）
-  const isMe = (p) => !p.cpu && (!NET.on || p.id === UI.me);              // この端末で操作する人
-  const isRemote = (p) => NET.on && !p.cpu && p.id !== UI.me;             // 別の端末で操作する人
+  // 復帰中（UI.replay）は、自分の席も「記録の再現」として他の人と同じ扱いにする
+  const isMe = (p) => !p.cpu && (!NET.on || (p.id === UI.me && !UI.replay));              // この端末で操作する人
+  const isRemote = (p) => NET.on && !p.cpu && (p.id !== UI.me || !!UI.replay);             // 別の端末で操作する人
+  // 別の端末の人の操作を待つ。切断の印（auto）が来たら、その席をCPU代行に切り替えて返す
+  async function remote(p, until) {
+    const m = await NET.pump(p.seat, until, (mm) => applyCmd(p, mm));
+    if (m.k === 'auto') goAuto(p);
+    return m;
+  }
+  function goAuto(p) {
+    p.auto = true; p.cpu = true;
+    say(`${p.name}${p.id === UI.me ? '（あなた）' : ''}が切断中：CPUが代わりに進めます`);
+    if (!NET.catching) toast(`${p.name}：切断中（CPU代行）`);
+  }
+  function endReplay() { UI.replay = false; NET.endCatch(); SND.quiet(false); if (UI.speed0 != null) { UI.speed = UI.speed0; UI.speed0 = null; } }
   const send = (m) => { if (NET.on) NET.send(m); };
   const pc = (p) => (p.monster ? '#ff6b7a' : PCOL[p.id % 4]);
 
@@ -126,14 +141,26 @@
   /* ---------- オンライン対戦（ロビー） ---------- */
   function startOnline(info) {
     let manual = true; try { manual = localStorage.getItem('saikosu.manualDice') !== '0'; } catch (e) {}
-    NET.onLobby = null;
-    NET.onClose = (who) => {
+    NET.onLobby = null; UI.netGone = false;
+    const gone = (title, text, canBack) => {
       if (UI.netGone) return; UI.netGone = true;
-      sheet((close) => h('div', {}, h('h3', {}, '接続が切れました'), h('p', { class: 'lead' }, 'オンライン対戦の相手との接続が切れたため、ここで終了します。'),
-        h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => location.reload() }, 'タイトルへ戻る'))), { lock: true, center: true });
+      sheet((close) => h('div', {}, h('h3', {}, title), h('p', { class: 'lead' }, text),
+        h('div', { class: 'row' }, canBack ? h('button', { class: 'btn', onclick: () => location.reload() }, '再接続する') : null,
+          h('button', { class: 'btn sub2', onclick: () => { NET.session.clear(); location.href = location.pathname; } }, 'タイトルへ戻る'))), { lock: true, center: true });
     };
-    UI.netGone = false;
-    start({ n: info.n, cpu: Array(info.n).fill(false), manual }, { seed: info.seed, seat: info.seat, n: info.n });
+    // ホストとの接続が切れた（参加者側）。部屋が残っていれば、同じ席に戻れる
+    NET.onClose = () => gone('接続が切れました', 'ホストとの接続が切れました。「再接続する」で同じ席に戻れます（戻るまでは、あなたの席はCPUが代わりに進めます）。ホストが画面を閉じた場合は戻れません。', true);
+    // 自分の席がCPU代行にされた（ホストが切断と判断した）
+    NET.onKicked = () => gone('CPU代行になりました', '通信が不安定だったため、あなたの席をCPUが代わりに進めています。「再接続する」で、あなたの次の番から戻れます。', true);
+    // ホスト側：参加者の切断／復帰
+    NET.onPeer = (seat, up) => {
+      const p = G && G.players.find((x) => x.seat === seat); if (!p) return;
+      if (up) { say(`${p.name}が再接続しました（次の番から戻ります）`); toast(`${p.name}：再接続`); }
+      else { say(`${p.name}の接続が切れました。CPUが代わりに進めます`); toast(`${p.name}：切断`); }
+      render();
+    };
+    NET.onCaught = () => { if (UI.speed0 != null) { UI.speed = UI.speed0; UI.speed0 = null; } SND.quiet(false); if (UI.replay) say('再接続しました。あなたの番になったら操作できます'); };
+    start({ n: info.n, cpu: Array(info.n).fill(false), manual }, { seed: info.seed, seat: info.seat, n: info.n, names: info.names, resume: !!info.resume });
   }
   const NET_ERR = { 'peer-unavailable': '部屋が見つかりません。コードを確かめてください（部屋をつくった人が画面を開いたままか確認してください）。', network: 'ネットワークに接続できません。', 'server-error': '取り次ぎサーバーに接続できません。', 'socket-error': '取り次ぎサーバーに接続できません。', 'socket-closed': '取り次ぎサーバーとの接続が切れました。', 'browser-incompatible': 'このブラウザはオンライン対戦に対応していません。' };
   const netErr = (t) => NET_ERR[t] || `接続できませんでした（${t}）`;
@@ -144,43 +171,53 @@
       const set = (...kids) => { body.innerHTML = ''; body.append(...kids); };
       const row = (...b) => h('div', { class: 'row' }, ...b);
       const note = h('p', { class: 'lead sm' }, '接続の取り次ぎには PeerJS 公式のクラウドサーバーを使います。対戦中のデータは端末同士で直接やりとりします。');
+      const nick = h('input', { class: 'roomin nick', maxlength: 8, placeholder: 'ニックネーム', value: NET.nick.get(), autocomplete: 'off' });
+      const nickRow = () => h('div', { class: 'nickrow' }, h('label', {}, '名前（ニックネーム）'), nick);
+      const myNick = () => { const v = NET.clean(nick.value); NET.nick.set(v); return v; };
+      const roster = (names, me) => h('div', { class: 'roster' }, names.map((nm, i) => h('div', { class: 'rr' + (i === me ? ' me' : '') }, h('span', { class: 'rn' }, i + 1), h('span', {}, nm || 'プレイヤー' + (i + 1)), i === 0 ? h('small', {}, '親') : null, i === me ? h('small', {}, 'あなた') : null)));
       function menu() {
         NET.onLobby = null; NET.reset();
-        set(h('h3', {}, 'オンライン対戦'), h('p', { class: 'lead' }, '別々のスマホ同士で対戦します（2〜4人）。部屋をつくった人が「親」になり、ほかの人は部屋コードで入ります。全員がこのページを開いておいてください。'), note,
+        set(h('h3', {}, 'オンライン対戦'), h('p', { class: 'lead' }, '別々のスマホ同士で対戦します（2〜4人）。部屋をつくった人が「親」になり、ほかの人は部屋コードで入ります。全員がこのページを開いておいてください。'), nickRow(), note,
           row(h('button', { class: 'btn', onclick: hostFlow }, '部屋をつくる'), h('button', { class: 'btn', onclick: () => joinFlow() }, '部屋に入る')), row(h('button', { class: 'btn sub2', onclick: quit }, '閉じる')));
       }
       async function hostFlow() {
+        const name = myNick();
         set(h('h3', {}, '部屋をつくる'), h('p', { class: 'lead' }, '準備中…'));
         try { await NET.load(); } catch (e) { return fail('PeerJSを読み込めませんでした。通信状況を確かめてください。'); }
-        let code = null, count = 1;
+        let code = null, names = [name];
         const draw = () => {
-          const link = location.origin + location.pathname + '?room=' + code;
+          const link = location.origin + location.pathname + '?room=' + code, count = names.length;
           const inp = h('input', { class: 'roomlink', readonly: 'readonly', value: link, onclick: (e) => e.target.select() });
           const cp = h('button', { class: 'btn sub2 small', onclick: async () => { try { await navigator.clipboard.writeText(link); cp.textContent = 'コピーしました'; } catch (e) { inp.select(); cp.textContent = '選択しました'; } } }, 'リンクをコピー');
           set(h('h3', {}, '部屋をつくる'), h('p', { class: 'lead' }, 'ほかの人に、この部屋コードかリンクを伝えてください'), h('div', { class: 'roomcode' }, code), h('div', { class: 'rl' }, inp, cp),
-            h('p', { class: 'lead' }, `参加者 ${count} / 4 人（あなたを含む）`),
+            h('p', { class: 'lead' }, `参加者 ${count} / 4 人`), roster(names, 0),
             row(h('button', { class: 'btn sub2', onclick: menu }, 'やめる'), h('button', { class: 'btn', disabled: count < 2, onclick: () => { const info = NET.startGame(); close(); startOnline(info); } }, count < 2 ? '2人以上で開始' : `${count}人で開始`)));
         };
-        NET.hostRoom((ev) => { if (ev.error) return fail(netErr(ev.error)); if (ev.code) code = ev.code; if (ev.count) count = ev.count; if (code) draw(); });
+        NET.hostRoom(name, (ev) => { if (ev.error) return fail(netErr(ev.error)); if (ev.code) code = ev.code; if (ev.names) names = ev.names; if (code) draw(); });
       }
-      async function joinFlow(code0) {
+      async function joinFlow(code0, rejoin) {
         const inp = h('input', { class: 'roomin', maxlength: 8, placeholder: '部屋コード', autocapitalize: 'characters', value: code0 || '' });
-        const msg = h('p', { class: 'lead' }, 'ホストに教えてもらったコードを入力してください');
+        const msg = h('p', { class: 'lead' }, rejoin ? '対戦に戻ります…' : 'ホストに教えてもらったコードを入力してください');
         const go = async () => {
           const code = inp.value.trim(); if (!code) return;
-          msg.textContent = '接続しています…';
+          const name = myNick();
+          msg.textContent = rejoin ? '対戦に戻っています…' : '接続しています…';
           try { await NET.load(); } catch (e) { msg.textContent = 'PeerJSを読み込めませんでした。通信状況を確かめてください。'; return; }
           NET.onLobby = (m) => {
-            if (m.k === 'lobby') { if (m.full) { msg.textContent = 'この部屋は満員か、すでに始まっています。'; NET.reset(); } else msg.textContent = `接続しました。参加者 ${m.count} 人。ホストが開始するのを待っています…`; }
-            else if (m.k === 'start') { NET.begin(m); close(); startOnline({ seed: m.seed, n: m.n, seat: m.seat }); }
+            if (m.k === 'lobby') {
+              if (m.full) { msg.textContent = rejoin ? 'この部屋には戻れませんでした（対戦が終わった、または席が無効です）。' : 'この部屋は満員か、すでに始まっています。'; if (rejoin) NET.session.clear(); NET.reset(); }
+              else set(h('h3', {}, '部屋に入りました'), h('p', { class: 'lead' }, `参加者 ${m.count} / 4 人。ホストが開始するのを待っています…`), roster(m.names || [], m.seat), row(h('button', { class: 'btn sub2', onclick: () => { quit(); } }, 'やめる')));
+            }
+            else if (m.k === 'start') { close(); startOnline({ seed: m.seed, n: m.n, seat: m.seat, names: m.names }); }
+            else if (m.k === 'resume') { close(); startOnline({ seed: m.seed, n: m.n, seat: m.seat, names: m.names, resume: true }); }
           };
-          NET.joinRoom(code, (ev) => { if (ev.error) { msg.textContent = netErr(ev.error); NET.reset(); } else if (ev.connected) msg.textContent = '接続しました。ホストが開始するのを待っています…'; });
+          NET.joinRoom(code, name, (ev) => { if (ev.error) { msg.textContent = netErr(ev.error); if (rejoin && ev.error === 'peer-unavailable') NET.session.clear(); NET.reset(); } else if (ev.connected) msg.textContent = rejoin ? '接続しました。ゲームの経過を受け取っています…' : '接続しました。ホストが開始するのを待っています…'; });
         };
-        set(h('h3', {}, '部屋に入る'), inp, msg, row(h('button', { class: 'btn sub2', onclick: menu }, '戻る'), h('button', { class: 'btn', onclick: go }, 'つなぐ')));
-        if (code0) go();
+        set(h('h3', {}, rejoin ? '対戦に戻る' : '部屋に入る'), rejoin ? null : nickRow(), inp, msg, row(h('button', { class: 'btn sub2', onclick: rejoin ? quit : menu }, rejoin ? 'やめる' : '戻る'), h('button', { class: 'btn', onclick: go }, rejoin ? '戻る' : 'つなぐ')));
+        if (code0 && rejoin) go();
       }
       function fail(t) { set(h('h3', {}, 'オンライン対戦'), h('p', { class: 'lead' }, t), row(h('button', { class: 'btn', onclick: menu }, '戻る'))); }
-      if (prefill) joinFlow(prefill); else menu();
+      if (prefill) { const ss = NET.session.get(); joinFlow(prefill, !!(ss && ss.code === String(prefill).toUpperCase())); } else menu();
       return body;
     }, { lock: true, center: true });
   }
@@ -205,7 +242,7 @@
     let cfg = Array.from({ length: st.n }, (_, i) => ({ cpu: st.cpu[i] }));
     const hc = cfg.filter((c) => !c.cpu).length;
     let hi = 0, ci = 0;
-    cfg.forEach((c, i) => { c.name = c.cpu ? 'CPU' + (++ci) : (hc === 1 ? 'あなた' : 'プレイヤー' + (++hi)); c.seat = i; if (net) c.name = i === net.seat ? 'あなた' : 'プレイヤー' + (i + 1); });
+    cfg.forEach((c, i) => { c.name = c.cpu ? 'CPU' + (++ci) : (hc === 1 ? 'あなた' : 'プレイヤー' + (++hi)); c.seat = i; if (net) c.name = i === net.seat ? 'あなた' : ((net.names && net.names[i]) || 'プレイヤー' + (i + 1)); });
     // 先手決め：サイコロで大きい出目の人から（同点は振り直し）
     let cand = cfg.map((_, i) => i), shown = [];
     while (cand.length > 1) {
@@ -214,7 +251,8 @@
     }
     const first = cand[0];
     const dieCell = (x, fixed) => h('div', { style: 'text-align:center' }, h('div', { style: 'font-size:11px;color:#8d97bb;margin-bottom:4px' }, cfg[x.i].name), fixed ? fa(x.r, 'width:46px;height:46px;border-radius:13px') : h('div', { class: 'qdie' }, '?'));
-    if (!(UI.manual && hc > 0 && !net)) {
+    if (net && net.resume) { /* 復帰：先手決めは終わっているので飛ばす（乱数は同じだけ使い済み） */ }
+    else if (!(UI.manual && hc > 0 && !net)) {
       SND.sfx('roll'); setTimeout(() => SND.sfx('land'), 420 * UI.speed);
       await sheet((close) => h('div', {}, h('h3', {}, '先手決め'), h('p', { class: 'lead' }, 'サイコロの大きい目の人から始めます'),
         shown.map((rs, k) => h('div', { class: 'srow', style: 'justify-content:center;gap:16px' }, k ? h('small', { style: 'color:#8d97bb' }, '振り直し') : null, rs.map((x) => dieCell(x, true)))),
@@ -246,6 +284,8 @@
     G = S.newGame(cfg);
     G.players.forEach((p, i) => { p.seat = cfg[i].seat; });
     UI.me = net ? cfg.findIndex((c) => c.seat === net.seat) : 0;
+    UI.replay = !!(net && net.resume);
+    if (UI.replay) { UI.speed0 = UI.speed; UI.speed = 0.0005; SND.quiet(true); }
     SND.bgm('game');
     Object.assign(UI, { phase: 'idle', tab: 'slots', viewPos: {}, hl: {}, log: [], cur: 0, finalSaid: false });
     buildGame();
@@ -311,8 +351,8 @@
     new ResizeObserver(layout).observe($('#boardWrap'));
     render(); layout();
   }
-  function quit() { sheet((close) => h('div', {}, h('h3', {}, 'ゲームを中断しますか？'), h('p', { class: 'lead' }, '進行中のゲームは保存されません。'),
-    h('div', { class: 'row' }, h('button', { class: 'btn sub2', onclick: () => close() }, 'つづける'), h('button', { class: 'btn danger', onclick: () => location.reload() }, '中断する'))), { center: true }); }
+  function quit() { sheet((close) => h('div', {}, h('h3', {}, 'ゲームを中断しますか？'), h('p', { class: 'lead' }, NET.on ? (NET.host ? '親が中断すると、全員の対戦が終わります。' : '中断すると、あなたの席はCPUが代わりに進めます（あとから戻ることはできなくなります）。') : '進行中のゲームは保存されません。'),
+    h('div', { class: 'row' }, h('button', { class: 'btn sub2', onclick: () => close() }, 'つづける'), h('button', { class: 'btn danger', onclick: () => { NET.session.clear(); location.reload(); } }, '中断する'))), { center: true }); }
 
   let geo = null;
   function layout() {
@@ -376,6 +416,7 @@
     else if (UI.phase === 'build' && mine) main = h('button', { class: 'btn', onclick: endClick }, 'ターン終了');
     else main = h('button', { class: 'btn sub2', disabled: true }, p.cpu || isRemote(p) ? `${p.name} が考え中…` : '…');
     bar.append(conv, main);
+    if (NET.on && NET.host && isRemote(p) && !G.ended && UI.phase !== 'busy') bar.append(h('button', { class: 'btn sub2 small', onclick: () => NET.forceAuto(p.seat) }, 'CPUに任せる'));
   }
   function viewPlayer(p) {
     sheet((close) => h('div', {}, h('h3', {}, `${p.name}`), h('p', { class: 'lead' }, `${p.score}点 ・ コイン${p.coins} ・ 手札${p.hand.length}枚 ・ ${p.laps}周`),
@@ -439,9 +480,14 @@
   async function playTurn(p) {
     UI.tab = 'slots'; UI.phase = 'idle'; render();
     if (!NET.on && !p.cpu && humans() > 1) await sheet((close) => h('div', {}, h('h3', {}, `${p.name}の番です`), h('p', { class: 'lead' }, '端末を渡してください'), h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => close() }, '開始'))), { lock: true, center: true });
+    // CPU代行中の席：親が「戻す」と決めたら（接続が戻っていれば）人間に操作を返す。全員が同じ合図を受け取る
+    if (NET.on && p.auto) {
+      const c = NET.host ? NET.ctl(p.seat) : await NET.next('ctl');
+      if (c.back) { p.auto = false; p.cpu = false; say(`${p.name}が戻ってきました`); if (p.seat === NET.me && !NET.pending(p.seat)) endReplay(); }
+    }
     say(`${p.name}の番`); if (isMe(p)) SND.sfx('turn');
     UI.phase = 'roll'; render();
-    if (p.cpu) await wait(700); else if (isMe(p)) await new Promise((r) => { UI.rollRes = r; }); else await NET.pump(p.seat, 'roll', (m) => applyCmd(p, m));
+    if (p.cpu) await wait(700); else if (isMe(p)) await new Promise((r) => { UI.rollRes = r; }); else await remote(p, 'roll');
     UI.phase = 'busy'; render();
     // ① ロール
     const R = S.doRoll(G, p);
@@ -457,10 +503,10 @@
     await landing(p); render();
     // ③ ショップ
     UI.phase = 'shop'; render();
-    if (G.round < S.ROUNDS + 1) { if (p.cpu) await cpuShop(p); else if (isMe(p)) { await humanShop(p); send({ k: 'shopdone' }); } else await NET.pump(p.seat, 'shopdone', (m) => applyCmd(p, m)); }
+    if (G.round < S.ROUNDS + 1) { if (p.cpu) await cpuShop(p); else if (isMe(p)) { await humanShop(p); send({ k: 'shopdone' }); } else { const m = await remote(p, 'shopdone'); if (m.k === 'auto') await cpuShop(p); } }
     // ④ ビルド
-    if (p.cpu) {
-      S.AI.build(G, p); S.AI.convert(G, p); render(); await wait(500);
+    let cpuBuild = p.cpu;
+    if (cpuBuild) {
     } else if (isMe(p)) {
       UI.phase = 'build'; UI.tab = p.hand.length ? 'hand' : 'slots'; render();
       say('手札をスロットに置いて「ターン終了」');
@@ -468,9 +514,10 @@
       send({ k: 'end' });
     } else {
       UI.phase = 'build'; render(); say(`${p.name}が手札を置いています…`);
-      await NET.pump(p.seat, 'end', (m) => applyCmd(p, m));
-      render();
+      const m = await remote(p, 'end');
+      if (m.k === 'auto') cpuBuild = true; else render();
     }
+    if (cpuBuild) { S.AI.build(G, p); S.AI.convert(G, p); render(); await wait(500); }
     if (G.final && !UI.finalSaid) { UI.finalSaid = true; say('100点到達！このラウンドを終えて決着'); toast('最終ラウンド'); }
   }
   function rollClick() { if (UI.phase === 'roll' && UI.rollRes && isMe(cur())) { send({ k: 'roll' }); const r = UI.rollRes; UI.rollRes = null; r(); } }
@@ -551,7 +598,9 @@
     let opp, bet;
     if (p.cpu) { opp = S.AI.pickOpp(G, p); bet = S.AI.bet(G, p, opp); await wait(500); }
     else if (isRemote(p)) {
-      const m = await NET.pump(p.seat, 'bet', (mm) => applyCmd(p, mm)); opp = G.players[m.opp]; bet = m.n; await wait(400);
+      const m = await remote(p, 'bet');
+      if (m.k === 'auto') { opp = S.AI.pickOpp(G, p); bet = S.AI.bet(G, p, opp); } else { opp = G.players[m.opp]; bet = m.n; }
+      await wait(400);
     } else {
       opp = opps.length === 1 ? opps[0] : await sheet((close) => h('div', {}, h('h3', {}, 'バトルする相手は？'), h('p', { class: 'lead' }, '1人を指名します'),
         opps.map((o) => h('button', { class: 'opp', style: `--c:${pc(o)}`, onclick: () => close(o) }, h('i'), h('span', { class: 'nm' }, o.name), h('small', {}, `${o.score}点 ・ ${o.coins}コイン`)))), { lock: true });
@@ -635,7 +684,7 @@
         line.innerHTML = `<b style="color:#f0c862">${R.winner.name} の勝利！</b><br>掛け金 ${R.win}コイン＋銀行 ${R.bonus}コイン`;
         say(`${R.winner.name}がバトルに勝利（+${R.win + R.bonus}コイン）`); SND.sfx((NET.on ? R.winner.id !== UI.me : R.winner.cpu) ? 'lose' : 'win'); }
         skb.style.display = 'none'; okb.disabled = false;
-        if (a.cpu && b.cpu) { await wait(1600); close(); }
+        if ((a.cpu && b.cpu) || NET.catching) { await wait(1600); close(); }
       })();
       return box;
     }, { lock: true });
@@ -681,6 +730,15 @@
     return '様子見';
   }
   async function askBid(q, price, card, leader) {
+    if (isRemote(q)) {
+      stage.status(q, '考え中…', 'think');
+      const m = await remote(q, 'bid');
+      if (m.k !== 'auto') {
+        if (m.n) { SND.sfx('bid'); stage.set(m.n, q); stage.status(q, '最高入札'); stage.log(`${q.name}が ${m.n}コインで入札`, 'bidl'); say(`${q.name}：${m.n}コインで入札`); }
+        else { stage.status(q, 'パス', 'pass'); stage.log(`${q.name}はパス`); say(`${q.name}：パス`); }
+        return m.n;
+      }
+    }
     if (q.cpu) {
       if (stage && stage.hold) { const w = stage.hold; stage.hold = 0; await wait(w); }
       if (stage) { stage.status(q, '考え中…', 'think'); await wait(thinkMs(q, price, card)); } else await wait(300);
@@ -688,13 +746,6 @@
       if (b) { say(`${q.name}：${b}コインで入札`); if (stage) { SND.sfx('bid'); stage.set(b, q); stage.status(q, '最高入札'); stage.log(`${q.name}が ${b}コインで入札`, 'bidl'); } }
       else { say(`${q.name}：パス`); if (stage) { stage.status(q, 'パス', 'pass'); stage.log(`${q.name}はパス（${passWhy(q, price, card)}）`); } }
       return b;
-    }
-    if (isRemote(q)) {
-      stage.status(q, '考え中…', 'think');
-      const m = await NET.pump(q.seat, 'bid', (mm) => applyCmd(q, mm));
-      if (m.n) { SND.sfx('bid'); stage.set(m.n, q); stage.status(q, '最高入札'); stage.log(`${q.name}が ${m.n}コインで入札`, 'bidl'); say(`${q.name}：${m.n}コインで入札`); }
-      else { stage.status(q, 'パス', 'pass'); stage.log(`${q.name}はパス`); say(`${q.name}：パス`); }
-      return m.n;
     }
     if (stage) {
       return new Promise((res) => {
@@ -783,6 +834,7 @@
   }
   async function showResult() {
     const rk = S.ranking(G), top = rk[0].score;
+    if (NET.on) NET.session.clear();
     if (G.final && rk[0].score >= S.GOAL) await victory(rk[0]);
     SND.bgm(null); if (!(G.final && rk[0].score >= S.GOAL && !rk[0].cpu)) SND.sfx(rk[0].cpu ? 'bad' : 'win');
     sheet((close) => h('div', {}, h('h3', {}, 'ゲーム終了'), h('p', { class: 'lead' }, G.final ? '100点に到達しました' : `${S.ROUNDS}ラウンドが終わりました`),
@@ -794,5 +846,7 @@
   if (q.has('fast')) UI.speed = 0.03;
   document.addEventListener('pointerdown', () => SND.unlock());
   document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('button') && !e.target.closest('#die')) SND.sfx('click'); });
-  if (q.get('room') && !q.has('demo')) { showTitle(); showOnline(q.get('room')); } else if (q.has('demo')) { SND.disable(); window.addEventListener('load', () => start({ n: 3, cpu: [true, true, true, true] })); } else showTitle();
+  const sess0 = NET.session.get();
+  if (q.get('room') && !q.has('demo')) { showTitle(); showOnline(q.get('room')); }
+  else if (sess0 && !q.has('demo')) { showTitle(); showOnline(sess0.code); } else if (q.has('demo')) { SND.disable(); window.addEventListener('load', () => start({ n: 3, cpu: [true, true, true, true] })); } else showTitle();
 })();
