@@ -1,33 +1,47 @@
 /* サイコス — オンライン対戦の通信（PeerJS）
    仕組み：全員の端末が同じ乱数の種(seed)で同じゲームを動かし、「人間の操作」だけを送り合う（ロックステップ）。
    ・接続の取り次ぎだけ PeerJS 公式のクラウドサーバーを使い、対戦中のデータは端末同士で直接やりとりする
-   ・ホスト（部屋を作った人）が中継役になり、参加者同士はつながない（最大4人）
-   ・参加者の接続が切れたら、ホストが「auto」の印を全員に配り、その席はCPUが代わりに打つ
-   ・ホストはゲーム中の全操作を記録（log）しており、戻ってきた参加者にそれを渡して、同じゲームを早送りで再現させる */
+   ・ホスト（親）が中継役になり、参加者同士はつながない（最大4人）
+   ・全員が「ゲーム中の全操作の記録(log)」を持ち、この端末にも保存する（再読み込み・復帰・親の交代に使う）
+   ・参加者の接続が切れたら、親が「auto」の印を全員に配り、その席はCPUが代わりに打つ。戻ると親が記録を渡し、早送りで再現する
+   ・親が切れたら、あらかじめ決めてある「後継の親」（若番の参加者）が新しい部屋を作って引き継ぐ。元の親が戻ったら、参加者として入り、
+     追いついたあとで「親に戻りますか？」と尋ねる */
 (function (g) {
   const S = g.SAI;
-  const N = S.net = { on: false, me: 0, n: 1, host: false, ready: false, catching: false, names: [], seed: 0,
-    onClose: null, onLobby: null, onPeer: null, onCaught: null, onKicked: null };
+  const N = S.net = { on: false, me: 0, n: 1, host: false, ready: false, catching: false, names: [], seed: 0, wasHost: false,
+    onClose: null, onLobby: null, onPeer: null, onCaught: null, onKicked: null, onTakeover: null };
   const PREFIX = 'saikosu1-';
   const ALPHA = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // 読み間違えやすい文字（I O L 0 1）を除く
   const INGAME = ['roll', 'shopdone', 'end', 'bet', 'bid', 'convert', 'place', 'remove', 'deck', 'up'];
+  const DEAD = 20000;       // これだけ何も届かなければ「切れた」とみなす(ms)
   let peer = null, hostConn = null, queues = {}, waiters = {};
-  let guests = {};            // ホスト用：席 → { c: 接続(切れていれば null), token, name }
-  let log = [], autoOn = {};  // ホスト用：全操作の記録 / いまCPU代行中の席
-  let lobbyCb = null, hostName = '', roomCode = '', myToken = null, hb = null;
+  let guests = {};            // 親用：席 → { c: 接続(切れていれば null), token, name, seen, pending }
+  let log = [];               // 全員：ゲーム中の全操作の記録
+  let autoOn = {};            // 親用：いまCPU代行中の席
+  let lobbyCb = null, hostName = '', roomCode = '', myToken = null, nextCode = '', succ = -1, tokens = {};
+  let gcode = '', leaving = false, timer = null, lastHost = 0, lost = false, saveT = null, autoAllOnCaught = false, joinSeq = 0;
 
   /* ---- ニックネーム：記号などを除き、8文字まで（相手の画面にも出るので、画面を壊す文字は入れない） ---- */
   N.clean = (s) => String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f<>&"'`\\]/g, '').trim().slice(0, 8);
   const NICK = 'saikosu.nick';
   N.nick = { get() { try { return N.clean(localStorage.getItem(NICK) || ''); } catch (e) { return ''; } }, set(v) { try { localStorage.setItem(NICK, N.clean(v)); } catch (e) {} } };
-  /* ---- 復帰用の記録（この端末だけ。部屋コードと本人確認用の合言葉） ---- */
+  const tr = (t) => { try { const a = JSON.parse(localStorage.getItem('saikosu.trace') || '[]'); a.push((Date.now() % 100000) + ' ' + t); localStorage.setItem('saikosu.trace', JSON.stringify(a.slice(-40))); } catch (e) {} };
+  /* ---- 復帰用の記録（この端末だけ） ---- */
   const SESS = 'saikosu.sess';
   N.session = {
-    get() { try { const v = JSON.parse(localStorage.getItem(SESS) || 'null'); if (v && v.code && v.token && Date.now() - v.t < 6 * 3600 * 1000) return v; } catch (e) {} return null; },
+    get() { try { const v = JSON.parse(localStorage.getItem(SESS) || 'null'); if (v && v.role && v.code && Date.now() - v.t < 6 * 3600 * 1000) return v; } catch (e) {} return null; },
     set(v) { try { localStorage.setItem(SESS, JSON.stringify(Object.assign({ t: Date.now() }, v))); } catch (e) {} },
-    clear() { try { localStorage.removeItem(SESS); } catch (e) {} }
+    clear() { tr('CLEAR ' + new Error().stack.split('\n').slice(2, 4).map((x) => x.replace(/.*\//, '')).join('|')); try { localStorage.removeItem(SESS); } catch (e) {} }
   };
-  const rand = (n) => { const a = new Uint8Array(n); (g.crypto || {}).getRandomValues ? g.crypto.getRandomValues(a) : a.forEach((_, i) => { a[i] = Math.random() * 256; }); return Array.from(a, (x) => ALPHA[x % ALPHA.length]).join(''); };
+  const rnd = (len) => { const a = new Uint8Array(len); if (g.crypto && g.crypto.getRandomValues) g.crypto.getRandomValues(a); else a.forEach((_, i) => { a[i] = Math.random() * 256; }); return Array.from(a, (x) => ALPHA[x % ALPHA.length]).join(''); };
+  const newCode = () => rnd(5);
+  function doSave() {
+    clearTimeout(saveT); saveT = null; if (!N.on || leaving) return;
+    N.session.set({ role: N.host ? 'host' : 'guest', gcode, code: roomCode, nextCode, succ, seat: N.me, token: myToken, tokens: (N.host || N.me === succ) ? tokens : undefined,
+      names: N.names, seed: N.seed, n: N.n, wasHost: N.wasHost, log });
+  }
+  const save = (now) => { if (!N.on) return; if (now) doSave(); else if (!saveT) saveT = setTimeout(doSave, 1500); };
+  N.save = save;
 
   function peerOptions() {
     // テスト用：手元（localhost）の取り次ぎサーバーを使う指定だけ受け付ける。ふだんはPeerJS公式のクラウドを使う
@@ -40,37 +54,45 @@
     const s = document.createElement('script'); s.src = 'js/vendor/peerjs.min.js?v=1'; s.onload = () => res(); s.onerror = () => rej(new Error('PeerJSを読み込めませんでした')); document.head.append(s);
   });
   N.reset = () => {
-    try { peer && peer.destroy(); } catch (e) {} peer = null; hostConn = null; queues = {}; waiters = {}; guests = {}; log = []; autoOn = {};
-    N.on = false; N.ready = false; N.catching = false; N.host = false; lobbyCb = null; clearInterval(hb); hb = null;
+    try { peer && peer.destroy(); } catch (e) {} peer = null; hostConn = null; queues = {}; waiters = {}; guests = {}; log = []; autoOn = {}; tokens = {}; nextCode = ''; succ = -1;
+    N.on = false; N.ready = false; N.catching = false; N.host = false; lobbyCb = null; clearInterval(timer); timer = null; lost = false; autoAllOnCaught = false; joinSeq++;
   };
-  // ページを閉じるときは、相手にすぐ切れたことが伝わるよう自分から閉じる
-  g.addEventListener('pagehide', () => { try { if (hostConn) hostConn.close(); if (peer) peer.destroy(); } catch (e) {} });
+  // ページを閉じる・離れるときは、記録を保存し、相手にすぐ切れたことが伝わるよう自分から閉じる
+  g.addEventListener('pagehide', () => { try { doSave(); leaving = true; if (hostConn) hostConn.close(); Object.keys(guests).forEach((s) => { if (guests[s].c) guests[s].c.close(); }); if (peer) peer.destroy(); } catch (e) {} });
+  g.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });   // 戻る操作などで古い状態が復元されたら、読み込み直す
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') doSave(); });
 
-  /* ---- 受信：席ごとのFIFOキュー（ホストの合図 ctl だけは専用のキュー） ---- */
+  /* ---- 受信：席ごとのFIFOキュー（親の合図 ctl だけは専用のキュー） ---- */
   const qkey = (m) => (m.k === 'ctl' ? 'ctl' : m.from);
   function push(m) {
     const k = qkey(m); (queues[k] = queues[k] || []).push(m);
     if (waiters[k]) { const w = waiters[k]; waiters[k] = null; w(queues[k].shift()); }
   }
+  const record = (m) => { log.push(m); save(); };
   N.pending = (seat) => (queues[seat] || []).length;
-  N.endCatch = () => { if (N.catching) { N.catching = false; if (N.onCaught) N.onCaught(); } };
+  N.endCatch = (skipSelf) => {
+    if (!N.catching) return; N.catching = false; lastHost = Date.now();
+    if (!N.host && hostConn) try { hostConn.send({ k: 'caught' }); } catch (e) {}   // 追いついた（親は、追いつくまでの沈黙を切断とみなさない）
+    if (autoAllOnCaught) { autoAllOnCaught = false; for (let s = 0; s < N.n; s++) { if (skipSelf && s === N.me) continue; injectAuto(s); } }   // 親が再起動した：全員の席をいったんCPU代行にして、戻ってきた人から人間に返す
+    if (N.onCaught) N.onCaught();
+  };
   N.next = (key) => new Promise((res) => {
-    const q = queues[key]; if (q && q.length) return res(q.shift());
+    let q = queues[key]; if (q && q.length) return res(q.shift());
     N.endCatch();   // 記録を読み終えた＝いまの局面に追いついた
+    q = queues[key]; if (q && q.length) return res(q.shift());
     waiters[key] = res;
   });
-  // seat の人の操作を、until の種類が来るまで順に処理する（途中の操作は apply で反映）。
-  // 「auto」（切断された印）が来たら、そこで止めて返す
+  // seat の人の操作を、until の種類が来るまで順に処理する（途中の操作は apply で反映）。「auto」（切断の印）が来たら止めて返す
   N.pump = async (seat, until, apply) => {
     for (;;) { const m = await N.next(seat); if (m.k === until || m.k === 'auto') return m; if (apply) await apply(m); }
   };
   function bcast(m, except) { Object.keys(guests).forEach((s) => { const c = guests[s].c; if (c && c !== except) try { c.send(m); } catch (e) {} }); }
   N.send = (m) => {
-    if (!N.on) return; m.from = N.me;
-    if (N.host) { log.push(m); bcast(m); } else if (hostConn) try { hostConn.send(m); } catch (e) {}
+    if (!N.on) return; m.from = N.me; record(m);
+    if (N.host) bcast(m); else if (hostConn) try { hostConn.send(m); } catch (e) {}
   };
 
-  /* ---- ホスト ---- */
+  /* ---- 親 ---- */
   const seatOf = (c) => { const k = Object.keys(guests).find((s) => guests[s].c === c); return k == null ? -1 : +k; };
   const rosterNames = () => [hostName || ''].concat(Object.keys(guests).map(Number).sort().map((s) => guests[s].name || ''));
   function lobbyBroadcast() {
@@ -79,54 +101,86 @@
     if (lobbyCb) lobbyCb({ count: names.length, names });
   }
   function reject(c) { try { c.send({ k: 'lobby', full: true }); } catch (e) {} setTimeout(() => { try { c.close(); } catch (e) {} }, 300); }
+  function deriveAuto() { const a = {}; log.forEach((e) => { if (e.k === 'auto') a[e.from] = true; else if (e.k === 'ctl' && e.back) a[e.seat] = false; }); return a; }
   function injectAuto(seat) {
-    if (autoOn[seat]) return; autoOn[seat] = true;
-    const m = { k: 'auto', from: seat }; log.push(m); bcast(m); push(m);
+    if (autoOn[seat]) return; autoOn[seat] = true; 
+    const m = { k: 'auto', from: seat }; record(m); bcast(m); push(m);
+  }
+  // 後継の親（接続している若番の参加者）を決めて、全員に知らせる。後継には、引き継ぎに必要な合言葉の表も渡す
+  function announceSucc(force) {
+    if (!N.host) return;
+    const cand = Object.keys(guests).map(Number).filter((s) => guests[s].c).sort((a, b) => a - b);
+    if (!force && succ >= 0 && guests[succ] && guests[succ].c) return;
+    succ = cand.length ? cand[0] : -1; nextCode = newCode();
+    const base = { k: 'succ', seat: succ, code: nextCode };
+    Object.keys(guests).forEach((s) => { const c = guests[s].c; if (c) try { c.send(+s === succ ? Object.assign({ tokens }, base) : base); } catch (e) {} });
+    save();
   }
   function hello(c, m) {
     if (seatOf(c) >= 0) return;
     if (N.on) { // ゲーム中：合言葉が合えば「復帰」、それ以外は断る
       const s = m.token && Object.keys(guests).find((k) => guests[k].token === m.token);
-      if (s) return rejoin(c, +s);
+      if (s != null && s !== false && s !== undefined) return rejoin(c, +s);
       return reject(c);
     }
     const free = [1, 2, 3].find((s) => !guests[s]);
     if (!free) return reject(c);
-    guests[free] = { c, token: rand(12), name: N.clean(m.name) };
+    guests[free] = { c, token: rnd(12), name: N.clean(m.name) };
     try { c.send({ k: 'welcome', seat: free, token: guests[free].token }); } catch (e) {}
     lobbyBroadcast();
   }
   function rejoin(c, seat) {
-    const old = guests[seat].c;
-    if (old && old !== c) { injectAuto(seat); guests[seat].c = null; try { old.close(); } catch (e) {} }  // 切れたのに気づけていなかった場合
-    guests[seat].c = c;
-    try { c.send({ k: 'resume', seed: N.seed, n: N.n, seat, names: N.names, log }); } catch (e) {}
+    const gg = guests[seat], old = gg.c;
+    if (old && old !== c) { injectAuto(seat); gg.c = null; try { old.close(); } catch (e) {} }  // 切れたのに気づけていなかった場合
+    gg.c = c; gg.seen = Date.now(); gg.pending = 0; gg.grace = Date.now() + 120000;
+    try { c.send({ k: 'resume', seed: N.seed, n: N.n, seat, names: N.names, log, gcode, nextCode, succ, tokens: seat === succ ? tokens : undefined }); } catch (e) {}
     if (N.onPeer) N.onPeer(seat, true);
+    announceSucc();
   }
   function onHostData(c, m) {
     if (!m || typeof m !== 'object') return;
     if (m.k === 'hello') return hello(c, m);
     const seat = seatOf(c); if (seat >= 0) guests[seat].seen = Date.now();
-    if (seat < 0 || !N.on || INGAME.indexOf(m.k) < 0) return;
+    if (seat < 0 || !N.on) return;
+    if (m.k === 'caught') { guests[seat].grace = 0; return; }
+    if (m.k === 'handback') return migrateTo(seat);
+    if (INGAME.indexOf(m.k) < 0) return;
     m = Object.assign({}, m, { from: seat });        // 送り主は接続から決める（なりすまし防止）
-    log.push(m); bcast(m, c); push(m);
+    record(m); bcast(m, c); push(m);
   }
   function onHostClose(c) {
+    if (leaving) return;
     const seat = seatOf(c); if (seat < 0) return;
     if (!N.on) { delete guests[seat]; lobbyBroadcast(); return; }
     guests[seat].c = null; injectAuto(seat);
     if (N.onPeer) N.onPeer(seat, false);
+    if (seat === succ) announceSucc(true);
   }
-  N.hostRoom = (name, cb) => { // cb({code}) / cb({count,names}) / cb({error})
-    N.reset(); N.host = true; N.me = 0; hostName = N.clean(name); lobbyCb = cb;
-    const code = Array.from({ length: 5 }, () => ALPHA[Math.floor(Math.random() * ALPHA.length)]).join('');
-    peer = new g.Peer(PREFIX + code, peerOptions());
-    peer.on('open', () => { N.ready = true; cb({ code }); });
-    peer.on('error', (e) => { if (e.type === 'unavailable-id') { N.hostRoom(name, cb); } else cb({ error: e.type || 'error' }); });
+  function attachHost() {
     peer.on('connection', (c) => {
       c.on('data', (m) => onHostData(c, m));
       c.on('close', () => onHostClose(c)); c.on('error', () => onHostClose(c));
     });
+  }
+  // 親の見張り：参加者へ生存確認を送り、長く何も届かない人は切れたとみなす。戻ってこない人もCPU代行にする
+  function hostTimers() {
+    clearInterval(timer);
+    timer = setInterval(() => {
+      const t = Date.now(); bcast({ k: 'hb' });
+      Object.keys(guests).forEach((s) => {
+        const gg = guests[s];
+        if (gg.c && t - gg.seen > DEAD && !(gg.grace && t < gg.grace)) { const c = gg.c; onHostClose(c); try { c.close(); } catch (e) {} }
+        else if (!gg.c && gg.pending && t - gg.pending > 30000) { gg.pending = 0; injectAuto(+s); }
+      });
+    }, 4000);
+  }
+  N.hostRoom = (name, cb) => { // cb({code}) / cb({count,names}) / cb({error})
+    N.reset(); N.host = true; N.me = 0; N.wasHost = false; hostName = N.clean(name); lobbyCb = cb;
+    const code = newCode();
+    peer = new g.Peer(PREFIX + code, peerOptions());
+    peer.on('open', () => { N.ready = true; cb({ code }); });
+    peer.on('error', (e) => { if (e.type === 'unavailable-id') { N.hostRoom(name, cb); } else cb({ error: e.type || 'error' }); });
+    attachHost(); roomCode = code;
     return code;
   };
   N.startGame = () => {
@@ -136,54 +190,175 @@
     const names = [hostName].concat(seats.map((s, i) => ng[i + 1].name)).map((nm, i) => {
       let t = nm || ('プレイヤー' + (i + 1)); if (used[t]) { let k = 2; while (used[t + '(' + k + ')']) k++; t += '(' + k + ')'; } used[t] = 1; return t;
     });
-    N.seed = (Math.random() * 4294967296) >>> 0; N.n = n; N.names = names; N.me = 0; log = []; autoOn = {}; N.on = true; lobbyCb = null;
+    N.seed = (Math.random() * 4294967296) >>> 0; N.n = n; N.names = names; N.me = 0; N.wasHost = true; gcode = roomCode; log = []; autoOn = {}; N.on = true; lobbyCb = null;
+    myToken = rnd(12); tokens = { 0: myToken }; Object.keys(guests).forEach((s) => { tokens[s] = guests[s].token; });
     const now = Date.now(); Object.keys(guests).forEach((s) => { guests[s].seen = now; });
-    // 一定時間なにも届かない参加者は、切れたものとして扱う（参加者は数秒おきに生存確認 hb を送る）
-    clearInterval(hb); hb = setInterval(() => { const t = Date.now(); Object.keys(guests).forEach((s) => { const gg = guests[s]; if (gg.c && t - gg.seen > 20000) { const c = gg.c; onHostClose(c); try { c.close(); } catch (e) {} } }); }, 4000);
-    Object.keys(guests).forEach((s) => { try { guests[s].c.send({ k: 'start', seed: N.seed, n, seat: +s, names }); } catch (e) {} });
+    Object.keys(guests).forEach((s) => { try { guests[s].c.send({ k: 'start', seed: N.seed, n, seat: +s, names, gcode }); } catch (e) {} });
+    hostTimers(); succ = -1; announceSucc(true); save(true);
     return { seed: N.seed, n, seat: 0, names };
   };
-  // 自動で戻すかどうかの合図（ホストだけが出す）。接続が戻っている席なら、人間に操作を返す
-  N.ctl = (seat) => {
-    const back = !!(guests[seat] && guests[seat].c);
+  // 自動で戻すかどうかの合図（親だけが出す）。接続が戻っている席なら、人間に操作を返す。
+  // 親が交代した直後など、前の親が出した合図がまだ読まれていなければ、それを先に使う
+  N.ctlNext = async (seat) => {
+    if (!N.host || N.pending('ctl')) return N.next('ctl');
+    const back = seat === N.me || !!(guests[seat] && guests[seat].c);
     if (back) autoOn[seat] = false;
-    const m = { k: 'ctl', seat, back, from: 0 }; log.push(m); bcast(m); return m;
+    const m = { k: 'ctl', seat, back, from: 0 }; record(m); bcast(m); return m;
   };
-  // ホストが手動で「待たずにCPUに任せる」
+  // 親が手動で「待たずにCPUに任せる」
   N.forceAuto = (seat) => injectAuto(seat);
   N.connected = (seat) => !!(guests[seat] && guests[seat].c);
 
+  /* ---- 親の引き継ぎ（後継の親が、その場で新しい部屋を作る） ---- */
+  function becomeHost(code, tk) {
+    tr('becomeHost ' + code);
+    clearInterval(timer); timer = null; lost = false;
+    try { hostConn && hostConn.close(); } catch (e) {} hostConn = null; try { peer && peer.destroy(); } catch (e) {} peer = null;
+    N.host = true; roomCode = code; if (tk) tokens = tk; myToken = tokens[N.me] || myToken; autoOn = deriveAuto();
+    guests = {}; const t = Date.now();
+    Object.keys(tokens).forEach((s) => { if (+s !== N.me) guests[s] = { c: null, token: tokens[s], name: (N.names || [])[s] || '', seen: t, pending: t }; });
+    nextCode = ''; succ = -1;
+    let tries = 0;
+    const open = () => {
+      peer = new g.Peer(PREFIX + code, peerOptions());
+      peer.on('open', () => {
+        N.ready = true; hostTimers(); attachHost();
+        for (let s = 0; s < N.n; s++) if (s !== N.me) injectAuto(s);   // ほかの席は、再接続してくるまでCPU代行
+        save(true); if (N.onTakeover) N.onTakeover();
+      });
+      peer.on('error', (e) => { if (e.type === 'unavailable-id' && tries++ < 8) { try { peer.destroy(); } catch (x) {} setTimeout(open, 2500); } else { tr('becomeHost err ' + e.type); if (N.onClose) N.onClose('lost'); } });
+    };
+    open();
+  }
+  // 親を、参加者の一人（target）に渡す（元の親が戻ってきて、戻りたいと言ったとき）
+  function migrateTo(target) {
+    if (!N.host || !guests[target]) return;
+    const code = newCode();
+    Object.keys(guests).forEach((s) => { const c = guests[s].c; if (c) try { c.send({ k: 'migrate', seat: target, code, tokens: +s === target ? tokens : undefined }); } catch (e) {} });
+    N.session.set({ role: 'guest', gcode, code, nextCode: roomCode, succ: -1, seat: N.me, token: myToken, names: N.names, seed: N.seed, n: N.n, wasHost: N.wasHost, log: [] });
+    lost = true; N.on = false; clearInterval(timer);
+    setTimeout(() => { if (N.onClose) N.onClose('migrate'); }, 900);
+  }
+  N.dbg = () => ({ host: N.host, me: N.me, on: N.on, catching: N.catching, lost, succ, nextCode, roomCode, logLen: log.length, tail: log.slice(-26).map((e) => (e.k === 'ctl' ? 'ctl' + e.seat + (e.back ? '+' : '-') : e.from + e.k)).join(' '), q: Object.keys(queues).map((k) => k + ':' + queues[k].length), w: Object.keys(waiters).filter((k) => waiters[k]), auto: autoOn, guests: Object.keys(guests).map((s) => s + (guests[s].c ? '+' : '-')) });
+  N.tr = tr;
+  N.handback = () => { if (hostConn) try { hostConn.send({ k: 'handback' }); } catch (e) {} };
+
   /* ---- 参加者 ---- */
+  function hostLost() {
+    if (lost || N.host) return;
+    if (!N.on) { lost = true; if (N.onLobby) N.onLobby({ k: 'gone' }); return; }
+    lost = true; tr('hostLost me=' + N.me + ' succ=' + succ);
+    if (N.me === succ && succ >= 0 && Object.keys(tokens).length) {
+      // 後継：まず元の親がまだ生きていないか数回確かめ、だめなら自分が親を引き継ぐ
+      let i = 0;
+      const tryOld = () => {
+        probe(roomCode, 3500, (ok) => {
+          tr('probe ' + roomCode + ' ok=' + ok); if (ok) { if (N.onClose) N.onClose('lost'); return; }
+          if (++i < 3) setTimeout(tryOld, 500); else becomeHost(nextCode, null);
+        });
+      };
+      tryOld(); return;
+    }
+    if (N.onClose) N.onClose('lost');
+  }
+  // 部屋が生きているかだけ確かめる（つないですぐ切る）
+  function probe(code, ms, cb) {
+    let done = false; const fin = (ok) => { if (done) return; done = true; clearTimeout(tm); try { c && c.close(); } catch (e) {} cb(ok); };
+    let c = null; const tm = setTimeout(() => fin(false), ms);
+    try {
+      const p = peer && !peer.destroyed ? peer : null; if (!p) return fin(false);
+      p.on('error', (e) => { if (e.type === 'peer-unavailable') fin(false); });
+      c = p.connect(PREFIX + code, { reliable: true }); c.on('open', () => fin(true)); c.on('error', () => fin(false));
+    } catch (e) { fin(false); }
+  }
   function onGuestData(m) {
     if (!m || typeof m !== 'object') return;
+    lastHost = Date.now();
+    if (m.k === 'hb') return;
     if (m.k === 'welcome') { myToken = m.token; N.me = m.seat; if (N.onLobby) N.onLobby(m); return; }
-    if (m.k === 'lobby' || m.k === 'start') { if (m.k === 'start') N.begin(m); if (N.onLobby) N.onLobby(m); return; }
+    if (m.k === 'lobby') { if (N.onLobby) N.onLobby(m); return; }
+    if (m.k === 'start') { N.begin(m); if (N.onLobby) N.onLobby(m); return; }
     if (m.k === 'resume') {
-      N.begin(m); queues = {}; waiters = {}; N.catching = true;
-      (m.log || []).forEach((e) => { if (e && typeof e === 'object') push(e); });
+      N.begin(m); queues = {}; waiters = {}; N.catching = true; log = (m.log || []).filter((e) => e && typeof e === 'object');
+      log.forEach(push);
       if (N.onLobby) N.onLobby(m); return;
+    }
+    if (m.k === 'succ') { succ = m.seat; nextCode = m.code || ''; if (m.tokens) tokens = m.tokens; save(); return; }
+    if (m.k === 'migrate') {
+      lost = true;
+      if (m.seat === N.me && m.tokens) { becomeHost(m.code, m.tokens); return; }
+      N.session.set({ role: 'guest', gcode, code: m.code, nextCode: roomCode, succ: -1, seat: N.me, token: myToken, names: N.names, seed: N.seed, n: N.n, wasHost: N.wasHost, log: [] });
+      N.on = false; if (N.onClose) N.onClose('migrate'); return;
     }
     if (m.k === 'auto' && m.from === N.me && N.on && !N.catching) { if (N.onKicked) N.onKicked(); return; }   // 自分の席がCPU代行にされた
     if (typeof m.from !== 'number' && m.k !== 'ctl') return;
+    if (N.on) { log.push(m); save(); }
     push(m);
   }
-  N.joinRoom = (code, name, cb) => { // cb({connected}) / cb({error})
-    N.reset(); N.host = false; roomCode = String(code).toUpperCase().replace(/[^A-Z0-9]/g, '');
-    const sess = N.session.get(); myToken = sess && sess.code === roomCode ? sess.token : null;
-    peer = new g.Peer(undefined, peerOptions());
-    peer.on('error', (e) => cb({ error: e.type || 'error' }));
-    peer.on('open', () => {
-      hostConn = peer.connect(PREFIX + roomCode, { reliable: true });
-      hostConn.on('open', () => { try { hostConn.send({ k: 'hello', name: N.clean(name), token: myToken }); } catch (e) {} cb({ connected: true }); });
-      hostConn.on('data', onGuestData);
-      hostConn.on('error', (e) => cb({ error: (e && e.type) || 'error' }));
-      const f = () => { if (N.onClose) N.onClose(0); };
-      hostConn.on('close', f); hostConn.on('error', f);
-    });
+  // 部屋に入る。codes は試す部屋コードの並び（親の部屋→後継の部屋）。opts: { token, retryMs, wasHost }
+  N.joinRoom = (codes, name, cb, opts) => { // cb({connected}) / cb({error})
+    opts = opts || {}; codes = [].concat(codes).map((c) => String(c).toUpperCase().replace(/[^A-Z0-9]/g, '')).filter(Boolean);
+    N.reset(); N.host = false; N.wasHost = !!opts.wasHost; myToken = opts.token || null;
+    const my = joinSeq, deadline = Date.now() + (opts.retryMs || 0);
+    let idx = 0, finished = false, cur = null;
+    const alive = () => !finished && my === joinSeq;
+    function retry(err) {
+      if (!alive()) return;
+      if (Date.now() < deadline) setTimeout(() => { if (alive()) attempt(); }, 2000);
+      else { finished = true; cb({ error: err || 'error' }); }
+    }
+    function attempt() {
+      if (!alive()) return;
+      const code = codes[idx++ % codes.length]; let done = false, tm = null;
+      let c; try { c = peer.connect(PREFIX + code, { reliable: true }); } catch (e) { return retry('error'); }
+      cur = { fail: (err) => { if (done) return; done = true; clearTimeout(tm); try { c.close(); } catch (e) {} retry(err); } };
+      tm = setTimeout(() => cur && cur.fail('timeout'), 7000);
+      c.on('open', () => {
+        if (done || !alive()) return; done = true; clearTimeout(tm); finished = true;
+        hostConn = c; roomCode = code; lastHost = Date.now(); lost = false;
+        c.on('data', onGuestData); c.on('close', hostLost); c.on('error', hostLost);
+        try { c.send({ k: 'hello', name: N.clean(name), token: myToken }); } catch (e) {}
+        clearInterval(timer);
+        timer = setInterval(() => {
+          if (hostConn) try { hostConn.send({ k: 'hb' }); } catch (e) {}
+          if (N.on && !N.host && !lost && !N.catching && Date.now() - lastHost > DEAD) { try { hostConn.close(); } catch (e) {} hostLost(); }
+        }, 5000);
+        cb({ connected: true });
+      });
+    }
+    function start() {
+      try { peer && peer.destroy(); } catch (e) {}
+      peer = new g.Peer(undefined, peerOptions());
+      peer.on('open', () => { if (alive()) attempt(); });
+      peer.on('error', (e) => {
+        if (!alive()) return; const t = e.type || 'error';
+        if (t === 'peer-unavailable' && cur) return cur.fail(t);
+        if (opts.retryMs && Date.now() < deadline) setTimeout(() => { if (alive()) start(); }, 2000);
+        else { finished = true; cb({ error: t }); }
+      });
+    }
+    start();
   };
   N.begin = (m) => {
-    if (!hb) hb = setInterval(() => { if (hostConn) try { hostConn.send({ k: 'hb' }); } catch (e) {} }, 5000);
     N.on = true; N.n = m.n; N.me = m.seat; N.names = m.names || []; N.seed = m.seed;
-    N.session.set({ code: roomCode, token: myToken, seat: m.seat });
+    if (m.gcode) gcode = m.gcode;
+    if (m.nextCode != null) nextCode = m.nextCode; if (m.succ != null) succ = m.succ; if (m.tokens) tokens = m.tokens;
+    save(true);
+  };
+  // 親が再読み込みなどで落ちたあと、この端末に残した記録から同じ部屋を作り直す（以前の部屋コードをそのまま使う）
+  N.hostResume = (rec, cb) => { // cb({ready}) / cb({error})
+    N.reset(); N.host = true; N.on = true; N.me = rec.seat; N.n = rec.n; N.names = rec.names || []; N.seed = rec.seed; N.wasHost = true;
+    gcode = rec.gcode || rec.code; tokens = rec.tokens || {}; myToken = tokens[N.me]; nextCode = rec.nextCode || ''; succ = rec.succ == null ? -1 : rec.succ; roomCode = rec.code;
+    log = (rec.log || []).filter((e) => e && typeof e === 'object'); autoOn = deriveAuto(); log.forEach(push);
+    N.catching = true; autoAllOnCaught = true;
+    guests = {}; const t = Date.now();
+    Object.keys(tokens).forEach((s) => { if (+s !== N.me) guests[s] = { c: null, token: tokens[s], name: N.names[s] || '', seen: t, pending: t }; });
+    let tries = 0;
+    const open = () => {
+      peer = new g.Peer(PREFIX + rec.code, peerOptions());
+      peer.on('open', () => { N.ready = true; hostTimers(); attachHost(); save(true); cb({ ready: true }); });
+      peer.on('error', (e) => { if (e.type === 'unavailable-id' && tries++ < 15) { try { peer.destroy(); } catch (x) {} setTimeout(open, 2500); } else cb({ error: e.type || 'error' }); });
+    };
+    open();
   };
 })(window);

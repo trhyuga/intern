@@ -45,7 +45,7 @@
     say(`${p.name}${p.id === UI.me ? '（あなた）' : ''}が切断中：CPUが代わりに進めます`);
     if (!NET.catching) toast(`${p.name}：切断中（CPU代行）`);
   }
-  function endReplay() { UI.replay = false; NET.endCatch(); SND.quiet(false); if (UI.speed0 != null) { UI.speed = UI.speed0; UI.speed0 = null; } }
+  function endReplay() { UI.replay = false; NET.endCatch(true); SND.quiet(false); if (UI.speed0 != null) { UI.speed = UI.speed0; UI.speed0 = null; } }
   const send = (m) => { if (NET.on) NET.send(m); };
   const pc = (p) => (p.monster ? '#ff6b7a' : PCOL[p.id % 4]);
 
@@ -142,16 +142,21 @@
   function startOnline(info) {
     let manual = true; try { manual = localStorage.getItem('saikosu.manualDice') !== '0'; } catch (e) {}
     NET.onLobby = null; UI.netGone = false;
-    const gone = (title, text, canBack) => {
-      if (UI.netGone) return; UI.netGone = true;
-      sheet((close) => h('div', {}, h('h3', {}, title), h('p', { class: 'lead' }, text),
-        h('div', { class: 'row' }, canBack ? h('button', { class: 'btn', onclick: () => location.reload() }, '再接続する') : null,
-          h('button', { class: 'btn sub2', onclick: () => { NET.session.clear(); location.href = location.pathname; } }, 'タイトルへ戻る'))), { lock: true, center: true });
+    // 接続が切れた：同じ端末で開き直して、同じ席に戻る（部屋が残っていれば親に、親がいなければ後継の親に自動でつなぎ直す）
+    const reconnect = (title, text) => {
+      NET.tr('reconnect ' + title);
+      if (UI.netGone) return; UI.netGone = true; SND.quiet(false);
+      sheet((close) => h('div', {}, h('h3', {}, title), h('p', { class: 'lead' }, text), h('div', { class: 'row' }, h('button', { class: 'btn sub2', onclick: () => { NET.session.clear(); location.href = location.pathname; } }, 'やめる'),
+        h('button', { class: 'btn', onclick: () => location.reload() }, '今すぐ再接続'))), { lock: true, center: true });
+      setTimeout(() => location.reload(), 1800);
     };
-    // ホストとの接続が切れた（参加者側）。部屋が残っていれば、同じ席に戻れる
-    NET.onClose = () => gone('接続が切れました', 'ホストとの接続が切れました。「再接続する」で同じ席に戻れます（戻るまでは、あなたの席はCPUが代わりに進めます）。ホストが画面を閉じた場合は戻れません。', true);
-    // 自分の席がCPU代行にされた（ホストが切断と判断した）
-    NET.onKicked = () => gone('CPU代行になりました', '通信が不安定だったため、あなたの席をCPUが代わりに進めています。「再接続する」で、あなたの次の番から戻れます。', true);
+    NET.onClose = (why) => (why === 'migrate'
+      ? reconnect('親が交代します', '新しい親の部屋につなぎ直しています…')
+      : reconnect('接続が切れました', '同じ席につなぎ直しています…（戻るまでは、あなたの席はCPUが代わりに進めます）'));
+    // 自分の席がCPU代行にされた（親が切断と判断した）
+    NET.onKicked = () => reconnect('つなぎ直します', '通信が不安定だったため、あなたの席をCPUが代わりに進めています。つなぎ直して、あなたの次の番から戻ります…');
+    // 自分が親を引き継いだ
+    NET.onTakeover = () => { say('親が切れたため、あなたが親を引き継ぎました'); toast('親を引き継ぎました'); render(); };
     // ホスト側：参加者の切断／復帰
     NET.onPeer = (seat, up) => {
       const p = G && G.players.find((x) => x.seat === seat); if (!p) return;
@@ -159,8 +164,42 @@
       else { say(`${p.name}の接続が切れました。CPUが代わりに進めます`); toast(`${p.name}：切断`); }
       render();
     };
-    NET.onCaught = () => { if (UI.speed0 != null) { UI.speed = UI.speed0; UI.speed0 = null; } SND.quiet(false); if (UI.replay) say('再接続しました。あなたの番になったら操作できます'); };
+    NET.onCaught = () => {
+      if (UI.speed0 != null) { UI.speed = UI.speed0; UI.speed0 = null; } SND.quiet(false); if (UI.replay) say('再接続しました。あなたの番になったら操作できます');
+      if (NET.wasHost && !NET.host && !UI.offered) { UI.offered = true; setTimeout(offerHandback, 600); }
+    };
     start({ n: info.n, cpu: Array(info.n).fill(false), manual }, { seed: info.seed, seat: info.seat, n: info.n, names: info.names, resume: !!info.resume });
+  }
+  // 元の親が戻ってきて、いまの状況に追いついた：親に戻るかどうかを尋ねる
+  function offerHandback() {
+    if (!NET.on || NET.host || G.ended) return;
+    sheet((close) => h('div', {}, h('h3', {}, '親に戻りますか？'), h('p', { class: 'lead' }, 'この部屋はもともとあなたが親でした。戻ると、全員の画面が数秒止まり、部屋が切り替わってあなたが親になります。このまま参加者として遊び続けることもできます。'),
+      h('div', { class: 'row' }, h('button', { class: 'btn sub2', onclick: () => close() }, 'このまま'), h('button', { class: 'btn', onclick: () => { close(); NET.handback(); } }, '親に戻る'))), { center: true });
+  }
+  // 画面を開き直したとき、保存してある記録から対戦に戻る
+  function resumeFlow(rec) {
+    sheet((close) => {
+      const msg = h('p', { class: 'lead' }, '対戦に戻っています…');
+      const quit = () => { NET.session.clear(); NET.onLobby = null; NET.reset(); close(); };
+      const fail = (t) => { msg.textContent = t; };
+      const begin = (m) => { close(); startOnline({ seed: m.seed, n: m.n, seat: m.seat, names: m.names, resume: true }); };
+      NET.onLobby = (m) => {
+        if (m.k === 'resume') begin(m);
+        else if (m.k === 'lobby' && m.full) { NET.session.clear(); fail('この対戦には戻れませんでした（終わった、または席が無効です）。'); NET.reset(); }
+        else if (m.k === 'gone') fail('接続が切れました。');
+      };
+      const asGuest = (codes, token, retryMs, onErr) => NET.joinRoom(codes, '', (ev) => { if (ev.error) onErr(ev.error); else if (ev.connected) msg.textContent = '接続しました。ゲームの経過を受け取っています…'; }, { token, retryMs, wasHost: rec.wasHost });
+      (async () => {
+        try { await NET.load(); } catch (e) { return fail('PeerJSを読み込めませんでした。通信状況を確かめてください。'); }
+        const gaveUp = (e) => { fail(netErr(e) + '（「やめる」でタイトルへ）'); };
+        if (rec.role === 'guest') return asGuest([rec.code, rec.nextCode].filter(Boolean), rec.token, 90000, gaveUp);
+        // 親だった端末：後継の親が引き継いでいれば、その部屋に参加者として入る。いなければ、同じ部屋を作り直す
+        const tk = rec.tokens || {};
+        const hostAgain = () => { msg.textContent = '部屋を作り直しています…'; NET.hostResume(rec, (ev) => { if (ev.error) fail(netErr(ev.error)); else if (ev.ready) { close(); startOnline({ seed: rec.seed, n: rec.n, seat: rec.seat, names: rec.names, resume: true }); } }); };
+        if (rec.nextCode) asGuest([rec.nextCode], tk[rec.seat], 12000, hostAgain); else hostAgain();
+      })();
+      return h('div', {}, h('h3', {}, '対戦に戻る'), msg, h('div', { class: 'row' }, h('button', { class: 'btn sub2', onclick: quit }, 'やめる')));
+    }, { lock: true, center: true });
   }
   const NET_ERR = { 'peer-unavailable': '部屋が見つかりません。コードを確かめてください（部屋をつくった人が画面を開いたままか確認してください）。', network: 'ネットワークに接続できません。', 'server-error': '取り次ぎサーバーに接続できません。', 'socket-error': '取り次ぎサーバーに接続できません。', 'socket-closed': '取り次ぎサーバーとの接続が切れました。', 'browser-incompatible': 'このブラウザはオンライン対戦に対応していません。' };
   const netErr = (t) => NET_ERR[t] || `接続できませんでした（${t}）`;
@@ -195,29 +234,28 @@
         };
         NET.hostRoom(name, (ev) => { if (ev.error) return fail(netErr(ev.error)); if (ev.code) code = ev.code; if (ev.names) names = ev.names; if (code) draw(); });
       }
-      async function joinFlow(code0, rejoin) {
+      async function joinFlow(code0) {
         const inp = h('input', { class: 'roomin', maxlength: 8, placeholder: '部屋コード', autocapitalize: 'characters', value: code0 || '' });
-        const msg = h('p', { class: 'lead' }, rejoin ? '対戦に戻ります…' : 'ホストに教えてもらったコードを入力してください');
+        const msg = h('p', { class: 'lead' }, 'ホストに教えてもらったコードを入力してください');
         const go = async () => {
           const code = inp.value.trim(); if (!code) return;
           const name = myNick();
-          msg.textContent = rejoin ? '対戦に戻っています…' : '接続しています…';
+          msg.textContent = '接続しています…';
           try { await NET.load(); } catch (e) { msg.textContent = 'PeerJSを読み込めませんでした。通信状況を確かめてください。'; return; }
           NET.onLobby = (m) => {
             if (m.k === 'lobby') {
-              if (m.full) { msg.textContent = rejoin ? 'この部屋には戻れませんでした（対戦が終わった、または席が無効です）。' : 'この部屋は満員か、すでに始まっています。'; if (rejoin) NET.session.clear(); NET.reset(); }
+              if (m.full) { msg.textContent = 'この部屋は満員か、すでに始まっています。'; NET.reset(); }
               else set(h('h3', {}, '部屋に入りました'), h('p', { class: 'lead' }, `参加者 ${m.count} / 4 人。ホストが開始するのを待っています…`), roster(m.names || [], m.seat), row(h('button', { class: 'btn sub2', onclick: () => { quit(); } }, 'やめる')));
             }
             else if (m.k === 'start') { close(); startOnline({ seed: m.seed, n: m.n, seat: m.seat, names: m.names }); }
-            else if (m.k === 'resume') { close(); startOnline({ seed: m.seed, n: m.n, seat: m.seat, names: m.names, resume: true }); }
+            else if (m.k === 'gone') msg.textContent = '接続が切れました。';
           };
-          NET.joinRoom(code, name, (ev) => { if (ev.error) { msg.textContent = netErr(ev.error); if (rejoin && ev.error === 'peer-unavailable') NET.session.clear(); NET.reset(); } else if (ev.connected) msg.textContent = rejoin ? '接続しました。ゲームの経過を受け取っています…' : '接続しました。ホストが開始するのを待っています…'; });
+          NET.joinRoom(code, name, (ev) => { if (ev.error) { msg.textContent = netErr(ev.error); NET.reset(); } else if (ev.connected) msg.textContent = '接続しました。ホストが開始するのを待っています…'; });
         };
-        set(h('h3', {}, rejoin ? '対戦に戻る' : '部屋に入る'), rejoin ? null : nickRow(), inp, msg, row(h('button', { class: 'btn sub2', onclick: rejoin ? quit : menu }, rejoin ? 'やめる' : '戻る'), h('button', { class: 'btn', onclick: go }, rejoin ? '戻る' : 'つなぐ')));
-        if (code0 && rejoin) go();
+        set(h('h3', {}, '部屋に入る'), nickRow(), inp, msg, row(h('button', { class: 'btn sub2', onclick: menu }, '戻る'), h('button', { class: 'btn', onclick: go }, 'つなぐ')));
       }
       function fail(t) { set(h('h3', {}, 'オンライン対戦'), h('p', { class: 'lead' }, t), row(h('button', { class: 'btn', onclick: menu }, '戻る'))); }
-      if (prefill) { const ss = NET.session.get(); joinFlow(prefill, !!(ss && ss.code === String(prefill).toUpperCase())); } else menu();
+      if (prefill) joinFlow(prefill); else menu();
       return body;
     }, { lock: true, center: true });
   }
@@ -351,7 +389,7 @@
     new ResizeObserver(layout).observe($('#boardWrap'));
     render(); layout();
   }
-  function quit() { sheet((close) => h('div', {}, h('h3', {}, 'ゲームを中断しますか？'), h('p', { class: 'lead' }, NET.on ? (NET.host ? '親が中断すると、全員の対戦が終わります。' : '中断すると、あなたの席はCPUが代わりに進めます（あとから戻ることはできなくなります）。') : '進行中のゲームは保存されません。'),
+  function quit() { sheet((close) => h('div', {}, h('h3', {}, 'ゲームを中断しますか？'), h('p', { class: 'lead' }, NET.on ? '中断すると、あなたの席はCPUが代わりに進めます（あとから戻ることはできなくなります）。' : '進行中のゲームは保存されません。'),
     h('div', { class: 'row' }, h('button', { class: 'btn sub2', onclick: () => close() }, 'つづける'), h('button', { class: 'btn danger', onclick: () => { NET.session.clear(); location.reload(); } }, '中断する'))), { center: true }); }
 
   let geo = null;
@@ -482,7 +520,7 @@
     if (!NET.on && !p.cpu && humans() > 1) await sheet((close) => h('div', {}, h('h3', {}, `${p.name}の番です`), h('p', { class: 'lead' }, '端末を渡してください'), h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => close() }, '開始'))), { lock: true, center: true });
     // CPU代行中の席：親が「戻す」と決めたら（接続が戻っていれば）人間に操作を返す。全員が同じ合図を受け取る
     if (NET.on && p.auto) {
-      const c = NET.host ? NET.ctl(p.seat) : await NET.next('ctl');
+      const c = await NET.ctlNext(p.seat);
       if (c.back) { p.auto = false; p.cpu = false; say(`${p.name}が戻ってきました`); if (p.seat === NET.me && !NET.pending(p.seat)) endReplay(); }
     }
     say(`${p.name}の番`); if (isMe(p)) SND.sfx('turn');
@@ -846,7 +884,9 @@
   if (q.has('fast')) UI.speed = 0.03;
   document.addEventListener('pointerdown', () => SND.unlock());
   document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('button') && !e.target.closest('#die')) SND.sfx('click'); });
-  const sess0 = NET.session.get();
-  if (q.get('room') && !q.has('demo')) { showTitle(); showOnline(q.get('room')); }
-  else if (sess0 && !q.has('demo')) { showTitle(); showOnline(sess0.code); } else if (q.has('demo')) { SND.disable(); window.addEventListener('load', () => start({ n: 3, cpu: [true, true, true, true] })); } else showTitle();
+  let sess0 = NET.session.get();
+  const room0 = (q.get('room') || '').toUpperCase();
+  if (sess0 && room0 && room0 !== sess0.gcode && room0 !== sess0.code && room0 !== sess0.nextCode) { NET.session.clear(); sess0 = null; }   // 別の部屋の招待リンクなら、古い記録は捨てる
+  if (sess0 && !q.has('demo')) { showTitle(); resumeFlow(sess0); }
+  else if (room0 && !q.has('demo')) { showTitle(); showOnline(room0); } else if (q.has('demo')) { SND.disable(); window.addEventListener('load', () => start({ n: 3, cpu: [true, true, true, true] })); } else showTitle();
 })();
