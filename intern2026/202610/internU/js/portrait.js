@@ -62,6 +62,8 @@ const Portrait = (() => {
     };
     if (saint) { out.saint = true; out.skin = '#fff1e8'; out.eye = '#4a86d8'; out.style = 'long'; out.lip = '#e8909a'; out.col2 = '#e8d49a'; }
     out.granny = old && S.female;
+    // 精悍な男（武人肌・傷や眼帯のある者・指揮と戦術に優れた者）：鋭い目、太く上がった眉、頬骨の影、角ばった顎、とがった髪
+    out.keen = !S.female && !cyber && (S.pers === '猛進' || S.pers === '忠烈' || ['scar', 'patch', 'rugged'].some(t => S.tags.includes(t)) || ((S.ldr || 0) >= 80 && (S.tac || 0) >= 74 && S.pers !== '仁徳'));
     out.gap = null;   // 人物ごとに目の間隔を変えたい時はここで
     // 精悍な武人（赤髭のハンセンなど）：短く刈った赤茶の髪・日焼けした肌
     if (S.tags.includes('rugged')) { out.rugged = true; out.style = 'short'; out.hair = '#8c3c20'; out.skin = '#c89068'; out.jaw = 1.04; }
@@ -260,7 +262,7 @@ const Portrait = (() => {
     const LC = lineCol(f);
     // 首（描き方の講座の目安）：正面で頭の幅の約半分。女性は目の中心より少し内側の幅で細く、男性は太め。
     //  肩の付け根へ少し外へ広がる。首筋の描き込みは控えめ（華奢に見える）。付け根は襟に隠す
-    const nw = fem ? 15 : 19;
+    const nw = fem ? 15 : f.keen ? 20.5 : 19;
     c.fillStyle = shade(f.skin, 0.93);
     c.beginPath(); c.moveTo(cx - nw, cy + 20); c.lineTo(cx - nw, cy + 58); c.quadraticCurveTo(cx - nw, cy + 66, cx - nw - 8, cy + 72); c.lineTo(cx + nw + 8, cy + 72); c.quadraticCurveTo(cx + nw, cy + 66, cx + nw, cy + 58); c.lineTo(cx + nw, cy + 20); c.fill();
     c.strokeStyle = LC; c.lineWidth = 0.95; c.beginPath();
@@ -284,9 +286,10 @@ const Portrait = (() => {
         c.quadraticCurveTo(cx - fw * 0.28, chinY - 4, cx - fw * 0.6, cy + 31);
         c.bezierCurveTo(cx - fw * 0.94, cy + 16, cx - fw - 1.5, cy - 6, cx - fw, y0);
       } else {
-        c.bezierCurveTo(cx + fw + 1, cy + 4, cx + fw * 0.78, cy + fh * 0.5, cx + fw * 0.3, cy + fh * 0.84);
-        c.quadraticCurveTo(cx, cy + fh * 0.98, cx - fw * 0.3, cy + fh * 0.84);
-        c.bezierCurveTo(cx - fw * 0.78, cy + fh * 0.5, cx - fw - 1, cy + 4, cx - fw, y0);
+        const kj = f.keen ? 0.87 : 0.78, kc = f.keen ? 0.36 : 0.3;   // 精悍な男は、えらと顎先を少し張らせる
+        c.bezierCurveTo(cx + fw + 1, cy + 4, cx + fw * kj, cy + fh * 0.5, cx + fw * kc, cy + fh * 0.84);
+        c.quadraticCurveTo(cx, cy + fh * (f.keen ? 0.96 : 0.98), cx - fw * kc, cy + fh * 0.84);
+        c.bezierCurveTo(cx - fw * kj, cy + fh * 0.5, cx - fw - 1, cy + 4, cx - fw, y0);
       }
     };
     const facePath = () => {
@@ -345,6 +348,16 @@ const Portrait = (() => {
       c.strokeStyle = Art.hexA(LC, 0.35); c.beginPath(); c.moveTo(cx + 3, cy - 6); c.quadraticCurveTo(cx + 4, cy + 4, cx + 4.5, cy + 12); c.stroke();   // 鼻筋
       c.lineCap = 'butt';
     }
+    if (f.keen && !f.rugged) {
+      // 頬骨の下の影（こけた頬）・鼻筋・下唇の下の影
+      c.lineCap = 'round'; c.lineWidth = 0.85;
+      [-1, 1].forEach(sd => { c.strokeStyle = Art.hexA(LC, sd > 0 ? 0.3 : 0.18); c.beginPath(); c.moveTo(cx + sd * fw * 0.8, cy + 9); c.quadraticCurveTo(cx + sd * fw * 0.72, cy + 18, cx + sd * fw * 0.56, cy + 25); c.stroke(); });   // 頬骨の下の線（光の反対側を濃く）
+      c.strokeStyle = Art.hexA(LC, 0.3); c.lineWidth = 0.8; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(cx + 2.5, cy - 8); c.quadraticCurveTo(cx + 3.5, cy + 2, cx + 3.5, cy + 10); c.stroke();
+      const my = cy + 28 * f.faceL;
+      c.strokeStyle = Art.hexA(LC, 0.32); c.beginPath(); c.moveTo(cx - 3, my + 6.5); c.quadraticCurveTo(cx, my + 7.8, cx + 3, my + 6.5); c.stroke();
+      c.lineCap = 'butt';
+    }
     const E = animeEyes(c, f, cx, cy, expr);
     animeMouth(c, f, cx, cy, expr);
     animeBrows(c, f, cx, E, expr);   // 眉は前髪の下に描く
@@ -365,7 +378,7 @@ const Portrait = (() => {
     const fem = f.female, old = f.old;
     // 目の大きさと間隔（描き方の講座の図から）：目と目の間は目1つ分、顔の幅はおよそ目尻から目尻まで
     //  女性は目を少し大きく、間を目0.7個分に詰める（見比べて、離れすぎず大きすぎない所）
-    const W = (fem ? 11.5 : 11.5) * f.eyeS * (f.granny ? 0.82 : old ? 0.92 : 1), H = (fem ? 11.5 : 7) * f.eyeS * (f.granny ? 0.72 : f.rugged ? 0.82 : old ? 0.85 : f.saint ? 1.05 : 1) * (expr === 'shock' ? 1.15 : 1);
+    const W = (fem ? 11.5 : 11.5) * f.eyeS * (f.granny ? 0.82 : old ? 0.92 : 1), H = (fem ? 11.5 : 7) * f.eyeS * (f.granny ? 0.72 : f.rugged ? 0.82 : old ? 0.85 : f.saint ? 1.05 : f.keen ? 0.86 : 1) * (expr === 'shock' ? 1.15 : 1);
     const ey = cy + (fem ? 4 : -2), ex = fem ? W * (f.gap || 1.5) : 17.5;   // 女性は目幅の 1.5 倍の位置（目と目の間を詰める）
     const LC = lineCol(f), lash = '#1a0e12';
     const E = { ey, ex, W, H };
@@ -388,6 +401,7 @@ const Portrait = (() => {
       if (expr === 'angry') { iY = ey - H * 0.02; oY = ey - H * 0.62; cY = ey - H * 0.82; }
       if (expr === 'sad') { iY = ey - H * 0.6; oY = ey - H * 0.12; cY = ey - H * 1.05; }
       if (!fem && expr === 'normal') { iY = ey - H * 0.15; oY = ey - H * 0.48; cY = ey - H * 1.02; }   // 男性：目尻が少し上がった、鋭い目
+      if (f.keen && expr === 'normal') { iY = ey - H * 0.05; oY = ey - H * 0.66; cY = ey - H * 1.0; }   // 精悍：目頭を下げ、目尻を切れ上がらせる
       const bY = ey + H * 0.95;
       const shape = () => { c.beginPath(); c.moveTo(inner, iY); c.quadraticCurveTo(x, cY, outer, oY); c.quadraticCurveTo(outer + s * 0.5, ey + H * 0.6, x + s * W * 0.3, bY); c.quadraticCurveTo(inner + s * 1, ey + H * 0.9, inner, iY); c.closePath(); };
       // 白目（上は影で青み）
@@ -395,7 +409,7 @@ const Portrait = (() => {
       c.save(); shape(); c.clip();
       c.fillStyle = 'rgba(150,160,200,.45)'; c.beginPath(); c.moveTo(inner - 2, iY - 2); c.quadraticCurveTo(x, cY - 2, outer + 2, oY - 2); c.lineTo(outer + 2, oY + H * 0.4); c.quadraticCurveTo(x, cY + H * 0.75, inner - 2, iY + H * 0.4); c.fill();
       // 瞳（大きく縦長）
-      const ir = { x: x + s * W * 0.05 * (expr === 'sad' ? 0 : 1), y: ey + H * 0.2, rx: W * (fem ? 0.66 : 0.55) * (expr === 'shock' ? 0.88 : 1), ry: H * (fem ? 1.08 : 1.15) * (expr === 'shock' ? 0.85 : 1) };
+      const ir = { x: x + s * W * 0.05 * (expr === 'sad' ? 0 : 1), y: ey + H * 0.2, rx: W * (fem ? 0.66 : f.keen ? 0.5 : 0.55) * (expr === 'shock' ? 0.88 : 1), ry: H * (fem ? 1.08 : 1.15) * (expr === 'shock' ? 0.85 : 1) };
       const g = c.createLinearGradient(0, ir.y - ir.ry, 0, ir.y + ir.ry);
       g.addColorStop(0, shade(f.eye, 0.22)); g.addColorStop(0.45, shade(f.eye, 0.75)); g.addColorStop(0.8, f.eye); g.addColorStop(1, shade(f.eye, 1.75));
       c.fillStyle = g; c.beginPath(); c.ellipse(ir.x, ir.y, ir.rx, ir.ry, 0, 0, 7); c.fill();
@@ -420,7 +434,7 @@ const Portrait = (() => {
       if (f.cyber) { c.strokeStyle = 'rgba(200,255,255,.65)'; c.lineWidth = 0.6; c.beginPath(); c.ellipse(ir.x, ir.y, ir.rx * 0.65, ir.ry * 0.65, 0, 0, 7); c.stroke(); }
       c.restore();
       // 上まつげの太い線（目尻へ太く、外へはねる）
-      const th0 = fem ? 1.6 : 1.4, th1 = fem ? 4.2 : 2.6;
+      const th0 = fem ? 1.6 : 1.4, th1 = fem ? 4.2 : f.keen ? 3.3 : 2.6;
       c.fillStyle = lash; c.beginPath();
       const N = 16, P = [], Q = [];
       for (let i = 0; i <= N; i++) {
@@ -463,9 +477,10 @@ const Portrait = (() => {
     [-1, 1].forEach(s => {
       const x = cx + s * E.ex, by = E.ey - E.H - (fem ? 11 : 4) - (expr === 'shock' ? 4 : 0);   // 女性は眉と目を離して柔らかく、男性は近づけて精悍に
       let a = 0; if (expr === 'angry') a = 1; if (expr === 'sad') a = -1; if (!fem && expr === 'normal' && f.pers === '猛進') a = 0.5;
+      if ((f.keen || f.rugged) && expr === 'normal') a = Math.max(a, 0.45);   // 精悍：眉尻の上がった、きりっとした眉
       const iX = x - s * (E.W * (fem ? 0.95 : 0.9)), oX = x + s * (E.W * (fem ? 1.05 : 0.95));
       const iY = by + a * 5 + (a < 0 ? -1 : 0), oY = by - a * 3 + (a < 0 ? 2 : 0) + 1;
-      const t = f.granny ? 1.1 : fem ? 1.6 : f.rugged ? 4.6 : 3.2 + f.brow * 1.4;
+      const t = f.granny ? 1.1 : fem ? 1.6 : f.rugged ? 4.6 : 3.2 + f.brow * 1.4 + (f.keen ? 0.9 : 0);
       if (f.rugged && expr === 'normal') a = 0.45;
       if (f.granny && expr === 'normal') a = -0.6;
       if (fem) { c.beginPath(); c.moveTo(iX, iY); c.quadraticCurveTo(x, by - 3 - (a === 0 ? 1 : 0), oX, oY); c.quadraticCurveTo(x, by - 3 - t - (a === 0 ? 1 : 0), iX - s * 0.5, iY - t); c.closePath(); c.fill(); }
@@ -576,7 +591,7 @@ const Portrait = (() => {
   function bangLayout(f, cx, cy, fw, E, rr) {
     const fem = f.female, st = f.style;
     const eyeTop = E.ey - E.H * 1.15;
-    const browTop = E.ey - E.H - 4 - (f.rugged ? 4.6 : 3.2 + f.brow * 1.4);
+    const browTop = E.ey - E.H - 4 - (f.rugged ? 4.6 : 3.2 + f.brow * 1.4 + (f.keen ? 0.9 : 0)) - 2;
     const sweep = st === 'swept' || st === 'side';
     const n = st === 'spiky' ? 5 : fem ? 6 : 5;
     const part = sweep ? cx - fw * 0.5 : fem ? cx + (rr() - 0.5) * 12 : cx + (rr() < 0.5 ? -1 : 1) * (6 + rr() * 8);
@@ -661,8 +676,8 @@ const Portrait = (() => {
     for (let j = 0; j < m; j++) {
       const thA = a0 + (a1 - a0) * j / m, thB = a0 + (a1 - a0) * (j + 1) / m, thM = (thA + thB) / 2;
       const side = Math.cos(thM);
-      const k = spiky ? 1.08 + 0.2 * Math.abs(side) + (j % 2 ? 0.04 : 0) : 1.035 + 0.1 * Math.abs(side) + (j % 2 ? 0.02 : 0);
-      const tip = P(thM + side * (spiky ? 0.1 : 0.14) + (rr() - 0.5) * 0.04, k);
+      const k = spiky ? 1.08 + 0.2 * Math.abs(side) + (j % 2 ? 0.04 : 0) : f.keen ? 1.05 + 0.15 * Math.abs(side) + (j % 2 ? 0.03 : 0) : 1.035 + 0.1 * Math.abs(side) + (j % 2 ? 0.02 : 0);
+      const tip = P(thM + side * (spiky ? 0.1 : f.keen ? 0.18 : 0.14) + (rr() - 0.5) * 0.04, k);
       const nB = P(thB, 0.98);
       const c1 = P(thA + (thB - thA) * 0.15, 1.0 + (k - 1) * 0.55);
       c.quadraticCurveTo(c1[0], c1[1], tip[0], tip[1]);
@@ -701,7 +716,7 @@ const Portrait = (() => {
       { const q = outC(1); c.bezierCurveTo(q[2], q[3], q[0], q[1], tipX(1), sideY); }
       // 右の横髪の内側を上へ（lockIn の逆）
       { const q = inC(1); c.bezierCurveTo(q[2], q[3], q[0], q[1], nR0.x, nR0.y); }
-      if (kind === 'tips') edge = bangEdge(c, B.tips, nL0, nR0, st === 'spiky' ? 14 : st === 'bob' ? 6 : fem ? 12 : 14);
+      if (kind === 'tips') edge = bangEdge(c, B.tips, nL0, nR0, st === 'spiky' ? 14 : st === 'bob' ? 6 : fem ? 12 : f.keen ? 17 : 14);
       else if (kind === 'curtain') {
         c.bezierCurveTo(cx + fw + 1, cy - 40, cx + 14, cy - 62, cx, cy - 66);
         c.bezierCurveTo(cx - 14, cy - 62, cx - fw - 1, cy - 40, nL0.x, nL0.y);
