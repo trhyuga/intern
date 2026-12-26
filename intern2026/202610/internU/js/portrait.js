@@ -249,40 +249,14 @@ const Portrait = (() => {
     }
     c.restore();
   }
-  // ふわふわの髪：ゆるく波打つ大きな髪のかたまり（後ろ髪の下に敷く）と、肩に落ちる巻き髪
-  function fluffy(c, f, cx, cy, front) {
-    const col = f.hair, LC2 = Art.hexA(shade(col, 0.5), 0.5);
-    if (!front) {
-      const top = cy - 70, bot = cy + 136;
-      const side = (s) => { const P = []; for (let i = 0; i <= 8; i++) { const t = i / 8, y = top + 30 + (bot - top - 30) * t; P.push([cx + s * (54 + t * 8 + (i % 2 ? 2.5 : 0)), y]); } return P; };
-      const L = side(-1), R = side(1);
-      c.beginPath(); c.moveTo(cx - 50, top + 10);
-      L.forEach(([x, y], i) => { if (i) { const [px, py] = L[i - 1]; c.quadraticCurveTo(Math.min(px, x) - 8, (py + y) / 2, x, y); } else c.lineTo(x, y); });
-      for (let k = 0; k <= 6; k++) { const x = L[8][0] + (R[8][0] - L[8][0]) * k / 6; c.quadraticCurveTo(x - 9, bot + 12, x, bot + (k % 2 ? 0 : 6)); }
-      for (let i = 8; i >= 0; i--) { const [x, y] = R[i]; if (i < 8) { const [px, py] = R[i + 1]; c.quadraticCurveTo(Math.max(px, x) + 8, (py + y) / 2, x, y); } }
-      c.lineTo(cx + 50, top + 10); c.quadraticCurveTo(cx, top - 26, cx - 50, top + 10); c.closePath();
-      const g = c.createLinearGradient(0, top, 0, bot); g.addColorStop(0, shade(col, 1.02)); g.addColorStop(1, shade(col, 0.82));
-      c.fillStyle = g; c.fill(); c.strokeStyle = LC2; c.lineWidth = 0.9; c.stroke();
-      // 波打つ毛の流れ
-      c.strokeStyle = Art.hexA(shade(col, 0.62), 0.45); c.lineWidth = 1.1; c.lineCap = 'round';
-      [-1, 1].forEach(s => { for (let k = 0; k < 3; k++) { const x0 = cx + s * (50 + k * 6); c.beginPath(); c.moveTo(x0, cy - 20); for (let y = cy - 20; y < bot - 6; y += 18) c.quadraticCurveTo(x0 + s * 9, y + 9, x0, y + 18); c.stroke(); } });
-      c.lineCap = 'butt';
-    } else {
-      // 顔の脇から胸まで落ちる髪の房（先へ細る、ゆるい波）
-      [-1, 1].forEach(sd => {
-        const x0 = cx + sd * 40, y0 = cy - 34;
-        strand(c, [x0, y0], [x0 + sd * 10, y0 + 40], [x0 - sd * 4, y0 + 86], [x0 + sd * 6, y0 + 124], 7, shade(col, 1.04), shade(col, 0.86), 1, 0.9, LC2);
-        strand(c, [x0 + sd * 4, y0 + 6], [x0 + sd * 16, y0 + 50], [x0 + sd * 4, y0 + 92], [x0 + sd * 14, y0 + 116], 5, shade(col, 0.98), shade(col, 0.84), 1, 0.9, LC2);
-      });
-    }
-  }
+
   function animeFigure(c, f, cx, cy, expr) {
     if (f.saint) { saintGlow(c, f, cx, cy); saintVeil(c, f, cx, cy, false); }
     if (f.hood) elderHood(c, f, cx, cy, false);
-    backHair(c, f, cx, cy);
     const fem = f.female;
     // 男性は「これまでの絵」の骨格（すっきりした逆三角の輪郭）を、アニメ調の線と塗りで描く（精悍さを残す）
     const fw = fem ? 36.5 * (0.94 + (f.jaw - 0.86) * 0.5) : 38 * f.jaw, fh = 52 * f.faceL, chinY = fem ? cy + 45 * f.faceL : cy + fh * 0.98;
+    animeBackHair(c, f, cx, cy, fw);
     const LC = lineCol(f);
     // 首（描き方の講座の目安）：正面で頭の幅の約半分。女性は目の中心より少し内側の幅で細く、男性は太め。
     //  肩の付け根へ少し外へ広がる。首筋の描き込みは控えめ（華奢に見える）。付け根は襟に隠す
@@ -294,6 +268,7 @@ const Portrait = (() => {
     c.stroke();
     if (!fem) { c.strokeStyle = Art.hexA(LC, 0.3); c.lineWidth = 0.8; c.beginPath(); [-1, 1].forEach(s => { c.moveTo(cx + s * (nw - 5), cy + 42); c.lineTo(cx + s * 4, cy + 64); }); c.stroke(); }
     body(c, f, cx);
+    animeShoulderHair(c, f, cx, cy, fw);
     if (f.saint) saintJewel(c, f, cx);
     if (f.hood) elderJewel(c, f, cx);
     // あごの下の影（首の丸みに沿った弧）
@@ -342,12 +317,11 @@ const Portrait = (() => {
     // ここから顔の部品：顔の輪郭の内側にだけ描く（はみ出さない）
     c.save(); facePath(); c.clip();
     // 頬の赤み（ふんわり）と、照れの斜線
-    const blush = f.granny ? 0.06 : f.saint ? 0.3 : fem ? 0.32 : expr === 'happy' ? 0.1 : 0;
+    const blush = f.granny ? 0.06 : f.saint ? 0.24 : fem ? (expr === 'happy' ? 0.3 : 0.22) : expr === 'happy' ? 0.08 : 0;
     [-1, 1].forEach(s => {
       const bx = cx + s * fw * 0.6, by = cy + 16;
       const g = c.createRadialGradient(bx, by, 0, bx, by, 12); g.addColorStop(0, `rgba(255,105,120,${blush})`); g.addColorStop(1, 'rgba(255,105,120,0)');
       c.fillStyle = g; c.fillRect(bx - 13, by - 9, 26, 18);
-      if (!f.granny && (fem || expr === 'happy')) { c.strokeStyle = `rgba(230,80,95,${fem ? 0.5 : 0.35})`; c.lineWidth = 0.9; c.lineCap = 'round'; c.beginPath(); for (let i = 0; i < 3; i++) { const hx = bx - 5 + i * 4; c.moveTo(hx + 1.5, by - 2.5); c.lineTo(hx - 1.5, by + 2.5); } c.stroke(); c.lineCap = 'butt'; }
     });
     if (f.cyber) cyberFace(c, f, cx, cy + 6, fw);
     if (f.granny) {
@@ -373,13 +347,14 @@ const Portrait = (() => {
     }
     const E = animeEyes(c, f, cx, cy, expr);
     animeMouth(c, f, cx, cy, expr);
+    animeBrows(c, f, cx, E, expr);   // 眉は前髪の下に描く
     c.restore();
     if (f.tags.includes('beard')) animeBeard(c, f, cx, cy, fw, chinY);
-    animeFrontHair(c, f, cx, cy, fw, facePath);
+    animeFrontHair(c, f, cx, cy, fw, facePath, E);
     if (f.saint) { [-1, 1].forEach(sd => braid(c, f, cx + sd * (fw + 3), cy - 8, cx + sd * (fw + 9), cy + 88, 11, 'ribbon')); saintVeil(c, f, cx, cy, true); }
     if (f.hood) { [-1, 1].forEach(sd => braid(c, f, cx + sd * (fw + 5), cy - 4, cx + sd * (fw + 14), cy + 104, 13, 'gold')); elderHood(c, f, cx, cy, true); }
-    c.save(); facePath(); c.clip();   // 眉・眼鏡・傷なども顔の内側だけ
-    animeBrows(c, f, cx, E, expr);
+    c.save(); facePath(); c.clip();   // 眼鏡・傷なども顔の内側だけ
+    if (fem && !f.hood) { c.globalAlpha = 0.3; animeBrows(c, f, cx, E, expr); c.globalAlpha = 1; }   // 前髪に隠れた眉を、うっすら透かす（表情が読めるように）
     animeAccessories(c, f, cx, cy, fw, expr, E);
     c.restore();
     animeVeil(c, f, cx, cy);
@@ -437,9 +412,9 @@ const Portrait = (() => {
       c.fillStyle = 'rgba(30,15,40,.2)'; c.beginPath(); c.moveTo(inner - 2, iY - 3); c.quadraticCurveTo(x, cY - 3, outer + 2, oY - 3); c.lineTo(outer + 2, oY + H * 0.28); c.quadraticCurveTo(x, cY + H * 0.62, inner - 2, iY + H * 0.28); c.fill();
       // ハイライト：大きな光・小さな光・下のきらめき
       {
-        c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(ir.x - s * ir.rx * 0.32, ir.y - ir.ry * 0.38, ir.rx * 0.36, ir.ry * 0.26, -0.4 * s, 0, 7); c.fill();
-        c.beginPath(); c.arc(ir.x + s * ir.rx * 0.38, ir.y + ir.ry * 0.3, ir.rx * 0.14, 0, 7); c.fill();
-        if (fem) { c.fillStyle = 'rgba(255,255,255,.7)'; c.beginPath(); c.arc(ir.x - s * ir.rx * 0.1, ir.y + ir.ry * 0.55, ir.rx * 0.09, 0, 7); c.fill(); }
+        c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(ir.x - ir.rx * 0.32, ir.y - ir.ry * 0.38, ir.rx * 0.36, ir.ry * 0.26, 0.4, 0, 7); c.fill();   // 光は両目とも左上から（鏡写しにしない）
+        c.beginPath(); c.arc(ir.x + ir.rx * 0.38, ir.y + ir.ry * 0.3, ir.rx * 0.14, 0, 7); c.fill();
+        if (fem) { c.fillStyle = 'rgba(255,255,255,.7)'; c.beginPath(); c.arc(ir.x + ir.rx * 0.1, ir.y + ir.ry * 0.55, ir.rx * 0.09, 0, 7); c.fill(); }
       }
       if (expr === 'sad') { c.fillStyle = 'rgba(255,255,255,.6)'; c.beginPath(); c.ellipse(ir.x, ir.y + ir.ry * 0.62, ir.rx * 0.7, ir.ry * 0.14, 0, 0, 7); c.fill(); }
       if (f.cyber) { c.strokeStyle = 'rgba(200,255,255,.65)'; c.lineWidth = 0.6; c.beginPath(); c.ellipse(ir.x, ir.y, ir.rx * 0.65, ir.ry * 0.65, 0, 0, 7); c.stroke(); }
@@ -483,7 +458,7 @@ const Portrait = (() => {
   }
   function animeBrows(c, f, cx, E, expr) {
     const fem = f.female;
-    c.save(); c.globalAlpha = fem ? 0.92 : 1;
+    c.save(); c.globalAlpha *= fem ? 0.92 : 1;
     c.fillStyle = shade(f.hair, (f.hair === '#f0f0f4' || f.hair === '#d8d8e0' ? 0.6 : 0.55) * (fem ? 1 : 0.85));
     [-1, 1].forEach(s => {
       const x = cx + s * E.ex, by = E.ey - E.H - (fem ? 11 : 4) - (expr === 'shock' ? 4 : 0);   // 女性は眉と目を離して柔らかく、男性は近づけて精悍に
@@ -546,108 +521,391 @@ const Portrait = (() => {
       for (let i = 0; i < 9; i++) { const t = (i + 0.5) / 9, x = cx - fw * 0.8 + fw * 1.6 * t; c.beginPath(); c.moveTo(x, cy + 30 + Math.sin(t * Math.PI) * 4); c.lineTo(x + (x - cx) * 0.06, cy + 36 + Math.sin(t * Math.PI) * 6); c.stroke(); }
       return;
     }
-    c.fillStyle = col; c.strokeStyle = LC; c.lineWidth = 1;
-    c.beginPath(); c.moveTo(cx - fw * 0.92, cy + 4);
-    c.bezierCurveTo(cx - fw * 0.9, cy + 26, cx - fw * 0.5, chinY + 6, cx, chinY + 9);
-    c.bezierCurveTo(cx + fw * 0.5, chinY + 6, cx + fw * 0.9, cy + 26, cx + fw * 0.92, cy + 4);
-    c.lineTo(cx + fw * 0.7, cy + 18); c.quadraticCurveTo(cx + 10, cy + 40, cx, cy + 40); c.quadraticCurveTo(cx - 10, cy + 40, cx - fw * 0.7, cy + 18); c.closePath(); c.fill(); c.stroke();
-    c.beginPath(); c.moveTo(cx - 12, cy + 28); c.quadraticCurveTo(cx, cy + 22, cx + 12, cy + 28); c.lineTo(cx + 9, cy + 30); c.quadraticCurveTo(cx, cy + 26, cx - 9, cy + 30); c.closePath(); c.fill(); c.stroke();
+    // ひげ：もみあげから顎を包み、口のまわりは空ける。下の縁は毛の房でぎざぎざに、毛の流れを短い線で
+    const T = hairTones(bh), my = cy + 28 * f.faceL;
+    const outer = () => {
+      c.moveTo(cx - fw * 0.97, cy - 12);
+      c.bezierCurveTo(cx - fw * 1.0, cy + 14, cx - fw * 0.72, chinY - 6, cx - fw * 0.38, chinY + 2);
+      // 顎先の房
+      const n = 5, xa = cx - fw * 0.38, xb = cx + fw * 0.38;
+      for (let i = 1; i <= n; i++) { const xm = xa + (xb - xa) * (i - 0.5) / n, xe = xa + (xb - xa) * i / n, yy = chinY + 6 + Math.sin(i / n * Math.PI) * 4; c.quadraticCurveTo(xm - 1, yy + 3, xm + 0.5, yy + 2.5); c.quadraticCurveTo(xe - 1, yy, xe, chinY + 2 + Math.sin(i / n * Math.PI) * 4); }
+      c.bezierCurveTo(cx + fw * 0.72, chinY - 6, cx + fw * 1.0, cy + 14, cx + fw * 0.97, cy - 12);
+    };
+    const inner = () => {
+      c.lineTo(cx + fw * 0.84, cy - 10);
+      c.bezierCurveTo(cx + fw * 0.82, cy + 10, cx + fw * 0.46, cy + 20, cx + 11, my + 2);
+      c.quadraticCurveTo(cx + 9, my + 7, cx, my + 6.5); c.quadraticCurveTo(cx - 9, my + 7, cx - 11, my + 2);
+      c.bezierCurveTo(cx - fw * 0.46, cy + 20, cx - fw * 0.82, cy + 10, cx - fw * 0.84, cy - 10);
+      c.closePath();
+    };
+    const g = c.createLinearGradient(0, cy, 0, chinY + 10); g.addColorStop(0, Art.mix(T.base, T.sh, 0.2)); g.addColorStop(1, T.sh);
+    c.fillStyle = g; c.beginPath(); outer(); inner(); c.fill();
+    c.save(); c.clip();
+    c.strokeStyle = Art.hexA(T.deep, 0.55); c.lineWidth = 0.7; c.lineCap = 'round';
+    for (let i = 0; i < 16; i++) { const t = (i + 0.5) / 16, x = cx - fw * 0.9 + fw * 1.8 * t, y = cy + 6 + Math.sin(t * Math.PI) * (chinY - cy - 2); c.beginPath(); c.moveTo(x, y - 6); c.lineTo(x + (x - cx) * 0.05, y + 1); c.stroke(); }
+    c.strokeStyle = Art.hexA(T.hi, T.pale ? 0.5 : 0.3); c.lineWidth = 0.6;
+    for (let i = 0; i < 6; i++) { const t = (i + 0.5) / 6, x = cx - fw * 0.75 + fw * 0.6 * t, y = cy + 4 + Math.sin(t * Math.PI) * 14 + t * 10; c.beginPath(); c.moveTo(x, y - 4); c.lineTo(x - 0.6, y + 1); c.stroke(); }
+    c.restore();
+    c.strokeStyle = Art.hexA(T.line, 0.6); c.lineWidth = 0.85; c.beginPath(); outer(); c.stroke();
+    // 口ひげ：鼻の下から口角へ、先を下げる
+    c.fillStyle = Art.mix(T.base, T.sh, 0.3); c.strokeStyle = Art.hexA(T.line, 0.6); c.lineWidth = 0.8;
+    c.beginPath(); c.moveTo(cx, my - 6.5);
+    c.quadraticCurveTo(cx + 6, my - 8, cx + 12, my + 1.5); c.quadraticCurveTo(cx + 6, my - 2.5, cx, my - 2.2);
+    c.quadraticCurveTo(cx - 6, my - 2.5, cx - 12, my + 1.5); c.quadraticCurveTo(cx - 6, my - 8, cx, my - 6.5);
+    c.closePath(); c.fill(); c.stroke();
+    c.strokeStyle = Art.hexA(T.hi, T.pale ? 0.55 : 0.35); c.lineWidth = 0.6; c.beginPath(); c.moveTo(cx - 3, my - 5.8); c.quadraticCurveTo(cx - 7, my - 5.5, cx - 9, my - 2.5); c.stroke();
+    c.lineCap = 'butt';
   }
-  // 前髪：太い房を先の尖った形で重ね、線で縁取る。額には房の形の影を落とす
-  function animeFrontHair(c, f, cx, cy, fw, facePath) {
-    const col = f.hair, r = Art.srand(hash(f.hair + f.style + 'a') + 11), HL = Art.hexA(shade(col, 0.42), 0.9);
-    const top = cy - 80;
+  // ============================================================
+  //  アニメ調の髪：後ろ髪・前髪（横髪を含む）・肩に落ちる髪を、それぞれ1つの塊として描く。
+  //  塊＝なめらかな外形と毛先を塗り、毛流れの線と、頭の同じ高さの光の帯を重ねる（細い房を何本も重ねない）。
+  //  光は左上から。前髪は女性は眉にかかる所、男性は眉の上で止め、目にはかけない
+  // ============================================================
+  function hairTones(col) {
+    const n = parseInt(col.slice(1), 16), L = (0.3 * (n >> 16) + 0.59 * ((n >> 8) & 255) + 0.11 * (n & 255)) / 255;
+    const dark = L < 0.2, pale = L > 0.7;
+    return {
+      base: col, dark, pale,
+      hi: dark ? Art.mix(col, '#aebbe6', 0.34) : pale ? '#ffffff' : shade(col, 1.34),
+      sh: pale ? Art.mix(col, '#8a7fa8', 0.32) : dark ? Art.mix(col, '#000000', 0.25) : shade(col, 0.78),
+      deep: pale ? Art.mix(col, '#5e5480', 0.5) : dark ? Art.mix(col, '#000000', 0.45) : shade(col, 0.58),
+      line: pale ? Art.mix(col, '#3e3456', 0.6) : dark ? '#07050a' : shade(col, 0.38),
+    };
+  }
+  // 毛先の並び（前髪の下の縁）。左から右へ {x, y, d}（d：毛先の向き。-1 左、1 右）
+  function bangLayout(f, cx, cy, fw, E, rr) {
     const fem = f.female, st = f.style;
-    // 頭頂の塊
-    const cpart = f.granny || f.saint;
-    const hl = cpart ? cy - 46 : cy - 40, hs = cpart ? cy - 18 : cy - 2;
-    const dome = () => { c.beginPath(); c.moveTo(cx - fw - 10, hs); c.bezierCurveTo(cx - fw - 19, cy - 108, cx + fw + 19, cy - 108, cx + fw + 10, hs); c.quadraticCurveTo(cx + fw * 0.8, hl + 2, cx, hl); c.quadraticCurveTo(cx - fw * 0.8, hl + 2, cx - fw - 10, hs); c.closePath(); };
-    const g = c.createLinearGradient(0, top, 0, cy - 10); g.addColorStop(0, shade(col, 1.08)); g.addColorStop(1, shade(col, 0.9));
-    c.fillStyle = g; dome(); c.fill();
-    c.strokeStyle = Art.hexA(shade(col, 0.4), 0.6); c.lineWidth = 0.9; c.beginPath(); c.moveTo(cx - fw - 10, cy - 4); c.bezierCurveTo(cx - fw - 19, cy - 108, cx + fw + 19, cy - 108, cx + fw + 10, cy - 4); c.stroke();
-    if (st === 'buzz') return;
-    // 房の並び
-    if (cpart) {
-      // 真ん中分け：分け目から左右へ、額の両脇をおおって頬の横へ流れる髪
-      const lc = Art.hexA(shade(col, 0.5), 0.6);
-      [-1, 1].forEach(sd => {
-        c.beginPath(); c.moveTo(cx, cy - 74);
-        c.bezierCurveTo(cx + sd * 16, cy - 70, cx + sd * (fw + 1), cy - 56, cx + sd * (fw + 3), cy - 20);
-        c.lineTo(cx + sd * (fw + 9), cy - 10); c.bezierCurveTo(cx + sd * (fw + 12), cy - 50, cx + sd * 22, cy - 84, cx, cy - 80); c.closePath();
-        const g = c.createLinearGradient(cx, cy - 80, cx + sd * fw, cy - 20); g.addColorStop(0, shade(col, 1.08)); g.addColorStop(1, shade(col, 0.9));
-        c.fillStyle = g; c.fill(); c.strokeStyle = lc; c.lineWidth = 0.9; c.stroke();
-        c.strokeStyle = Art.hexA(shade(col, 0.55), 0.45); c.lineWidth = 0.8;
-        for (let k = 1; k <= 3; k++) { c.beginPath(); c.moveTo(cx + sd * 2, cy - 76 + k); c.bezierCurveTo(cx + sd * (10 + k * 3), cy - 70 + k * 2, cx + sd * (fw - 6 + k * 2), cy - 50, cx + sd * (fw + k * 2), cy - 16); c.stroke(); }
+    const eyeTop = E.ey - E.H * 1.15;
+    const browTop = E.ey - E.H - 4 - (f.rugged ? 4.6 : 3.2 + f.brow * 1.4);
+    const sweep = st === 'swept' || st === 'side';
+    const n = st === 'spiky' ? 5 : fem ? 6 : 5;
+    const part = sweep ? cx - fw * 0.5 : fem ? cx + (rr() - 0.5) * 12 : cx + (rr() < 0.5 ? -1 : 1) * (6 + rr() * 8);
+    const x0 = cx - fw - 6, x1 = cx + fw + 6;
+    const tips = [];
+    for (let i = 0; i < n; i++) {
+      const t = (i + 0.5) / n;
+      const x = x0 + (x1 - x0) * t + (rr() - 0.5) * 3;
+      const d = sweep ? 1 : (x < part ? -1 : 1);
+      const longL = i % 2 === 0;
+      let y = fem ? (longL ? eyeTop - 2.5 : eyeTop - 8.5) : (longL ? browTop - 1.5 : browTop - 7);
+      y += (rr() - 0.5) * 2;
+      if (st === 'spiky') y -= 2;
+      if (!fem && !sweep) y -= Math.max(0, 1 - Math.abs(x - part) / (fw * 0.9)) * 9;   // 男性：分け目の近くは短く、額を少し見せる（非対称で精悍に）
+      if (sweep) y += (t - 0.5) * (fem ? 9 : 12) - 2;   // 分け目の側は短く、反対側へ長く流れる
+      if (st === 'bob') y = eyeTop - 4 - (i % 2 ? 2.5 : 0);   // おかっぱ：そろった前髪
+      const ax = Math.abs(x - cx);
+      if (ax > E.ex + E.W + 2) y = Math.max(y, fem ? cy - 6 : browTop + 3);   // 目より外（こめかみ）は長く
+      if (ax > E.ex - E.W - 3 && ax < E.ex + E.W + 2) y = Math.min(y, fem ? eyeTop - 2 : browTop - 0.5);   // 目の上は、上まぶた（男性は眉）より上で止める
+      tips.push({ x, y, d });
+    }
+    return { tips, part, eyeTop, browTop };
+  }
+  // 前髪の下の縁を、右端 nR から左端 nL へ描く（毛先は d の向きへ曲がる。後ろの縁はふくらみ、前の縁は少しへこむ）
+  function bangEdge(c, tips, nL0, nR0, depth) {
+    const N = tips.length, nt = [nL0];
+    for (let k = 1; k < N; k++) { const a = tips[k - 1], b = tips[k]; nt.push({ x: (a.x + b.x) / 2 + (a.d + b.d) * 1.2, y: Math.min(a.y, b.y) - depth * (k % 2 ? 1 : 0.8) }); }
+    nt.push(nR0);
+    // 毛先は、両脇の切れ込みの間で、向きの側へ寄せる
+    const T = tips.map((t, k) => ({ x: (nt[k].x + nt[k + 1].x) / 2 + t.d * 0.28 * (nt[k + 1].x - nt[k].x), y: t.y, d: t.d }));
+    for (let k = N - 1; k >= 0; k--) {
+      const t = T[k], nR = nt[k + 1], nL = nt[k], w = nR.x - nL.x, d = t.d;
+      const trail = n => [n.x + d * 0.14 * w, t.y - 0.22 * (t.y - n.y)];
+      const lead = n => [(n.x + t.x) / 2 - d * 1.3, (n.y + t.y) / 2 + 1.2];
+      const a = d < 0 ? trail(nR) : lead(nR); c.quadraticCurveTo(a[0], a[1], t.x, t.y);
+      const b = d < 0 ? lead(nL) : trail(nL); c.quadraticCurveTo(b[0], b[1], nL.x, nL.y);
+    }
+    return { notches: nt, tips: T };
+  }
+  // 毛流れの線：根元は細く、中ほどで太く、先へ細くなる線（影の帯を下に敷く）
+  function flowLine(c, T, p0, p1, p2, p3, w = 0.85) {
+    const pts = [];
+    for (let i = 0; i <= 10; i++) { const t = i / 10, u = 1 - t; pts.push([u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0], u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1]]); }
+    const band = (col, ww, dx) => {
+      const L = [], R = [];
+      pts.forEach(([x, y], i) => {
+        const [xa, ya] = pts[Math.max(0, i - 1)], [xb, yb] = pts[Math.min(10, i + 1)];
+        let nx = -(yb - ya), ny = xb - xa; const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l;
+        const k = Math.sin(Math.PI * Math.min(1, i / 10 * 1.15 + 0.04)) * ww;
+        L.push([x + dx + nx * k, y + ny * k]); R.push([x + dx - nx * k, y - ny * k]);
       });
-      // 分け目の、細い光
-      c.strokeStyle = Art.hexA(shade(col, 1.5), 0.5); c.lineWidth = 1.2; c.beginPath(); c.moveTo(cx - 6, cy - 70); c.quadraticCurveTo(cx - 14, cy - 64, cx - 20, cy - 56); c.stroke();
+      c.fillStyle = col; c.beginPath(); c.moveTo(L[0][0], L[0][1]); L.forEach(p => c.lineTo(p[0], p[1])); for (let i = R.length - 1; i >= 0; i--) c.lineTo(R[i][0], R[i][1]); c.closePath(); c.fill();
+    };
+    band(Art.hexA(T.sh, 0.55), w * 2.2, 0.8);
+    band(Art.hexA(T.line, 0.85), w * 0.7, 0);
+  }
+  // 頭の上の外形（左のこめかみ → 頭頂 → 右のこめかみ）。逆立つ髪はとがった房の連なり
+  function crownOutline(c, f, cx, cy, fw, rr) {
+    const H = fw + (f.female ? 9 : f.style === 'slick' || f.style === 'buzz' ? 3 : f.style === 'spiky' ? 6 : 4.5), top = cy - (f.female ? 86 : f.style === 'buzz' ? 79 : f.style === 'slick' ? 80 : 82);
+    if (f.female || f.style === 'buzz') {
+      // なめらかな頭の線を、毛束のふくらみで少しずつ区切る（つるっとした帽子に見えないように）
+      const A = [cx - H, cy - 24], B1 = [cx - H - 4, cy - 62], B2 = [cx - fw * 0.72, top], M = [cx, top];
+      const bz = (p0, p1, p2, p3, t) => { const u = 1 - t; return [u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0], u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1]]; };
+      const pts = [];
+      for (let i = 0; i <= 5; i++) pts.push(bz(A, B1, B2, M, i / 5));
+      for (let i = 1; i <= 5; i++) { const q = bz(A, B1, B2, M, 1 - i / 5); pts.push([2 * cx - q[0], q[1]]); }
+      const bump = f.female ? 1.1 : 1.3, ocx = cx, ocy = cy - 30;
+      for (let i = 1; i < pts.length; i++) {
+        const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+        let nx = mx - ocx, ny = my - ocy; const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l;
+        const b = bump * (0.7 + rr() * 0.6), lean = (x1 - x0) * 0.15;
+        c.quadraticCurveTo(mx + nx * b * 2 + lean, my + ny * b * 2, x1, y1);
+      }
       return;
     }
-    const swept = st === 'swept' || st === 'side' || st === 'slick';
-    const n = st === 'spiky' ? 7 : fem ? 9 : 8;
-    const part = swept ? cx - fw * 0.5 : cx + (r() - 0.5) * 10;
-    const locks = [];
-    for (let i = 0; i < n; i++) {
-      const k = (i + 0.5) / n;
-      const rx = cx - fw - 6 + (fw * 2 + 12) * k;
-      const ry = cy - 74 + Math.pow((rx - cx) / (fw + 10), 2) * 30;   // 房は生え際から（頭頂はなめらかな塊のまま）
-      const dir = swept ? 1 : (rx < part ? -1 : 1);
-      const edge = Math.abs(k - 0.5) > 0.36;
-      // 長さに強弱：3本ごとに長い房、その間は短い房（束になって見えるように）
-      const longL = i % 3 === 1, shortL = i % 3 === 2;
-      let tipY = cy + (st === 'slick' ? -40 : fem ? -12 : st === 'short' ? -24 : -17) + (edge ? (fem ? 16 : 10) : 0) + (longL ? 4 : shortL ? -9 : -3) + (r() - 0.5) * 5;
-      if (st === 'spiky') tipY -= 4 + (i % 2) * 6;
-      // 目にかからないように：顔の内側の房は、眉の少し下まで
-      if (!edge) tipY = Math.min(tipY, fem ? cy + 4 - 11.5 * f.eyeS * 1.15 - 5 : cy - 2 - 7 * f.eyeS - 12);   // 男性は眉が見えるところまで
-      else tipY = Math.min(tipY, fem ? cy - 2 : cy - 14);
-      const bend = swept ? 16 + k * 12 : 5 + Math.abs(rx - part) * 0.3;
-      const tipX = rx + dir * bend + (r() - 0.5) * 3;
-      const w = (fw * 2 + 12) / n * (st === 'spiky' ? 1.1 : 1.0) * (longL ? 1.15 : shortL ? 0.8 : 1);
-      locks.push({ p0: [rx, ry], p1: [rx + dir * 1, ry + 14], p2: [tipX - dir * (6 + bend * 0.2), tipY - 12], p3: [tipX, tipY], w: w * 1.25, dir, tone: 0.95 + r() * 0.1 });
+    // 男性：根元の広い房を頭の周りに並べ、毛先を外・後ろへ流す（とがった毛先で輪郭を切る＝精悍に）。逆立つ髪は大きく跳ねさせる
+    const spiky = f.style === 'spiky', ocx = cx, ocy = cy - 30, rx = H + (spiky ? 2 : 1), ry = spiky ? 52 : 50 - (82 - (cy - top)) * 0;
+    const P = (th, k) => [ocx + rx * k * Math.cos(th), ocy + ry * k * Math.sin(th)];
+    const m = spiky ? 7 : 6, a0 = Math.PI * 1.04, a1 = Math.PI * 1.96;
+    let prev = P(a0, 1);
+    c.lineTo(prev[0], prev[1]);
+    for (let j = 0; j < m; j++) {
+      const thA = a0 + (a1 - a0) * j / m, thB = a0 + (a1 - a0) * (j + 1) / m, thM = (thA + thB) / 2;
+      const side = Math.cos(thM);
+      const k = spiky ? 1.08 + 0.2 * Math.abs(side) + (j % 2 ? 0.04 : 0) : 1.035 + 0.1 * Math.abs(side) + (j % 2 ? 0.02 : 0);
+      const tip = P(thM + side * (spiky ? 0.1 : 0.14) + (rr() - 0.5) * 0.04, k);
+      const nB = P(thB, 0.98);
+      const c1 = P(thA + (thB - thA) * 0.15, 1.0 + (k - 1) * 0.55);
+      c.quadraticCurveTo(c1[0], c1[1], tip[0], tip[1]);
+      const c2 = P(thB - (thB - thA) * 0.2, 1.0 + (k - 1) * 0.3);
+      c.quadraticCurveTo(c2[0], c2[1], nB[0], nB[1]);
     }
-    if (!swept && st !== 'slick') {
-      const tY = fem ? cy + 4 - 11.5 * f.eyeS * 1.15 - 7 : cy - 2 - 7 * f.eyeS - 13;
-      locks.push({ p0: [part, cy - 76], p1: [part, cy - 52], p2: [part + 1, tY - 12], p3: [part + 2, tY], w: (fw * 2 + 12) / n * 1.3, dir: 1, tone: 1.02 });
-    }
-    // 額に落ちる房の影（くっきり、少し下へずらす）
+    c.lineTo(cx + H, cy - 24);
+  }
+  // 前髪と横髪（1つの塊）。目より上の額にだけ落ち影をつける
+  function animeFrontHair(c, f, cx, cy, fw, facePath, E) {
+    const T = hairTones(f.hair), st = f.style, fem = f.female;
+    const rr = Art.srand(hash(f.hair + st + fw.toFixed(1)) + 17);
+    const H = fw + (fem ? 9 : st === 'slick' || st === 'buzz' ? 3 : st === 'spiky' ? 6 : 4.5);
+    const cpart = f.granny || f.saint;
+    const kind = cpart ? 'curtain' : st === 'slick' || st === 'buzz' ? 'line' : 'tips';
+    const B = bangLayout(f, cx, cy, fw, E, rr);
+    // 横髪の長さ（毛先の高さ）
+    const sideY = cpart ? cy + 30 : fem ? ({ long: cy + 52, side: cy + 46, bob: cy + 40, pony: cy + 26, bun: cy + 22 }[st] || cy + 40)
+      : ({ long: cy + 38, spiky: cy - 8, slick: cy - 18, buzz: cy - 22 }[st] ?? cy - 10);
+    const endY = kind === 'tips' ? (fem ? cy - 14 : B.browTop) : kind === 'curtain' ? cy - 14 : cy - 30;
+    const nL0 = { x: cx - fw - 1, y: endY }, nR0 = { x: cx + fw + 1, y: endY };
+    let edge = null;
+    const ctlY = Math.min(Math.max(endY + 6, E.ey - 4), sideY - 3);
+    // 横髪の毛先：女性と長髪は顔の脇へ下ろす。短髪の男性は、こめかみで外へ跳ねる短い房
+    const flare = !fem && !cpart && st !== 'long';
+    const tipX = s => flare ? cx + s * (H + 2.5) : cx + s * (fw - (fem ? 1.5 : 0));
+    const inC = s => flare ? [cx + s * (fw + 0.5), ctlY, cx + s * (fw + 1.5), sideY - 3] : [cx + s * (fw + 0.5), ctlY, cx + s * (fw - (fem ? 3 : 1)), sideY - 18];
+    const outC = s => flare ? [cx + s * (H + 0.5), sideY - 9, cx + s * (H - 0.5), cy - 30] : [cx + s * (fw + 4), sideY - 12, cx + s * (H + 2), cy - 4];
+    const lockIn = (s) => { const q = inC(s); c.bezierCurveTo(q[0], q[1], q[2], q[3], tipX(s), sideY); };   // 内側の縁（上 → 毛先）。目の高さでは顔の縁より外
+    const lockOut = (s) => { const q = outC(s); c.bezierCurveTo(q[0], q[1], q[2], q[3], cx + s * H, cy - 24); };   // 外側の縁（毛先 → こめかみ）
+    const shape = () => {
+      c.beginPath();
+      c.moveTo(tipX(-1), sideY);
+      lockOut(-1);
+      crownOutline(c, f, cx, cy, fw, Art.srand(hash(f.hair) + 5));
+      { const q = outC(1); c.bezierCurveTo(q[2], q[3], q[0], q[1], tipX(1), sideY); }
+      // 右の横髪の内側を上へ（lockIn の逆）
+      { const q = inC(1); c.bezierCurveTo(q[2], q[3], q[0], q[1], nR0.x, nR0.y); }
+      if (kind === 'tips') edge = bangEdge(c, B.tips, nL0, nR0, st === 'spiky' ? 14 : st === 'bob' ? 6 : fem ? 12 : 14);
+      else if (kind === 'curtain') {
+        c.bezierCurveTo(cx + fw + 1, cy - 40, cx + 14, cy - 62, cx, cy - 66);
+        c.bezierCurveTo(cx - 14, cy - 62, cx - fw - 1, cy - 40, nL0.x, nL0.y);
+      } else {
+        const hy = st === 'buzz' ? cy - 52 : cy - 46;
+        c.bezierCurveTo(cx + fw - 2, cy - 44, cx + fw * 0.5, hy - 1, cx + 5, hy - 2);
+        c.quadraticCurveTo(cx, hy + 3, cx - 5, hy - 2);
+        c.bezierCurveTo(cx - fw * 0.5, hy - 1, cx - fw + 2, cy - 44, nL0.x, nL0.y);
+      }
+      lockIn(-1);
+      c.closePath();
+    };
+    // 額に落ちる髪の影（目より上だけ）
     c.save(); facePath(); c.clip();
-    locks.forEach(L => strand(c, [L.p0[0] + 1, L.p0[1] + 6], [L.p1[0] + 1, L.p1[1] + 6], [L.p2[0] + 1, L.p2[1] + 6], [L.p3[0] + 1.5, L.p3[1] + 6], L.w, shade(f.skin, 0.8), shade(f.skin, 0.8), 1, 0.8));
+    c.beginPath(); c.rect(0, 0, PW, (fem ? B.eyeTop : B.browTop) - 0.5); c.clip();
+    c.translate(1.2, 3.2); shape(); c.fillStyle = Art.hexA(shade(f.skin, 0.8), 0.6); c.fill();
     c.restore();
-    const order = [...locks.keys()].sort((a, b) => Math.abs(b - n / 2) - Math.abs(a - n / 2));   // 分け目の房（最後の番号）は真ん中に重ねる
-    const HL2 = Art.hexA(shade(col, 0.4), 0.32);
-    for (const i of order) {
-      const L = locks[i];
-      // 付け根は頭頂の色（塊に溶け込む）、毛先へやや明るく。縁の線は描かない（塊の大きな形を見せる）
-      strand(c, L.p0, L.p1, L.p2, L.p3, L.w, shade(col, 1.06), shade(col, 0.97 * L.tone), 1, 0.75);
-      // 房の片側のくっきりした影（細い暗い筋）
-      const o = L.dir * L.w * 0.42;
-      if (i % 3 === 1) strand(c, [L.p1[0] + o * 0.8, L.p1[1]], [L.p1[0] + o * 0.7, L.p1[1] + 8], [L.p2[0] + o * 0.5, L.p2[1] + 4], [L.p3[0] - L.dir * 0.5, L.p3[1] - 2], L.w * 0.3, shade(col, 0.76), shade(col, 0.72), 1, 0.7);
-    }
-    c.save(); c.strokeStyle = HL2; c.lineWidth = 0.8; c.lineCap = 'round';
-    locks.forEach(L => { c.beginPath(); c.moveTo(L.p3[0] - L.dir * L.w * 0.18, L.p3[1] - 12); c.quadraticCurveTo(L.p3[0] - L.dir * L.w * 0.05, L.p3[1] - 4, L.p3[0], L.p3[1]); c.stroke(); });
-    c.restore();
-    if (st === 'spiky') { for (let i = 0; i < 5; i++) { const x = cx - 36 + i * 18; strand(c, [x, top + 24], [x + (i - 2) * 3, top + 10], [x + (i - 2) * 8, top - 2], [x + (i - 2) * 11, top - 12 - (i % 2) * 5], 9, shade(col, 1.08), shade(col, 0.95), 1, 0.8, HL); } }
-    // 横髪（顔の脇に、先の尖った房）
-    if (fem || st === 'long' || st === 'bob') {
-      [-1, 1].forEach(s => {
-        const x0 = cx + s * (fw + 2), y0 = cy - 56;
-        const len = st === 'bob' ? 78 : fem ? 96 : 82;
-        strand(c, [x0, y0], [x0 + s * 9, y0 + 24], [x0 + s * 4, y0 + len * 0.75], [x0 - s * 3, y0 + len], 7.5, shade(col, 1.0), shade(col, 0.82), 1, 0.85, Art.hexA(shade(col, 0.4), 0.32));
-        strand(c, [x0 - s * 4, y0 + 4], [x0 + s * 2, y0 + 26], [x0 + s * 1, y0 + len * 0.6], [x0 - s * 1, y0 + len * 0.78], 5, shade(col, 0.95), shade(col, 0.8), 1, 0.85, Art.hexA(shade(col, 0.4), 0.32));
+    // 塊を塗る：左上が明るく、右と下へ影
+    const g = c.createLinearGradient(cx - H, cy - 86, cx + H * 0.6, cy + 10);
+    g.addColorStop(0, Art.mix(T.base, T.hi, 0.12)); g.addColorStop(0.55, T.base); g.addColorStop(1, Art.mix(T.base, T.sh, 0.55));
+    c.fillStyle = g; shape(); c.fill();
+    c.save(); shape(); c.clip();
+    // 右側の影（光は左上から）
+    const sg = c.createLinearGradient(cx, 0, cx + H + 4, 0); sg.addColorStop(0, Art.hexA(T.sh, 0)); sg.addColorStop(1, Art.hexA(T.sh, 0.75));
+    c.fillStyle = sg; c.fillRect(cx, cy - 100, H + 10, 200);
+    // 重なりの毛束：分け目から毛先へ流れる大きな束を、塊の上に2〜3本重ねる（奥行きを出す）
+    if (kind === 'tips') {
+      const TT = edge.tips, pick = [];
+      const iR = TT.findIndex(t => t.x > B.part), iL = iR - 1;
+      if (iL >= 0) pick.push(iL); if (iR >= 0) pick.push(iR); if (!fem && iR + 1 < TT.length && iR >= 0) pick.push(iR + 1);
+      pick.forEach((i, j) => {
+        const t = TT[i], d = t.d, rx = B.part + d * (2 + j), w = fem ? 4.6 : 5.2;
+        strand(c, [rx, cy - 80], [rx + (t.x - rx) * 0.35 + d * 5, cy - 66], [t.x - d * 4, t.y - 20], [t.x, t.y], w, Art.mix(T.base, T.hi, 0.18), Art.mix(T.base, T.sh, 0.25), 0.5, 0.7, Art.hexA(T.line, 0.75));
       });
     }
-    // つや：天使の輪（ぎざぎざの明るい帯）
-    c.save(); dome(); c.clip();
-    c.fillStyle = Art.hexA(shade(col, 1.5), col === '#1a1418' || col === '#2a1e1a' ? 0.3 : 0.32);
-    c.beginPath();
-    const ry0 = cy - 66, span = fw * 1.2;
-    c.moveTo(cx - span / 2 - 4, ry0 + 3);
-    c.quadraticCurveTo(cx - 4, ry0 - 8, cx + span / 2 - 4, ry0 + 3);
-    for (let i = 8; i >= 0; i--) { const x = cx - 4 - span / 2 + span * i / 8; c.lineTo(x, ry0 - 1 + (i % 2 ? 5 : 1) - Math.sin(i / 8 * Math.PI) * 6); }
-    c.closePath(); c.fill();
+    // 毛流れの線
+    if (kind === 'tips') {
+      const nt = edge.notches;
+      for (let k = 1; k < nt.length - 1; k++) {
+        const n = nt[k], d = n.x < B.part ? -1 : 1;
+        // 線は分け目から外へ流れる弧。頭頂の一点に集めない（すいかの縞に見えないように）
+        const rx0 = B.part + (n.x - B.part) * (fem ? 0.3 : 0.55) + d * 2, ry0 = fem ? cy - 80 : cy - 72 + Math.abs(n.x - B.part) * 0.08;
+        flowLine(c, T, [rx0, ry0], [rx0 + (n.x - rx0) * 0.5 + d * 4, ry0 + 10], [n.x - d * 2, n.y - 14], [n.x, n.y + 0.5], fem ? 0.85 : 0.8);
+        // 房の中ほどで止まる短い線（束の中の割れ目）
+        if (fem && k % 2 && edge.tips[k]) { const t = edge.tips[k]; flowLine(c, T, [t.x - t.d * 6, cy - 60], [t.x - t.d * 4, cy - 48], [t.x - t.d * 1, t.y - 14], [t.x + t.d * 0.5, t.y - 6], 0.6); }
+      }
+    } else if (kind === 'curtain') {
+      [-1, 1].forEach(s => { for (let k = 0; k < 3; k++) flowLine(c, T, [cx + s * 2, cy - 72 + k * 3], [cx + s * (12 + k * 5), cy - 64 + k * 3], [cx + s * (fw - 4 + k * 3), cy - 46 + k * 4], [cx + s * (fw + 2 + k * 2), cy - 18 + k * 6], 0.7); });
+    } else if (st === 'slick') {
+      // 後ろへなでつけた髪：生え際から上・外へ流れる弧を数本（頭頂の一点には集めない）
+      [-1, 1].forEach(sd => { for (let k = 0; k < 2; k++) { const x = cx + sd * (5 + k * 10); flowLine(c, T, [x, cy - 46 - k * 1 + Math.pow(k / 3, 2) * 6], [x + sd * 3, cy - 58], [x + sd * (8 + k * 4), cy - 70], [x + sd * (12 + k * 6), cy - 80 + k * 4], 0.9); } });
+    }
+    if (st === 'slick') {   // 額に落ちたおくれ毛（帽子のように見えないように）
+      const x0 = cx - 6, y0 = cy - 48;
+      c.restore(); c.save();
+      c.fillStyle = T.base; c.strokeStyle = Art.hexA(T.line, 0.8); c.lineWidth = 0.8;
+      c.beginPath(); c.moveTo(x0 - 3, y0); c.bezierCurveTo(x0 - 6, y0 + 8, x0 + 2, y0 + 14, x0 - 2, y0 + 24); c.bezierCurveTo(x0 + 5, y0 + 15, x0 + 2, y0 + 6, x0 + 4, y0 - 1); c.closePath(); c.fill(); c.stroke();
+      c.beginPath(); c.moveTo(x0 + 6, y0 - 1); c.bezierCurveTo(x0 + 4, y0 + 6, x0 + 10, y0 + 10, x0 + 8, y0 + 17); c.bezierCurveTo(x0 + 13, y0 + 10, x0 + 9, y0 + 4, x0 + 11, y0 - 1); c.closePath(); c.fill(); c.stroke();
+      c.restore(); c.save(); shape(); c.clip();
+    }
+    // 横髪の中ほどの線
+    if (sideY > cy + 10) [-1, 1].forEach(s => flowLine(c, T, [cx + s * (H - 3), cy - 34], [cx + s * (H + 0.5), cy - 6], [cx + s * (fw + 3), sideY - 26], [cx + s * (fw + 1.5), sideY - 6], 0.7));
+    // 光の帯：頭の同じ高さに、左を強く。下の縁はぎざぎざ（毛先の向きにそろえる）
+    if (st !== 'buzz') {
+      const yb = x => cy - 63 + Math.pow((x - cx) / (fw + 8), 2) * 11;
+      const lg = c.createLinearGradient(cx - H, 0, cx + H, 0);
+      lg.addColorStop(0, Art.hexA(T.hi, T.pale ? 0.85 : T.dark ? 0.42 : 0.55)); lg.addColorStop(0.6, Art.hexA(T.hi, T.pale ? 0.5 : T.dark ? 0.22 : 0.3)); lg.addColorStop(1, Art.hexA(T.hi, 0));
+      c.fillStyle = lg;
+      // 毛束ごとに区切った光（つやの輪）：束の向きに少し傾けた細長い面を、すき間をあけて並べる
+      const xa = cx - fw - 3, xb = cx + fw + 3, m = 6;
+      for (let i = 0; i < m - 1; i++) {
+        const s0 = xa + (xb - xa) * (i + 0.12) / m, s1 = xa + (xb - xa) * (i + 0.88) / m, sm = (s0 + s1) / 2, lean = (sm - cx) * 0.06;
+        c.beginPath(); c.moveTo(s0, yb(s0) + 0.5);
+        c.quadraticCurveTo(sm, yb(sm) - 4.2, s1, yb(s1) - 0.5);
+        c.quadraticCurveTo(sm + 1 + lean, yb(sm) + 2, sm + lean * 2, yb(sm) + 6.5 + (i % 2) * 1.5);
+        c.quadraticCurveTo(sm - 1.5 + lean, yb(sm) + 2, s0, yb(s0) + 0.5);
+        c.closePath(); c.fill();
+      }
+    } else {
+      c.fillStyle = Art.hexA(T.hi, 0.18); c.beginPath(); c.ellipse(cx - 12, cy - 70, 14, 4, -0.25, 0, 7); c.fill();
+    }
     c.restore();
-    // アホ毛（奔放な者に）
-    if (f.pers === '奔放' || (fem && r() < 0.25)) { c.strokeStyle = shade(col, 0.95); c.lineWidth = 2.4; c.lineCap = 'round'; c.beginPath(); c.moveTo(cx + 2, top + 6); c.bezierCurveTo(cx + 4, top - 12, cx + 18, top - 14, cx + 12, top - 4); c.stroke(); c.strokeStyle = HL; c.lineWidth = 0.7; c.stroke(); c.lineCap = 'butt'; }
+    // 輪郭の線
+    c.strokeStyle = Art.hexA(T.line, kind === 'line' ? 0.6 : 0.9); c.lineWidth = kind === 'line' ? 0.85 : 1.05; c.lineJoin = 'round'; shape(); c.stroke();
+    if (st === 'buzz') {   // 短く刈った髪：細かな毛の点
+      c.save(); shape(); c.clip(); c.fillStyle = Art.hexA(T.sh, 0.5); const r2 = Art.srand(hash(f.hair) + 9);
+      for (let i = 0; i < 70; i++) { const x = cx - H + r2() * H * 2, y = cy - 84 + r2() * 60; c.fillRect(x, y, 0.8, 1.4); }
+      c.restore();
+    }
+    // アホ毛（奔放な者と、女性の一部）
+    if ((f.pers === '奔放' || (fem && rr() < 0.3)) && st !== 'buzz' && st !== 'slick' && !cpart) {
+      const x = cx + 4, y = cy - 84;
+      c.fillStyle = T.base; c.strokeStyle = Art.hexA(T.line, 0.85); c.lineWidth = 0.9;
+      c.beginPath(); c.moveTo(x - 2.5, y + 2); c.bezierCurveTo(x - 2, y - 10, x + 14, y - 14, x + 13, y - 5); c.bezierCurveTo(x + 10, y - 10, x + 2, y - 7, x + 2.5, y + 2); c.closePath(); c.fill(); c.stroke();
+    }
+  }
+  // 後ろ髪（顔と体の後ろ）
+  function animeBackHair(c, f, cx, cy, fw) {
+    const T = hairTones(f.hair), st = f.style, fem = f.female, H = fw + (fem ? 9 : 7);
+    const rr = Art.srand(hash(f.hair + st) + 3);
+    if (f.tags.includes('veil')) {
+      c.fillStyle = '#f4f0fa';
+      c.beginPath(); c.moveTo(cx - 56, cy - 44); c.bezierCurveTo(cx - 68, cy + 40, cx - 72, cy + 90, cx - 62, cy + 124); c.lineTo(cx + 62, cy + 124); c.bezierCurveTo(cx + 72, cy + 90, cx + 68, cy + 40, cx + 56, cy - 44); c.fill();
+    }
+    const fillLine = (top, bot) => {
+      const g = c.createLinearGradient(0, top, 0, bot); g.addColorStop(0, T.sh); g.addColorStop(1, T.deep);
+      c.fillStyle = g; c.fill(); c.strokeStyle = Art.hexA(T.line, 0.85); c.lineWidth = 1; c.lineJoin = 'round'; c.stroke();
+    };
+    // 下の縁の毛先（左 x0 から右 x1 へ、高さ y、n 本）
+    const tipsAcross = (x0, x1, y, n, amp) => {
+      for (let i = 1; i <= n; i++) { const xm = x0 + (x1 - x0) * (i - 0.5) / n, xe = x0 + (x1 - x0) * i / n, ty = y + amp + (rr() - 0.5) * 3; c.quadraticCurveTo(xm - (x1 - x0) / n * 0.2, ty, xm + (x1 - x0) / n * 0.1, ty); c.quadraticCurveTo(xe - (x1 - x0) / n * 0.1, y + 1, xe, y - (i < n ? 2 : 0)); }
+    };
+    const top = cy - 84;
+    if (fem && (st === 'long' || st === 'side')) {
+      const bot = cy + 124;
+      c.beginPath(); c.moveTo(cx, top);
+      c.bezierCurveTo(cx - fw * 0.8, top, cx - H - 6, cy - 60, cx - H - 4, cy - 30);
+      c.bezierCurveTo(cx - H - 10, cy + 20, cx - H - 18, cy + 80, cx - H - 14, bot);
+      tipsAcross(cx - H - 14, cx + H + 14, bot, 6, 8);
+      c.bezierCurveTo(cx + H + 18, cy + 80, cx + H + 10, cy + 20, cx + H + 4, cy - 30);
+      c.bezierCurveTo(cx + H + 6, cy - 60, cx + fw * 0.8, top, cx, top);
+      c.closePath(); fillLine(top, bot);
+      [-1, 1].forEach(s => { for (let k = 0; k < 3; k++) flowLine(c, T, [cx + s * (fw - 4 + k * 4), cy - 40], [cx + s * (H + k * 3), cy], [cx + s * (H + 4 + k * 4), cy + 60], [cx + s * (H - 2 + k * 6), bot - 4], 0.7); });
+    } else if (st === 'bob' || st === 'long') {
+      const bot = fem ? cy + 42 : cy + 54;
+      c.beginPath(); c.moveTo(cx, top);
+      c.bezierCurveTo(cx - fw * 0.8, top, cx - H - 6, cy - 60, cx - H - 4, cy - 30);
+      c.bezierCurveTo(cx - H - 10, cy - 4, cx - H - 10, bot - 22, cx - H + 2, bot);
+      if (fem) c.bezierCurveTo(cx - fw * 0.6, bot + 6, cx + fw * 0.6, bot + 6, cx + H - 2, bot);
+      else tipsAcross(cx - H + 2, cx + H - 2, bot, 5, 6);
+      c.bezierCurveTo(cx + H + 10, bot - 22, cx + H + 10, cy - 4, cx + H + 4, cy - 30);
+      c.bezierCurveTo(cx + H + 6, cy - 60, cx + fw * 0.8, top, cx, top);
+      c.closePath(); fillLine(top, bot);
+    } else {
+      // 頭の後ろの丸みと、えり足
+      c.beginPath(); c.moveTo(cx, top);
+      c.bezierCurveTo(cx - fw * 0.8, top, cx - H - 5, cy - 60, cx - H - 3, cy - 30);
+      c.bezierCurveTo(cx - H - 4, cy - 6, cx - fw + 2, cy + 14, cx - fw + 8, cy + 30);
+      c.lineTo(cx + fw - 8, cy + 30);
+      c.bezierCurveTo(cx + fw - 2, cy + 14, cx + H + 4, cy - 6, cx + H + 3, cy - 30);
+      c.bezierCurveTo(cx + H + 5, cy - 60, cx + fw * 0.8, top, cx, top);
+      c.closePath(); fillLine(top, cy + 30);
+    }
+    if (st === 'pony') {
+      // 頭の後ろの右から下がる尾（結び目に国の色の紐）
+      c.beginPath(); c.moveTo(cx + fw * 0.55, cy - 76);
+      c.bezierCurveTo(cx + H + 30, cy - 82, cx + H + 30, cy + 4, cx + H + 18, cy + 72);
+      c.quadraticCurveTo(cx + H + 12, cy + 40, cx + H + 8, cy + 66);
+      c.bezierCurveTo(cx + H + 10, cy + 10, cx + H + 6, cy - 40, cx + fw * 0.7, cy - 62);
+      c.closePath(); fillLine(cy - 80, cy + 72);
+      flowLine(c, T, [cx + fw * 0.7, cy - 74], [cx + H + 22, cy - 66], [cx + H + 22, cy + 10], [cx + H + 15, cy + 60], 0.7);
+      c.fillStyle = f.col2; c.beginPath(); c.ellipse(cx + fw * 0.68, cy - 72, 3, 5, 0.6, 0, 7); c.fill();
+    }
+    if (st === 'bun') {
+      const bx = cx + fw * 0.72, by = cy - 74, r = 12;
+      c.beginPath(); c.arc(bx, by, r, 0, 7); fillLine(by - r, by + r);
+      c.strokeStyle = Art.hexA(T.line, 0.6); c.lineWidth = 0.8;
+      c.beginPath(); c.arc(bx - 1, by + 1, r * 0.6, -2.4, 0.9); c.stroke(); c.beginPath(); c.arc(bx + 1, by - 1, r * 0.35, 0.8, 3.6); c.stroke();
+      c.fillStyle = Art.hexA(T.hi, 0.35); c.beginPath(); c.ellipse(bx - 4, by - 5, 4.5, 2.2, -0.6, 0, 7); c.fill();
+    }
+  }
+  // 肩に落ちる長い髪（体の上、顔の後ろ）。サイドテールは片側にまとめて国の色の紐で結ぶ
+  function animeShoulderHair(c, f, cx, cy, fw) {
+    if (!f.female || f.saint || f.granny || !(f.style === 'long' || f.style === 'side')) return;
+    const T = hairTones(f.hair), side = f.style === 'side';
+    const paint = (y0, y1) => {
+      const g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, T.sh); g.addColorStop(0.3, T.base); g.addColorStop(1, Art.mix(T.base, T.sh, 0.7));
+      c.fillStyle = g; c.fill(); c.strokeStyle = Art.hexA(T.line, 0.9); c.lineWidth = 1; c.lineJoin = 'round'; c.stroke();
+    };
+    if (side) {
+      // 低い位置のサイドテール：耳の後ろから束ねて肩の前へ下ろし、結び目の下でふくらんで毛先へ細る
+      const kx = cx - fw - 7, ky = cy + 50, tx = cx - fw - 10, ty = cy + 120;
+      c.beginPath(); c.moveTo(cx - fw + 2, cy + 4);
+      c.bezierCurveTo(cx - fw + 1, cy + 24, kx + 6, ky - 14, kx + 4, ky);
+      c.bezierCurveTo(kx + 14, ky + 18, tx + 12, ty - 22, tx + 3, ty - 2);
+      c.quadraticCurveTo(tx, ty + 5, tx - 3, ty);
+      c.quadraticCurveTo(tx - 8, ty + 4, tx - 11, ty - 8);
+      c.bezierCurveTo(tx - 20, ty - 30, kx - 18, ky + 16, kx - 4, ky);
+      c.bezierCurveTo(kx - 6, ky - 16, cx - fw - 8, cy + 20, cx - fw - 6, cy + 4);
+      c.closePath(); paint(cy, ty);
+      c.save(); c.clip();
+      flowLine(c, T, [kx, ky + 3], [kx + 6, ky + 24], [tx + 4, ty - 26], [tx, ty - 4], 0.8);
+      flowLine(c, T, [kx - 2, ky + 6], [kx - 10, ky + 26], [tx - 10, ty - 22], [tx - 7, ty - 8], 0.6);
+      c.fillStyle = Art.hexA(T.hi, T.pale ? 0.6 : 0.4); c.beginPath(); c.ellipse(kx - 3, ky + 20, 4, 9, 0.2, 0, 7); c.fill();
+      c.restore();
+      // 結び目（国の色のリボン）
+      c.fillStyle = f.col2; c.strokeStyle = Art.hexA(shade(f.col2, 0.45), 0.9); c.lineWidth = 0.7;
+      [-1, 1].forEach(sd => { c.beginPath(); c.moveTo(kx, ky); c.quadraticCurveTo(kx + sd * 7, ky - 6, kx + sd * 8, ky + 1); c.quadraticCurveTo(kx + sd * 5, ky + 3.5, kx, ky); c.fill(); c.stroke(); });
+      c.beginPath(); c.ellipse(kx, ky, 2.2, 2.4, 0, 0, 7); c.fill(); c.stroke();
+      return;
+    }
+    [-1, 1].forEach(s => {
+      const w = 9, x0 = cx + s * (fw + 3), y0 = cy + 6, x1 = cx + s * (fw + 16), y1 = cy + 106;
+      c.beginPath(); c.moveTo(x0 - s * w * 0.6, y0);
+      c.bezierCurveTo(x0 - s * w * 0.9, y0 + 30, x1 - s * w * 1.1, y1 - 40, x1 - s * w * 0.6, y1 - 2);
+      c.quadraticCurveTo(x1 - s * 2, y1 + 6, x1, y1 + 2);
+      c.quadraticCurveTo(x1 + s * 3, y1 + 8, x1 + s * w * 0.8, y1 - 4);
+      c.bezierCurveTo(x1 + s * w * 1.2, y1 - 44, x0 + s * w * 1.4, y0 + 26, x0 + s * w * 0.8, y0 - 6);
+      c.closePath(); paint(y0, y1);
+      c.save(); c.clip();
+      flowLine(c, T, [x0, y0 + 4], [x0 + s * 2, y0 + 40], [x1 - s * 3, y1 - 40], [x1 - s * 1, y1 - 2], 0.7);
+      c.fillStyle = Art.hexA(T.hi, T.pale ? 0.5 : 0.3); c.beginPath(); c.ellipse(x0 + s * 1 - s * w * 0.3, y0 + 34, w * 0.35, 10, s * -0.12, 0, 7); c.fill();
+      c.restore();
+    });
   }
   function animeAccessories(c, f, cx, cy, fw, expr, E) {
     const ey = E.ey, tags = f.tags;
@@ -714,22 +972,7 @@ const Portrait = (() => {
     c.fillStyle = '#5aa8f0'; c.beginPath(); c.moveTo(cx, cy - 98); c.lineTo(cx + 3, cy - 93.5); c.lineTo(cx, cy - 89); c.lineTo(cx - 3, cy - 93.5); c.closePath(); c.fill();
     c.strokeStyle = '#c8a040'; c.lineWidth = 0.8; c.stroke();
   }
-  // 聖女の額飾り：金の細い冠と、白い花
-  function saintCirclet(c, f, cx, cy) {
-    // 頭の上の光輪（髪の上に、少し浮かせて）
-    c.save(); c.globalCompositeOperation = 'lighter';
-    c.strokeStyle = 'rgba(255,250,220,.35)'; c.lineWidth = 6; c.beginPath(); c.ellipse(cx, cy - 80, 30, 6.5, 0, 0, 7); c.stroke();
-    c.strokeStyle = 'rgba(255,236,170,.85)'; c.lineWidth = 2; c.stroke();
-    c.restore();
-    c.strokeStyle = '#e8c860'; c.lineWidth = 1.8; c.beginPath(); c.moveTo(cx - 44, cy - 50); c.quadraticCurveTo(cx, cy - 72, cx + 44, cy - 50); c.stroke();
-    c.fillStyle = '#7ad0ff'; c.beginPath(); c.moveTo(cx, cy - 67); c.lineTo(cx + 3, cy - 62); c.lineTo(cx, cy - 57); c.lineTo(cx - 3, cy - 62); c.closePath(); c.fill();
-    c.strokeStyle = '#c89838'; c.lineWidth = 0.8; c.stroke();
-    [[-1, 0], [1, 0]].forEach(([s]) => {
-      const fx = cx + s * 44, fy = cy - 50;
-      for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; c.fillStyle = '#fffaf4'; c.beginPath(); c.ellipse(fx + Math.cos(a) * 3.6, fy + Math.sin(a) * 3.6, 3.2, 2.2, a, 0, 7); c.fill(); }
-      c.fillStyle = '#f6d060'; c.beginPath(); c.arc(fx, fy, 1.8, 0, 7); c.fill();
-    });
-  }
+
   // 聖衣のかぶり物（頭にかぶる物なので、顔の内側に限らない）
   function animeVeil(c, f, cx, cy) {
     if (f.tags.includes('veil')) {
