@@ -6,7 +6,7 @@ import { uniforms as skinUniforms } from './human/skin.js';
 import * as T from '../lib/three.module.js';
 import { Actor, ViewHand, applyInfection, CAST, rng } from './people.js';
 import { ZONES } from './zones.js';
-import { surfInit, WU, GU, setEnv } from './world/surface.js';
+import { surfInit, surfRestore, WU, GU, setEnv } from './world/surface.js';
 import { lightKey } from './world/lightkey.js';
 import { A, sfx, ambient, stopAmbient, heartbeat, monitor, songs, stopSong } from './audio.js';
 
@@ -95,9 +95,19 @@ function foldSub(e, text) {
 }
 // 刺し跡：まんなかの赤黒い点と、まわりの赤み
 export function stingMat() { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), a = x.createRadialGradient(32, 32, 3, 32, 32, 31); a.addColorStop(0, 'rgba(150,28,22,.75)'); a.addColorStop(.35, 'rgba(170,48,38,.42)'); a.addColorStop(1, 'rgba(180,70,56,0)'); x.fillStyle = a; x.fillRect(0, 0, 64, 64); x.fillStyle = 'rgba(66,8,8,.95)'; x.beginPath(); x.arc(32, 32, 8, 0, 7); x.fill(); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return new T.MeshStandardMaterial({ map: t, transparent: true, roughness: .8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }); }
+// 描画の入れ物を作る。だめなら条件をゆるめて作りなおす（一度つまずいた canvas は使い回さず、新しい物に差しかえる）
+export function makeRenderer(cv) {
+  let err = null, why = '';
+  for (const o of [{ powerPreference: 'high-performance' }, {}, { powerPreference: 'low-power' }]) {
+    const f = e => { why = e.statusMessage || why; }; cv.addEventListener('webglcontextcreationerror', f);
+    try { const r = new T.WebGLRenderer({ canvas: cv, antialias: false, ...o }); if (r.getContext().isContextLost()) throw new Error('作った直後に、描画先が失われました'); cv.removeEventListener('webglcontextcreationerror', f); return r; }
+    catch (e) { err = e; const n = cv.cloneNode(false); cv.replaceWith(n); cv = n; }
+  }
+  const e = new Error((err && err.message || 'WebGL を始められません') + (why ? '（' + why + '）' : '')); e.gl = true; throw e;
+}
 export class Game {
-  constructor(cv) {
-    this.cv = cv; const r = this.r = new T.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: 'high-performance' }); r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap; r.toneMapping = T.NoToneMapping; r.outputColorSpace = T.LinearSRGBColorSpace; r.autoClear = true; surfInit(r); this.pm = new T.PMREMGenerator(r); this.cube = new T.CubeCamera(.05, 400, new T.WebGLCubeRenderTarget(256, { type: T.HalfFloatType }));
+  constructor(cv, r = makeRenderer(cv)) {
+    this.cv = cv = r.domElement; this.r = r; this.watch(); r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap; r.toneMapping = T.NoToneMapping; r.outputColorSpace = T.LinearSRGBColorSpace; r.autoClear = true; surfInit(r); this.pm = new T.PMREMGenerator(r); this.cube = new T.CubeCamera(.05, 400, new T.WebGLCubeRenderTarget(256, { type: T.HalfFloatType }));
     this.s = new T.Scene(); this.cam = new T.PerspectiveCamera(68, 1, .03, 600); this.cam.rotation.order = 'YXZ'; this.s.add(this.cam);
     this.hemi = new T.HemisphereLight('#fff', '#998', 1); this.dir = new T.DirectionalLight('#fff', 1); this.dir.castShadow = true; const sh = this.dir.shadow; sh.mapSize.set(1024, 1024); sh.camera.left = sh.camera.bottom = -26; sh.camera.right = sh.camera.top = 26; sh.camera.near = 1; sh.camera.far = 150; sh.bias = -.0006; sh.normalBias = .05; this.s.add(this.hemi, this.dir, this.dir.target);
     this.pl = [0, 1].map(() => { const p = new T.PointLight('#eaf2ff', 0, 14, 1.5); this.s.add(p); return p; }); this.spot = new T.SpotLight('#fff1d6', 0, 26, .5, .55, 1.2); this.cam.add(this.spot, this.spot.target); this.spot.position.set(.12, -.16, .1); this.spot.target.position.set(0, -.12, -5);
@@ -105,7 +115,14 @@ export class Game {
     this.dust = new Dust(); this.swarm = new Swarm(); this.s.add(this.dust.o, this.swarm.o);
     this.ps = new T.Scene(); const pg = new T.BufferGeometry(); pg.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); pg.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2)); const pm = new T.Mesh(pg, postMat); pm.frustumCulled = false; this.ps.add(pm); this.pc = new T.OrthographicCamera(); this.u = postMat.uniforms;
     this.actors = []; this.tasks = []; this.pos = V(0, 0, 0); this.eye = 1.56; this.base = 0; this.look = 'front'; this.yaw = 0; this.pitch = 0; this.roll = 0; this.kick = V(); this.shake = 0; this.bob = 0; this.free = null; this.handUp = 0; this.handT = 0; this.scale = Math.min(window.devicePixelRatio || 1, 1.7); this.fps = 60; this.time = 0; this.speed = 1; this.flicker = 0; this.sway = 1; this.pan = [0, 0]; this.running = false; this.dread = 0; this.token = 0; this.hands(); this.input(); this.resize(); addEventListener('resize', () => this.resize());
-    let last = performance.now(); const loop = n => { requestAnimationFrame(loop); const dt = Math.min(.05, (n - last) / 1000); this.real = (n - last) / 1000; last = n; if (this.paused || document.hidden) return; this.tick(dt * this.speed); }; requestAnimationFrame(loop);
+    let last = performance.now(); const loop = n => { requestAnimationFrame(loop); const dt = Math.min(.05, (n - last) / 1000); this.real = (n - last) / 1000; last = n; if (this.paused || this.lost || document.hidden) return; try { this.tick(dt * this.speed); this._bad = 0; } catch (e) { if (!this._bad) console.error(e); if (++this._bad == 90) { this.lost = true; this.onfatal && this.onfatal('init', e); } } }; requestAnimationFrame(loop);
+  }
+  // 描画が失われた時。ブラウザが返してくれれば、同じ場面の続きから描きなおす
+  watch() {
+    let t = 0, left = 0; const wait = () => { t = setTimeout(() => { if (!this.lost) return; if (!document.hidden && --left <= 0) this.onfatal && this.onfatal('lost', '描画先が返ってきません'); else wait(); }, 1000); };
+    this.r.debug.onShaderError = (gl, p, vs, fs) => { this.shaderErr = (gl.getProgramInfoLog(p) || gl.getShaderInfoLog(vs) || gl.getShaderInfoLog(fs) || 'shader').trim().slice(0, 300); console.error('shader: ' + this.shaderErr); };
+    this.cv.addEventListener('webglcontextlost', e => { e.preventDefault(); if (this.lost) return; this.lost = true; left = 6; clearTimeout(t); wait(); this.onlost && this.onlost(); });
+    this.cv.addEventListener('webglcontextrestored', () => { if (!this.lost) return; clearTimeout(t); try { surfRestore(); if (this.zone) this.probe(); this.lost = false; this._bad = 0; this.tick(0); this.onback && this.onback(); } catch (e) { console.error(e); this.lost = true; this.onfatal && this.onfatal('lost', e); } });
   }
   resize() { const w = innerWidth, h = innerHeight; this.r.setPixelRatio(1); const W = Math.round(w * this.scale), H = Math.round(h * this.scale); this.r.setSize(W, H, false); if (this.rt) this.rt.dispose(); this.rt = new T.WebGLRenderTarget(W, H, { type: T.HalfFloatType, samples: this.msaa ?? 2 }); this.u.m.value = this.rt.texture; if (this.bl) this.bl.dispose(); this.bl = new T.WebGLRenderTarget(W >> 1, H >> 1, { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, depthBuffer: false }); this.u.bl.value = this.bl.texture; if (this.floorR) this.floorR.rt.setSize(W >> 1, H >> 1); this.u.asp.value = w / h; this.cam.aspect = w / h; this.cam.fov = this.fov0 = w < h ? 76 : 58; this.cam.updateProjectionMatrix(); this.swarm.m.uniforms.px.value = H / 420; }
 
@@ -135,8 +152,8 @@ export class Game {
     // 天井の明かり
     this.tickLamps(t);
     this.lampU(); this.u.t.value = t % 100; WU.uTime.value = t;
+    this.adapt(); // 画質を変えると画面が一度消えるので、描く前に
     this.draw();
-    this.adapt();
   }
   tickLamps(t) {
     const cam = this.cam;

@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#0a0c0d">
 <meta name="description" content="体育の授業中、近くに隕石が落ちた。逃げて、振り返る。一人称視点のゾンビホラー。">
 <title>五時間目</title>
-<link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -32,12 +32,21 @@
 <section id="title">
   <h1>五時間目</h1>
   <div class="count"></div>
+  <div id="fail" role="alert" hidden>
+    <h2>ゲームを開始できません</h2>
+    <p class="why"></p>
+    <p class="try">次のことを、上から順にためしてください。</p>
+    <ol></ol>
+    <div class="row"><button id="retry">もう一度ためす</button><button id="copy">記録をコピー</button></div>
+    <details><summary>くわしい記録</summary><pre></pre></details>
+  </div>
   <nav>
     <button id="start">はじめる</button>
     <button id="loadBtn">セーブデータ</button>
     <button id="loopBtn">周をえらぶ</button>
     <button id="cfgBtn">設定</button>
   </nav>
+  <p id="boot" role="status"></p>
   <p class="warn">ホラー作品です。突然の大きな音・点滅・流血の表現があります。<br>苦手な方は「設定」で控えめにできます。イヤホン推奨。</p>
 </section>
 <section id="cfg" hidden>
@@ -66,7 +75,10 @@
   </div>
 </section>
 <div id="toast"></div>
+<div id="recover" role="status" hidden><p>画面を復旧しています…</p></div>
 <noscript>JavaScript を有効にしてください。</noscript>
-<script type="module" src="js/main.js?v=2"></script>
+<script src="js/boot.js?v=1"></script>
+<script>__boot.begin()</script>
+<script type="module" id="main" src="js/main.js?v=3"></script>
 </body>
 </html>

@@ -59,12 +59,15 @@ const CUT = {   // 透けるもの：葉のまとまり・金網・草
   blade: [256, `float a=0.;vec3 c=vec3(.5);for(int i=0;i<26;i++){float k=float(i);float x0=h1(vec2(k,1.))*.9+.05,H=.35+.62*h1(vec2(k,2.)),b=(h1(vec2(k,3.))-.5)*.4;float y=u.y/H;if(y<1.){float x=x0+b*y*y;float w=.016*(1.-y);if(abs(u.x-x)<w){a=1.;c=vec3(.55+.5*h1(vec2(k,4.)))*(.5+.6*y);}}}gl_FragColor=vec4(pow(c,vec3(2.2)),a);`],
 };
 
-let R3 = null; const texC = {}, sc = new T.Scene(), oc = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), qd = new T.Mesh(new T.PlaneGeometry(2, 2)); sc.add(qd); qd.frustumCulled = false;
+let R3 = null; const BAKED = [], texC = {}, sc = new T.Scene(), oc = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), qd = new T.Mesh(new T.PlaneGeometry(2, 2)); sc.add(qd); qd.frustumCulled = false;
 const VS = 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}';
+function paint(b) { const m = qd.material = new T.ShaderMaterial({ vertexShader: VS, fragmentShader: COMMON + b.fs, uniforms: b.uni, depthTest: false, depthWrite: false, blending: T.NoBlending }), old = R3.getRenderTarget(); R3.setRenderTarget(b.rt); R3.render(sc, oc); R3.setRenderTarget(old); m.dispose(); }
+// 描画が一度失われると、描いておいた模様も消えるので、描きなおす
+export function surfRestore() { for (const b of BAKED) paint(b); }
 function pass(fs, px, o = {}, uni = {}) {
   if (!R3) return new T.Texture();   // 光の焼きこみ中（画面なし）
-  const rt = new T.WebGLRenderTarget(px, px, { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, depthBuffer: false, anisotropy: 8, colorSpace: o.srgb ? T.SRGBColorSpace : T.NoColorSpace }); const m = qd.material = new T.ShaderMaterial({ vertexShader: VS, fragmentShader: COMMON + fs, uniforms: uni, depthTest: false, depthWrite: false, blending: T.NoBlending });
-  const old = R3.getRenderTarget(), sh = R3.shadowMap.enabled; R3.setRenderTarget(rt); R3.render(sc, oc); R3.setRenderTarget(old); m.dispose(); return rt.texture;
+  const rt = new T.WebGLRenderTarget(px, px, { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, depthBuffer: false, anisotropy: 8, colorSpace: o.srgb ? T.SRGBColorSpace : T.NoColorSpace });
+  const b = { rt, fs, uni }; BAKED.push(b); paint(b); return rt.texture;
 }
 export function surfInit(r) { R3 = r; }
 function maps(n) {
