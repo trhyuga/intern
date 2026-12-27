@@ -17,6 +17,8 @@ function inject(mat, key, U, { vert = '', vmain = '', frag = '', body, wrap, aft
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vO;uniform float uSeed,uGone;${frag}\nfloat gB=0.,gR=.8;${NOISE}`)
       .replace('#include <color_fragment>', `{${body}}\n${GONE}`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gR;').replace('#include <normal_fragment_maps>', BUMP);
     if (wrap) s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_pars_fragment>', LIGHT(wrap));
+    // 輪郭の画素で値が面の外まで行きすぎて、白や色つきの点になるのを防ぐ
+    const fix = c => c.replace(/(^|[\s;])(?:centroid\s+)?varying (?=(?:vec|float|mat))/g, '$1centroid varying '); s.vertexShader = fix(s.vertexShader); s.fragmentShader = fix(s.fragmentShader).replace('#include <opaque_fragment>', 'outgoingLight=vec3(outgoingLight.r>0.?min(outgoingLight.r,8.):0.,outgoingLight.g>0.?min(outgoingLight.g,8.):0.,outgoingLight.b>0.?min(outgoingLight.b,8.):0.);\n#include <opaque_fragment>');
     if (after) s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', after + '\n#include <opaque_fragment>');
   };
   mat.shadowSide = T.BackSide; mat.customProgramCacheKey = () => 'h-' + key; return mat;

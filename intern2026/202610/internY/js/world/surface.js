@@ -4,6 +4,8 @@
 //  光は light.js で前もって計算した「窓の光・照明の光」を頂点ごとに受けとる
 // ============================================================
 import * as T from '../../lib/three.module.js';
+// 輪郭の画素で、色や光の値が面の外まで行きすぎて白い点になるのを防ぐ（値を必ず面の内側で取る）
+{ const fix = s => s.replace(/(^|[\s;])(?:centroid\s+)?varying (?=(?:highp |mediump )?(?:vec|float|mat))/g, '$1centroid varying '); for (const k in T.ShaderChunk) if (/pars|common/.test(k)) T.ShaderChunk[k] = fix(T.ShaderChunk[k]); for (const k of ['standard', 'physical', 'basic']) { const l = T.ShaderLib[k]; l.vertexShader = fix(l.vertexShader); l.fragmentShader = fix(l.fragmentShader); } }
 
 const COMMON = `precision highp float;varying vec2 u;uniform float mode,SZ;
 float h1(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);} vec2 h2(vec2 p){return vec2(h1(p),h1(p+17.7));}
@@ -82,18 +84,18 @@ export function worldPatch(m, o = {}) {
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, WU, o.uniforms || {});
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-      attribute vec2 aL;uniform vec4 uLP[8];varying vec2 vL;varying vec3 vW3;varying vec3 vWN;`).replace('#include <fog_vertex>', `#include <fog_vertex>
+      attribute vec2 aL;uniform vec4 uLP[8];centroid varying vec2 vL;centroid varying vec3 vW3;centroid varying vec3 vWN;`).replace('#include <fog_vertex>', `#include <fog_vertex>
       vec4 wp3=modelMatrix*vec4(transformed,1.);vW3=wp3.xyz;vWN=mat3(modelMatrix)*objectNormal;float a0=0.,a1=0.;for(int i=0;i<8;i++){vec3 d=uLP[i].xyz-wp3.xyz;float w=1./(1.+pow(dot(d,d),1.5));w*=step(-50.,uLP[i].y);a0+=w;a1+=w*uLP[i].w;}vL=vec2(aL.x*aL.x,aL.y*aL.y*2.5*(a0>0.?a1/a0:0.));${o.wind ? 'transformed;' : ''}`);
     if (o.wind) s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       {vec3 q=position;transformed+=vec3(sin(uTime*1.1+q.x*.7+q.y*.5),.4*sin(uTime*1.7+q.x),cos(uTime*.9+q.z*.6+q.y*.4))*.035*${o.wind.toFixed(2)};}`).replace('#include <common>', '#include <common>\nuniform float uTime;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec2 vL;varying vec3 vW3;varying vec3 vWN;uniform vec3 uWin,uLampC,uAmb,uBMin,uBMax,uProbe;uniform float uEnvK,uRfK,uTime,uWet;uniform sampler2D uRf;uniform mat4 uRfM;${LN}
+      centroid varying vec2 vL;centroid varying vec3 vW3;centroid varying vec3 vWN;uniform vec3 uWin,uLampC,uAmb,uBMin,uBMax,uProbe;uniform float uEnvK,uRfK,uTime,uWet;uniform sampler2D uRf;uniform mat4 uRfM;${LN}
       vec3 bpc(vec3 r){vec3 a=(uBMax-vW3)/r,b=(uBMin-vW3)/r,f=max(a,b);float t=min(min(f.x,f.y),f.z);return t>0.&&t<900.?vW3+r*t-uProbe:r;}${o.pars || ''}`)
       .replace('#include <map_fragment>', `#include <map_fragment>
       ${o.lf === 0 ? '' : `{float a=ln3(vW3*.55),b=ln3(vW3*2.3+7.);diffuseColor.rgb*=.84+.24*a+.08*b;}`}${o.color || ''}`)
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor=roughness;
       ${o.noN ? '' : 'roughnessFactor*=texture2D(normalMap,vNormalMapUv).a;'}${o.refl ? 'if(uWet>0.&&vWN.y>.5){float w=ln3(vec3(vW3.xz*1.5,3.))*.62+ln3(vec3(vW3.xz*5.,8.))*.28+.1*ln3(vec3(vW3.xz*17.,1.));float zz=smoothstep(-33.,-29.,vW3.z)*smoothstep(-22.,-26.,vW3.z)*.34+smoothstep(-13.5,-11.5,vW3.z)*smoothstep(-7.5,-9.5,vW3.z)*.16;w=smoothstep(.62,.655,w+zz);diffuseColor.rgb*=1.-.55*w;roughnessFactor=mix(roughnessFactor,.04,w);}' : ''}${o.rough || ''}`)
-      .replace('#include <lights_fragment_begin>', T.ShaderChunk.lights_fragment_begin.replace('#if ( NUM_SPOT_LIGHTS > 0 ) && defined', 'reflectedLight.directDiffuse=vec3(0.);reflectedLight.directSpecular*=.15;\n#if ( NUM_SPOT_LIGHTS > 0 ) && defined').replace(/vec3 irradiance = getAmbientLightIrradiance\( ambientLightColor \);/, 'vec3 irradiance = vL.x*uWin+vL.y*uLampC+uAmb;').replace(/#if \( NUM_HEMI_LIGHTS > 0 \)[\s\S]*?#pragma unroll_loop_end\s*#endif/, ''))
+      .replace('#include <lights_fragment_begin>', T.ShaderChunk.lights_fragment_begin.replace('#if ( NUM_SPOT_LIGHTS > 0 ) && defined', 'reflectedLight.directDiffuse=vec3(0.);reflectedLight.directSpecular*=.15;\n#if ( NUM_SPOT_LIGHTS > 0 ) && defined').replace(/vec3 irradiance = getAmbientLightIrradiance\( ambientLightColor \);/, 'vec3 irradiance = max(vL.x,0.)*uWin+max(vL.y,0.)*uLampC+uAmb;').replace(/#if \( NUM_HEMI_LIGHTS > 0 \)[\s\S]*?#pragma unroll_loop_end\s*#endif/, ''))
       .replace('#include <lights_fragment_maps>', `
       #if defined( RE_IndirectSpecular ) && defined( USE_ENVMAP ) && defined( ENVMAP_TYPE_PMREM )
       {vec3 rv=reflect(-geometryViewDir,geometryNormal);rv=normalize(mix(rv,geometryNormal,material.roughness*material.roughness));vec3 wr=bpc(transformDirectionByInverseViewMatrix(rv,viewMatrix));float oc=clamp(dot(irradiance,vec3(.33))*2.2/(dot(uWin*.35+uLampC*.6+uAmb,vec3(.33))+.001),.06,1.);
@@ -101,6 +103,7 @@ export function worldPatch(m, o = {}) {
       #endif
       ${o.refl ? `{vec4 q=uRfM*vec4(vW3,1.);vec2 p=q.xy/q.w;vec3 nn=transformDirectionByInverseViewMatrix(normal,viewMatrix);float rr=material.roughness;p+=nn.xz*${(o.bump ?? .06).toFixed(3)};float l=rr*rr*16.+.4;vec3 s=vec3(0.);for(int i=0;i<6;i++){float a=float(i)*2.4;s+=textureLod(uRf,p+vec2(cos(a),sin(a)*1.8)*sqrt(float(i))*rr*rr*.045,min(l,4.5)).rgb;}radiance=mix(radiance,s/6.,uRfK);}` : ''}`)
       .replace('#include <opaque_fragment>', `${o.end || ''}
+      outgoingLight=clamp(outgoingLight,vec3(0.),vec3(12.));
       #include <opaque_fragment>`);
   }; m.customProgramCacheKey = () => 'w3' + JSON.stringify([o.lf, o.color, o.rough, o.refl, o.wind, o.end, o.pars, o.bump, o.noN]); return m;
 }
