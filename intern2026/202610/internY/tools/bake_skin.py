@@ -79,7 +79,7 @@ def bake(name, W, HH, sel, mp):
     # -- 色 --
     big = fb(p * 2.2, 3, 5); mid = fb(p * 9, 3, 9); fine = fb(p * 34, 3, 13); mel = fb(p * 5 + 3, 4, 21)
     c = np.ones((n, 3)) * [.800, .605, .485]
-    c *= 1 + ((big - .5) * .10 + (mel - .5) * .12)[:, None] * [.8, 1, 1.15]; red = (mid - .5) * .10 + (fine - .5) * .08
+    c *= 1 + ((big - .5) * .10 + (mel - .5) * .12)[:, None] * [.8, 1, 1.15]; red = (mid - .5) * .10 + (fine - .5) * .025
     red += .13 * G(.55, MO[1] + .40, 1.2, .30) + .17 * G(0, NO[1], NO[2], .17) + .08 * G(.14, NO[1] - .02, NO[2] - .15, .13) + .10 * G(0, MO[1] - .45, 1.4, .25) + .30 * sm(.80, .92, ax) * hd * (z < .75)
     red += .10 * LID * hd + .14 * sm(4.4, 4.9, ax)
     red *= .55 + .9 * fb(p * 15, 3, 31); c *= 1 + red[:, None] * [.05, -.42, -.36]
@@ -89,10 +89,11 @@ def bake(name, W, HH, sel, mp):
     dd, ii = cKDTree(cand).query(p); mole = sm(1.25, .55, dd / rad[ii]) * st[ii] * (1 - L); c *= 1 - mole[:, None] * [.45, .62, .7]
     # 毛穴：細かい点をまき、近いほどくぼませる
     dens = 900 if name == 'head' else 380; r2 = np.random.default_rng(11); area = p[r2.integers(0, n, 60000 if name == 'head' else 40000)]
-    t = cKDTree(area); d1, i1 = t.query(p, k=2); pore = sm(.013, .002, d1[:, 0]); f21 = d1[:, 1] - d1[:, 0]
+    t = cKDTree(area); d1, i1 = t.query(p, k=2); pore = sm(.0075, .0015, d1[:, 0]); f21 = d1[:, 1] - d1[:, 0]
     pz = .35 + .9 * G(0, NO[1], NO[2], .3) + .6 * G(.45, NO[1] - .05, 1.3, .35) + .3 * G(0, EY[1] + .6, 1.4, .5); pore *= pz
-    c *= 1 - (pore * .09)[:, None]
+    c *= 1 - (pore * .045)[:, None]
     # 唇
+    dy = y - MO[1]; L = np.maximum(L, .92 * sm(-.088, -.060, dy) * sm(.0, -.012, dy) * sm(.215, .13, ax) * sm(1.24, 1.30, z))  # 下唇は、口の線ぎわまで色を続ける
     lt = .58 + (.12 - .58) * sm(.10, .20, ax); Ls = sm(lt - .16, lt + .14, L + (fb(p * 22, 2, 41) - .5) * .10) * hd; lc = np.array([.690, .415, .375]); crease = np.abs(vn(np.stack([x * 34 + (vn(p * 9, 3) - .5) * 2, y * 5, z * 2], 1), 17) * 2 - 1); crease = sm(.0, .5, crease)
     lcol = lc * (1 + ((mid - .5) * .2 + (crease - .7) * .12)[:, None]); lcol = lcol * (1 - .25 * sm(.10, 0, np.abs(y - MO[1]))[:, None]); c = c * (1 - Ls[:, None] * .82) + lcol * Ls[:, None] * .82
     c *= (.40 + .60 * np.clip(AO * 1.12, 0, 1))[:, None] ** np.array([.62, 1.05, 1.1])

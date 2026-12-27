@@ -24,11 +24,11 @@ const eyeG = new T.SphereGeometry(1, 40, 30); { const p = eyeG.attributes.positi
 const blobG = new T.PlaneGeometry(.95, .75), blobM = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 31); g.addColorStop(0, 'rgba(0,0,0,.62)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true, depthWrite: false }); })();
 export class Actor {
   constructor(type, o = {}) {
-    const c = this.c = o.c || CAST[type]; this.type = type; const G = this.G = { ...build(type, c, o.key || type), k: 1 }; const U = this.U = uniforms(c); U.uMouth.value.copy(G.mouth);
+    const c = this.c = o.c || CAST[type]; this.type = type; const G = this.G = { ...build(type, c, o.key || type), k: 1 }; const U = this.U = uniforms(c); U.uMouth.value.copy(G.mouth); G.eyes.forEach((e, i) => U.uIr.value.setComponent(i, .0060 * Math.pow(e.r / .0140, .35) / e.r)); { const b = { w: 1, y: 0, base: .5, ...c.brow }; U.uBrow.value.set(.0128, G.eyes[0].c.y + .0178 + b.y, b.w, b.base); }
     const root = this.root = new T.Group(), sc = this.sc = new T.Group(); root.add(sc); const rig = this.rig = new Rig(G.J); sc.add(rig.root); rig.root.updateMatrixWorld(true); this.M = {}; this.parts = {};
     const sk = (g, m, n) => { const e = new T.SkinnedMesh(g, m); e.bind(rig.skeleton, new T.Matrix4()); e.frustumCulled = false; e.castShadow = !o.hi; e.receiveShadow = true; this.M[n] = m; this.parts[n] = e; sc.add(e); return e; };
     const head = sk(G.head, skinMat(U, 'head'), 'head'); sk(G.skin, skinMat(U, 'skin'), 'skin'); G.cloth.forEach((q, i) => sk(q.g, clothMat(U, q.w), q.name));
-    const teeth = sk(G.teeth, plainMat(U), 'teeth'); const lm = lashMat(U); const lash = sk(G.lash, lm, 'lash'); const brow = sk(G.brow, new T.MeshStandardMaterial({ color: new T.Color(c.hc).multiplyScalar(.9), roughness: .8, side: T.DoubleSide, vertexColors: true }), 'brow'); for (const e of [teeth, lash, brow]) e.castShadow = false;
+    const teeth = sk(G.teeth, plainMat(U), 'teeth'); const lm = lashMat(U); const lash = sk(G.lash, lm, 'lash'); const brow = sk(G.brow, new T.MeshStandardMaterial({ color: new T.Color(c.hc).multiplyScalar(1.5).lerp(new T.Color(c.skin), .035), roughness: .85, side: T.DoubleSide, vertexColors: true }), 'brow'); for (const e of [teeth, lash, brow]) e.castShadow = false;
     // 髪と目は頭の骨に固定
     const hb = rig.b.head, HJ = G.J.head; const rigid = (g, m, n) => { const e = new T.Mesh(g, m); e.position.copy(HJ).negate(); e.frustumCulled = false; e.castShadow = !o.hi; e.receiveShadow = true; this.M[n] = m; this.parts[n] = e; hb.add(e); return e; };
     rigid(G.hair, hairMat(U, strandTex()), 'hair').customDepthMaterial = hairDepth(U, strandTex()); this.eyes = G.eyes.map((e, i) => { const m = rigid(eyeG, eyeMat(U, i), 'eye' + i); m.position.copy(e.c).sub(HJ); m.scale.setScalar(e.r); m.castShadow = false; return m; });
@@ -39,7 +39,9 @@ export class Actor {
     this.motion = new Motion(this, rig, c); this.motion.touchPoints(G.P, H); this.setDecay(o.decay || 0); if (o.blood) U.uBlood.value = o.blood; this.update(.001);
   }
   // 感染：見た目の連続値を1か所で計算し、材質・表情・動きへ配る
-  setDecay(d) { this.decay = d; const v = this.v = { ...getVisualInfection(d), ...this.over }, U = this.U; applyInfection(U, d, v); if (!this.dirtFixed) U.uDirt.value = .06 + d * .80; if (!this.bloodFixed) U.uBlood.value = Math.max(U.uBlood.value, sat(d * 1.5 - .55)); }
+  setDecay(d) { this.decay = d; const v = this.v = { ...getVisualInfection(d), ...this.over }, U = this.U; applyInfection(U, d, v); if (!this.dirtFixed) U.uDirt.value = .05 + v.scuff * .60;
+    // 血：脚本が入れた値はそのまま残し、感染から決まる分だけを入れかえる（0→1→0 と戻せば元に戻る）
+    if (!this.bloodFixed) { if (U.uBlood.value !== this._ab) this._sb = U.uBlood.value; this._ab = U.uBlood.value = Math.max(this._sb || 0, sat(d * 2 - 1.2) * .85); } }
   get pos() { return this.root.position; }
   place(x, z, yaw = 0, y = 0) { this.root.position.set(x, y, z); this.root.rotation.y = yaw; this.motion.reset(); return this; }
   faceTo(x, z) { this.root.rotation.y = Math.atan2(x - this.pos.x, z - this.pos.z); return this; }
