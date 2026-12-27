@@ -42,7 +42,7 @@ async function play(force) {
     title();
   } catch (e) { if (e !== STOP) { console.error(e); if (tk === g.token) title(); } }
 }
-$('#start').onclick = () => play(); const cfg = $('#cfg'); const openCfg = () => { cfg.hidden = false; $('#ingame').style.display = playing() ? '' : 'none'; if (playing()) { g.paused = true; A.suspend(); } }; const closeCfg = () => { cfg.hidden = true; if (g) g.paused = false; if (!g || !g.lost) A.resume(); save(); };
+$('#start').onclick = () => play(); const cfg = $('#cfg'); const openCfg = () => { $('#toast').classList.remove('on'); cfg.hidden = false; $('#ingame').style.display = playing() ? '' : 'none'; if (playing()) { g.paused = true; A.suspend(); } }; const closeCfg = () => { cfg.hidden = true; if (g) g.paused = false; if (!g || !g.lost) A.resume(); save(); };
 $('#cfgBtn').onclick = openCfg; $('#menuBtn').onclick = openCfg; $('#cfgClose').onclick = closeCfg; $('#toTitle').onclick = () => { closeCfg(); title(); }; $('#vol').oninput = e => { S.vol = +e.target.value; apply(); }; $('#gentle').onchange = e => { S.gentle = e.target.checked; apply(); }; for (const k of ['bgm', 'amb', 'se']) $('#' + k).oninput = e => { S[k] = +e.target.value; apply(); }; $('#bri').oninput = e => { S.bri = +e.target.value; apply(); }; $('#motion').onchange = e => { S.motion = e.target.checked; apply(); }; $('#grain').onchange = e => { S.grain = e.target.checked; apply(); };
 let sure = 0; $('#reset').onclick = e => { if (!sure) { sure = 1; e.target.textContent = 'もう一度押すと、消えます'; setTimeout(() => { sure = 0; e.target.textContent = '進みぐあいを消して1周目から'; }, 4000); return; } sure = 0; S.loop = 1; S.scene = 0; S.cleared = 0; S.max = 1; save(); e.target.textContent = '消しました'; closeCfg(); if (boot.state == 'ready') title(); };
 // ---------- セーブデータと、周えらび ----------
@@ -63,7 +63,7 @@ function panel(mode) {
     if (mode == 'save') { if (v) twice(b, 'もう一度押すと、上書きします', put); else b.onclick = put; } else { b.disabled = !v; b.onclick = () => jump(v); }
     r.append(b); if (v) { twice(del, '消す？', () => { putSlot(i, null); panel(mode); }); r.append(del); } L.append(r);
   }
-  sav.hidden = false;
+  $('#toast').classList.remove('on'); sav.hidden = false;
 }
 $('#loadBtn').onclick = $('#loadBtn2').onclick = () => panel('load'); $('#loopBtn').onclick = $('#loopBtn2').onclick = () => panel('loops'); $('#saveBtn').onclick = () => panel('save'); $('#savClose').onclick = () => { sav.hidden = true; };
 
