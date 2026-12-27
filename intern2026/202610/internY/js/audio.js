@@ -75,6 +75,7 @@ const S = {
     else { osc('sine', 88 * w, t, .06, o, v * .9); noise(t, .045, o, { type: 'lowpass', f: 1500 * w, v: v * .75 }); noise(t + d * .6, .07, o, { f: 2500 * w, q: .7, v: v * .34, a: .012 }); if (R() < .3) noise(t + d + .02, .015, o, { f: 4200, q: 3, v: v * .4 }); }
   },
   squeak(p) { const t = now(), o = out(p), q = osc('sine', 1500 + R() * 500, t, .09, o, .025); q.frequency.linearRampToValueAtTime(2300, t + .08); },
+  tick(p) { const t = now(); noise(t, .03, out(p), { f: 2600, q: 5, v: .10, a: .001 }); },
   drag(p) { const t = now(); noise(t, .5, out(p), { f: 700, f2: 400, q: 1.2, v: .22, a: .12 }); },
   turn() { noise(now(), .22, out(), { f: 500, f2: 1400, q: .7, v: .05, a: .06 }); },
   cloth() { noise(now(), .2, out(), { f: 2200, q: .5, v: .05, a: .05 }); },

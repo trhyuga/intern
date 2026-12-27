@@ -17,7 +17,7 @@ function topo(fn, tn, keep, uvmap) { // 四角形の面から「頂点番号＋u
   const f = H.A['f_' + fn], t = H.A['t_' + fn], uv = H.A.uv, key = new Map(), vi = [], uu = [], ix = [], isl = [];
   for (let q = 0; q < f.length; q += 4) {
     let mu = 0, mv = 0; for (let k = 0; k < 4; k++) { mu += uv[t[q + k] * 2] / 65535 / 4; mv += uv[t[q + k] * 2 + 1] / 65535 / 4; }
-    let I = isHead(mu, mv); if (I == 0 && fn == 'body') { let y = 0; for (let k = 0; k < 4; k++) y += H.base[f[q + k] * 3 + 1] / 4; if (y < headMinY()) I = -1; } if (keep && !keep(I)) continue; const id = [];
+    let I = isHead(mu, mv); if (I >= 0 && fn == 'body') { let y = 0; for (let k = 0; k < 4; k++) y += H.base[f[q + k] * 3 + 1] / 4; if (y < headMinY()) I = -1; } if (keep && !keep(I)) continue; const id = [];
     for (let k = 0; k < 4; k++) { const K = f[q + k] * 40000 + t[q + k]; let e = key.get(K); if (e == null) { e = vi.length; key.set(K, e); vi.push(f[q + k]); const u = uv[t[q + k] * 2] / 65535, v = uv[t[q + k] * 2 + 1] / 65535; uu.push(...(uvmap && I >= 0 ? MAP[I](u, v) : [u, v])); isl.push(I); } id.push(e); }
     ix.push(id[0], id[1], id[2], id[0], id[2], id[3]);
   }
