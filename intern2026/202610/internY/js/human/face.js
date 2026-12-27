@@ -24,7 +24,7 @@ const GAZE = { sad: .16, worry: .04 }; // 悲しい時は視線が落ちる
 const AUTO = { run: 'strain', panic: 'fear', back: 'fear', convulse: 'pain', hug: 'worry', wave: 'smile', turn: 'pain', fall: 'fear' };
 export function expression(a, dt) {
   const v = a.v, W = {}, add = (n, w) => { W[n] = (W[n] || 0) + w; }, t = a.t, s = Math.sin, sd = a.side, L = sd > 0 ? 'left' : 'right', R = sd > 0 ? 'right' : 'left', z = a.decay;
-  const e = EXPR[a.expr || AUTO[a.anim] || 'neutral'], ek = a.expr ? 1 : 1 - v.jawSlack * .8; for (const n in e) add(n, e[n] * ek); for (const n in a.exprW) add(n, a.exprW[n]);
+  const e = EXPR[a.expr || AUTO[a.anim] || 'neutral'], ek = a.expr ? 1 : 1 - v.jawSlack * .8; for (const n in e) add(n, e[n] * ek * (n == 'mouth-corner-puller' ? a.c.smile ?? 1 : 1)); if (a.expr == 'fear' && a.c.frown) add('mouth-depression', a.c.frown); for (const n in a.exprW) add(n, a.exprW[n]);
   // 口
   const talk = a.anim == 'talk' && a.talking !== false ? (s(t * 11) * .5 + .5) * (.5 + .5 * s(t * 3.7 + 1)) * .26 : 0; let m = a.mouth + talk; add('mouth-open', m * 1.05 + v.jawSlack * (.17 + .05 * s(t * .9)) * (m > .3 ? 0 : 1)); if (m > .35) { add('mouth-upward-retraction', (m - .35) * .9 * (.4 + z)); add('mouth-retraction', (m - .35) * .7); }
   add('mouth-part-later', talk * .8);

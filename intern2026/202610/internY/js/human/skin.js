@@ -33,14 +33,14 @@ export async function loadTextures(base = new URL('../../assets/', import.meta.u
 }
 export function uniforms(c) {
   const v = x => ({ value: x }), col = h => v(new T.Color(h));
-  return { uSeed: v(c.seed * .37), uDecay: v(0), uBlood: v(0), uDirt: v(.05), uGone: v(0), uSkin: col(c.skin), uHair: col(c.hc), uIris: col(c.iris), uBeard: v(c.beard ?? 0), uFlush: v(c.flush ?? 1),
+  return { uSeed: v(c.seed * .37), uDecay: v(0), uBlood: v(0), uDirt: v(.05), uGone: v(0), uSkin: col(c.skin), uHair: col(c.hc), uIris: col(c.iris), uBeard: v(c.beard ?? 0), uFlush: v(c.flush ?? 1), uLipC: col(c.lip || '#000000'), uLipK: v(c.lipK ?? 0),
     uPal: v(0), uCirc: v(0), uMot: v(0), uVein: v(0), uDry: v(0), uCrumb: v(0), uHaze: v(0), uMess: v(0), uTime: v(0), uMouth: v(new T.Vector3()), uLidY: v(new T.Vector4()), uBrow: v(new T.Vector4(0, 9, 1, 0)), uIr: v(new T.Vector2(.42, .42)), uOpen: v(0), uHandB: v(0), uWr: v(new T.Vector3()), uWx: v(new T.Vector3()) };
 }
 export function skinMat(U, part) {
   const u = { ...U, tC: { value: TEX[part + '_c'] }, tH: { value: TEX[part + '_h'] }, tM: { value: TEX[part + '_m'] } };
   return inject(new T.MeshStandardMaterial({ metalness: 0 }), 'skin', u, {
     vert: 'attribute float aScalp;varying float vSc;varying vec2 vU;', vmain: 'vSc=aScalp;vU=uv;',
-    frag: 'varying vec2 vU;varying float vSc;uniform sampler2D tC,tH,tM;uniform vec3 uSkin,uHair,uMouth;uniform vec4 uBrow;uniform float uPal,uCirc,uMot,uVein,uDry,uCrumb,uBlood,uDirt,uBeard,uFlush,uHandB;uniform vec3 uWr,uWx;',
+    frag: 'varying vec2 vU;varying float vSc;uniform sampler2D tC,tH,tM;uniform vec3 uSkin,uHair,uMouth,uLipC;uniform vec4 uBrow;uniform float uPal,uCirc,uMot,uVein,uDry,uCrumb,uBlood,uDirt,uBeard,uLipK,uFlush,uHandB;uniform vec3 uWr,uWx;',
     wrap: 'mix(vec3(.18,.14,.125),vec3(.13,.115,.11),uPal)',
     body: `
       vec3 t=texture2D(tC,vU,1.6).rgb; t*=t; vec3 h=texture2D(tH,vU).rgb,m=texture2D(tM,vU).rgb;   // 色は近似的に線形へ
@@ -49,7 +49,7 @@ export function skinMat(U, part) {
       float lip=ss(.70,.52,ratio.g/max(ratio.r,.01)); vec3 gy=vec3(dot(ratio,vec3(.34))); vec3 sk=uSkin*mix(mix(vec3(1.),gy,.55),ratio,clamp(mix(.50*uFlush,.92,lip),0.,1.));
       vec3 q=vO-uMouth; float face=ss(-.06,-.03,q.z)*ss(-.075,-.045,q.y)*ss(.16,.13,q.y), ax=abs(q.x);
       float tz=face*max(ss(.020,.008,ax)*ss(.004,.022,q.y),ss(.050,.025,ax)*ss(.092,.108,q.y)), chk=face*ss(.030,.004,length(vec2(ax-.043,q.y-.034)));   // 鼻すじ・額／ほお
-      sk*=1.+chk*uFlush*(1.-uPal)*vec3(.02,-.055,-.04)+tz*vec3(.02,.012,-.01); sk=mix(sk,sk*vec3(1.05,.86,.88),lip*face*(1.-uPal));
+      sk*=1.+chk*uFlush*(1.-uPal)*vec3(.02,-.055,-.04)+tz*vec3(.02,.012,-.01); sk=mix(sk,sk*vec3(1.05,.86,.88),lip*face*(1.-uPal)); { float lk=uLipK*ss(.80,.66,ratio.g/max(ratio.r,.01))*face*(1.-uPal)*ss(.040,.020,length(q.xy*vec2(1.,1.35))); sk=mix(sk,uLipC*(.55+.75*dot(ratio,vec3(.33))),lk); }   // 口もとの色（リップ）
       float lum=dot(sk,vec3(.3,.55,.15)); float bl=fb(vO*26.+uSeed);
       sk=mix(sk,mix(sk,uSkin*.36,.62),m.r*uBeard);
       // 眉の下地：毛のすき間が肌色に抜けないよう、淡い影を敷く（uBrow: 目頭x, 高さy, 太さ, 濃さ）
