@@ -278,7 +278,7 @@ export class Game {
   // 振り返ってはいけない一歩。振り返ると、顔がある
   async unseen(x, z, h = {}) {
     await this.aim(Math.atan2(-(x - this.pos.x), -(z - this.pos.z))); sfx.breath(this.rel(-.5, .2), .5, 1); this.hint(h.hint || 'ふりむくな'); const k = await this.key(['fwd', 'back'], null); this.hint('');
-    if (k == 'back') { await this.turn('back', .3); await this.faceUp(h.type || 'man', { hit: 'c', dist: .42 }); this.u.black.value = 1; await this.wait(.8); this.look = 'front'; this.yaw = this.base; this._yl = 0; this.u.black.value = 0; }
+    if (k == 'back') { await this.turn('back', .3); const far = h.peek && await h.peek(); if (!far) await this.faceUp(h.type || 'man', { hit: 'c', dist: .42 }); this.u.black.value = 1; await this.wait(far ? .25 : .8); this.look = 'front'; this.yaw = this.base; this._yl = 0; this.u.black.value = 0; }
     await this.walk(x, z, h.sp || 1.5, h); return k == 'fwd';
   }
   // 指定の動きをするまで進めない（要所）
