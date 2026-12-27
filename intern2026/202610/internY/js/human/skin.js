@@ -34,13 +34,13 @@ export async function loadTextures(base = new URL('../../assets/', import.meta.u
 export function uniforms(c) {
   const v = x => ({ value: x }), col = h => v(new T.Color(h));
   return { uSeed: v(c.seed * .37), uDecay: v(0), uBlood: v(0), uDirt: v(.05), uGone: v(0), uSkin: col(c.skin), uHair: col(c.hc), uIris: col(c.iris), uBeard: v(c.beard ?? 0), uFlush: v(c.flush ?? 1), uLipC: col(c.lip || '#000000'), uLipK: v(c.lipK ?? 0),
-    uPal: v(0), uCirc: v(0), uMot: v(0), uVein: v(0), uDry: v(0), uCrumb: v(0), uHaze: v(0), uMess: v(0), uTime: v(0), uMouth: v(new T.Vector3()), uLidY: v(new T.Vector4()), uBrow: v(new T.Vector4(0, 9, 1, 0)), uIr: v(new T.Vector2(.42, .42)), uOpen: v(0), uHandB: v(0), uWr: v(new T.Vector3()), uWx: v(new T.Vector3()) };
+    uPal: v(0), uCirc: v(0), uMot: v(0), uVein: v(0), uDry: v(0), uCrumb: v(0), uHaze: v(0), uMess: v(0), uTime: v(0), uMouth: v(new T.Vector3()), uLidY: v(new T.Vector4()), uBrow: v(new T.Vector4(0, 9, 1, 0)), uIr: v(new T.Vector2(.42, .42)), uOpen: v(0), uHandB: v(0), uGrime: v(0), uAsh: v(0), uWr: v(new T.Vector3()), uWx: v(new T.Vector3()) };
 }
 export function skinMat(U, part) {
   const u = { ...U, tC: { value: TEX[part + '_c'] }, tH: { value: TEX[part + '_h'] }, tM: { value: TEX[part + '_m'] } };
   return inject(new T.MeshStandardMaterial({ metalness: 0 }), 'skin', u, {
     vert: 'attribute float aScalp;varying float vSc;varying vec2 vU;', vmain: 'vSc=aScalp;vU=uv;',
-    frag: 'varying vec2 vU;varying float vSc;uniform sampler2D tC,tH,tM;uniform vec3 uSkin,uHair,uMouth,uLipC;uniform vec4 uBrow;uniform float uPal,uCirc,uMot,uVein,uDry,uCrumb,uBlood,uDirt,uBeard,uLipK,uFlush,uHandB;uniform vec3 uWr,uWx;',
+    frag: 'varying vec2 vU;varying float vSc;uniform sampler2D tC,tH,tM;uniform vec3 uSkin,uHair,uMouth,uLipC;uniform vec4 uBrow;uniform float uPal,uCirc,uMot,uVein,uDry,uCrumb,uBlood,uDirt,uBeard,uLipK,uFlush,uHandB,uGrime,uAsh;uniform vec3 uWr,uWx;',
     wrap: 'mix(vec3(.18,.14,.125),vec3(.13,.115,.11),uPal)',
     body: `
       vec3 t=texture2D(tC,vU,1.6).rgb; t*=t; vec3 h=texture2D(tH,vU).rgb,m=texture2D(tM,vU).rgb;   // 色は近似的に線形へ
@@ -71,6 +71,10 @@ export function skinMat(U, part) {
       sk=mix(sk,mix(vec3(.105,.010,.008),vec3(.045,.007,.006),fl),b*min(uBlood,1.)*.93); gR=mix(gR,.38,b*uBlood);
       // 血：自分の手。指先ほど濃く、手首へ向かって流れる（uHandB は一人称の手だけ）
       if(uHandB>.001){ float hl=dot(vec3(abs(vO.x),vO.yz)-uWr,uWx)/.17; float hn=fb(vO*34.+uSeed)*.65+fb(vO*95.+7.)*.35; float hb=ss(.0,.16,hl*.62+hn-1.06+uHandB*.52); sk=mix(sk,mix(vec3(.150,.013,.010),vec3(.050,.008,.007),hn),hb*.92); gR=mix(gR,.34,hb); }
+      // 灰になって残った手：手首のところで、もろもろに欠けている
+      if(uAsh>0.){ float al=dot(vec3(abs(vO.x),vO.yz)-uWr,uWx), an=fb(vO*60.+uSeed)*.6+fb(vO*170.)*.4, ae=al-.012-(an-.5)*.13; if(ae<0.) discard; float cr=ss(.10,.0,abs(fb(vO*48.+7.)-.5)); sk=mix(sk,vec3(.235,.225,.212)*(.70+.6*an),uAsh); sk*=mix(1.,.62,cr*uAsh); sk*=mix(.35,1.,ss(0.,.022,ae)); gR=.95; }
+      // もみ合った時の汚れ：黒ずんだ血と灰。しわや指のあいだに残る（一人称の手だけ）
+      if(uGrime>.001){ float gl=dot(vec3(abs(vO.x),vO.yz)-uWr,uWx)/.17; float gn=fb(vO*30.+uSeed+5.)*.62+fb(vO*92.+2.)*.38; float gk=ss(.0,.16,gn-.80+uGrime*.50+.10*gl); float wt=vn(vO*46.+3.); sk*=1.-min(1.,uGrime*1.2)*vec3(.30,.38,.42); sk=mix(sk,mix(vec3(.082,.020,.013),vec3(.020,.014,.011),ss(.30,.62,wt)),gk*.93); gR=mix(gR,mix(.36,.75,ss(.3,.7,wt)),gk); }
       // 頭皮：生え際は短い毛がまばらに始まるように、縦に長い粒でぼかす
       float sc=ss(.18,.86,vSc+(vn(vec3(vO.x*520.,vO.y*150.,vO.z*300.))-.5)*.62*ss(.0,.2,vSc)); sk=mix(sk,uHair*.8+uSkin*.004,sc*.985); gR=mix(gR,.85,sc);
       diffuseColor.rgb=sk;`,
