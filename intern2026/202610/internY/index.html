@@ -2,19 +2,54 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>internY</title>
-<style>
-  body{ margin:0; min-height:100vh; display:grid; place-items:center;
-        font-family:"Hiragino Kaku Gothic ProN","Yu Gothic",system-ui,sans-serif;
-        background:#0d0f0e; color:#c9cfc8; text-align:center; }
-  h1{ margin:0 0 .5em; color:#b3342d; }
-</style>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0a0c0d">
+<meta name="description" content="体育の授業中、近くに隕石が落ちた。逃げて、振り返る。一人称視点のゾンビホラー。">
+<title>五時間目</title>
+<link rel="stylesheet" href="style.css?v=1">
 </head>
 <body>
-  <main>
-    <h1>internY</h1>
-    <p>ゾンビホラー作品、準備中。</p>
-  </main>
+<canvas id="cv"></canvas>
+<div id="clock"></div>
+<div id="sub"></div>
+<div id="hint"></div>
+<div id="phone"><div class="scr"><div class="from"></div><div class="msgs"></div></div></div>
+<div id="pad">
+  <button data-k="up" aria-label="見上げる"><i>︿</i><span>見上げる</span></button>
+  <button data-k="left" aria-label="左を見る"><i>◀</i></button>
+  <button data-k="fwd" aria-label="進む"><i>▲</i><span>進む</span></button>
+  <button data-k="right" aria-label="右を見る"><i>▶</i></button>
+  <button data-k="down" aria-label="見下ろす"><i>﹀</i><span>見下ろす</span></button>
+  <button data-k="back" aria-label="振り返る"><i>↻</i><span>振り返る</span></button>
+</div>
+<div id="credits"></div>
+<button id="menuBtn" aria-label="メニュー">≡</button>
+<button id="skip">とばす ▷</button>
+
+<section id="title">
+  <h1>五時間目</h1>
+  <div class="count"></div>
+  <nav>
+    <button id="start">はじめる</button>
+    <button id="cfgBtn">設定</button>
+  </nav>
+  <p class="warn">ホラー作品です。突然の大きな音・点滅・流血の表現があります。<br>苦手な方は「設定」で控えめにできます。イヤホン推奨。</p>
+</section>
+<section id="cfg" hidden>
+  <div class="box">
+    <h2>設定</h2>
+    <label>音量 <input type="range" id="vol" min="0" max="1" step=".05"></label>
+    <label class="ck"><input type="checkbox" id="gentle"> 驚かせを控えめにする（音・揺れ・点滅を弱める）</label>
+    <div class="row" id="ingame"><button id="toTitle">タイトルへ戻る</button></div>
+    <div class="row"><button id="reset">記録を消して1周目から</button></div>
+    <div class="row"><button id="cfgClose" class="main">とじる</button></div>
+    <p>操作：画面のボタン、または矢印キー（↑進む ↓振り返る ←→）と W / S（見上げる・見下ろす）</p>
+  </div>
+</section>
+<noscript>JavaScript を有効にしてください。</noscript>
+<script type="module" src="js/main.js?v=1"></script>
 </body>
 </html>

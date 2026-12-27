@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>キャラクター確認画面｜五時間目</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#17181a;color:#e4e2dc;font:13px/1.5 system-ui,"Hiragino Sans","Noto Sans JP",sans-serif;overflow:hidden}
+#view{position:fixed;inset:0 330px 0 0}canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#panel{position:fixed;top:0;right:0;bottom:0;width:330px;overflow:auto;padding:14px 16px 40px;background:#202225;border-left:1px solid #33363a}
+h1{font-size:14px;margin:0 0 10px;font-weight:600}details{border-top:1px solid #33363a;padding:8px 0}summary{cursor:pointer;font-weight:600;padding:3px 0}
+label{display:grid;grid-template-columns:96px 1fr 42px;gap:8px;align-items:center;margin:5px 0}label.w{grid-template-columns:96px 1fr}output{text-align:right;font-variant-numeric:tabular-nums;color:#b9b6ad}
+input[type=range]{width:100%;accent-color:#c8604a;min-width:0}select,button{font:inherit;color:inherit;background:#2c2f33;border:1px solid #44484d;border-radius:5px;padding:5px 8px;min-height:32px}select{width:100%}button{cursor:pointer}button:hover{background:#383c41}button.on{background:#7d3427;border-color:#a8493a}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin:7px 0}.row button{flex:1 1 auto}input[type=color]{width:100%;height:30px;border:1px solid #44484d;background:none;border-radius:5px;padding:2px}
+#stage{color:#d89a87}#info{position:fixed;left:12px;bottom:10px;color:#a4a29b;font-size:12px;pointer-events:none;white-space:pre}#names{position:fixed;left:0;right:330px;top:10px;display:flex;justify-content:space-around;pointer-events:none;color:#b9b6ad}
+:focus-visible{outline:2px solid #e8a08e;outline-offset:1px}
+@media(max-width:760px){#view{inset:0 0 46% 0}#panel{top:54%;width:100%;border-left:0;border-top:1px solid #33363a}#info{bottom:47%}#names{right:0}}
+</style>
+</head>
+<body>
+<div id="view"><canvas id="cv"></canvas></div><div id="names"></div><div id="info"></div>
+<div id="panel"><h1>キャラクター確認画面</h1><div id="ui">読み込み中…</div></div>
+<script type="module" src="js/viewer.js"></script>
+</body>
+</html>
