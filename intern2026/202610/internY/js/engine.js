@@ -137,7 +137,7 @@ export class Game {
   setHands({ decay, blood, claw, dot, grime }) { const U = this.hu; if (blood === 0 && grime == null) grime = 0; if (grime != null) U.uGrime.value = grime; if (decay != null) applyInfection(U, decay); if (blood != null) U.uBlood.value = U.uHandB.value = blood; if (dot != null) this.dot.visible = dot; if (claw != null) this.grip = claw ? .75 : .22; U.uDirt.value = .1 + U.uDecay.value * .8; for (const h of this.hn) h.userData.v.curl(this.grip); }
 
   // 握っていた相手の手だけが残る。灰でできていて、crumble() でくずれる
-  leftHand(type) { const U = skinUniforms(CAST[type]); applyInfection(U, .5); U.uAsh.value = .9; const v = new ViewHand('R', U, type), h = new T.Group(); h.add(v.root); v.curl(.55); h.position.set(.052, -.058, -.318); h.rotation.set(-.30, PI - .15, .42); this.hg.add(h); const end = () => { h.removeFromParent(); }; const g = this, tk = this.token; this._lh = end; return { h, async crumble() { sfx.crumble(null, .6, 2); await g.tween(2, k => { U.uGone.value = k * .85; const p = h.getWorldPosition(V()); g.dust.emit(p.x, p.y, p.z, 3, { r: .05, s: .08, up: .05, g: 1.2 }); }, 'lin'); end(); } }; }
+  leftHand(type) { const U = skinUniforms(CAST[type]); applyInfection(U, .5); U.uAsh.value = .5; const v = new ViewHand('R', U, type), h = new T.Group(); h.add(v.root); v.curl(.28); h.position.set(.052, -.058, -.318); h.rotation.set(-.30, PI - .15, .42); this.hg.add(h); const end = () => { h.removeFromParent(); }; const g = this, tk = this.token; this._lh = end; return { h, async crumble() { sfx.crumble(null, .6, 2); await g.tween(2, k => { U.uGone.value = k * .85; const p = h.getWorldPosition(V()); g.dust.emit(p.x, p.y, p.z, 3, { r: .05, s: .08, up: .05, g: 1.2 }); }, 'lin'); end(); } }; }
 
   // ---------- 毎フレーム ----------
   tick(dt) {
