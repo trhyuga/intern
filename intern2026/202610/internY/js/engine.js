@@ -103,7 +103,7 @@ export class Game {
     // 手のひらの小さな赤い点（刺し跡）
     const dot = new T.Mesh(new T.CircleGeometry(.0026, 16), new T.MeshBasicMaterial({ color: '#5e0f0c', transparent: true, opacity: .85 })); dot.position.set(.004, .052, this.hn[1].userData.v.palmZ + .0006); this.hn[1].add(dot); this.dot = dot; dot.visible = false; this.hg.visible = false;
   }
-  setHands({ decay, blood, claw, dot }) { const U = this.hu; if (decay != null) applyInfection(U, decay); if (blood != null) U.uBlood.value = blood; if (dot != null) this.dot.visible = dot; if (claw != null) this.grip = claw ? .75 : .22; U.uDirt.value = .1 + U.uDecay.value * .8; for (const h of this.hn) h.userData.v.curl(this.grip); }
+  setHands({ decay, blood, claw, dot }) { const U = this.hu; if (decay != null) applyInfection(U, decay); if (blood != null) U.uBlood.value = U.uHandB.value = blood; if (dot != null) this.dot.visible = dot; if (claw != null) this.grip = claw ? .75 : .22; U.uDirt.value = .1 + U.uDecay.value * .8; for (const h of this.hn) h.userData.v.curl(this.grip); }
 
   // ---------- 毎フレーム ----------
   tick(dt) {
@@ -224,6 +224,14 @@ export class Game {
   }
   async aim(y) { let d = y - this.base; d = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(d) < .02) { this.base = y; this.yaw = y; return; } const a = this.base; await this.tween(Math.min(.8, .25 + Math.abs(d) * .3), k => { this.base = this.yaw = a + d * k; }); }
   async walk(x, z, sp = 2.5, h = {}) { const a = this.pos.clone(), y1 = h.y ?? this.pos.y, L = Math.hypot(x - a.x, z - a.z), run = sp > 4, st = run ? 1.25 : .82; let n = 0; await this.tween(L / sp, k => { this.pos.set(lerp(a.x, x, k), lerp(a.y, y1, k), lerp(a.z, z, k)); const d = k * L; this.bob = -Math.abs(Math.sin(d / st * PI)) * (run ? .055 : .028); this.roll = Math.sin(d / st * PI) * (run ? .012 : .005); if (d / st > n + .5) { n++; sfx.step(null, this.zone && this.zone.wet && (this.pos.z < -22 && this.pos.z > -33 || this.pos.z < -7.5 && this.pos.z > -13.5) ? 'wet' : this.foot, run); if (run && n % 3 == 0) sfx.breath(null, .1); } }, 'lin'); this.bob = 0; this.roll = 0; }
+  // 動いてはいけない時間。何か押すと h.fail。押さずにいれば true
+  async still(s, h = {}) { this.hint(h.hint || 'うごくな'); await this.wait(1.1); const k = await this.key(['fwd', 'back', 'up', 'down'], null, s); this.hint(''); if (k == null) return true; if (h.fail) await h.fail(k); return false; }
+  // 振り返ってはいけない一歩。振り返ると、顔がある
+  async unseen(x, z, h = {}) {
+    await this.aim(Math.atan2(-(x - this.pos.x), -(z - this.pos.z))); sfx.breath(this.rel(-.5, .2), .5, 1); this.hint(h.hint || 'ふりむくな'); const k = await this.key(['fwd', 'back'], null); this.hint('');
+    if (k == 'back') { await this.turn('back', .3); await this.faceUp(h.type || 'man', { hit: 'c', dist: .42 }); this.u.black.value = 1; await this.wait(.8); this.look = 'front'; this.yaw = this.base; this._yl = 0; this.u.black.value = 0; }
+    await this.walk(x, z, h.sp || 1.5, h); return k == 'fwd';
+  }
   // 指定の動きをするまで進めない（要所）
   async must(k, h = {}, hint) { if (hint) this.hint(hint); for (; ;) { const q = await this.key(h.only && this.look != 'down' && this.look != 'up' ? [k] : h.only ? [...new Set([k, 'back'])] : this.allowed(h, false), h.only || this.look == 'front' ? k : 'back'); await this.looked(q, h); if (this.look == k) break; } this.hint(''); this._h = h; }
   async front(h = {}) { if (this.look == 'front') return; if (this._h && this._h.frontPre && !h.frontPre) { h = { ...h, frontPre: this._h.frontPre }; this._h = null; } for (; ;) { const q = await this.key(h.only ? ['back'] : ['back', 'up', 'down'], 'back'); await this.looked(q, h); if (this.look == 'front') break; } }

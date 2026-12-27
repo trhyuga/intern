@@ -10,7 +10,7 @@ import * as X from './story3.js';
 
 const LOOPS = [...PART1, ...PART2];
 // 周を重ねるほど、場面が増えて長くなる（何周目の、何番目に差しこむか）
-for (const [n, i, f] of [[2, 3, X.quietHall], [3, 1, X.farHuman], [4, 1, X.broadcast], [4, 2, g => X.seats(g, 4)], [5, 2, X.home], [6, 1, X.calls], [6, 3, g => X.seats(g, 6)], [7, 2, X.curtains], [8, 1, X.names], [9, 1, X.streetTruth], [9, 3, X.wayHome], [10, 5, X.infirm10], [10, 6, X.mirror10]]) LOOPS[n - 1].splice(i, 0, f);
+for (const [n, i, f] of [[2, 3, X.quietHall], [3, 1, X.farHuman], [4, 1, X.broadcast], [4, 2, g => X.seats(g, 4)], [5, 2, X.home], [6, 1, X.calls], [6, 2, g => X.seats(g, 6)], [7, 2, X.curtains], [8, 2, X.names], [9, 1, X.streetTruth], [9, 3, X.wayHome], [10, 3, X.old10], [10, 5, X.gym10], [10, 6, X.infirm10], [10, 8, X.mirror10]]) LOOPS[n - 1].splice(i, 0, f);
 const KEY = 'internY.v1', $ = q => document.querySelector(q);
 let S = { loop: 1, scene: 0, cleared: 0, vol: .9, gentle: false, bri: 1, motion: false, grain: false, bgm: 1, amb: 1, se: 1 }; try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { } S.loop = Math.min(10, Math.max(1, S.loop | 0)); S.scene = Math.max(0, S.scene | 0);
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } };
