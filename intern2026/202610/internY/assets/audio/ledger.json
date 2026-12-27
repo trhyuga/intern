@@ -1,5 +1,5 @@
 {
- "source": "依頼者が用意した音素材集 第1弾（説明書に「今回のゲーム用のオリジナル生成音源」と記載）",
+ "source": "依頼者が用意した音素材集 第1弾（説明書に「今回のゲーム用のオリジナル生成音源」と記載）。足音と羽音は、その後に届いた再生成パッチのもの",
  "license": "未確認。公開前に、生成に使ったサービスの利用条件を確かめること",
  "listening": "試聴はしていない。波形の計測だけで採否を決めた",
  "assets": [
@@ -15,58 +15,6 @@
    "peak_dbfs": -16.1,
    "rms_dbfs": -30.0,
    "pack_gain_db": 28.3
-  },
-  {
-   "id": "sfx_step_sand",
-   "file": null,
-   "category": "sfx",
-   "used": false,
-   "where": "不採用：増幅が大きく雑音が中心で、足音・羽音の立ち上がりや音域が波形から確認できなかった。合成音で代用",
-   "loop_seconds": null,
-   "crossfade_seconds": null,
-   "seconds": 0.28,
-   "peak_dbfs": -12.5,
-   "rms_dbfs": -25.0,
-   "pack_gain_db": 42.1
-  },
-  {
-   "id": "sfx_step_tile",
-   "file": null,
-   "category": "sfx",
-   "used": false,
-   "where": "不採用：増幅が大きく雑音が中心で、足音・羽音の立ち上がりや音域が波形から確認できなかった。合成音で代用",
-   "loop_seconds": null,
-   "crossfade_seconds": null,
-   "seconds": 0.28,
-   "peak_dbfs": -13.9,
-   "rms_dbfs": -25.0,
-   "pack_gain_db": 42.8
-  },
-  {
-   "id": "sfx_step_wood",
-   "file": null,
-   "category": "sfx",
-   "used": false,
-   "where": "不採用：増幅が大きく雑音が中心で、足音・羽音の立ち上がりや音域が波形から確認できなかった。合成音で代用",
-   "loop_seconds": null,
-   "crossfade_seconds": null,
-   "seconds": 0.28,
-   "peak_dbfs": -13.9,
-   "rms_dbfs": -25.0,
-   "pack_gain_db": 42.8
-  },
-  {
-   "id": "sfx_step_asphalt",
-   "file": null,
-   "category": "sfx",
-   "used": false,
-   "where": "不採用：増幅が大きく雑音が中心で、足音・羽音の立ち上がりや音域が波形から確認できなかった。合成音で代用",
-   "loop_seconds": null,
-   "crossfade_seconds": null,
-   "seconds": 0.28,
-   "peak_dbfs": -14.4,
-   "rms_dbfs": -25.0,
-   "pack_gain_db": 43.0
   },
   {
    "id": "sfx_ball_bounce",
@@ -93,19 +41,6 @@
    "peak_dbfs": -9.0,
    "rms_dbfs": -35.1,
    "pack_gain_db": -2.9
-  },
-  {
-   "id": "sfx_insects_pass",
-   "file": null,
-   "category": "sfx",
-   "used": false,
-   "where": "不採用：増幅が大きく雑音が中心で、足音・羽音の立ち上がりや音域が波形から確認できなかった。合成音で代用",
-   "loop_seconds": null,
-   "crossfade_seconds": null,
-   "seconds": 2.055,
-   "peak_dbfs": -9.0,
-   "rms_dbfs": -26.4,
-   "pack_gain_db": 40.2
   },
   {
    "id": "sfx_water_drop",
@@ -236,6 +171,151 @@
    "peak_dbfs": -6.8,
    "rms_dbfs": -24.0,
    "pack_gain_db": 2.1
+  },
+  {
+   "id": "sfx_step_sand",
+   "file": "step_sand_1.mp3",
+   "category": "sfx",
+   "used": true,
+   "where": "土（校庭）",
+   "edit": "75Hz以下を削り、接地の瞬間を頭にそろえて最長0.36秒に切り、大きさをそろえた",
+   "source_seconds": 0.43,
+   "source_peak_dbfs": -3.3,
+   "source_rms_dbfs": -18.0
+  },
+  {
+   "id": "sfx_step_sand_02",
+   "file": "step_sand_2.mp3",
+   "category": "sfx",
+   "used": true,
+   "where": "土（校庭）",
+   "edit": "75Hz以下を削り、接地の瞬間を頭にそろえて最長0.36秒に切り、大きさをそろえた",
+   "source_seconds": 0.56,
+   "source_peak_dbfs": -3.0,
+   "source_rms_dbfs": -24.6
+  },
+  {
+   "id": "sfx_step_sand_03",
+   "file": "step_sand_3.mp3",
+   "category": "sfx",
+   "used": true,
+   "where": "土（校庭）",
+   "edit": "75Hz以下を削り、接地の瞬間を頭にそろえて最長0.36秒に切り、大きさをそろえた",
+   "source_seconds": 0.29,
+   "source_peak_dbfs": -3.0,
+   "source_rms_dbfs": -26.3
+  },
+  {
+   "id": "sfx_step_tile",
+   "file": "step_tile_1.mp3",
+   "category": "sfx",
+   "used": true,
+   "where": "タイル・廊下（少し低くする）・ぬれた床",
+   "edit": "75Hz以下を削り、接地の瞬間を頭にそろえて最長0.36秒に切り、大きさをそろえた",
+   "source_seconds": 0.48,
+   "source_peak_dbfs": -3.0,
+   "source_rms_dbfs": -28.6
+  },
+  {
+   "id": "sfx_step_tile_02",
+   "file": "step_tile_2.mp3",
+   "category": "sfx",
+   "used": true,
+   "where": "タイル・廊下（少し低くする）・ぬれた床",
+   "edit": "75Hz以下を削り、接地の瞬間を頭にそろえて最長0.36秒に切り、大きさをそろえた",
+   "source_seconds": 0.55,
+   "source_peak_dbfs": -3.0,
+   "source_rms_dbfs": -23.7
+  },
+  {
+   "id": "sfx_step_tile_03",
+   "file": "step_tile_3.mp3",
+   "category": "sfx",
+   "used": true,
+   "where": "タイル・廊下（少し低くする）・ぬれた床",
+   "edit": "75Hz以下を削り、接地の瞬間を頭にそろえて最長0.36秒に切り、大きさをそろえた",
+   "source_seconds": 0.57,
+   "source_peak_dbfs": -3.0,
+   "source_rms_dbfs": -23.2
+  },
+  {
+   "id": "sfx_step_wood",
+   "file": "step_wood_1.mp3",
+   "category": "sfx",
+   "used": true,
+   "where": "体育館の床",
+   "edit": "75Hz以下を削り、接地の瞬間を頭にそろえて最長0.36秒に切り、大きさをそろえた",
+   "source_seconds": 0.58,
+   "source_peak_dbfs": -3.0,
+   "source_rms_dbfs": -22.0
+  },
+  {
+   "id": "sfx_step_wood_02",
+   "file": "step_wood_2.mp3",
+   "category": "sfx",
+   "used": true,
+   "where": "体育館の床",
+   "edit": "75Hz以下を削り、接地の瞬間を頭にそろえて最長0.36秒に切り、大きさをそろえた",
+   "source_seconds": 0.61,
+   "source_peak_dbfs": -3.0,
+   "source_rms_dbfs": -25.8
+  },
+  {
+   "id": "sfx_step_wood_03",
+   "file": "step_wood_3.mp3",
+   "category": "sfx",
+   "used": true,
+   "where": "体育館の床",
+   "edit": "75Hz以下を削り、接地の瞬間を頭にそろえて最長0.36秒に切り、大きさをそろえた",
+   "source_seconds": 0.49,
+   "source_peak_dbfs": -3.0,
+   "source_rms_dbfs": -21.0
+  },
+  {
+   "id": "sfx_step_asphalt",
+   "file": "step_asphalt_1.mp3",
+   "category": "sfx",
+   "used": true,
+   "where": "道路・橋・屋上",
+   "edit": "75Hz以下を削り、接地の瞬間を頭にそろえて最長0.36秒に切り、大きさをそろえた",
+   "source_seconds": 0.61,
+   "source_peak_dbfs": -3.0,
+   "source_rms_dbfs": -28.5
+  },
+  {
+   "id": "sfx_step_asphalt_02",
+   "file": "step_asphalt_2.mp3",
+   "category": "sfx",
+   "used": true,
+   "where": "道路・橋・屋上",
+   "edit": "75Hz以下を削り、接地の瞬間を頭にそろえて最長0.36秒に切り、大きさをそろえた",
+   "source_seconds": 0.61,
+   "source_peak_dbfs": -3.0,
+   "source_rms_dbfs": -29.1
+  },
+  {
+   "id": "sfx_step_asphalt_03",
+   "file": "step_asphalt_3.mp3",
+   "category": "sfx",
+   "used": true,
+   "where": "道路・橋・屋上",
+   "edit": "75Hz以下を削り、接地の瞬間を頭にそろえて最長0.36秒に切り、大きさをそろえた",
+   "source_seconds": 0.61,
+   "source_peak_dbfs": -3.0,
+   "source_rms_dbfs": -27.0
+  },
+  {
+   "id": "sfx_insects_pass",
+   "file": "insects.mp3",
+   "category": "sfx",
+   "used": true,
+   "where": "虫の群れ（合成の羽音に重ねる）",
+   "edit": "急に大きくなる7秒台を除いた6.4秒を使い、音量の波をならした",
+   "loop_seconds": 6.2,
+   "crossfade_seconds": 0.8,
+   "source_seconds": 8.0,
+   "source_peak_dbfs": -3.0,
+   "source_rms_dbfs": -32.5
   }
  ]
 }
