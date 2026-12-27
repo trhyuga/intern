@@ -34,6 +34,8 @@
   <div class="count"></div>
   <nav>
     <button id="start">はじめる</button>
+    <button id="loadBtn">セーブデータ</button>
+    <button id="loopBtn">周をえらぶ</button>
     <button id="cfgBtn">設定</button>
   </nav>
   <p class="warn">ホラー作品です。突然の大きな音・点滅・流血の表現があります。<br>苦手な方は「設定」で控えめにできます。イヤホン推奨。</p>
@@ -49,13 +51,22 @@
     <label>明るさ <input type="range" id="bri" min=".7" max="1.7" step=".05"></label>
     <label class="ck"><input type="checkbox" id="motion"> 画面の揺れをへらす（酔いやすい方に）</label>
     <label class="ck"><input type="checkbox" id="grain"> 画面のざらつき・舞う粒を消す</label>
-    <div class="row" id="ingame"><button id="toTitle">タイトルへ戻る</button></div>
-    <div class="row"><button id="reset">記録を消して1周目から</button></div>
+    <div class="row" id="ingame"><button id="saveBtn">ここまでをセーブする</button><button id="loadBtn2">セーブデータを読みこむ</button><button id="loopBtn2">周をえらぶ</button><button id="toTitle">タイトルへ戻る</button></div>
+    <div class="row"><button id="reset">進みぐあいを消して1周目から</button></div>
     <div class="row"><button id="cfgClose" class="main">とじる</button></div>
     <p>操作：画面のボタン、または矢印キー（↑進む ↓振り返る ←→）と W / S（見上げる・見下ろす）</p>
   </div>
 </section>
+<section id="sav" hidden>
+  <div class="box">
+    <h2></h2>
+    <p class="lead"></p>
+    <div class="list"></div>
+    <div class="row"><button id="savClose" class="main">とじる</button></div>
+  </div>
+</section>
+<div id="toast"></div>
 <noscript>JavaScript を有効にしてください。</noscript>
-<script type="module" src="js/main.js?v=1"></script>
+<script type="module" src="js/main.js?v=2"></script>
 </body>
 </html>

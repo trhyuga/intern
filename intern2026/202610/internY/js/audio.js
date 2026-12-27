@@ -5,29 +5,46 @@
 // ============================================================
 let C = null, master, comp, sfxB, ambB, musB, rev, revG, dly, noiseBuf, brownBuf;
 let vol = .9, gentle = false, hbpm = 0, sw = null, swv = 0, layB, outN; const R = Math.random, lv = { b: 1, a: 1, s: 1, da: 1, dm: 1, talk: 1 }, PURSUIT = 27.06;
+let want = true, sus = false, stuck = false, chk = null, spc = [2.2, 2.6], ambD = 0, songR = null;   // want=鳴らしたい / sus=止まったかもしれない / stuck=起こしても動かなかった
 const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const lis = { x: 0, z: 0, yaw: 0 };
 export const A = {
   get ctx() { return C; }, get tap() { return outN; }, get state() { return { layers: Object.keys(layers).map(k => [k, +layers[k].v.toFixed(2)]), files: Object.keys(buf).filter(has), song: !!song, hbpm }; }, get ready() { return !!C && C.state == 'running'; },
-  init() {
-    if (C) { if (C.state != 'running') C.resume(); return; } const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; C = new AC();
-    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { }
-    master = C.createGain(); master.gain.value = vol; comp = C.createDynamicsCompressor(); comp.threshold.value = -10; comp.ratio.value = 7; comp.attack.value = .002; comp.release.value = .18; master.connect(comp); { const lim = C.createWaveShaper(), n = 2049, c = new Float32Array(n); for (let i = 0; i < n; i++) { const x = (i / (n - 1) * 2 - 1) * 2, a = Math.abs(x); c[i] = Math.sign(x) * (a < .45 ? a : .45 + .25 * Math.tanh((a - .45) / .25)); } lim.curve = c; const h = C.createGain(); h.gain.value = .5; comp.connect(h); h.connect(lim); lim.connect(C.destination); outN = lim; }   // 重なっても割れないよう、上限をゆるやかに丸める
-    sfxB = C.createGain(); ambB = C.createGain(); musB = C.createGain(); ambB.gain.value = .56; musB.gain.value = .75; for (const b of [sfxB, ambB, musB]) b.connect(master); layB = C.createGain(); layB.connect(musB); A.levels(lv.b, lv.a, lv.s); ['ball_bounce', 'door_slide', 'water_drop', 'light_off', 'zombie_breath', 'mirror_reveal'].forEach(k => load('sfx_' + k)); for (const m of ['sand', 'tile', 'wood', 'asphalt']) for (let i = 1; i < 4; i++) load('step_' + m + '_' + i);
-    noiseBuf = C.createBuffer(1, C.sampleRate * 3, C.sampleRate); brownBuf = C.createBuffer(1, C.sampleRate * 3, C.sampleRate); let l = 0; const a = noiseBuf.getChannelData(0), b = brownBuf.getChannelData(0); for (let i = 0; i < a.length; i++) { a[i] = R() * 2 - 1; l = (l + .02 * a[i]) / 1.02; b[i] = l * 3.4; }
-    rev = C.createConvolver(); revG = C.createGain(); revG.gain.value = .3; A.space(2.2, 2.6); revG.connect(rev); rev.connect(master); sfxB.connect(revG); const mr = C.createGain(); mr.gain.value = .9; musB.connect(mr); mr.connect(revG); C.resume();
+  init() { if (C) { A.heal(true); return; } build(); },
+  suspend() { want = false; if (C) { sus = true; try { C.suspend().catch(() => { }); } catch (e) { } } },
+  resume() { want = true; A.heal(false); },
+  // 別のアプリから戻った時など、止まった音を起こす。user=画面にふれた時（この時だけ、作り直しもできる）
+  heal(user) {
+    if (!C || !want || (!sus && C.state == 'running')) return; sus = true;
+    if (user && (stuck || C.state == 'closed')) { rebuild(); return; }
+    try { const p = C.resume(); p && p.catch && p.catch(() => { }); } catch (e) { }
+    clearTimeout(chk); const c = C, t = c.currentTime; chk = setTimeout(() => { if (c !== C || !want || document.hidden) return; if (C.state == 'running' && C.currentTime > t + .02) { sus = stuck = false; A.onsound && A.onsound(true); } else { if (user) stuck = true; A.onsound && A.onsound(false); } }, 500);
   },
   levels(b, a, s) { lv.b = b; lv.a = a; lv.s = s; if (C) { sfxB.gain.setTargetAtTime(s, C.currentTime, .1); A.duck(lv.da, .1); A.duckMus(lv.dm, .1); } },
   // 緊張の度合いに合わせた曲の出入り。会話中は下げ、洗面所と曲の演奏中は鳴らさない
   director({ dread = 0, talk, quiet, t = 0 }) { if (!C || C.state != 'running') return; const h = sm(88, 116, hbpm), cut = quiet || song ? 0 : 1, wave = .35 + .65 * sm(-.25, .35, Math.sin(t * .075 + 1)); const u = .62 * sm(.22, .6, dread) * (1 - h) * cut * wave, p = .6 * h * sm(.1, .4, dread) * cut; lay('bgm_unease', u, 32, 2.5); lay('bgm_pursuit', p, PURSUIT, .06); const k = talk ? .5 : 1; if (k != lv.talk) { lv.talk = k; layB.gain.setTargetAtTime(k, C.currentTime, talk ? .25 : .9); } },
   // 虫の群れ：位置と密度に合わせて鳴り続ける羽音
   swarm(x, z, v) { if (!C) return; swv = v; if (!sw) { if (v < .02) return; sw = hive(); } const dx = x - lis.x, dz = z - lis.z, d = Math.hypot(dx, dz), a = Math.atan2(-dx, -dz) - lis.yaw; sw.g.gain.setTargetAtTime(v * .5 / (1 + d * .07), C.currentTime, .35); sw.f.frequency.setTargetAtTime(1500 + 5200 / (1 + d * .08), C.currentTime, .3); if (sw.p) sw.p.pan.setTargetAtTime(Math.max(-1, Math.min(1, -Math.sin(a) * Math.min(1, d / 4))), C.currentTime, .12); },
-  pre(id) { load(id); }, space(len = 2, dec = 3, wet) { if (!C) return; const n = Math.floor(C.sampleRate * len), b = C.createBuffer(2, n, C.sampleRate); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (R() * 2 - 1) * Math.pow(1 - i / n, dec); } rev.buffer = b; if (wet != null) revG.gain.setTargetAtTime(wet, C.currentTime, .2); },
+  pre(id) { load(id); }, space(len = 2, dec = 3, wet) { spc = [len, dec, wet]; if (!C) return; const n = Math.floor(C.sampleRate * len), b = C.createBuffer(2, n, C.sampleRate); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (R() * 2 - 1) * Math.pow(1 - i / n, dec); } rev.buffer = b; if (wet != null) revG.gain.setTargetAtTime(wet, C.currentTime, .2); },
   setVol(v) { vol = v; if (C) master.gain.setTargetAtTime(v, C.currentTime, .05); }, setGentle(v) { gentle = v; },
-  suspend() { C && C.suspend(); }, resume() { C && C.resume(); },
   listener(x, z, yaw) { lis.x = x; lis.z = z; lis.yaw = yaw; },
   duck(v, t = .3) { lv.da = v; if (C) { ambB.gain.setTargetAtTime(.56 * v * lv.a, C.currentTime, t); } }, duckMus(v, t = .5) { lv.dm = v; if (C) musB.gain.setTargetAtTime(.75 * v * lv.b, C.currentTime, t); },
 };
+// 音の出口を組み立てる
+function build() {
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; C = new AC(); const me = C; C.onstatechange = () => { if (me === C && me.state != 'running') sus = true; };
+
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { }
+    master = C.createGain(); master.gain.value = vol; comp = C.createDynamicsCompressor(); comp.threshold.value = -10; comp.ratio.value = 7; comp.attack.value = .002; comp.release.value = .18; master.connect(comp); { const lim = C.createWaveShaper(), n = 2049, c = new Float32Array(n); for (let i = 0; i < n; i++) { const x = (i / (n - 1) * 2 - 1) * 2, a = Math.abs(x); c[i] = Math.sign(x) * (a < .45 ? a : .45 + .25 * Math.tanh((a - .45) / .25)); } lim.curve = c; const h = C.createGain(); h.gain.value = .5; comp.connect(h); h.connect(lim); lim.connect(C.destination); outN = lim; }   // 重なっても割れないよう、上限をゆるやかに丸める
+    sfxB = C.createGain(); ambB = C.createGain(); musB = C.createGain(); ambB.gain.value = .56; musB.gain.value = .75; for (const b of [sfxB, ambB, musB]) b.connect(master); layB = C.createGain(); layB.connect(musB); A.levels(lv.b, lv.a, lv.s); ['ball_bounce', 'door_slide', 'water_drop', 'light_off', 'zombie_breath', 'mirror_reveal'].forEach(k => load('sfx_' + k)); for (const m of ['sand', 'tile', 'wood', 'asphalt']) for (let i = 1; i < 4; i++) load('step_' + m + '_' + i);
+    noiseBuf = C.createBuffer(1, C.sampleRate * 3, C.sampleRate); brownBuf = C.createBuffer(1, C.sampleRate * 3, C.sampleRate); let l = 0; const a = noiseBuf.getChannelData(0), b = brownBuf.getChannelData(0); for (let i = 0; i < a.length; i++) { a[i] = R() * 2 - 1; l = (l + .02 * a[i]) / 1.02; b[i] = l * 3.4; }
+    rev = C.createConvolver(); revG = C.createGain(); revG.gain.value = .3; A.space(...spc); revG.connect(rev); rev.connect(master); sfxB.connect(revG); const mr = C.createGain(); mr.gain.value = .9; musB.connect(mr); mr.connect(revG); C.resume();
+}
+// 起こしても動かない時は、出口ごと作り直して、鳴っていた環境音と曲をはじめから鳴らす
+function rebuild() {
+  const old = C, am = amb.list ? [ambName, ambD] : null, sg = songR; stopAmbient(); stopSong(.1); for (const k in layers) { halt(layers[k], .1); delete layers[k]; } if (sw) halt(sw.l, .1); sw = null; old.onstatechange = null; try { old.close().catch(() => { }); } catch (e) { }
+  stuck = false; build(); A.setVol(vol); if (am) ambient(...am); if (sg) songs[sg[0]](...sg[1]);
+}
 const now = () => C.currentTime;
 // ---------- 素材 ----------
 const buf = {}, LONG = [];
@@ -40,7 +57,7 @@ function looper(id, len, xf, dst) { const g = C.createGain(); g.gain.value = 0; 
 const level = (l, v, t) => { if (Math.abs(l.v - v) < .004) return; l.v = v; l.g.gain.setTargetAtTime(v, now(), t); };
 const halt = (l, t = .5) => { l.on = false; clearTimeout(l.tm); l.g.gain.setTargetAtTime(0, now(), t); setTimeout(() => { l.src.forEach(x => { try { x.s.stop(); } catch (e) { } }); l.g.disconnect(); }, t * 5000); };
 function lay(id, v, len, xf) { const l = layers[id]; if (v > .01) { if (!l) layers[id] = looper(id, len, xf, layB); level(layers[id], v, 1.6); l && (l.z = 0); } else if (l) { level(l, 0, 1.2); l.z = (l.z || 0) + 1; if (l.z > 30) { halt(l); delete layers[id]; } } }
-function hive() { const g = C.createGain(), f = C.createBiquadFilter(), h = C.createBiquadFilter(); g.gain.value = 0; f.type = 'lowpass'; h.type = 'highpass'; h.frequency.value = 260; h.connect(f); f.connect(g); const p = C.createStereoPanner ? C.createStereoPanner() : null; if (p) { g.connect(p); p.connect(sfxB); } else g.connect(sfxB); for (let i = 0; i < 9; i++) { const o = C.createOscillator(), a = C.createGain(), l = C.createOscillator(), lg = C.createGain(), m = C.createOscillator(), mg = C.createGain(); o.type = 'sawtooth'; o.frequency.value = 165 + i * 13 + R() * 20; l.frequency.value = .3 + R() * 1.7; lg.gain.value = 9 + R() * 16; l.connect(lg); lg.connect(o.frequency); a.gain.value = .13; m.frequency.value = .23 + R() * .9; mg.gain.value = .11; m.connect(mg); mg.connect(a.gain); o.connect(a); a.connect(h); [o, l, m].forEach(x => x.start()); } const q = C.createGain(); q.gain.value = 1; q.connect(h); level(looper('insects', 6.2, .8, q), 2.2, .6); return { g, f, p }; }   // 素材の羽音を合成の羽音に重ねる
+function hive() { const g = C.createGain(), f = C.createBiquadFilter(), h = C.createBiquadFilter(); g.gain.value = 0; f.type = 'lowpass'; h.type = 'highpass'; h.frequency.value = 260; h.connect(f); f.connect(g); const p = C.createStereoPanner ? C.createStereoPanner() : null; if (p) { g.connect(p); p.connect(sfxB); } else g.connect(sfxB); for (let i = 0; i < 9; i++) { const o = C.createOscillator(), a = C.createGain(), l = C.createOscillator(), lg = C.createGain(), m = C.createOscillator(), mg = C.createGain(); o.type = 'sawtooth'; o.frequency.value = 165 + i * 13 + R() * 20; l.frequency.value = .3 + R() * 1.7; lg.gain.value = 9 + R() * 16; l.connect(lg); lg.connect(o.frequency); a.gain.value = .13; m.frequency.value = .23 + R() * .9; mg.gain.value = .11; m.connect(mg); mg.connect(a.gain); o.connect(a); a.connect(h); [o, l, m].forEach(x => x.start()); } const q = C.createGain(); q.gain.value = 1; q.connect(h); const l = looper('insects', 6.2, .8, q); level(l, 2.2, .6); return { g, f, p, l }; }   // 素材の羽音を合成の羽音に重ねる
 // 位置つきの出口。p={x,z} か {pan,dist}。後ろの音はこもらせる
 function out(p, bus) {
   const g = C.createGain(); if (!p) { g.connect(bus || sfxB); return g; } let pan = p.pan || 0, dist = p.dist || 1, front = 1; if (p.x != null) { const dx = p.x - lis.x, dz = p.z - lis.z; dist = Math.hypot(dx, dz); const a = Math.atan2(-dx, -dz) - lis.yaw; pan = -Math.sin(a) * Math.min(1, dist / 1.2); front = Math.cos(a); }
@@ -134,7 +151,7 @@ let amb = {}, ambTimer = null, ambName = null, heartT = null;
 function loop(buf, type, f, q, v, lfo) { const s = C.createBufferSource(); s.buffer = buf; s.loop = true; const b = C.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; const g = C.createGain(); g.gain.value = 0; g.gain.setTargetAtTime(v, now(), 1); s.connect(b); b.connect(g); g.connect(ambB); s.start(0, R() * 2); const nodes = [s]; if (lfo) { const l = C.createOscillator(), lg = C.createGain(); l.frequency.value = lfo; lg.gain.value = v * .5; l.connect(lg); lg.connect(g.gain); l.start(); nodes.push(l); } return { g, stop() { g.gain.setTargetAtTime(0, now(), .5); setTimeout(() => nodes.forEach(n => { try { n.stop(); } catch (e) { } }), 2500); } }; }
 function drone(fs, v) { const g = C.createGain(); g.gain.value = 0; g.gain.setTargetAtTime(v, now(), 2.5); g.connect(ambB); const f = C.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 420; f.connect(g); const N = []; for (const q of fs) { const o = C.createOscillator(); o.type = 'sawtooth'; o.frequency.value = q; const l = C.createOscillator(), lg = C.createGain(); l.frequency.value = .05 + R() * .12; lg.gain.value = q * .012; l.connect(lg); lg.connect(o.frequency); o.connect(f); o.start(); l.start(); N.push(o, l); } return { g, stop() { g.gain.setTargetAtTime(0, now(), .8); setTimeout(() => N.forEach(n => { try { n.stop(); } catch (e) { } }), 4000); } }; }
 export function ambient(name, dread = 0) {
-  if (!C) return; stopAmbient(); ambName = name; const L = []; const every = (a, b, fn) => { let on = true; const go = () => { if (!on) return; ambTimer = setTimeout(() => { if (on && C.state == 'running' && !document.hidden) fn(); go(); }, (a + R() * (b - a)) * 1000); }; go(); L.push({ stop() { on = false; } }); };
+  if (!C) return; stopAmbient(); ambName = name; ambD = dread; const L = []; const every = (a, b, fn) => { let on = true; const go = () => { if (!on) return; ambTimer = setTimeout(() => { if (on && C.state == 'running' && !document.hidden) fn(); go(); }, (a + R() * (b - a)) * 1000); }; go(); L.push({ stop() { on = false; } }); };
   const bed = (id, v, lp) => { const f = C.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp || 16000; f.connect(ambB); const l = looper(id, 22, 2.2, f); level(l, v, 1.4); L.push({ stop() { halt(l, .6); } }); };
   const bird = () => { if (swv > .05) return; const o = out({ pan: R() * 2 - 1, dist: 5 }, ambB), t = now(), f = 2600 + R() * 1600; for (let i = 0; i < 3 + R() * 4; i++) { const q = osc('sine', f, t + i * .13, .07, o, .1, .01); q.frequency.linearRampToValueAtTime(f * (1.2 + R() * .3), t + i * .13 + .06); } };
   const crow = () => { const o = out({ pan: R() * 2 - 1, dist: 8 }, ambB); for (let i = 0; i < 3; i++) voice(now() + i * .5, .34, o, { f0: 420, f1: 330, form: [900, 1500, 2600], v: .35, rough: .8, breath: .5, a: .03 }); };
@@ -162,7 +179,7 @@ function strings(t, m, len, v, dst) { const f = hz(m), g = C.createGain(), lp = 
 function box(t, m, len, v, dst) { osc('sine', hz(m), t, 1.8, dst, v * .16, .003); osc('sine', hz(m) * 3.0, t, .5, dst, v * .05, .002); osc('sine', hz(m) * 5.4, t, .15, dst, v * .02, .001); }
 let song = null;
 function play(list, bpm, { loopAt, det = 0 } = {}) { stopSong(.6); if (!C) return; const bus = C.createGain(); bus.gain.value = 1; bus.connect(musB); const me = song = { bus, on: true }; let start = now() + .15, i = 0; const spb = 60 / bpm; list = [...list].sort((a, b) => a[1] - b[1]); const pump = () => { if (!me.on) return; if (C.state == 'running') while (i < list.length && start + list[i][1] * spb < now() + 1.2) { const [ins, b, m, l, v] = list[i++]; const t = Math.max(now() + .01, start + b * spb); const mm = m + (det ? (R() - .5) * det : 0); ins(t, mm, l * spb, v, bus); if (i >= list.length && loopAt) { start += loopAt * spb; i = 0; } } me.tm = setTimeout(pump, 260); }; pump(); return me; }
-export function stopSong(t = 1.5) { if (!song || !C) return; const s = song; song = null; s.on = false; clearTimeout(s.tm); s.bus.gain.setTargetAtTime(0, now(), t / 3); setTimeout(() => s.bus.disconnect(), t * 1000 + 4000); }
+export function stopSong(t = 1.5) { songR = null; if (!song || !C) return; const s = song; song = null; s.on = false; clearTimeout(s.tm); s.bus.gain.setTargetAtTime(0, now(), t / 3); setTimeout(() => s.bus.disconnect(), t * 1000 + 4000); }
 // 主題は、チャイムの4音（ミドレソ）からできている
 const MOT = [[0, 76, 1.5], [1.5, 72, .5], [2, 74, 1], [3, 67, 1]], MOT2 = [[0, 67, 1.5], [1.5, 74, .5], [2, 76, 1], [3, 72, 1]];
 export const songs = {
@@ -185,3 +202,5 @@ export const songs = {
   },
   epilogue() { const L = []; for (let b = 0; b < 4; b++) { const o = b * 8; (b % 2 ? MOT2 : MOT).forEach(([t, m, l]) => L.push([box, o + t * 1.5, m, l, .55])); const c = [[48, 60, 67], [45, 57, 64], [41, 57, 65], [43, 55, 62]][b]; c.forEach(m => L.push([strings, o, m, 8, .3])); } return play(L, 54, { loopAt: 32 }); },
 };
+// 作り直した時に、同じ曲を鳴らせるよう覚えておく
+for (const k of Object.keys(songs)) { const f = songs[k]; songs[k] = (...a) => { const r = f(...a); songR = [k, a]; return r; }; }
