@@ -186,6 +186,56 @@
   @keyframes ember{ 0%{transform:translateY(0);opacity:0} 15%{opacity:1} 100%{transform:translate(14px,-150px);opacity:0} }
   @keyframes cruise{ 0%{transform:translateX(0)} 100%{transform:translateX(560px)} }
 
+  /* サイコスのサムネイル（CSSだけの盤とダイス） */
+  .thumb.psycos{
+    background:
+      radial-gradient(circle at 50% 120%, rgba(110,60,160,.55), transparent 55%),
+      radial-gradient(circle at 50% -10%, rgba(50,80,150,.55), transparent 55%),
+      linear-gradient(170deg, #0a0f1f 0%, #121a33 60%, #1a1030 100%);
+  }
+  .thumb.psycos::before{ content:""; position:absolute; left:-6%; right:-6%; bottom:-46px; height:104px; border-radius:50%; border:12px solid #6b4426; background:repeating-conic-gradient(from 0deg, #c99a4b 0 12deg, #2f7f86 12deg 24deg, #8a5a30 24deg 36deg); box-shadow:0 -4px 22px rgba(255,200,90,.35), inset 0 0 0 9px #4d2f19; }
+  .thumb.psycos .logo{
+    top:28px; font-size:38px; font-weight:900; font-style:italic; letter-spacing:.06em;
+    background:linear-gradient(180deg, #fff3b8 0%, #f0c04a 48%, #b9771c 100%); -webkit-background-clip:text; background-clip:text; color:transparent;
+    text-shadow:none; filter:drop-shadow(0 2px 0 #4a2a0c) drop-shadow(0 0 12px rgba(255,190,70,.5));
+  }
+  .thumb.psycos .logo small{ font-style:normal; font-size:10px; letter-spacing:.3em; color:#e9d9a8; text-shadow:none; }
+  .thumb.psycos .dice{ position:absolute; z-index:1; bottom:34px; left:38%; width:34px; height:34px; border-radius:8px; background:
+      radial-gradient(circle at 28% 28%, #2b1a10 0 3px, transparent 3.6px), radial-gradient(circle at 72% 72%, #2b1a10 0 3px, transparent 3.6px), radial-gradient(circle at 50% 50%, #c0311c 0 4px, transparent 4.6px), linear-gradient(140deg, #fffaf0, #dcc8a4);
+    box-shadow:0 5px 10px rgba(0,0,0,.5); animation:roll 3.2s ease-in-out infinite; }
+  .thumb.psycos .dice.d2{ left:54%; bottom:42px; width:28px; height:28px; animation-delay:-1.6s; }
+  @keyframes roll{ 0%,100%{transform:rotate(-14deg) translateY(0)} 50%{transform:rotate(18deg) translateY(-7px)} }
+
+  /* 五時間目のサムネイル（CSSだけの夕暮れの校舎） */
+  .thumb.fifth{
+    background:
+      radial-gradient(circle at 78% 34%, rgba(214,120,70,.55), transparent 34%),
+      linear-gradient(180deg, #0c1012 0%, #2a2320 58%, #0a0a0a 100%);
+  }
+  .thumb.fifth::before{ content:""; position:absolute; left:8%; right:8%; bottom:26px; height:62px; background:
+      repeating-linear-gradient(90deg, transparent 0 9px, #0b0d0e 9px 14px), repeating-linear-gradient(180deg, #0b0d0e 0 8px, #3b3a34 8px 18px, #0b0d0e 18px 20px); }
+  .thumb.fifth::after{ content:""; position:absolute; left:0; right:0; bottom:0; height:27px; background:#060707; }
+  .thumb.fifth .logo{ top:26px; color:#eeece6; font-family:'Hiragino Mincho ProN','Yu Mincho',serif; font-weight:400; font-size:33px; letter-spacing:.26em; text-indent:.26em; text-shadow:0 0 16px rgba(0,0,0,.9); }
+  .thumb.fifth .logo small{ color:#b9a48c; font-size:10px; letter-spacing:.3em; text-indent:.3em; text-shadow:0 1px 3px #000; }
+  .thumb.fifth .meteor{ position:absolute; z-index:1; top:20px; right:16%; width:74px; height:2px; border-radius:2px; background:linear-gradient(90deg, #fff1d0, rgba(255,140,60,.75) 20%, transparent); transform:rotate(-34deg); filter:drop-shadow(0 0 5px #ff9a50); animation:fall 5s ease-in infinite; }
+  @keyframes fall{ 0%,55%{opacity:0; transform:translate(46px,-31px) rotate(-34deg)} 66%{opacity:1} 90%,100%{opacity:0; transform:translate(-44px,30px) rotate(-34deg)} }
+
+  /* 一緒に仕事しようぜのサムネイル（CSSだけの宝箱） */
+  .thumb.nazo{
+    background:
+      radial-gradient(circle at 50% 84%, rgba(255,200,90,.42), transparent 44%),
+      linear-gradient(170deg, #0f3b44 0%, #092a31 70%, #061d23 100%);
+  }
+  .thumb.nazo::before{ content:""; position:absolute; inset:9px; border:1px solid rgba(213,183,118,.5); border-radius:9px; }
+  .thumb.nazo .logo{ top:24px; color:#fffdf4; font-size:clamp(20px, 6vw, 24px); font-weight:900; letter-spacing:.04em; text-shadow:0 2px 6px rgba(0,0,0,.6); }
+  .thumb.nazo .logo small{ display:block; margin:0 0 3px; color:#ffc53d; font-size:12px; letter-spacing:.3em; text-indent:.3em; text-shadow:none; }
+  .thumb.nazo .chest{ position:absolute; z-index:1; left:50%; bottom:22px; width:104px; height:70px; margin-left:-52px; border-radius:26px 26px 6px 6px; background:
+      linear-gradient(90deg, transparent 13px, #33302c 13px 21px, transparent 21px 83px, #33302c 83px 91px, transparent 91px), linear-gradient(180deg, transparent 29px, #d5a24a 29px 34px, transparent 34px), linear-gradient(180deg, #a4552c, #6e3219);
+    box-shadow:0 8px 16px rgba(0,0,0,.45), 0 0 26px rgba(255,195,80,.35); }
+  .thumb.nazo .chest::after{ content:""; position:absolute; left:50%; top:24px; width:18px; height:22px; margin-left:-9px; border-radius:4px 4px 9px 9px; background:radial-gradient(circle at 50% 42%, #1a120a 0 3px, transparent 3.6px), linear-gradient(#ffd977, #b98425); animation:glow 2.8s ease-in-out infinite; }
+  @keyframes glow{ 0%,100%{box-shadow:0 0 4px rgba(255,200,80,.4)} 50%{box-shadow:0 0 16px rgba(255,215,110,.95)} }
+  @media (prefers-reduced-motion:reduce){ .thumb.psycos .dice, .thumb.nazo .chest::after{ animation:none } .thumb.fifth .meteor{ animation:none; opacity:1 } }
+
   .card .body{ padding:20px 22px 22px; display:flex; flex-direction:column; gap:10px; flex:1; }
   .card .meta{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
   .tag{ font-size:11px; font-weight:700; letter-spacing:.06em; padding:4px 10px; border-radius:999px; }
@@ -384,6 +434,83 @@
         <div class="actions">
           <a class="btn-play" href="intern2026/202610/internV/">▶ あそぶ</a>
           <a class="btn-sub" href="https://github.com/trhyuga/intern/tree/main/intern2026/202610/internV" target="_blank" rel="noopener">コード</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- internX: サイコス -->
+    <div class="card">
+      <div class="thumb psycos">
+        <div class="logo">サイコス<small>DICE × DECK</small></div>
+        <div class="dice"></div><div class="dice d2"></div>
+      </div>
+      <div class="body">
+        <div class="meta">
+          <span class="tag t1">GAME</span>
+          <span class="tag t2">ボードゲーム</span>
+          <span class="tag t3">オンライン対戦</span>
+        </div>
+        <h3>サイコス</h3>
+        <div class="creator"><span class="avatar">X</span>制作: internX（intern2026）</div>
+        <p class="desc">
+          ダイスとデッキ構築を組み合わせた、すごろくボードゲーム。
+          2〜4人で、CPUを相手に一人でも、1台を回しても、
+          オンラインで離れた相手とも対戦できます。iPhoneの縦画面向け。
+        </p>
+        <div class="actions">
+          <a class="btn-play" href="intern2026/202610/internX/">▶ あそぶ</a>
+          <a class="btn-sub" href="https://github.com/trhyuga/intern/tree/main/intern2026/202610/internX" target="_blank" rel="noopener">コード</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- internY: 五時間目 -->
+    <div class="card">
+      <div class="thumb fifth">
+        <div class="logo">五時間目<small>FIRST PERSON HORROR</small></div>
+        <div class="meteor"></div>
+      </div>
+      <div class="body">
+        <div class="meta">
+          <span class="tag t1">GAME</span>
+          <span class="tag t2">一人称ホラー</span>
+          <span class="tag t3">全10周</span>
+        </div>
+        <h3>五時間目</h3>
+        <div class="creator"><span class="avatar">Y</span>制作: internY（intern2026）</div>
+        <p class="desc">
+          体育の授業中、近くに隕石が落ちた。逃げて、振り返る。
+          一人称視点のゾンビホラー。イヤホン推奨。<br>
+          <b>※ 突然の大きな音・点滅・流血の表現があります。</b>苦手な方は「設定」で控えめにできます。
+        </p>
+        <div class="actions">
+          <a class="btn-play" href="intern2026/202610/internY/">▶ あそぶ</a>
+          <a class="btn-sub" href="https://github.com/trhyuga/intern/tree/main/intern2026/202610/internY" target="_blank" rel="noopener">コード</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- 謎解き: 一緒に仕事しようぜ -->
+    <div class="card">
+      <div class="thumb nazo">
+        <div class="logo"><small>謎解き</small>一緒に仕事しようぜ</div>
+        <div class="chest"></div>
+      </div>
+      <div class="body">
+        <div class="meta">
+          <span class="tag t1">GAME</span>
+          <span class="tag t2">謎解き</span>
+          <span class="tag t3">スマホ向け</span>
+        </div>
+        <h3>一緒に仕事しようぜ</h3>
+        <div class="creator"><span class="avatar">日</span>制作: 日向社長（intern2027）</div>
+        <p class="desc">
+          入社初日に渡された、先輩のスマホ。
+          そこに残っていたのは、未完了の依頼が1件だけ。
+          4本の鍵を集めて、宝箱を開けよう。音ありがおすすめです。
+        </p>
+        <div class="actions">
+          <a class="btn-play" href="intern2027/nazo/">▶ あそぶ</a>
         </div>
       </div>
     </div>
