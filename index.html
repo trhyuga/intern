@@ -39,8 +39,6 @@
   header{ padding:26px 0 0; display:flex; align-items:center; justify-content:space-between; }
   .brand{ font-weight:800; letter-spacing:.06em; font-size:15px; color:var(--ink); }
   .brand span{ color:var(--accent); }
-  .gh{ font-size:12.5px; color:var(--ink-soft); text-decoration:none; border:1px solid #d8e6f2; padding:7px 14px; border-radius:999px; background:rgba(255,255,255,.7); transition:.2s; }
-  .gh:hover{ border-color:var(--accent); color:var(--accent); }
 
   /* ヒーロー */
   .hero{ padding:74px 0 46px; text-align:center; }
@@ -186,6 +184,24 @@
   @keyframes ember{ 0%{transform:translateY(0);opacity:0} 15%{opacity:1} 100%{transform:translate(14px,-150px);opacity:0} }
   @keyframes cruise{ 0%{transform:translateX(0)} 100%{transform:translateX(560px)} }
 
+  /* TRANSCEND HORIZON のサムネイル（CSSだけの夜明けの地平線） */
+  .thumb.horizon{
+    background:
+      radial-gradient(1.4px 1.4px at 14% 24%, #fff 60%, transparent 61%),
+      radial-gradient(1.2px 1.2px at 84% 18%, #cfe2ff 60%, transparent 61%),
+      radial-gradient(1.5px 1.5px at 30% 52%, #fff 60%, transparent 61%),
+      radial-gradient(1.2px 1.2px at 72% 48%, #e0d0ff 60%, transparent 61%),
+      radial-gradient(ellipse at 50% 100%, rgba(255,214,140,.9), rgba(190,110,200,.45) 32%, transparent 64%),
+      linear-gradient(180deg, #06070f 0%, #1a1838 62%, #3a2a66 100%);
+  }
+  .thumb.horizon::before{ content:""; position:absolute; left:-30%; right:-30%; bottom:-172px; height:210px; border-radius:50%; background:#090a16; box-shadow:0 -2px 0 #ffe9b8, 0 -6px 26px rgba(255,214,140,.85); }
+  .thumb.horizon .logo{ top:42px; color:#fff1d2; font-family:Cinzel,'Times New Roman',serif; font-size:33px; letter-spacing:.06em; line-height:1.25; text-shadow:0 0 16px rgba(255,190,90,.75); }
+  .thumb.horizon .logo small{ margin:0; color:#9ad8ff; font-size:17px; letter-spacing:.14em; text-shadow:0 0 10px rgba(80,170,255,.8); }
+  .thumb.horizon .word{ position:absolute; z-index:1; bottom:44px; font:italic 700 12px 'Times New Roman',serif; color:#d9ecff; opacity:0; text-shadow:0 0 8px #7ab8ff; animation:speak 6s ease-out infinite; }
+  .thumb.horizon .word:nth-of-type(2){ left:22%; } .thumb.horizon .word:nth-of-type(3){ left:66%; animation-delay:-3s; }
+  @keyframes speak{ 0%{opacity:0; transform:translateY(6px)} 20%,60%{opacity:.9} 100%{opacity:0; transform:translateY(-20px)} }
+  @media (prefers-reduced-motion:reduce){ .thumb.horizon .word{ animation:none; opacity:.8 } }
+
   /* サイコスのサムネイル（CSSだけの盤とダイス） */
   .thumb.psycos{
     background:
@@ -257,11 +273,6 @@
     padding:11px 0; border-radius:12px; box-shadow:0 6px 16px rgba(74,157,224,.25); transition:.2s;
   }
   .btn-play:hover{ transform:translateY(-2px); }
-  .btn-sub{
-    text-decoration:none; color:var(--ink-soft); font-size:12.5px; font-weight:600;
-    border:1px solid #dbe7f1; border-radius:12px; padding:11px 16px; background:#fbfdff; transition:.2s;
-  }
-  .btn-sub:hover{ color:var(--accent); border-color:var(--accent); }
 
   /* coming soon カード */
   .card.soon{ border:2px dashed #d5e3ef; background:rgba(255,255,255,.55); box-shadow:none; align-items:center; justify-content:center; min-height:330px; text-align:center; }
@@ -288,7 +299,6 @@
 <div class="wrap">
   <header>
     <div class="brand">INTERN <span>WORKS</span></div>
-    <a class="gh" href="https://github.com/trhyuga/intern" target="_blank" rel="noopener">GitHub ↗</a>
   </header>
 
   <section class="hero">
@@ -327,7 +337,6 @@
         </p>
         <div class="actions">
           <a class="btn-play" href="intern2026/testtriumph/">▶ あそぶ</a>
-          <a class="btn-sub" href="https://github.com/trhyuga/intern/tree/main/intern2026/testtriumph" target="_blank" rel="noopener">コード</a>
         </div>
       </div>
     </div>
@@ -355,7 +364,6 @@
         </p>
         <div class="actions">
           <a class="btn-play" href="intern2026/202610/internS/">▶ あそぶ</a>
-          <a class="btn-sub" href="https://github.com/trhyuga/intern/tree/main/intern2026/202610/internS" target="_blank" rel="noopener">コード</a>
         </div>
       </div>
     </div>
@@ -381,7 +389,6 @@
         </p>
         <div class="actions">
           <a class="btn-play" href="intern2026/202610/internT/">▶ あそぶ</a>
-          <a class="btn-sub" href="https://github.com/trhyuga/intern/tree/main/intern2026/202610/internT" target="_blank" rel="noopener">コード</a>
         </div>
       </div>
     </div>
@@ -407,7 +414,6 @@
         </p>
         <div class="actions">
           <a class="btn-play" href="intern2026/202610/internU/">▶ あそぶ</a>
-          <a class="btn-sub" href="https://github.com/trhyuga/intern/tree/main/intern2026/202610/internU" target="_blank" rel="noopener">コード</a>
         </div>
       </div>
     </div>
@@ -433,7 +439,32 @@
         </p>
         <div class="actions">
           <a class="btn-play" href="intern2026/202610/internV/">▶ あそぶ</a>
-          <a class="btn-sub" href="https://github.com/trhyuga/intern/tree/main/intern2026/202610/internV" target="_blank" rel="noopener">コード</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- internW: TRANSCEND HORIZON -->
+    <div class="card">
+      <div class="thumb horizon">
+        <div class="logo"><small>TRANSCEND</small>HORIZON</div>
+        <div class="word">I can speak.</div>
+        <div class="word">Listen!</div>
+      </div>
+      <div class="body">
+        <div class="meta">
+          <span class="tag t1">GAME</span>
+          <span class="tag t2">英語RPG</span>
+          <span class="tag t3">iPhone縦持ち</span>
+        </div>
+        <h3>TRANSCEND HORIZON</h3>
+        <div class="creator"><span class="avatar">W</span>制作: internW（intern2026）</div>
+        <p class="desc">
+          ことばを喰う沈黙〈ミュート〉に、正しい英文を刃にして挑む物語RPG。
+          仲間と言葉を交わし、ボスを倒していくうちに、中学英語が順番に身につきます。
+          セリフも問題も英語で読み上げ。絵も音もすべてプログラムで生成。
+        </p>
+        <div class="actions">
+          <a class="btn-play" href="intern2026/202610/internW/">▶ あそぶ</a>
         </div>
       </div>
     </div>
@@ -459,7 +490,6 @@
         </p>
         <div class="actions">
           <a class="btn-play" href="intern2026/202610/internX/">▶ あそぶ</a>
-          <a class="btn-sub" href="https://github.com/trhyuga/intern/tree/main/intern2026/202610/internX" target="_blank" rel="noopener">コード</a>
         </div>
       </div>
     </div>
@@ -485,7 +515,6 @@
         </p>
         <div class="actions">
           <a class="btn-play" href="intern2026/202610/internY/">▶ あそぶ</a>
-          <a class="btn-sub" href="https://github.com/trhyuga/intern/tree/main/intern2026/202610/internY" target="_blank" rel="noopener">コード</a>
         </div>
       </div>
     </div>
@@ -535,7 +564,7 @@
   </div>
 
   <footer>
-    INTERN WORKS — <a href="https://github.com/trhyuga/intern" target="_blank" rel="noopener">trhyuga/intern</a> ／ Powered by GitHub + Vercel + Claude
+    INTERN WORKS ／ Powered by GitHub + Vercel + Claude
   </footer>
 </div>
 </body>
