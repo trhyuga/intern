@@ -74,6 +74,17 @@ const back = () => { if (document.hidden) { A.suspend(); return; } if (g && !g.p
 for (const k of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(k, () => { if (A.ctx) A.heal(true); }, { capture: true, passive: true });
 addEventListener('pointerdown', () => { A.init(); apply(); if (titleOn && boot.state == 'ready' && !g._ts) { g._ts = 1; songs.title(S.loop); } }, { capture: true }); addEventListener('contextmenu', e => e.preventDefault());
 
+// ---------- 2回タップでの拡大を防ぐ ----------
+// 進むボタンは押した直後に反応しなくなるので、2回目のタップが後ろの画面に当たり、ページごと拡大されることがあった
+{ const vv = window.visualViewport, root = document.documentElement, zoomed = () => !!vv && vv.scale > 1.02; let lt = 0, lx = 0, ly = 0;
+  addEventListener('touchend', e => {
+    if (!e.cancelable || zoomed() || e.touches.length) return; const c = e.changedTouches[0], q = e.timeStamp, again = q - lt < 400 && Math.hypot(c.clientX - lx, c.clientY - ly) < 60; lt = q; lx = c.clientX; ly = c.clientY;
+    const el = e.target.closest ? e.target : root; if (!el.closest('#title,#cfg,#sav,#recover,#menuBtn,#skip') || again && !el.closest('input,button,summary,label')) e.preventDefault();
+  }, { capture: true, passive: false });
+  for (const k of ['gesturestart', 'dblclick']) addEventListener(k, e => { if (!zoomed()) e.preventDefault(); }, { passive: false });
+  if (vv) { const f = () => root.classList.toggle('zoomed', zoomed()); vv.addEventListener('resize', f); f(); }
+}
+
 // ---------- 起動 ----------
 const nap = s => new Promise(r => setTimeout(r, s * 1000)), RL = 'internY.reload';
 // 始められない・続けられない時：遊びを止めて、タイトルに原因と、ためすことを出す

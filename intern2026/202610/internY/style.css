@@ -45,3 +45,6 @@ body.play #pad{opacity:1}
 #fail{width:min(92vw,460px);margin:10px 0 18px;padding:16px 18px;text-align:left;background:#1a1d20;border:1px solid #8a5a4a;font:14px/1.75 "Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif}#fail[hidden],#recover[hidden]{display:none}#fail h2{margin:0 0 6px;font-size:17px;color:#f0b9a4}#fail p{margin:0 0 6px}#fail ol{margin:0 0 12px;padding-left:1.5em}#fail li{margin:3px 0}#fail .try{opacity:.8;font-size:13px}
 #fail .row{display:flex;gap:8px}#fail .row button{flex:1;padding:11px 4px;border:1px solid #6a737c}#fail #retry{background:#d8d2c0;color:#14171a}#fail details{margin-top:10px;font-size:12px;opacity:.85}#fail summary{cursor:pointer;padding:4px 0}#fail pre{margin:4px 0 0;white-space:pre-wrap;word-break:break-all;user-select:text;-webkit-user-select:text;font:11px/1.6 monospace}
 #recover{position:fixed;inset:0;z-index:8;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.86);font:15px/1.8 "Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif}
+/* 2回タップで、画面ごと拡大されるのを防ぐ。もし拡大されたら（.zoomed）、つまんで戻せるようにする */
+body *{touch-action:none}#cfg .box,#cfg .box *,#sav .box,#sav .box *,[data-boot=failed] #title,[data-boot=failed] #title *,#recover,#recover *{touch-action:pan-y}
+html.zoomed,html.zoomed body,html.zoomed body *{touch-action:pan-x pan-y pinch-zoom!important}
