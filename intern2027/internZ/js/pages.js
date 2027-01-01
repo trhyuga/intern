@@ -8,12 +8,12 @@ import { PERSONA, LEVELS } from './persona.js';
 import { TEAM } from './stage.js';
 import { cleanCode } from './net.js';
 import { play, isOff, toggle } from './sound.js';
-import { $, el, txt, store, session, cleanName, setText, kick, rec, STICKERS, bestLines } from './ui.js';
-import { A, isHost, startHost, publish, setReady, pickChar, startSeries, startBoard, advance, toLobby, roll, reply, EMOS, sendEmo, talk, taunt, joinRoom, openRoom, stopAll, refit, log } from './main.js';
+import { $, el, txt, store, last, cleanName, setText, kick, rec, STICKERS, bestLines } from './ui.js';
+import { A, isHost, startHost, publish, setReady, pickChar, startSeries, startBoard, advance, toLobby, roll, reply, EMOS, sendEmo, talk, taunt, joinRoom, openRoom, stopAll, resumeRoom, askBack, nextHost, refit, log } from './main.js';
 import qrcode from '../lib/qrcode.mjs';
 export { COLORS };
 const screen = $('#screen');
-const btn = (text, fn, cls = '') => el('button', { type: 'button', className: 'btn ' + cls, textContent: text, onclick: () => { play('tap'); fn(); } });
+const btn = (text, fn, cls = '') => el('button', { type: 'button', className: 'btn ' + cls, textContent: text, onclick: () => { play(/main/.test(cls) ? 'ok' : 'tap'); fn(); } });
 const card = (...k) => el('section', { className: 'card' }, ...k);
 function put(...k) { screen.replaceChildren(...k.filter(Boolean)); screen.scrollTop = 0; refit(); }
 export function msgCard(h, p, b, fn) { put(card(txt('h2', h), el('p', { textContent: p, style: { whiteSpace: 'pre-line' } }), btn(b, fn))); corner(); }
@@ -24,7 +24,7 @@ function corner() { $('#emo').hidden = !A.R || A.R.phase === 'play' || A.R.phase
 /* ───────── オープニングとタイトル ───────── */
 const LINES = [[0.4, 2.9, '山のふもとの\nちいさな銭湯。'], [3.1, 5.8, '日が暮れると、湯の精たちが\nこっそり あつまってきます。'], [5.95, 7.5, 'さあ、今夜は なにして遊ぶ？']]; let line = '';
 export function boot() {
-  const q = new URLSearchParams(location.search), code = cleanCode(q.get('room')); if (code.length === 5 || q.has('skip')) return title();
+  const q = new URLSearchParams(location.search), code = cleanCode(q.get('room')); const rec = last.get(); if (rec && last.here && (code.length !== 5 || code === rec.code)) return rec.solo ? title() : resumeRoom(rec); if (rec && !rec.solo && code === rec.code) return resumeRoom(rec); if (code.length === 5 || q.has('skip')) return title();
   A.op = 2.69; A.hold = true; put(el('button', { type: 'button', className: 'tapme', textContent: '画面をタップしてはじめる', onclick: () => { A.hold = false; A.op = 0; play('tap'); put(btn('とばす', endOpening, 'slim skip')); } }));
 }
 function endOpening() { A.op = Math.max(A.op, 7.9); setText($('#caption'), ''); line = ''; title(true); }
@@ -38,9 +38,9 @@ function nameField() { return el('input', { id: 'name', maxLength: 8, autocomple
 function takeName(inp) { const n = cleanName(inp.value); store.set('ykm-name', n); return n || 'ゲスト'; }
 export function title(drop) {
   stopAll(); const code = cleanCode(new URLSearchParams(location.search).get('room')), name = nameField(), label = el('label', {}, 'ニックネーム（ほかの人にも見えます。本名は書かないでね）', name); if (drop === true) for (let i = 0; i < 4; i++) setTimeout(() => play('don'), i * 130); if (drop === true) setTimeout(() => play('win'), 700);
-  const [last, at] = session.get('ykm-room').split(' '), fresh = last && Date.now() - at < 600000;
+  const rec = last.get();
   if (code.length === 5) put(logo(), card(txt('h2', '部屋 ' + code + ' に入る'), label, btn('入る', () => joinRoom(code, takeName(name)), 'main'), btn('入らずにタイトルへ', () => { const u = new URL(location.href); u.searchParams.delete('room'); history.replaceState(null, '', u); title(); })));
-  else put(logo(drop === true), card(label, fresh ? btn(`さっきの部屋（${last}）にもどる`, () => joinRoom(last, takeName(name)), 'navy') : null, btn('部屋を作ってみんなで遊ぶ', () => openRoom(takeName(name)), 'main'),
+  else put(logo(drop === true), card(label, rec ? btn(rec.solo ? 'ひとり用の続きから' : `さっきの部屋（${rec.code}）にもどる`, () => resumeRoom(rec), 'navy') : null, btn('部屋を作ってみんなで遊ぶ', () => openRoom(takeName(name)), 'main'),
     el('div', { className: 'two' }, btn('部屋に入る', () => enterCode(takeName(name)), 'navy'), btn('ひとりで遊ぶ', () => startHost('solo', takeName(name)))), el('div', { className: 'three' }, btn('あそびかた', () => help(), 'slim'), btn('記録帳', () => book(), 'slim'), btn('はじめの話', () => { A.op = 0; A.hold = false; put(btn('とばす', endOpening, 'slim skip')); }, 'slim'))));
   corner();
 }
@@ -61,9 +61,11 @@ function book() {
   const n = STICKERS.filter((s) => rec.got[s[0]]).length, b = bestLines();
   panel(txt('h2', `湯の記録帳（はんこ ${n}／${STICKERS.length}）`), el('div', { className: 'stickers' }, ...STICKERS.map(([k, a, d, m]) => el('div', { className: rec.got[k] ? 'on' : '' }, txt('i', rec.got[k] ? m : '？'), txt('b', a), el('br'), d))), el('div', { className: 'facts' }, 'ミニゲーム', txt('b', rec.play + '回'), 'そのうち勝ち', txt('b', rec.win + '回'), '総合優勝', txt('b', rec.champ + '回'), ...b.flatMap(([k, v]) => [k, txt('b', v)])), txt('p', 'この記録は、この端末の中だけに残ります。', 'small'), btn('とじる', shut, 'main'));
 }
+/* 元の部屋主が参加者として戻っている時だけ出す */
+const backBtn = () => (A.mode === 'guest' && A.R && A.R.owner === A.mine && A.R.host !== A.mine ? btn(A.R.back ? 'つぎの区切りで 部屋主にもどります' : '部屋主にもどる', () => { shut(); askBack(); }, 'navy') : null);
 function menu() {
-  A.menu = true; const t = (k, n) => btn(`${n}：${isOff(k) ? 'オフ' : 'オン'}`, () => { toggle(k); menu(); }), q = A.R || A.mode ? btn('やめてタイトルへ', () => { if (q.dataset.ok) { shut(); session.set('ykm-room', ''); title(); } else { q.dataset.ok = 1; q.textContent = 'もう一度押すとやめます'; } }) : null;
-  panel(txt('h2', A.mode === 'solo' && A.R ? 'ひとやすみ' : 'メニュー'), el('div', { className: 'three' }, t('bgm', '音楽'), t('fx', '効果音'), t('talk', 'セリフ')), A.code ? txt('p', `部屋コード ${A.code}`) : null, el('div', { className: 'two' }, btn('あそびかた', help), btn('記録帳', book)), q, A.mode === 'host' ? txt('p', 'あなたが抜けても、ほかの人が部屋を引きつぎます。', 'small') : null, btn('とじる', shut, 'main'));
+  A.menu = true; const t = (k, n) => btn(`${n}：${isOff(k) ? 'オフ' : 'オン'}`, () => { toggle(k); menu(); }), q = A.R || A.mode ? btn('やめてタイトルへ', () => { if (q.dataset.ok) { shut(); last.clear(); title(); } else { q.dataset.ok = 1; q.textContent = 'もう一度押すとやめます'; } }) : null;
+  panel(txt('h2', A.mode === 'solo' && A.R ? 'ひとやすみ' : 'メニュー'), el('div', { className: 'three' }, t('bgm', '音楽'), t('fx', '効果音'), t('talk', 'セリフ')), A.code ? txt('p', `部屋コード ${A.code}`) : null, el('div', { className: 'two' }, btn('あそびかた', help), btn('記録帳', book)), backBtn(), q, A.mode === 'host' ? txt('p', 'あなたが抜けても、ほかの人が部屋を引きつぎます。', 'small') : null, btn('とじる', shut, 'main'));
 }
 $('#menu').onclick = () => { play('tap'); if ($('#panel').hidden) menu(); else shut(); };
 $('#emo').onclick = () => { play('tap'); const e = $('#emos'); e.hidden = !e.hidden; if (!e.childElementCount) e.append(...EMOS.map((t, i) => el('button', { type: 'button', textContent: t, onclick: () => { sendEmo(i); e.hidden = true; } }))); };
@@ -103,9 +105,9 @@ function setPage() {
 function lobby() {
   const R = A.R, board = R.kind === 'board', h = isHost();
   put(card(A.mode === 'host' ? el('div', { className: 'room' }, qr(), el('div', {}, txt('span', '部屋コード', 'small'), txt('strong', A.code), (() => { const b = btn('招待を送る', () => share(b), 'navy'); return b; })())) : txt('h2', A.mode === 'solo' ? 'ひとりで遊ぶ' : '部屋 ' + A.code), A.mode === 'host' && !R.signal ? txt('p', '新しい人が入れない状態です。つなぎ直しています…', 'err') : null,
-    el('ul', { className: 'seats grid' }, ...R.seats.map((s, i) => seatRow(i, i === A.mine ? 'あなた' : s.cpu ? 'CPU' : !s.up ? '通信切れ' : i === R.host ? '部屋主' : '参加中'))),
+    el('ul', { className: 'seats grid' }, ...R.seats.map((s, i) => seatRow(i, i === A.mine ? 'あなた' : s.cpu ? 'CPU' : !s.up ? '通信切れ' : i === R.host ? '部屋主' : i === nextHost(R) ? '次の部屋主' : '参加中'))),
     h ? el('div', { className: 'modes', role: 'group', 'aria-label': '遊びかた' }, ...[['short', 'サクッと すごろく', '4周・約10〜15分', 'おすすめ'], ['long', 'じっくり すごろく', `${R.laps}周・たっぷり`, ''], ['series', 'ミニゲーム連戦', `${R.len}本つづけて`, '']].map(([k, t, d, tag]) => el('button', { type: 'button', className: k, 'aria-pressed': String((board ? (R.short ? 'short' : 'long') : 'series') === k), onclick: () => { play('tap'); R.kind = k === 'series' ? k : 'board'; if (k !== 'series') R.short = k === 'short'; publish(); } }, txt('b', t), txt('small', d), tag ? txt('em', tag) : null))) : txt('p', board ? `湯めぐりすごろく（${mapName(R)}・${R.short ? 'サクッと4周・約10〜15分' : R.laps + '周'}）` : `ミニゲーム連戦（${R.len}本）`),
-    h ? txt('p', [board ? '町：' + mapName(R) : '', `CPU：${LEVELS[R.level][0]}`].filter(Boolean).join('　'), 'small now') : null, el('div', { className: 'two' }, btn('キャラを選ぶ', () => { A.page = 'char'; show(); }, 'slim'), h ? btn('くわしい設定', () => { A.page = 'set'; show(); }, 'slim') : null), h ? btn('はじめる', () => (board ? startBoard() : startSeries(playlist(R.len))), 'main') : txt('p', '部屋主が始めるのを待っています。')));
+    h ? txt('p', [board ? '町：' + mapName(R) : '', `CPU：${LEVELS[R.level][0]}`].filter(Boolean).join('　'), 'small now') : null, el('div', { className: 'two' }, btn('キャラを選ぶ', () => { A.page = 'char'; show(); }, 'slim'), h ? btn('くわしい設定', () => { A.page = 'set'; show(); }, 'slim') : null), h ? btn('はじめる', () => (board ? startBoard() : startSeries(playlist(R.len))), 'main') : txt('p', '部屋主が始めるのを待っています。'), backBtn(), A.mode !== 'solo' && nextHost(R) !== undefined ? txt('p', `部屋主の通信が切れたら、${R.seats[nextHost(R)].name}さんが 引きつぎます`, 'small') : null));
 }
 
 /* ───────── ミニゲームの前と後 ───────── */
@@ -191,8 +193,8 @@ function legend() { const M = mapOf(A.B), n = (k) => M.nodes.filter((x) => x.k =
 let finId = '', finAt = 0, finKey = '';
 function beats(f) { const out = [[0, 'intro', 0]]; let t = 2.2; f.aw.forEach((_, i) => { out.push([t, 'aw' + i, 0]); t += 3.6; }); for (const n of [1, 2, 3]) { out.push([t, 'r' + n, n]); t += 2.3; } out.push([t, 'drum', 3]); t += 2.4; out.push([t, 'top', 4]); out.push([t + 4.2, 'end', 4]); return out; }
 export function finalTick() {
-  const R = A.R, f = R.fin; if (!f) return; if (finId !== f.id) { finId = f.id; finAt = performance.now(); finKey = ''; } const t = (performance.now() - finAt) / 1000, b = beats(f).filter((x) => x[0] <= t).at(-1); A.fin = { order: f.order, rank: f.rank, shown: b[2], drum: b[1] === 'drum' }; const key = b[1] + R.seats.map((s) => s.name).join() + isHost(); if (key === finKey && screen.childElementCount) return; const fresh = !finKey.startsWith(b[1]); finKey = key;
-  const skip = b[1] === 'end' ? null : btn('けっかへ', () => { finAt = -1e9; }, 'slim'), who = f.order[4 - b[2]], k = [], s = b[1]; if (fresh && s === 'top') setTimeout(() => talk(f.order[0], 'win', f.score[0], 800), 1300); if (fresh) play(s === 'drum' ? 'drum' : s === 'top' ? 'fan' : s === 'end' ? '' : 'reveal');
+  const R = A.R, f = R.fin; if (!f) return; if (finId !== f.id) { finId = f.id; finAt = performance.now(); finKey = ''; } const t = (performance.now() - finAt) / 1000, b = beats(f).filter((x) => x[0] <= t).at(-1); A.fin = { order: f.order, rank: f.rank, shown: b[2], drum: b[1] === 'drum' }; const key = b[1] + R.seats.map((s) => s.name).join() + isHost(); if (key === finKey && screen.childElementCount) return; const fresh = !finKey.startsWith(b[1]), jump = b[1] === 'end' && !finKey.startsWith('top'); finKey = key;
+  const skip = b[1] === 'end' ? null : btn('けっかへ', () => { finAt = -1e9; }, 'slim'), who = f.order[4 - b[2]], k = [], s = b[1]; if (fresh && s === 'top') setTimeout(() => talk(f.order[0], 'win', f.score[0], 800), 1300); if (fresh) play(s === 'drum' ? 'drum' : s === 'top' ? 'victory' : s === 'end' ? (jump ? 'victory' : '') : 'reveal');
   if (s === 'intro') k.push(txt('h2', '表彰式'), txt('p', 'みんな、おつかれさまでした！'));
   else if (s.startsWith('aw')) { const a = f.aw[+s[2]]; k.push(txt('span', f.board ? '特別賞（＋10点）' : '特別賞', 'tag'), el('div', { className: 'award' }, ...a.who.map(face), el('div', {}, txt('h2', a.n), txt('p', a.d))), txt('p', a.who.map((i) => R.seats[i].name).join('・'))); }
   else if (s[0] === 'r') k.push(txt('h2', `第${f.rank[who]}位`), txt('p', `${R.seats[who].name}　${f.score[who]}${f.board ? '点' : '枚'}`)); else if (s === 'drum') k.push(txt('h2', 'そして、栄えある優勝は……'));

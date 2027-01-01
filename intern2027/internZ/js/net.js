@@ -5,7 +5,6 @@
 const PREFIX = 'yukemuri-pt-v2-';
 /* 部屋主が代わるたびに gen が1つ増え、取り次ぎに名乗る名前も変わる（部屋コードは同じまま） */
 const roomId = (code, gen) => PREFIX + code + (gen ? '-' + gen : '');
-export const MAX_GEN = 4;
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 export const cleanCode = (s) => String(s || '').normalize('NFKC').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 5);
 const newCode = () => Array.from(crypto.getRandomValues(new Uint32Array(5)), (n) => LETTERS[n % LETTERS.length]).join('');
@@ -18,6 +17,8 @@ function options() {
 }
 /* 動作テスト用：わざと遅らせる・捨てる（手元のテストのときだけ有効） */
 const BAD = (() => { const q = new URLSearchParams(location.search); if (q.get('peerhost') !== 'localhost') return null; const lag = +q.get('lag') || 0, jit = +q.get('jit') || 0, loss = (+q.get('loss') || 0) / 100; return lag || jit || loss ? { lag, jit, loss } : null; })();
+/* 動作テスト用：電波が切れたことにする */
+let cut = false; if (new URLSearchParams(location.search).get('peerhost') === 'localhost') window.__cut = (on) => { cut = on; };
 let loading = null;
 function load() {
   if (window.Peer) return Promise.resolve();
@@ -44,7 +45,7 @@ class Link {
     this.timer = setInterval(() => { this.sendFast({ k: 'ping', t: performance.now() }); this.findRoute(); }, 1000);
   }
   take(d) {
-    if (this.dead || !d || typeof d !== 'object') return;
+    if (cut || this.dead || !d || typeof d !== 'object') return;
     this.seen = performance.now();
     if (d.k === 'ping') return this.sendFast({ k: 'pong', t: d.t });
     if (d.k === 'pong') { const r = performance.now() - d.t; if (r >= 0) this.rtt = this.rtt ? this.rtt * 0.7 + r * 0.3 : r; return; }
@@ -52,9 +53,9 @@ class Link {
   }
   send(d) { if (BAD) { const at = Math.max(this.sendAt || 0, performance.now() + BAD.lag + Math.random() * BAD.jit); this.sendAt = at; const c = JSON.parse(JSON.stringify(d)); setTimeout(() => this.send2(c), at - performance.now()); } else this.send2(d); }
   sendFast(d) { if (!BAD) return this.sendFast2(d); if (Math.random() < BAD.loss) return; const c = JSON.parse(JSON.stringify(d)); setTimeout(() => this.sendFast2(c), BAD.lag + Math.random() * BAD.jit); }
-  send2(d) { try { if (!this.dead && this.conn.open) this.conn.send(d); } catch (e) { console.warn(e); } }
+  send2(d) { try { if (!cut && !this.dead && this.conn.open) this.conn.send(d); } catch (e) { console.warn(e); } }
   sendFast2(d) {
-    if (this.dead) return;
+    if (cut || this.dead) return;
     const f = this.fast;
     if (f && f.readyState === 'open') { if (f.bufferedAmount < 16000) { try { f.send(JSON.stringify(d)); } catch (e) { console.warn(e); } } }
     else this.send2(d);
@@ -124,20 +125,28 @@ export class GuestNet {
   /* 部屋主が代わっているかもしれないので、見つからなければ次の gen も順に当たる */
   async connect(code, limitMs, onWait, gen = 0, each = 12000) {
     await load();
-    const end = performance.now() + limitMs; let last = 'timeout', k = gen;
+    const end = performance.now() + limitMs; let last = 'timeout', k = gen, span = 3;      // span: 何代先まで当たるか。見つからなければ広げる
     while (!this.stopped) {
       try { const l = await this.once(roomId(code, k), each); this.gen = k; return this.link = l; } catch (e) { last = e.message; }
       if (this.stopped) break;
       if (performance.now() > end) throw new Error(last);
-      const wrap = k >= Math.min(MAX_GEN, gen + 2); if (last === 'peer-unavailable' || each < 12000) k = wrap ? gen : k + 1;
+      const wrap = k >= gen + span; if (last === 'peer-unavailable' || each < 12000) { k = wrap ? gen : k + 1; if (wrap) span = Math.min(24, span + 3); }
       if (onWait && (wrap || last !== 'peer-unavailable')) onWait(last);
       await new Promise((r) => setTimeout(r, last === 'peer-unavailable' && !wrap ? 150 : 1500));
     }
     throw new Error('stopped');
   }
+  /* from代から n代ぶんを1回ずつ当たる。だれもいなければ null。電波が無くて確かめられない間は、limitMs まで待ってやり直す */
+  async probe(code, from, n, limitMs) {
+    await load(); const end = performance.now() + limitMs;
+    for (let k = from; k < from + n && !this.stopped;) {
+      try { const l = await this.once(roomId(code, k), 6000); this.gen = k; return this.link = l; } catch (e) { if (e.message === 'peer-unavailable' || e.message === 'blocked' || performance.now() > end) k++; else await new Promise((r) => setTimeout(r, 1000)); }
+    }
+    return null;
+  }
   once(id, each) {
     return new Promise((ok, ng) => {
-      this.drop();
+      this.drop(); if (cut) { setTimeout(() => ng(new Error('network')), 500); return; }
       const p = this.peer = new window.Peer(options()); let done = false, reached = false;
       const fail = (m) => { if (done) return; done = true; clearTimeout(to); p.destroy(); ng(new Error(m)); };
       this.cancel = () => fail('stopped');

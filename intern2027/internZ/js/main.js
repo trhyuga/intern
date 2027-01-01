@@ -10,16 +10,16 @@ import { PERSONA, PLAIN } from './persona.js';
 import { Stage, TEAM } from './stage.js';
 import { CHARS, portraits } from './chars.js';
 import { palPics } from './pals.js';
-import { HostNet, GuestNet, MAX_GEN } from './net.js';
-import { play, unlock, music, sleep, hurry, isOff } from './sound.js';
-import { $, el, session, cleanName, setText, kick, toast, logGame, logFinal } from './ui.js';
+import { HostNet, GuestNet } from './net.js';
+import { play, unlock, music, sleep, duck, warm, whenMute, isOff } from './sound.js';
+import { $, el, session, last, cleanName, setText, kick, toast, logGame, logFinal } from './ui.js';
 import { tex } from './tex.js';
 import * as P from './pages.js';
 
 const TEST = new URLSearchParams(location.search).get('peerhost') === 'localhost';
 /* 動作テスト用：ひとり遊びの早送り（手元のテストのときだけ有効） */
 const FAST = (TEST && +new URLSearchParams(location.search).get('fast')) || 1;
-const token = (() => { let t = session.get('ykm-token'); if (!t) { t = Array.from(crypto.getRandomValues(new Uint32Array(3)), (n) => n.toString(36)).join(''); session.set('ykm-token', t); } return t; })();
+let token = (() => { let t = session.get('ykm-token'); if (!t) { t = Array.from(crypto.getRandomValues(new Uint32Array(3)), (n) => n.toString(36)).join(''); session.set('ykm-token', t); } return t; })();
 const num = (v) => (Number.isFinite(v) ? Math.max(-1, Math.min(1, v)) : 0), clone = (o) => JSON.parse(JSON.stringify(o));
 /* 画面づくり（pages.js）と共有する物 */
 export const A = { mode: '', R: null, B: null, mine: -1, gm: GAMES[0], faces: [], view: null, net: null, page: '', code: '', name: '', op: null, wide: false, bAt: 0, fin: null, menu: false };
@@ -62,12 +62,17 @@ function newRound() { Object.assign(ctl, { c: 0, v: 0, beat: -1 }); usedTaps = c
 const emptySeat = (i) => ({ i, ch: i, coins: 0, cpu: true, name: '', token: '', id: '', link: null, up: true, ready: true, taps: 0, inp: { x: 0, z: 0, c: 0, v: 0 }, d: null, cl: null, cs: 0, want: 0, ack: 0, last: 0, gone: 0 });
 export function startHost(m, name) {
   A.mode = m; A.name = name; seats = [0, 1, 2, 3].map(emptySeat); Object.assign(seats[0], { cpu: false, name, token, id: token.slice(0, 6) });
-  A.mine = 0; A.B = null; gen = null; A.R = { phase: 'lobby', kind: 'board', level: 1, map: 0, short: true, laps: 6, len: 5, code: A.code, gen: 0, host: 0, res: null, signal: true, game: 'sumo', no: 0, total: 0, round: 0, log: [] }; publish();
+  A.mine = 0; A.B = null; gen = null; A.R = { phase: 'lobby', kind: 'board', level: 1, map: 0, short: true, laps: 6, len: 5, code: A.code, gen: 0, host: 0, owner: 0, res: null, signal: true, game: 'sumo', no: 0, total: 0, round: 0, log: [] }; publish();
+}
+let keepAt = 0, keepT = 0;
+function keep(now) {
+  if (!A.R || !A.mode || A.mode === 'opening' || (A.mode === 'guest' && A.mine < 0)) return; clearTimeout(keepT); if (!now && performance.now() - keepAt < 1000) { keepT = setTimeout(() => keep(true), 1000); return; }
+  keepAt = performance.now(); last.set({ solo: A.mode === 'solo', code: A.code, token, name: A.name, mine: A.mine, R: { ...A.R, b: A.B } });
 }
 /* 全員に今の部屋の様子を配り、自分の画面も作り直す */
 export function publish() {
   const R = A.R; R.seats = seats.map((s) => ({ cpu: s.cpu, ch: s.ch, name: s.cpu ? CHARS[s.ch].name : s.name, up: s.up, ready: s.ready, coins: s.coins, id: s.id })); R.b = A.B;
-  for (const s of seats) if (s.link) s.link.send({ k: 'room', you: s.i, r: R }); P.show();
+  for (const s of seats) if (s.link) s.link.send({ k: 'room', you: s.i, r: R }); P.show(); keep();
 }
 const tell = (d) => { for (const s of seats) if (s.link) s.link.send(d); };
 function onLink(l) {
@@ -75,10 +80,11 @@ function onLink(l) {
   l.onMsg = (d) => {
     const R = A.R; let s = seats.find((x) => x.link === l);
     if (!s) {
+      if (d.k === 'ask') { l.send({ k: 'ask', n: seats.filter((x) => x.link).length }); return; }
       if (d.k !== 'hello' || typeof d.token !== 'string' || !R) return; clearTimeout(to); const t = d.token.slice(0, 40);
       s = seats.find((x) => !x.cpu && x.i !== A.mine && (x.token ? x.token === t : x.id === t.slice(0, 6))) || seats.find((x) => x.cpu);
       if (!s) { l.send({ k: 'full' }); setTimeout(() => l.close(), 1000); return; }
-      if (s.link) { s.link.onClose = null; s.link.close(); } const back = !s.cpu;
+      if (s.link) { const o = s.link; o.onClose = null; o.onMsg = null; o.send({ k: 'moved' }); setTimeout(() => o.close(), 300); } const back = !s.cpu;
       Object.assign(s, { cpu: false, name: cleanName(d.name) || 'ゲスト', token: t, id: t.slice(0, 6), link: l, up: true, d: null, cl: null, cs: 0, seq: 0, want: 0, last: performance.now(), ready: back && s.ready && R.phase === 'ready', gone: 0 });
       publish(); return;
     }
@@ -89,7 +95,7 @@ function onLink(l) {
       if (s.d === null) s.d = d.d; if (d.d > s.d) { s.want = 8; s.taps += Math.min(15, d.d - s.d); s.d = d.d; } if (s.cl === null) s.cl = c; if (c > s.cl) { s.cs += Math.min(9, c - s.cl); s.cl = c; }
       s.ack = Math.abs(d.n - s.ack) > 12 ? d.n : s.ack + (d.n - s.ack) * 0.1;
     } else if (d.k === 'ready' && R.phase === 'ready' && !s.ready) { s.ready = true; publish(); checkReady(); }
-    else if (d.k === 'char') changeChar(s, d.c); else if (d.k === 'roll') choose(s.i, d.a); else if (d.k === 'ans') answer(s.i, d.id, d.c); else if (d.k === 'emo') emote(s.i, d.e); else if (d.k === 'bye') leave(s);
+    else if (d.k === 'char') changeChar(s, d.c); else if (d.k === 'roll') choose(s.i, d.a); else if (d.k === 'ans') answer(s.i, d.id, d.c); else if (d.k === 'emo') emote(s.i, d.e); else if (d.k === 'back' && s.i === R.owner) { R.back = true; publish(); handOver(); } else if (d.k === 'bye') leave(s);
   };
   l.onClose = () => { clearTimeout(to); const s = seats.find((x) => x.link === l); if (s) { s.link = null; s.up = false; s.gone = performance.now(); publish(); checkReady(); } };
 }
@@ -129,7 +135,7 @@ function setPhase(p) {
     if (R.run === 'board') { R.gain = BD.reward(A.B, R.res, g, stats); R.boat = A.B.boat; A.B.coins.forEach((v, i) => { seats[i].coins = v; }); } else { R.gain = g; g.forEach((v, i) => { seats[i].coins += v; const q = R.st[i]; q.fall += stats[i].fall; q.hit += stats[i].hit; if (R.res[i] === 1 && !draw) q.win++; }); }
     R.log.push({ g: A.gm.info.id, w: draw ? [] : [0, 1, 2, 3].filter((i) => R.res[i] === 1) });
   }
-  publish();
+  publish(); handOver();
 }
 const fast = () => A.R.run === 'board' && A.B && A.B.short;
 function checkReady() { if (isHost() && A.R && A.R.phase === 'ready' && seats.every((s) => s.ready || !s.up)) setPhase('play'); }
@@ -140,7 +146,7 @@ function boardNext() {
   if (wait.game) { wait = null; A.R.no = B.turn - 1; A.R.total = B.turns; return nextGame(); }
   if (B.turn !== turn) { A.R.save = s; publish(); } else sendBoard();                   // 周のはじめの控えを全員に渡しておく（部屋主が代わったときはここから）
 }
-function sendBoard() { tell({ k: 'b', b: A.B }); A.bAt = performance.now(); P.board(); }
+function sendBoard() { keep(); tell({ k: 'b', b: A.B }); A.bAt = performance.now(); P.board(); }
 function choose(i, a) { const B = A.B; if (A.R.phase !== 'board' || !wait || wait.roll === undefined || B.done[i]) return; act.roll[i] = a && typeof a === 'object' ? { item: String(a.item || ''), val: +a.val, to: +a.to } : {}; B.done[i] = 1; B.lim = wait.roll; sendBoard(); }
 function answer(i, id, c) { const B = A.B, F = B.fight, N = B.tn; if (A.R.phase === 'board' && N && N.id === id) { if (N.ok[i] || !wait || wait.tune === undefined || ![0, 1, 2].includes(c)) return; act.tn[i] = c; N.ok[i] = 1; B.lim = wait.tune; sendBoard(); return; } if (A.R.phase === 'board' && F && F.st === 'pick' && F.id === id) { const k = F.w.indexOf(i); if (k < 0 || F.ok[k] || !wait || wait.fight === undefined || !(c === 0 || c === 1 || c === 2)) return; act.pk[i] = c; F.ok[k] = 1; B.lim = wait.fight; sendBoard(); return; } if (A.R.phase !== 'board' || !B.ask || B.ask.i !== i || B.ask.id !== id || !Number.isInteger(c)) return; act.ans = c; }
 export function roll(a) { if (isHost()) choose(A.mine, a); else if (A.net.link) { A.net.link.send({ k: 'roll', a }); A.B.done[A.mine] = 1; P.board(); } }
@@ -161,6 +167,7 @@ function emote(i, e) { const n = performance.now(); if (!EMOS[e] || n - emoAt[i]
 export function sendEmo(e) { if (isHost()) emote(A.mine, e); else if (A.net && A.net.link) A.net.link.send({ k: 'emo', e }); }
 
 function hostTick(dt, now) {
+  if (A.mode === 'host') lookAround(now);
   const R = A.R; for (const s of seats) { if (s.cpu || s.i === A.mine) continue; if (s.link && s.link.silent > 8000) { s.link.close(); continue; } if (!s.up && R.phase === 'lobby' && now - s.gone > 25000) leave(s); }
   if (R.phase === 'ready' && A.mode === 'host') { left -= dt; if (left <= 0) setPhase('play'); return; }
   if (R.phase === 'result' && A.mode === 'host' && R.run !== 'one') { left -= dt; if (left <= 0) advance(); return; }
@@ -190,9 +197,11 @@ export async function joinRoom(code, name) {
     if (A.net !== my) return; attach(l);
   } catch (e) { if (A.net !== my) return; stopAll(); P.msgCard('つながりませんでした', P.why(e.message), 'もどる', P.title); }
 }
-function attach(l) { Object.assign(g, { buf: [], off: null, n: 0, lost: false }); l.onMsg = fromHost; l.onClose = () => lostHost(); l.send({ k: 'hello', name: A.name, token }); session.set('ykm-room', A.code + ' ' + Date.now()); }
+function attach(l) { A.back = false; Object.assign(g, { buf: [], off: null, n: 0, lost: false }); l.onMsg = (d) => { if (A.net && A.net.link === l) fromHost(d); }; l.onClose = () => lostHost(); l.send({ k: 'hello', name: A.name, token });  }
 function fromHost(d) {
   const R = A.R;
+  if (d.k === 'room') setTimeout(keep); if (d.k === 'moved') { A.net.link.onClose = null; stopAll(); P.msgCard('ほかの画面で開いています', 'この部屋の続きは、あとから開いた画面で遊べます。', 'タイトルへ', P.title); return; }
+  if (d.k === 'heir') { if (A.net.link) { A.net.link.onClose = null; A.net.link.close(); } lostHost(d.i === A.mine ? 0.2 : 12, 1, d.i); return; }
   if (d.k === 'room' && d.r && Array.isArray(d.r.seats)) {
     const old = R && R.no + R.game; A.R = d.r; A.mine = d.you; A.gm = byId(d.r.game); A.B = d.r.b; A.bAt = performance.now();
     if (old !== d.r.no + d.r.game || !R || R.phase !== d.r.phase) { if (d.r.phase === 'ready' || !g.blank) { g.buf = []; g.blank = A.gm.create({ team: d.r.team, solo: d.r.team ? d.r.team.indexOf(0) : 0 }); } } if (!g.blank) g.blank = A.gm.create({ team: d.r.team, solo: d.r.team ? d.r.team.indexOf(0) : 0 }); g.blank.fix = d.r.fix || {};
@@ -211,18 +220,25 @@ function correct(p, ack) {
   if (old && !q.out) { g.ex += old.x - q.x; g.ez += old.z - q.z; const e = Math.hypot(g.ex, g.ez); if (e > 2.5) g.ex = g.ez = 0; } else g.ex = g.ez = 0; g.me = q;
 }
 /* 部屋主と切れた。元の部屋と、代わりの部屋主の部屋を順にさがす。席の早い人から順に、自分が部屋主になる */
-async function lostHost(after = 12) {
+/* after: 引きつぐまでの秒数 up: 何代先からさがすか heir: 名ざしされた次の部屋主 */
+const heirsOf = (R) => [0, 1, 2, 3].filter((i) => !R.seats[i].cpu && R.seats[i].up && !R.seats[i].left && i !== R.host);
+export const nextHost = (R) => heirsOf(R)[0];
+async function lostHost(after = A.R && A.R.phase === 'lobby' ? 30 : 12, up = 0, heir = -1) {
   if (A.mode !== 'guest' || g.lost) return; g.lost = true; const my = A.net, R = A.R; my.link = null;
-  if (R) { const heirs = [0, 1, 2, 3].filter((i) => !R.seats[i].cpu && R.seats[i].up && i !== R.host), k = heirs.indexOf(A.mine); setTimeout(() => takeOver(my), (after + Math.max(0, k) * 9) * 1000); }
-  try { const l = await my.connect(A.code, 75000, null, R ? R.gen : 0, R ? 6000 : 12000); if (A.net === my && g.lost) attach(l); else l.close(); } catch (e) { if (A.net !== my || !g.lost) return; stopAll(); P.msgCard('通信が切れました', '部屋につながらなくなりました。\n' + P.why(e.message), 'もどる', P.title); }
+  if (R) { const k = heir === A.mine ? 0 : heirsOf(R).indexOf(A.mine); setTimeout(() => takeOver(my), (after + Math.max(0, k) * 9) * 1000); }
+  try { const l = await my.connect(A.code, 75000, null, R ? R.gen + up : 0, R ? 6000 : 12000); if (A.net === my && g.lost) attach(l); else l.close(); } catch (e) { if (A.net !== my || !g.lost) return; stopAll(); P.msgCard('通信が切れました', '部屋につながらなくなりました。\n' + P.why(e.message), 'もどる', P.title); }
 }
 async function takeOver(my) {
-  const R = A.R; if (A.net !== my || !g.lost || !R || R.gen >= MAX_GEN) return; const h = new HostNet();
+  const R = A.R; if (A.net !== my || !g.lost || !R) return; const h = new HostNet();
   try { await h.open(onLink, signal(h), { code: A.code, gen: R.gen + 1 }); } catch (e) { h.stop(); return; }     // 先にほかの人が引きついだら、そちらにつながるのを待つ
   if (A.net !== my || !g.lost) { h.stop(); return; }
-  g.lost = false; A.net = h; A.mode = 'host'; my.stop(); const now = performance.now();
+  g.lost = false; A.net = h; A.mode = 'host'; my.stop(); R.gen++; assume(); toast('部屋主を引きつぎました');
+}
+/* 手元の控えから、部屋主として続きを始める */
+function assume() {
+  const R = A.R, now = performance.now(); A.back = false; loneAt = now; R.back = false;
   seats = R.seats.map((s, i) => (s.cpu || s.left ? { ...emptySeat(i), ch: s.ch, coins: s.coins } : { ...emptySeat(i), cpu: false, ch: s.ch, name: s.name, coins: s.coins, id: s.id, up: i === A.mine, ready: s.ready, token: i === A.mine ? token : '', gone: now }));
-  Object.assign(R, { host: A.mine, gen: R.gen + 1, paused: false, signal: true }); act = { roll: [], ans: null }; gen = null; wait = null; left = 20; A.gm = byId(R.game); toast('部屋主を引きつぎました');
+  Object.assign(R, { host: A.mine, paused: false, signal: true }); act = { roll: [], ans: null }; gen = null; wait = null; left = 20; A.gm = byId(R.game);
   if (R.phase === 'ready' || R.phase === 'play') { deal({ team: R.team, solo: R.team ? R.team.indexOf(0) : 0 }); setPhase('ready'); }
   else if (R.phase === 'board') { if (R.save) A.B = JSON.parse(R.save); gen = BD.run(A.B, act, names, !!R.save); publish(); boardNext(); } else publish();
 }
@@ -245,20 +261,46 @@ function guestState() {
   const rtt = A.net && A.net.link ? A.net.link.rtt / 1000 : 0, now = g.hold > 0 || end.over ? end.time : Math.max(0, Math.min(end.time + 0.5, live + Math.min(0.3, rtt))); return { ...s, now, ex: A.gm.lead && !end.over ? A.gm.lead(end.ex, Math.min(0.5, now - end.time)) : s.ex };
 }
 
+/* 元の部屋主が「部屋主にもどる」を押した。区切り（待合室か、ミニゲームの結果）で入れ替わる */
+export const askBack = () => { if (A.net && A.net.link) { A.net.link.send({ k: 'back' }); toast('つぎの区切りで 部屋主にもどります'); } };
+function handOver() {
+  const R = A.R; if (!R || !R.back || A.mode !== 'host' || (R.phase !== 'lobby' && R.phase !== 'result')) return; const s = seats[R.owner]; if (!s || !s.link || s.i === A.mine) { R.back = false; return; }
+  tell({ k: 'heir', i: s.i }); const old = A.net; seats.forEach((q) => { if (q.link) q.link.onClose = null; }); gen = null; wait = null; A.mode = 'guest'; A.net = new GuestNet(); g.lost = false; setTimeout(() => old.stop(), 600); lostHost(12, 1, s.i);
+}
+/* だれともつながっていない部屋主は、ほかに部屋ができていないかをときどき確かめる（部屋が2つに割れたままにしない） */
+let loneAt = 0, looking = false;
+async function lookAround(now) {
+  if (looking || A.mode !== 'host' || !A.R || seats.some((s) => s.link) || !seats.some((s) => !s.cpu && s.i !== A.mine)) { if (!looking) loneAt = now; return; } if (now - loneAt < 12000) return;
+  looking = true; const old = A.net, R = A.R, p = new GuestNet();
+  try {
+    let l = await p.probe(A.code, R.gen + 1, 3, 0);
+    if (!l && R.gen > 0) { l = await p.probe(A.code, R.gen - 1, 1, 0); if (l) { const n = await new Promise((f) => { l.onMsg = (d) => f(d.k === 'ask' ? d.n : 0); l.send({ k: 'ask' }); setTimeout(() => f(0), 3000); }); if (!n) l = null; } }
+    if (l && A.net === old && A.mode === 'host' && !seats.some((s) => s.link)) { old.stop(); becomeGuest(p, l); } else p.stop();
+  } catch (e) { p.stop(); } finally { looking = false; loneAt = performance.now(); }
+}
+function becomeGuest(p, l) { A.net = p; A.mode = 'guest'; gen = null; wait = null; attach(l); }
+/* 読み込み直し・スマホがページを捨てた時などに、控えから戻る */
+export function resumeRoom(rec) {
+  A.name = rec.name; token = rec.token; session.set('ykm-token', token); A.code = rec.code || ''; A.R = rec.R; A.B = rec.R.b || null; A.mine = rec.mine; A.gm = byId(rec.R.game); A.op = null;
+  if (rec.solo) { A.mode = 'solo'; assume(); return; }
+  A.back = true; A.mode = 'guest'; A.net = new GuestNet(); Object.assign(g, { buf: [], off: null, lost: false, round: 0, blank: null }); const R = A.R, was = R.host === A.mine, others = [0, 1, 2, 3].some((i) => i !== A.mine && !R.seats[i].cpu && R.seats[i].up && !R.seats[i].left);
+  P.msgCard('部屋にもどっています…', `部屋コード ${A.code}\n前の続きから再開します。`, 'やめる', () => { last.clear(); P.title(); }); lostHost(was ? (others ? 15 : 1) : 25, 0, A.mine); toast('画面にふれると 音が出ます');
+}
+
 /* ───────── 部屋づくり・終了 ───────── */
 const signal = (h) => (ok) => { const R = A.R; if (A.net === h && R && A.mode === 'host' && R.signal !== ok) { R.signal = ok; if (R.phase === 'lobby') publish(); } };
 export async function openRoom(name) {
   P.msgCard('部屋を作っています…', '少し待ってね。', 'やめる', P.title); const my = A.net = new HostNet(); A.mode = 'opening';
-  try { const code = await my.open(onLink, signal(my)); if (A.net !== my) return my.stop(); A.code = code; session.set('ykm-room', code + ' ' + Date.now()); startHost('host', name); } catch (e) { if (A.net !== my) { my.stop(); return; } stopAll(); P.msgCard('部屋を作れませんでした', P.why(e.message), 'もどる', P.title); }
+  try { const code = await my.open(onLink, signal(my)); if (A.net !== my) return my.stop(); A.code = code;  startHost('host', name); } catch (e) { if (A.net !== my) { my.stop(); return; } stopAll(); P.msgCard('部屋を作れませんでした', P.why(e.message), 'もどる', P.title); }
 }
 export function stopAll() {
   const n = A.net, m = A.mode; if (m === 'host') tell({ k: 'end' }); if (m === 'guest' && n && n.link) { n.link.onClose = null; n.link.send({ k: 'bye' }); } if (n) setTimeout(() => n.stop(), 300);
-  Object.assign(A, { net: null, mode: '', R: null, B: null, mine: -1, page: '', code: '', fin: null }); hold = 0; gen = null; wait = null; seats = []; mems = [{}, {}, {}, {}]; for (const q of ['#hud', '#choices', '#dash', '#veil', '#call', '#beat', '#over', '#emo', '#emos']) $(q).hidden = true; $('#big').textContent = $('#net').textContent = ''; $('#stick').className = ''; clearPops(); hurry(false);
+  Object.assign(A, { net: null, mode: '', R: null, B: null, mine: -1, page: '', code: '', fin: null, back: false }); hold = 0; gen = null; wait = null; seats = []; mems = [{}, {}, {}, {}]; for (const q of ['#hud', '#choices', '#dash', '#veil', '#call', '#beat', '#over', '#emo', '#emos']) $(q).hidden = true; $('#big').textContent = $('#net').textContent = ''; $('#stick').className = ''; clearPops();
 }
 /* 長く席を外していた部屋主が戻った。だれかが引きついでいれば、参加者として入り直す */
 async function comeBack() {
-  const old = A.net, R = A.R, p = new GuestNet(); A.checking = true;
-  try { const l = await p.connect(A.code, 1, null, R.gen + 1); if (A.net !== old) { p.stop(); return; } old.stop(); A.net = p; A.mode = 'guest'; gen = null; wait = null; attach(l); } catch (e) { p.stop(); if (A.net === old && A.mode === 'host') { old.revive(); resume(); } } finally { A.checking = false; }
+  if (A.checking) return; const old = A.net, R = A.R, p = new GuestNet(); A.checking = true;
+  try { const l = await p.probe(A.code, R.gen + 1, 3, 15000); if (A.net !== old) { p.stop(); return; } if (l) { old.stop(); becomeGuest(p, l); } else { p.stop(); old.revive(); resume(); } } catch (e) { p.stop(); if (A.net === old && A.mode === 'host') { old.revive(); resume(); } } finally { A.checking = false; }
 }
 function resume() { A.R.paused = false; prev = performance.now(); if (A.R.phase === 'play' && !S.over) hold = 3; publish(); }
 
@@ -301,11 +343,12 @@ function insets(force) {
   document.documentElement.style.setProperty('--r', r + 'px'); view.setInsets(t, b, r);
 }
 export const refit = () => insets(true);
+let lastTick = -1, myY = 0, held = -1;
 /* 音と、得点などの飛び出す文字 */
 function onEvent(n, i, v) {
   const R = A.R, p = R && R.phase; if (!p || p === 'ready') return;
-  if (p === 'play') { if (n === 'coin' || n === 'lose') { if (A.gm.info.id !== 'tug' && v && A.gm.info.id !== 'stop' && A.gm.info.id !== 'daruma') pop(i, (v > 0 ? '＋' : '−') + Math.abs(v), v > 0 ? '' : 'bad'); if (i === A.mine) play(n); return; } if (n === 'dash') { if (i === A.mine && A.gm.info.stick) play(A.gm.info.btn === 'ジャンプ' && !(S && R.solo) ? 'jump' : A.gm.info.id === 'shoot' ? 'squirt' : 'dash'); return; } play(n); return; }
-  if ((n === 'hit' || n === 'step') && i === undefined) return; if (n === 'coin' || n === 'lose') pop(i, (v > 0 ? '＋' : '−') + Math.abs(v) + '枚', v > 0 ? '' : 'bad'); play(n);
+  if (p === 'play') { if (n === 'coin' || n === 'lose') { if (A.gm.info.id !== 'tug' && v && A.gm.info.id !== 'stop' && A.gm.info.id !== 'daruma') pop(i, (v > 0 ? '＋' : '−') + Math.abs(v), v > 0 ? '' : 'bad'); if (i === A.mine) play(n); return; } if (n === 'dash') { if (i === A.mine && A.gm.info.stick) play(A.gm.info.btn === 'ジャンプ' && !(S && R.solo) ? 'jump' : A.gm.info.id === 'shoot' ? 'squirt' : 'dash'); return; } play(n, i === A.mine ? 1 : 0.55); return; }
+  if ((n === 'hit' || n === 'step') && i === undefined) return; if (n === 'coin' || n === 'lose') pop(i, (v > 0 ? '＋' : '−') + Math.abs(v) + '枚', v > 0 ? '' : 'bad'); play(n === 'boom' ? 'volcano' : n, i === undefined || i === A.mine || n === 'stamp' ? 1 : 0.6); if (n === 'stamp') duck(); if (n === 'boom') duck(1.3);
 }
 function demoState(dt) {
   const gm = A.gm, id = A.R.no + gm.info.id + A.R.round; if (demo.id !== id || (demo.s.over && demo.end > 2.5)) { Object.assign(demo, { id, s: gm.create({ team: A.R.team, solo: A.R.team ? A.R.team.indexOf(0) : 0 }), m: [{}, {}, {}, {}], end: 0, acc: 0 }); view.reset(); }
@@ -328,32 +371,42 @@ function frame(now) {
   let big = ''; if (banner) { if (clock > banner.until) banner = null; else big = banner.t; }
   if (play1) {
     const n = Math.ceil(h), me = st.p[A.mine], time = gm.limit - st.time, hide = gm.hideClock || h > 0; if (n > 0) big = String(n); else if (st.over) big = 'そこまで！'; else if (gm.center) big = gm.center(st, local, A.mine); else if (st.time < 0.8) big = 'はじめ！'; else if (me && me.out && st.time - me.out < 1.6) big = 'アウト！'; else if (gm.info.id === 'sumo' && st.time > 11.2 && st.time < 12.6) big = 'ふたが縮む！';
-    if (n !== lastCount) { if (n > 0) play('count'); else if (lastCount > 0) play('go'); lastCount = n; } if (st.over && lastLog !== 'o' + R.round) { lastLog = 'o' + R.round; play('reveal'); }
-    const cl = $('#clock'), t = Math.max(0, Math.ceil(time)), ten = !hide && t <= 10 && !st.over, five = ten && t <= 5; if (cl) { const ck = gm.clock && gm.clock(st.time), s = gm.hideClock ? (gm.info.id === 'stop' ? '？' : '♨') : ck ? (ck.includes('延長') ? '延長' : String(t)) : String(Math.min(t, gm.limit)); setText(cl, s); cl.classList.toggle('ten', ten && !five); if (five && !cl.classList.contains('five')) cl.classList.add('five'); if (!five) cl.classList.remove('five'); } const bar = $('#bar i'); bar.style.transform = `scaleX(${gm.hideClock ? 1 : Math.max(0, Math.min(1, time / gm.limit))})`; bar.className = five ? 'five' : ten ? 'ten' : ''; hurry(ten);
+    if (n !== lastCount) { if (n > 0) play('count'); else if (lastCount > 0) play('go'); lastCount = n; } if (st.over && lastLog !== 'o' + R.round) { lastLog = 'o' + R.round; play('over'); }
+    const cl = $('#clock'), t = Math.max(0, Math.ceil(time)), ten = !hide && t <= 10 && !st.over, five = ten && t <= 5; if (cl) { const ck = gm.clock && gm.clock(st.time), s = gm.hideClock ? (gm.info.id === 'stop' ? '？' : '♨') : ck ? (ck.includes('延長') ? '延長' : String(t)) : String(Math.min(t, gm.limit)); setText(cl, s); cl.classList.toggle('ten', ten && !five); if (five && t > 0 && t !== lastTick) play('count', 0.75); lastTick = five ? t : -1; if (five && !cl.classList.contains('five')) cl.classList.add('five'); if (!five) cl.classList.remove('five'); } const bar = $('#bar i'); bar.style.transform = `scaleX(${gm.hideClock ? 1 : Math.max(0, Math.min(1, time / gm.limit))})`; bar.className = five ? 'five' : ten ? 'ten' : '';
+    if (me && h <= 0 && !st.over) { if (gm.info.id === 'paint' && Math.hypot(me.vx, me.vz) > 1) play('paint'); if (myY > 0.3 && !(me.y > 0.06) && !me.out) play('land'); myY = me.y || 0; if (gm.info.id === 'bomb') { if (held >= 0 && view.holder !== held && st.p[held] && !st.p[held].out) play('pass', view.holder === A.mine || held === A.mine ? 1 : 0.6); held = view.holder; } }
     P.chipValues(st); const d = $('#dash'); d.style.setProperty('--cd', me && gm.info.btn === 'ドン！' ? Math.min(1, me.cd / 1.15) : 0); d.classList.toggle('off', !me || !!me.out || (gm.info.id === 'stop' && !!me.f)); choices(st, h);
     if (c.call && c.call.st && !st.over) { const q = P.COLORS[c.call.r.c]; call(`${q.m} ${q.n}`, q.c, q.c === '#f4efe2' || q.c === '#f0b92c'); } else if (gm.info.id === 'daruma' && h <= 0 && !st.over) call(c.look === 2 ? '✕ とまれ！' : c.look === 1 ? '！ ふりむくぞ' : '↑ すすめ！', c.look === 2 ? '#d0432f' : c.look === 1 ? '#e08a1e' : '#2f8a55'); else call('');
     const bt = $('#beat'); bt.hidden = !(gm.info.id === 'tug' && h <= 0 && !st.over); if (!bt.hidden) { let k = gm.near(local); if (gm.beat(k) < local - 0.02) k++; const s = gm.beat(k) - local; bt.firstElementChild.style.transform = `scale(${1 + Math.max(0, s) * 3.1})`; bt.firstElementChild.style.opacity = Math.max(0.15, 1 - s * 1.1); if (k !== lastBeat) { if (lastBeat >= 0 && k > lastBeat) play('beat'); lastBeat = k; } } else lastBeat = -1;
-  } else { lastCount = 0; hurry(false); call(''); $('#beat').hidden = true; }
-  music(!R ? (A.op !== null ? 'opening' : 'lobby') : play1 ? (R.round % 2 ? 'game' : 'game2') : p === 'board' ? 'board' : p === 'final' ? (A.fin && A.fin.shown === 4 ? 'final' : '') : 'lobby');
+  } else { lastCount = 0; lastTick = -1; myY = 0; held = -1; call(''); $('#beat').hidden = true; }
+  music(...track(R, p));
   const bigE = $('#big'); if (setText(bigE, big)) { bigE.className = (big.length > 4 ? 'long ' : '') + (/^[\d.？]+$/.test(big) && big.includes('.') ? '' : 'hit'); }
-  const l = A.mode === 'guest' && A.net ? A.net.link : null, quiet = A.mode === 'guest' && R && (g.lost || !l || l.silent > 2000), veil = $('#veil'); veil.hidden = !(quiet || A.checking || (A.mode === 'guest' && R && R.paused)); if (!veil.hidden) setText(veil.firstElementChild, g.lost ? '部屋主との通信が切れました。\nつなぎ直しています…\n（もどらなければ、だれかが自動で引きつぎます）' : A.checking ? '部屋の様子を確かめています…' : '部屋主の画面を待っています…');
+  const l = A.mode === 'guest' && A.net ? A.net.link : null, quiet = A.mode === 'guest' && R && (g.lost || !l || l.silent > 2000), veil = $('#veil'); veil.hidden = A.back || !(quiet || A.checking || (A.mode === 'guest' && R && R.paused)); if (!veil.hidden) setText(veil.firstElementChild, g.lost ? '部屋主との通信が切れました。\nつなぎ直しています…\n（もどらなければ、だれかが自動で引きつぎます）' : A.checking ? '部屋の様子を確かめています…' : '部屋主の画面を待っています…');
   if (clock - netAt > 500) { netAt = clock; let t = ''; if (l && R) t = `通信 ${l.route || ''} ${Math.round(l.rtt)}ms`; else if (A.mode === 'host' && R) { const ls = seats.filter((s) => s.link).map((s) => s.link); if (ls.length) t = '通信 ' + ls.map((x) => `${(x.route || '')[0] || ''}${Math.round(x.rtt)}`).join('・') + 'ms'; } setText($('#net'), t); P.waitLine(left); }
+}
+/* 場面に合う曲と、先に読んでおく曲 */
+const TOWNS = ['town_spring', 'town_snow', 'town_volcano', 'town_festival'];
+function track(R, p) {
+  if (!R) return [A.op !== null ? 'opening' : 'lobby', ['lobby']]; const B = R.run === 'board' && p !== 'lobby' ? A.B : null, town = TOWNS[(B ? B.map : R.map) || 0];
+  if (p === 'lobby') return ['lobby', [R.kind === 'board' ? town : 'minigame']]; if (p === 'final') return [A.fin && A.fin.shown === 4 ? 'ending' : A.fin && A.fin.drum ? '' : 'lobby', ['ending']];
+  const end = B ? B.turn >= B.turns : R.total > 1 && R.no >= R.total, late = B && B.turn > Math.floor(B.turns / 2), mini = end ? 'minigame_final' : 'minigame', road = !B ? 'lobby' : end ? 'final_lap' : late ? 'midgame' : town;
+  if (p === 'ready' || p === 'play') return [mini, [road]]; if (!B || p === 'result') return [road, [mini]]; return [B.fight ? 'battle' : road, ['battle', mini]];
 }
 /* すごろくの大きな演出：周の合図、はんこ、サイコロ勝負 */
 function boardFx() {
   const B = A.B; if (!B) return; const o = $('#over');
   if (seenB.turn !== B.turn || seenB.b !== A.R.round) { if (B.turn && seenB.turn !== B.turn) { flash(B.turn === B.turns ? '最終周！' : `${B.turn}周目`); play('don'); } seenB.turn = B.turn; seenB.b = A.R.round; }
-  if (B.step === 'show' && seenB.shown !== B.shown) { seenB.shown = B.shown; play('roll'); [0, 1, 2, 3].forEach((i) => setTimeout(() => { if (A.B && A.R && A.R.phase === 'board') pop(i, B.plus[i] ? `${B.dice[i] - B.plus[i]}＋${B.plus[i]}` : B.fog && B.fog[i] ? `${B.dice[i]}（湯けむり）` : String(B.dice[i]), 'say'); }, 700)); }
+  if (B.step === 'show' && seenB.shown !== B.shown) { seenB.shown = B.shown; play('roll', 1, 0.75); setTimeout(() => A.B === B || (A.B && A.B.shown === B.shown) ? play('stop') : 0, 700); [0, 1, 2, 3].forEach((i) => setTimeout(() => { if (A.B && A.R && A.R.phase === 'board') pop(i, B.plus[i] ? `${B.dice[i] - B.plus[i]}＋${B.plus[i]}` : B.fog && B.fog[i] ? `${B.dice[i]}（湯けむり）` : String(B.dice[i]), 'say'); }, 700)); }
   if ((B.ask || B.fight) && o.querySelector('.hanko')) o.hidden = true;
   if (B.bath && seenB.bath !== B.bath.id) { if (seenB.bath !== undefined && B.n - B.bath.id < 4) { const q = BD.BATHS[B.bath.k]; o.hidden = false; o.className = ''; o.replaceChildren(el('div', { className: 'hanko', style: { '--c': q.c === '#e9dfc8' ? '#8b7a5c' : q.c } }, el('small', { textContent: names(B.bath.i) }), q.name, el('small', { textContent: '入湯済' }))); setTimeout(() => { if (!A.B || !A.B.fight) o.hidden = true; }, 1950); } seenB.bath = B.bath.id; } else if (!B.bath) seenB.bath = 0;
-  const F = B.fight; if (F) { const k = F.id + F.st + F.ok.join(''); if (seenB.fight !== k) { const show = F.st === 'show' && seenB.fid !== F.id, open = !seenB.fight; seenB.fight = k; seenB.fid = F.id; o.hidden = false; o.className = 'top'; if (F.st !== 'loot') P.fight(F, o, show); if (open) play('don'); if (show) { play('roll'); setTimeout(() => play('reveal'), 1500); } } } else if (seenB.fight) { seenB.fight = ''; o.hidden = true; o.className = ''; }
-  if (B.tuned && seenB.tuned !== B.tuned.id) { if (B.n - B.tuned.id < 3) { play('good'); B.tuned.v.forEach((v, i) => v && pop(i, v > 0 ? '＋1' : '−1', 'say')); } seenB.tuned = B.tuned.id; } if (B.gain && seenB.gain !== B.gain.id) { if (B.n - B.gain.id < 3) { play('win'); pop(B.gain.i, `＋${B.gain.v}点`); } seenB.gain = B.gain.id; }
-  const J = B.joined; if (J && seenB.join !== J.id) { if (B.n - J.id < 3) play('good'); seenB.join = J.id; } const Q = B.stole; if (Q && seenB.stole !== Q.id) { if (B.n - Q.id < 3) { play('fan'); pop(Q.o, 'とられた！', 'bad'); } seenB.stole = Q.id; }
-  if (B.rep && seenB.rep !== B.rep.id) { seenB.rep = B.rep.id; flash(B.rep.last ? '最終決戦！' : '中間報告', 1.5); play('drum'); }
+  const F = B.fight; if (F) { const k = F.id + F.st + F.ok.join(''); if (seenB.fight !== k) { const show = F.st === 'show' && seenB.fid !== F.id, open = !seenB.fight; seenB.fight = k; seenB.fid = F.id; o.hidden = false; o.className = 'top'; if (F.st !== 'loot') P.fight(F, o, show); if (open) { play('fight'); duck(0.6); } if (show) { play('roll', 1, 1.25); setTimeout(() => play('stop'), 1200); setTimeout(() => { if (!A.B) return; duck(1.1); play(F.w.includes(A.mine) ? (F.w[F.win] === A.mine ? 'fightwin' : 'fightlose') : 'fightwin', F.w.includes(A.mine) ? 1 : 0.55); }, 1500); } } } else if (seenB.fight) { seenB.fight = ''; o.hidden = true; o.className = ''; }
+  if (B.tuned && seenB.tuned !== B.tuned.id) { if (B.n - B.tuned.id < 3) { play('ok'); B.tuned.v.forEach((v, i) => v && pop(i, v > 0 ? '＋1' : '−1', 'say')); } seenB.tuned = B.tuned.id; } if (B.gain && seenB.gain !== B.gain.id) { if (B.n - B.gain.id < 3) { play('win'); pop(B.gain.i, `＋${B.gain.v}点`); } seenB.gain = B.gain.id; }
+  const J = B.joined; if (J && seenB.join !== J.id) { if (B.n - J.id < 3) { play('pal', J.i === A.mine ? 1 : 0.6); duck(1); } seenB.join = J.id; } const Q = B.stole; if (Q && seenB.stole !== Q.id) { if (B.n - Q.id < 3) { play(Q.o === A.mine ? 'taken' : 'pal', Q.o === A.mine || Q.i === A.mine ? 1 : 0.6); duck(1); pop(Q.o, 'とられた！', 'bad'); } seenB.stole = Q.id; }
+  if (B.rep && seenB.rep !== B.rep.id) { seenB.rep = B.rep.id; flash(B.rep.last ? '最終決戦！' : '中間報告', 1.5); play('lap'); duck(1.2); }
+  if (B.rule && seenB.rule !== B.rule) { if (seenB.turn === B.turn) { play('rule'); duck(1.2); } } seenB.rule = B.rule; const E = B.se; if (E && seenB.se !== E.id) { if (B.n - E.id < 4) play(E.n, E.i < 0 || E.i === A.mine ? 1 : 0.6); seenB.se = E.id; }
 }
 /* 結果を、この端末の記録帳に1回だけ残す */
 export function log() {
-  const R = A.R; if (R.phase === 'result' && lastLog !== 'r' + R.round) { lastLog = 'r' + R.round; play('win'); { const c = [0, 1, 2, 3].filter((i) => R.seats[i].cpu && !R.res.every((r) => r === 1)), i = c[R.round % c.length]; if (c.length) setTimeout(() => A.R === R && R.phase === 'result' && talk(i, R.res[i] === 1 ? 'win' : 'lose', R.round, 1500), 700); } logGame(R.game, R.res[A.mine], R.res.every((r) => r === 1), R.pts[A.mine], R.solo[A.mine], R.seats.filter((s) => !s.cpu).length); }
+  const R = A.R; if (R.phase === 'result' && lastLog !== 'r' + R.round) { lastLog = 'r' + R.round; play(R.res[A.mine] === 1 ? 'win' : 'lost'); duck(1); { const c = [0, 1, 2, 3].filter((i) => R.seats[i].cpu && !R.res.every((r) => r === 1)), i = c[R.round % c.length]; if (c.length) setTimeout(() => A.R === R && R.phase === 'result' && talk(i, R.res[i] === 1 ? 'win' : 'lose', R.round, 1500), 700); } logGame(R.game, R.res[A.mine], R.res.every((r) => r === 1), R.pts[A.mine], R.solo[A.mine], R.seats.filter((s) => !s.cpu).length); }
   if (R.phase === 'final' && lastLog !== 'f' + R.fin.id) { lastLog = 'f' + R.fin.id; logFinal(R.fin.board, R.fin.rank[A.mine], R.fin.stamps ? R.fin.stamps[A.mine] : 0); }
 }
 
@@ -362,13 +415,17 @@ let wake = null, hidAt = 0;
 async function keepAwake() { try { if (navigator.wakeLock && document.visibilityState === 'visible') wake = await navigator.wakeLock.request('screen'); } catch (e) { /* 使えない端末では何もしない */ } }
 /* 部屋主が別のアプリに切り替えたら一時停止し、戻ったら3つ数えて再開する */
 document.addEventListener('visibilitychange', () => {
-  const hid = document.visibilityState === 'hidden'; sleep(hid); if (!hid) { keepAwake(); unlock(); } if (!isHost() || !A.R) return;
+  const hid = document.visibilityState === 'hidden'; sleep(hid); if (hid) keep(true); else keepAwake(); if (!isHost() || !A.R) return;
   if (hid) { hidAt = Date.now(); A.R.paused = true; publish(); } else if (A.mode === 'host' && Date.now() - hidAt > 9000 && seats.some((s) => !s.cpu && s.i !== A.mine)) comeBack(); else { if (A.mode === 'host') A.net.revive(); resume(); }
 });
 /* ページを閉じる・読み込み直すとき。席を残したまま引きついでもらう */
-addEventListener('pagehide', () => { if (A.mode === 'host') for (const s of seats) if (s.link) { s.link.sendFast({ k: 'end', keep: 1 }); s.link.send({ k: 'end', keep: 1 }); } });
+addEventListener('pageshow', (e) => { if (e.persisted && A.mode) { location.reload(); return; } sleep(document.hidden); });
+addEventListener('online', () => { if (A.mode === 'host') A.net.revive(); }); addEventListener('focus', () => sleep(document.hidden));
+addEventListener('pagehide', () => { sleep(true); keep(true); if (A.mode === 'host') for (const s of seats) if (s.link) { s.link.sendFast({ k: 'end', keep: 1 }); s.link.send({ k: 'end', keep: 1 }); } });
 addEventListener('resize', () => { view.resize(); insets(true); });
-addEventListener('pointerdown', () => { unlock(); if (!wake || wake.released) keepAwake(); }, true); addEventListener('pointerup', unlock, true);
+/* iPhoneでは、指をはなした時だけ音を始められる */
+addEventListener('pointerdown', () => { if (!wake || wake.released) keepAwake(); }, true); for (const n of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(n, unlock, true);
+whenMute(() => toast('画面にふれると 音が戻ります'));
 for (const n of ['gesturestart', 'dblclick', 'contextmenu']) document.addEventListener(n, (e) => { if (e.target.tagName !== 'INPUT') e.preventDefault(); }, { passive: false });
 if (TEST) window.__t = () => { const st = playing() ? (isHost() ? S : guestState()) : null; return { mode: A.mode, phase: A.R && A.R.phase, round: A.R && A.R.round, gen: A.R && A.R.gen, hold: isHost() ? hold : g.hold, local, game: A.gm.info.id, time: st && st.time, p: st && st.p.map((p) => [p.x, p.z, p.out, p.pts]), B: A.B && clone(A.B), fin: A.fin, R: A.R, mine: A.mine, calls: view.r.info.render.calls, tri: view.r.info.render.triangles, mem: [view.r.info.memory.geometries, view.r.info.memory.textures, view.r.info.programs.length] }; };
-window.started = true; P.boot(); requestAnimationFrame(frame);
+window.started = true; P.boot(); warm(A.op !== null ? 'opening' : 'lobby'); requestAnimationFrame(frame);

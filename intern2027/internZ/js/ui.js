@@ -9,6 +9,13 @@ export function el(tag, props = {}, ...kids) {
 }
 export const txt = (tag, textContent, className = '') => el(tag, { textContent, className });
 export const store = { get(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* 無視 */ } } };
+/* 途中で画面が消えても戻れるように、いまの部屋の控えをこの端末に残す（6時間まで） */
+export const last = {
+  get() { try { const v = JSON.parse(localStorage.getItem('ykm-last') || 'null'); return v && v.R && Array.isArray(v.R.seats) && Date.now() - v.t < 6 * 3600e3 ? v : null; } catch (e) { return null; } },
+  set(v) { try { localStorage.setItem('ykm-last', JSON.stringify({ t: Date.now(), ...v })); sessionStorage.setItem('ykm-in', '1'); } catch (e) { /* 保存できない設定でも動かす */ } },
+  clear() { try { localStorage.removeItem('ykm-last'); sessionStorage.removeItem('ykm-in'); } catch (e) { /* 無視 */ } },
+  get here() { try { return sessionStorage.getItem('ykm-in') === '1'; } catch (e) { return false; } },      // このタブで遊んでいた
+};
 export const session = { get(k) { try { return sessionStorage.getItem(k) || ''; } catch (e) { return ''; } }, set(k, v) { try { sessionStorage.setItem(k, v); } catch (e) { /* 無視 */ } } };
 export const cleanName = (s) => Array.from(String(s || '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e\u2060-\u206f]/g, '').trim()).slice(0, 8).join('');
 export function setText(e, t) { if (e.textContent !== t) { e.textContent = t; return true; } return false; }
