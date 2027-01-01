@@ -13,6 +13,7 @@ import { palPics } from './pals.js';
 import { HostNet, GuestNet, MAX_GEN } from './net.js';
 import { play, unlock, music, sleep, hurry, isOff } from './sound.js';
 import { $, el, session, cleanName, setText, kick, toast, logGame, logFinal } from './ui.js';
+import { tex } from './tex.js';
 import * as P from './pages.js';
 
 const TEST = new URLSearchParams(location.search).get('peerhost') === 'localhost';
@@ -24,7 +25,7 @@ const num = (v) => (Number.isFinite(v) ? Math.max(-1, Math.min(1, v)) : 0), clon
 export const A = { mode: '', R: null, B: null, mine: -1, gm: GAMES[0], faces: [], view: null, net: null, page: '', code: '', name: '', op: null, wide: false, bAt: 0, fin: null, menu: false };
 let S = A.gm.create(), local = 0, seats = [], mems = [{}, {}, {}, {}], hold = 0, acc = 0, sinceSnap = 0, endWait = 0, left = 0, snapNo = 0;
 let gen = null, act = { roll: [], ans: null }, wait = null;
-const view = A.view = new Stage($('#view')); A.faces = portraits(); A.pals = palPics();
+const view = A.view = new Stage($('#view')); A.faces = portraits(); A.pals = palPics(); { const u = {}; A.icons = (k) => (u[k] ||= tex('icon:' + k).image.toDataURL()); }
 export const isHost = () => A.mode === 'host' || A.mode === 'solo';
 
 /* ───────── 操作 ───────── */
@@ -135,19 +136,20 @@ function checkReady() { if (isHost() && A.R && A.R.phase === 'ready' && seats.ev
 
 /* すごろくの進行。board.js の run() を1歩ずつ進める */
 function boardNext() {
-  const B = A.B, turn = B.turn, s = JSON.stringify(B), r = gen.next(); if (r.done) return finish(); wait = { ...r.value }; B.lim = wait.roll || wait.ask || wait.fight || 0; act.at = [0, 1, 2, 3].map(() => K.rnd(0.9, 2.4));
+  const B = A.B, turn = B.turn, s = JSON.stringify(B), r = gen.next(); if (r.done) return finish(); wait = { ...r.value }; B.lim = wait.roll || wait.tune || wait.ask || wait.fight || 0; act.at = [0, 1, 2, 3].map(() => K.rnd(0.9, 2.4));
   if (wait.game) { wait = null; A.R.no = B.turn - 1; A.R.total = B.turns; return nextGame(); }
   if (B.turn !== turn) { A.R.save = s; publish(); } else sendBoard();                   // 周のはじめの控えを全員に渡しておく（部屋主が代わったときはここから）
 }
 function sendBoard() { tell({ k: 'b', b: A.B }); A.bAt = performance.now(); P.board(); }
 function choose(i, a) { const B = A.B; if (A.R.phase !== 'board' || !wait || wait.roll === undefined || B.done[i]) return; act.roll[i] = a && typeof a === 'object' ? { item: String(a.item || ''), val: +a.val, to: +a.to } : {}; B.done[i] = 1; B.lim = wait.roll; sendBoard(); }
-function answer(i, id, c) { const B = A.B, F = B.fight; if (A.R.phase === 'board' && F && F.st === 'pick' && F.id === id) { const k = F.w.indexOf(i); if (k < 0 || F.ok[k] || !wait || wait.fight === undefined || !(c === 0 || c === 1 || c === 2)) return; act.pk[i] = c; F.ok[k] = 1; B.lim = wait.fight; sendBoard(); return; } if (A.R.phase !== 'board' || !B.ask || B.ask.i !== i || B.ask.id !== id || !Number.isInteger(c)) return; act.ans = c; }
+function answer(i, id, c) { const B = A.B, F = B.fight, N = B.tn; if (A.R.phase === 'board' && N && N.id === id) { if (N.ok[i] || !wait || wait.tune === undefined || ![0, 1, 2].includes(c)) return; act.tn[i] = c; N.ok[i] = 1; B.lim = wait.tune; sendBoard(); return; } if (A.R.phase === 'board' && F && F.st === 'pick' && F.id === id) { const k = F.w.indexOf(i); if (k < 0 || F.ok[k] || !wait || wait.fight === undefined || !(c === 0 || c === 1 || c === 2)) return; act.pk[i] = c; F.ok[k] = 1; B.lim = wait.fight; sendBoard(); return; } if (A.R.phase !== 'board' || !B.ask || B.ask.i !== i || B.ask.id !== id || !Number.isInteger(c)) return; act.ans = c; }
 export function roll(a) { if (isHost()) choose(A.mine, a); else if (A.net.link) { A.net.link.send({ k: 'roll', a }); A.B.done[A.mine] = 1; P.board(); } }
 export function reply(id, c) { if (isHost()) answer(A.mine, id, c); else if (A.net.link) A.net.link.send({ k: 'ans', id, c }); }
 function boardTick(dt) {
   if (!gen || !wait) return; const B = A.B, auto = (s) => s.cpu || !s.up;
   if (wait.t !== undefined) { if ((wait.t -= dt * (B.short ? BD.SHORT.speed : 1)) <= 0) boardNext(); }
   else if (wait.roll !== undefined) { const was = wait.roll; wait.roll -= dt; seats.forEach((s) => { if (!B.done[s.i] && ((auto(s) && (act.at[s.i] -= dt) <= 0) || wait.roll <= 0)) choose(s.i, auto(s) ? AI.roll(B, s.i, A.R.level, persona(s)) : {}); }); if (was && B.done.every(Boolean)) boardNext(); }
+  else if (wait.tune !== undefined) { const N = B.tn; wait.tune -= dt; seats.forEach((s) => { if (!N.ok[s.i] && auto(s) && (act.at[s.i] -= dt * 1.6) <= 0) answer(s.i, N.id, AI.tune(B, s.i, A.R.level, persona(s))); }); if (N.ok.every(Boolean) || wait.tune <= 0) boardNext(); }
   else if (wait.fight !== undefined) { const F = B.fight; wait.fight -= dt; F.w.forEach((i, k) => { if (!F.ok[k] && auto(seats[i]) && (act.at[i] -= dt) <= 0) answer(i, F.id, AI.move(B, i, F.w[1 - k], A.R.level, persona(seats[i]))); }); if (F.ok[0] && F.ok[1] || wait.fight <= 0) boardNext(); }
   else if (wait.ask !== undefined) { wait.ask -= dt; const s = seats[B.ask.i]; if (auto(s) && act.ans === null && (act.at[0] -= dt) <= 0) act.ans = AI.answer(B, s.i, B.ask, A.R.level, persona(s)); if (act.ans !== null || wait.ask <= 0) boardNext(); }
 }
@@ -193,7 +195,7 @@ function fromHost(d) {
   const R = A.R;
   if (d.k === 'room' && d.r && Array.isArray(d.r.seats)) {
     const old = R && R.no + R.game; A.R = d.r; A.mine = d.you; A.gm = byId(d.r.game); A.B = d.r.b; A.bAt = performance.now();
-    if (old !== d.r.no + d.r.game || !R || R.phase !== d.r.phase) { if (d.r.phase === 'ready' || !g.blank) { g.buf = []; g.blank = A.gm.create({ team: d.r.team, solo: d.r.team ? d.r.team.indexOf(0) : 0 }); } } g.blank.fix = d.r.fix || {};
+    if (old !== d.r.no + d.r.game || !R || R.phase !== d.r.phase) { if (d.r.phase === 'ready' || !g.blank) { g.buf = []; g.blank = A.gm.create({ team: d.r.team, solo: d.r.team ? d.r.team.indexOf(0) : 0 }); } } if (!g.blank) g.blank = A.gm.create({ team: d.r.team, solo: d.r.team ? d.r.team.indexOf(0) : 0 }); g.blank.fix = d.r.fix || {};
     if (d.r.round !== g.round) { g.buf = []; g.me = null; g.hist = []; g.hold = 3; g.round = d.r.round; newRound(); }
     P.show();
   } else if (d.k === 's' && Array.isArray(d.s)) {
@@ -262,16 +264,22 @@ function resume() { A.R.paused = false; prev = performance.now(); if (A.R.phase 
 
 /* ───────── 頭の上の札・飛び出す文字 ───────── */
 const tags = [0, 1, 2, 3].map(() => { const t = el('span', { className: 't' }); $('#tags').append(t); return t; }), pops = new Set();
-function float(i, node, life, up) { const e = el('span', { className: node.className }, node.firstChild); e._i = i; e._up = up; e._x = (Math.random() - 0.5) * 22; $('#tags').append(e); pops.add(e); setTimeout(() => { e.remove(); pops.delete(e); }, life); place(e); }
+function float(i, node, life, up, dx) { const e = el('span', { className: node.className }, node.firstChild); e._i = i; e._up = up; e._x = dx ?? (Math.random() - 0.5) * 22; $('#tags').append(e); pops.add(e); setTimeout(() => { e.remove(); pops.delete(e); }, life); place(e); }
 function place(e) { const p = view.spot(e._i, e._up); e.style.visibility = p.on ? 'visible' : 'hidden'; if (p.on) e.style.transform = `translate(${Math.max(40, Math.min(innerWidth - 60, p.x + e._x))}px,${Math.max(70, p.y)}px) translate(-50%,-100%)`; }
-export function pop(i, text, cls = '') { if (pops.size < 24) float(i, el('span', { className: 'p ' + cls }, el('i', { textContent: text })), 850, 2.1); }
-function balloon(i, text, cls) { for (const q of pops) if (q._i === i && q.classList.contains('e')) { q.remove(); pops.delete(q); } float(i, el('span', { className: 'e' + cls }, el('i', { textContent: text })), 2400, 2.5); }
+export function pop(i, text, cls = '') { if (pops.size >= 24) return; let dx, lift = 0; if (cls === 'say' && A.B) { const l = [0, 1, 2, 3].filter((j) => A.B.pos[j] === A.B.pos[i]); dx = (l.indexOf(i) - (l.length - 1) / 2) * Math.min(74, (innerWidth - 90) / 3.6); lift = (l.indexOf(i) % 2) * 0.95; } float(i, el('span', { className: 'p ' + cls }, el('i', { textContent: text })), cls === 'say' ? 1300 : 850, cls === 'say' ? 3.1 + lift : 2.1, dx); }
+function balloon(i, text, cls, dx) { for (const q of pops) if (q._i === i && q.classList.contains('e')) { q.remove(); pops.delete(q); } float(i, el('span', { className: 'e' + cls }, el('i', { textContent: text })), cls ? 1900 : 2400, 2.9, dx); }
 function bubble(i, e) { if (!EMOS[e] || !A.R || !(i >= 0 && i < 4)) return; balloon(i, EMOS[e], ''); play('emo'); }
 /* CPUのひとこと。遊びの邪魔をしないよう、ミニゲーム中は出さず、音も鳴らさず、1人ずつ間をあけて出す。文は全員の画面で同じになるよう、合図の番号で選ぶ */
-let talkAt = 0;
-export function talk(i, k, n, gap = 4500) { const R = A.R, s = R && R.seats[i], now = performance.now(); if (!s || !s.cpu || isOff('talk') || now < talkAt) return; const l = PERSONA[s.ch].say[k]; if (!l) return; talkAt = now + gap; balloon(i, l[n % l.length], ' cpu'); }
+let talkAt = 0; const said = { r: -1, set: new Set(), at: [0, 0, 0, 0], n: 0 }, ODDS = { robbed: 80, take: 60, win: 50, lose: 50, slip: 35, stamp: 60 };
+/* 札・上の帯・自分の名札と重ならず出せるか。だめなら左右へ逃がし、それでもだめなら出さない */
+function room(i, text) { const p = view.spot(i, 2.9), w = Array.from(text).length * 14 + 26, c = $('#screen .card'), top = ($('#hud').hidden ? 50 : $('#hud').offsetHeight) + 4, me = view.spot(A.mine, 2.05), r = c ? c.getBoundingClientRect() : { top: innerHeight, left: innerWidth }, land = innerWidth > innerHeight; if (!p.on) return null; for (const dx of [0, w * 0.55, -w * 0.55]) { const x = p.x + dx, y = p.y; if (x - w / 2 < 4 || x + w / 2 > (land ? r.left : innerWidth) - 4 || y - 34 < top || (!land && y > r.top - 4)) continue; if (i !== A.mine && me.on && Math.abs(me.x - x) < w / 2 + 34 && y > me.y - 26 && y - 34 < me.y + 40) continue; return dx; } return null; }
+export function talk(i, k, n, gap = 5500) { const R = A.R, s = R && R.seats[i], now = performance.now(); if (!s || !s.cpu || isOff('talk') || now < talkAt) return; const l = PERSONA[s.ch].say[k]; if (!l) return;
+  if (R.phase === 'board') { const B = A.B; if (B.rep || B.fight || B.tn || (B.ask && B.ask.i === A.mine) || B.step === 'roll' || !$('#over').hidden) return; }      // 考えている人や大事な演出のじゃまをしない
+  if (R.phase === 'board' && ((n * 37) % 100 >= (ODDS[k] ?? 100) || said.n >= 16 || now - said.at[i] < 8000)) return;
+  const key = R.run + R.no; if (R.no === 0 && said.r !== key) { said.set.clear(); said.n = 0; } said.r = key; let t = l[n % l.length]; if (R.phase !== 'lobby') { if (said.set.has(t)) t = l.find((x) => !said.set.has(x)); if (!t) return; }
+  const dx = R.phase === 'board' ? room(i, t) : 0; if (dx === null) return; if (R.phase !== 'lobby') said.set.add(t); said.n++; said.at[i] = now; talkAt = now + gap; balloon(i, t, ' cpu', dx); }
 let chatAt = 0;
-function chat(p, now) { const R = A.R; if (p === 'lobby' && !A.page && now > chatAt) { if (chatAt) { const n = Math.floor(now / 1000), c = [0, 1, 2, 3].filter((i) => R.seats[i].cpu); if (c.length) talk(c[n % c.length], 'hello', n); } chatAt = now + 9000; } else if (p !== 'lobby') chatAt = now + 2500; if (p === 'board' && A.B.cue && seenB.cue !== A.B.cue.id) { if (A.B.n - A.B.cue.id < 6) { const { i, k, id } = A.B.cue; if (k === 'stamp') setTimeout(() => A.R && A.R.phase === 'board' && !A.B.fight && talk(i, k, id), 2000); else if (k !== 'fight') talk(i, k, id); } seenB.cue = A.B.cue.id; } }
+function chat(p, now) { const R = A.R; if (p === 'lobby' && !A.page && now > chatAt) { if (chatAt) { const n = Math.floor(now / 1000), c = [0, 1, 2, 3].filter((i) => R.seats[i].cpu); if (c.length) talk(c[n % c.length], 'hello', n); } chatAt = now + 9000; } else if (p !== 'lobby') chatAt = now + 2500; if (p === 'board' && A.B.cue && seenB.cue !== A.B.cue.id) { if (A.B.n - A.B.cue.id < 6) { const { i, k, id } = A.B.cue; if (k === 'stamp') setTimeout(() => A.R && A.R.phase === 'board' && !A.B.fight && talk(i, k, id), 2000); else if (k !== 'fight') setTimeout(() => A.R && A.R.phase === 'board' && talk(i, k, id), k === 'win' || k === 'lose' || k === 'take' || k === 'robbed' ? 450 : 100); } seenB.cue = A.B.cue.id; } }
 function clearPops() { for (const e of pops) e.remove(); pops.clear(); }
 
 /* ───────── 毎フレーム ───────── */
@@ -314,7 +322,9 @@ function frame(now) {
   view.render(st, c, paused && play1 ? 0 : dt, onEvent);
   if (play1) { if (c.boom) play('boom'); if (c.goal) play('win'); if (c.splash) play('splash'); if (c.look === 1 && wasLook !== 1) play('quack'); wasLook = c.look || 0; }
   for (const e of pops) place(e);
-  tags.forEach((t, i) => { const s = play1 && !st.over && R.seats[i] && gm.info.id !== 'count' ? view.spot(i, gm.info.id === 'bomb' && view.holder === i ? 3 : 1.95) : { on: false }, show = s.on && (i === A.mine || (!R.seats[i].cpu && st.time < 4) || st.time < 2.5); t.style.visibility = show ? 'visible' : 'hidden'; if (!show) return; const me = i === A.mine; setText(t, me ? 'あなた' : R.seats[i].name); t.classList.toggle('me', me); t.style.background = R.team ? TEAM[R.team[i]] : CHARS[R.seats[i].ch].dark; t.style.transform = `translate(${Math.max(34, Math.min(innerWidth - 34, s.x))}px,${s.y - (me ? 9 : 0)}px) translate(-50%,-100%)`; });
+  const left2 = p === 'board' && A.B && A.B.step === 'move' && A.B.left > 0 ? A.B.cur : -1, tagB = p === 'board' && A.B && !A.B.fight && !A.B.rep && $('#over').hidden;
+  tags.forEach((t, i) => { const bd = tagB && (i === A.mine || i === left2); if (bd) { const s = view.spot(i, 2.05), me = i === A.mine; t.style.visibility = s.on ? 'visible' : 'hidden'; setText(t, (me ? 'あなた' : '') + (i === left2 ? (me ? '　' : '') + `あと${A.B.left}` : '')); t.classList.toggle('me', false); t.classList.toggle('own', me); t.style.background = CHARS[R.seats[i].ch].dark; t.style.transform = `translate(${Math.max(40, Math.min(innerWidth - 40, s.x))}px,${Math.max(100, s.y)}px) translate(-50%,-100%)`; return; }
+    t.classList.remove('own'); const s = play1 && !st.over && R.seats[i] && gm.info.id !== 'count' ? view.spot(i, gm.info.id === 'bomb' && view.holder === i ? 3 : 1.95) : { on: false }, show = s.on && (i === A.mine || (!R.seats[i].cpu && st.time < 4) || st.time < 2.5); t.style.visibility = show ? 'visible' : 'hidden'; if (!show) return; const me = i === A.mine; setText(t, me ? 'あなた' : R.seats[i].name); t.classList.toggle('me', me); t.style.background = R.team ? TEAM[R.team[i]] : CHARS[R.seats[i].ch].dark; t.style.transform = `translate(${Math.max(34, Math.min(innerWidth - 34, s.x))}px,${s.y - (me ? 9 : 0)}px) translate(-50%,-100%)`; });
   let big = ''; if (banner) { if (clock > banner.until) banner = null; else big = banner.t; }
   if (play1) {
     const n = Math.ceil(h), me = st.p[A.mine], time = gm.limit - st.time, hide = gm.hideClock || h > 0; if (n > 0) big = String(n); else if (st.over) big = 'そこまで！'; else if (gm.center) big = gm.center(st, local, A.mine); else if (st.time < 0.8) big = 'はじめ！'; else if (me && me.out && st.time - me.out < 1.6) big = 'アウト！'; else if (gm.info.id === 'sumo' && st.time > 11.2 && st.time < 12.6) big = 'ふたが縮む！';
@@ -337,6 +347,7 @@ function boardFx() {
   if ((B.ask || B.fight) && o.querySelector('.hanko')) o.hidden = true;
   if (B.bath && seenB.bath !== B.bath.id) { if (seenB.bath !== undefined && B.n - B.bath.id < 4) { const q = BD.BATHS[B.bath.k]; o.hidden = false; o.className = ''; o.replaceChildren(el('div', { className: 'hanko', style: { '--c': q.c === '#e9dfc8' ? '#8b7a5c' : q.c } }, el('small', { textContent: names(B.bath.i) }), q.name, el('small', { textContent: '入湯済' }))); setTimeout(() => { if (!A.B || !A.B.fight) o.hidden = true; }, 1950); } seenB.bath = B.bath.id; } else if (!B.bath) seenB.bath = 0;
   const F = B.fight; if (F) { const k = F.id + F.st + F.ok.join(''); if (seenB.fight !== k) { const show = F.st === 'show' && seenB.fid !== F.id, open = !seenB.fight; seenB.fight = k; seenB.fid = F.id; o.hidden = false; o.className = 'top'; if (F.st !== 'loot') P.fight(F, o, show); if (open) play('don'); if (show) { play('roll'); setTimeout(() => play('reveal'), 1500); } } } else if (seenB.fight) { seenB.fight = ''; o.hidden = true; o.className = ''; }
+  if (B.tuned && seenB.tuned !== B.tuned.id) { if (B.n - B.tuned.id < 3) { play('good'); B.tuned.v.forEach((v, i) => v && pop(i, v > 0 ? '＋1' : '−1', 'say')); } seenB.tuned = B.tuned.id; } if (B.gain && seenB.gain !== B.gain.id) { if (B.n - B.gain.id < 3) { play('win'); pop(B.gain.i, `＋${B.gain.v}点`); } seenB.gain = B.gain.id; }
   const J = B.joined; if (J && seenB.join !== J.id) { if (B.n - J.id < 3) play('good'); seenB.join = J.id; } const Q = B.stole; if (Q && seenB.stole !== Q.id) { if (B.n - Q.id < 3) { play('fan'); pop(Q.o, 'とられた！', 'bad'); } seenB.stole = Q.id; }
   if (B.rep && seenB.rep !== B.rep.id) { seenB.rep = B.rep.id; flash(B.rep.last ? '最終決戦！' : '中間報告', 1.5); play('drum'); }
 }
@@ -359,5 +370,5 @@ addEventListener('pagehide', () => { if (A.mode === 'host') for (const s of seat
 addEventListener('resize', () => { view.resize(); insets(true); });
 addEventListener('pointerdown', () => { unlock(); if (!wake || wake.released) keepAwake(); }, true); addEventListener('pointerup', unlock, true);
 for (const n of ['gesturestart', 'dblclick', 'contextmenu']) document.addEventListener(n, (e) => { if (e.target.tagName !== 'INPUT') e.preventDefault(); }, { passive: false });
-if (TEST) window.__t = () => { const st = playing() ? (isHost() ? S : guestState()) : null; return { mode: A.mode, phase: A.R && A.R.phase, round: A.R && A.R.round, gen: A.R && A.R.gen, hold: isHost() ? hold : g.hold, local, game: A.gm.info.id, time: st && st.time, p: st && st.p.map((p) => [p.x, p.z, p.out, p.pts]), B: A.B && clone(A.B), fin: A.fin, R: A.R, mine: A.mine, calls: view.r.info.render.calls, tri: view.r.info.render.triangles }; };
+if (TEST) window.__t = () => { const st = playing() ? (isHost() ? S : guestState()) : null; return { mode: A.mode, phase: A.R && A.R.phase, round: A.R && A.R.round, gen: A.R && A.R.gen, hold: isHost() ? hold : g.hold, local, game: A.gm.info.id, time: st && st.time, p: st && st.p.map((p) => [p.x, p.z, p.out, p.pts]), B: A.B && clone(A.B), fin: A.fin, R: A.R, mine: A.mine, calls: view.r.info.render.calls, tri: view.r.info.render.triangles, mem: [view.r.info.memory.geometries, view.r.info.memory.textures, view.r.info.programs.length] }; };
 window.started = true; P.boot(); requestAnimationFrame(frame);

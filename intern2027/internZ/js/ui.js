@@ -15,7 +15,9 @@ export function setText(e, t) { if (e.textContent !== t) { e.textContent = t; re
 export function kick(e, cls) { e.classList.remove(cls); void e.offsetWidth; e.classList.add(cls); }
 let to = 0, queue = [];
 export function toast(t) { queue.push(t); if (!to) next(); }
-function next() { const e = $('#toast'), t = queue.shift(); if (!t) { to = 0; return; } e.textContent = t; e.classList.add('on'); to = setTimeout(() => { e.classList.remove('on'); to = setTimeout(next, 450); }, 2600); }
+/* 選んでいる最中や大きな演出には重ねず、終わるまで待つ */
+const busy = () => !!document.querySelector('#screen .rep, #screen .timer, #over:not([hidden])');
+function next() { if (queue.length && busy()) { to = setTimeout(next, 500); return; } const e = $('#toast'), t = queue.shift(); if (!t) { to = 0; return; } e.textContent = t; e.classList.add('on'); const t0 = performance.now(), watch = () => { const b = busy(), past = performance.now() - t0; if (b && past < 1600) queue.unshift(t); if (b || past > 2600) { e.classList.remove('on'); to = setTimeout(next, 450); } else to = setTimeout(watch, 120); }; to = setTimeout(watch, 120); }
 
 /* ── 湯の記録帳 ── この端末の中だけに保存する */
 const KEY = 'ykm-record-1';

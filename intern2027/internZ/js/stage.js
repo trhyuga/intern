@@ -12,6 +12,7 @@ import { R0, SHRINK_AT, SHRINK_END } from './games/sumo.js';
 const PI = Math.PI, lerp = (a, b, k) => a + (b - a) * k, flat = (g) => g.rotateX(-PI / 2);
 export const TEAM = ['#e0483a', '#3a78e0'];
 
+const CALM = matchMedia('(prefers-reduced-motion:reduce)').matches;      // 揺れを減らす設定の端末
 export class Stage {
   constructor(canvas) {
     this.r = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); this.r.shadowMap.enabled = true;
@@ -95,7 +96,7 @@ export class Stage {
     if (st) this.play(st, c, dt, on); else { this.focus = null; if (pr) pr.update(null, dt, c, t); }
     if (this.water.visible) this.waves.offset.set(t * 0.01, Math.sin(t * 0.4) * 0.02);
     const Z = this.spec.box[1], X = this.spec.box[0]; this.steam.forEach((p) => { const u = p.userData, k = (t * 0.1 + u.o) % 1; p.visible = this.spec.steam !== 0; p.position.set(u.s * (X + 1.2 + Math.sin(t * 0.5 + u.o * 9) * 0.5), k * 6, Z + u.z + 8); p.scale.setScalar(2.5 + k * 3.5); p.material.opacity = Math.sin(k * PI) * 0.17; });
-    this.fx.update(dt); this.shake = Math.max(0, this.shake - dt); const q = this.shake * 0.8;
+    this.fx.update(dt); this.shake = Math.max(0, this.shake - dt); const q = CALM ? 0 : this.shake * 0.8;
     if (!this.free && this.wasFree) this.fit(); this.wasFree = this.free;
     if (!this.free) { const f = this.focus, z = this.zoom = lerp(this.zoom, f ? 1 : 0, Math.min(1, dt * 4)); this.cam.position.copy(this.base); if (f && z > 0.01) { this.cam.position.x += f.x * 0.55 * z; this.cam.position.z += (f.z - this.look.z) * 0.4 * z; } const zm = 1 + z * 0.22; if (Math.abs(this.cam.zoom - zm) > 1e-4) { this.cam.zoom = zm; this.cam.updateProjectionMatrix(); } }
     else if (this.cam.zoom !== 1) { this.cam.zoom = 1; this.cam.updateProjectionMatrix(); }
