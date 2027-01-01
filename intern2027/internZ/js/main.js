@@ -388,9 +388,10 @@ function frame(now) {
 const TOWNS = ['town_spring', 'town_snow', 'town_volcano', 'town_festival'];
 function track(R, p) {
   if (!R) return [A.op !== null ? 'opening' : 'lobby', ['lobby']]; const B = R.run === 'board' && p !== 'lobby' ? A.B : null, town = TOWNS[(B ? B.map : R.map) || 0];
-  if (p === 'lobby') return ['lobby', [R.kind === 'board' ? town : 'minigame']]; if (p === 'final') return [A.fin && A.fin.shown === 4 ? 'ending' : A.fin && A.fin.drum ? '' : 'lobby', ['ending']];
+  if (p === 'lobby') return ['lobby', [R.kind === 'board' ? town : 'minigame']]; if (p === 'final') return [A.fin && A.fin.shown === 4 ? 'ending' : A.fin && A.fin.drum ? '' : 'award_ceremony', ['ending']];
   const end = B ? B.turn >= B.turns : R.total > 1 && R.no >= R.total, late = B && B.turn > Math.floor(B.turns / 2), mini = end ? 'minigame_final' : 'minigame', road = !B ? 'lobby' : end ? 'final_lap' : late ? 'midgame' : town;
-  if (p === 'ready' || p === 'play') return [mini, [road]]; if (!B || p === 'result') return [road, [mini]]; return [B.fight ? 'battle' : road, ['battle', mini]];
+  const more = end ? ['award_ceremony'] : [];
+  if (p === 'ready' || p === 'play') return [mini, [road, ...more]]; if (!B || p === 'result') return [road, [mini, ...more]]; return [B.fight ? 'battle' : road, ['battle', mini, ...more]];
 }
 /* すごろくの大きな演出：周の合図、はんこ、サイコロ勝負 */
 function boardFx() {

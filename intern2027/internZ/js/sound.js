@@ -47,7 +47,7 @@ function watch() {
 }
 
 /* ───────── 音源の読み込み ───────── */
-const SEC = { opening: 14, lobby: 33.55, town_spring: 39.55, town_snow: 39.55, town_volcano: 39.55, town_festival: 39.55, midgame: 25.55, final_lap: 31.21, battle: 24.53, minigame: 29.54, minigame_final: 27.55, ending: 24 }, ONCE = { opening: 12.4, ending: 24 };
+const SEC = { opening: 14, lobby: 33.55, town_spring: 39.55, town_snow: 39.55, town_volcano: 39.55, town_festival: 39.55, midgame: 25.55, final_lap: 31.21, battle: 24.53, minigame: 29.54, minigame_final: 27.55, award_ceremony: 31.55, ending: 24 }, ONCE = { opening: 12.4, ending: 24 };
 const have = {}, busy = {}, used = []; const wait = (ms) => new Promise((f) => { const q = setTimeout(go, ms); function go() { clearTimeout(q); removeEventListener('online', go); f(); } addEventListener('online', go); });
 const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
 const decode = (a) => new Promise((ok, ng) => { const c = OAC ? new OAC(1, 1, 48000) : ac; const p = c.decodeAudioData(a, ok, ng); if (p && p.catch) p.catch(ng); });
