@@ -53,9 +53,9 @@ export const SETS = {
   lobby(k) { k.wall('w_locker', -4.5, { base: '#7c5737', w: 16 }); k.ground('planks:#dcb583:#9a6c42:8', 7, 0); k.b.add(G.box(1, 1, 1), '#a87a4c', { z: -3, y: 0.3, sx: 12, sy: 0.16, sz: 1.2 }); for (const x of [-4.6, 4.7]) k.bucket(x, 0.38, -3, 1.1); return { pitch: 14, box: [4.7, -1, 1.5, 3.1], water: null, sky: '#b98d5f' }; },
   result(k) { k.wall('w_fuji', -6, { w: 18, y: -0.3 }); k.ground('tile:#cfe6e6:#93bcc1:4', 8, 0); k.bucket(-4.4, 0, -2.4, 1.3); k.bucket(4.5, 0, -2.6, 1.3); return { pitch: 15, box: [4.7, -1.4, 1.8, 3.3], water: null }; },
   final(k) {
-    k.wall('w_fuji', -7.5, { w: 20, y: -0.3 }); k.ground('carpet:#7c2530:#94363f', 12, 0);
+    k.wall('w_fuji', -7.5, { w: 30, y: -1.6 }); k.ground('carpet:#7c2530:#94363f', 12, 0);
     [[-0.9, 1.7, '#f0c244'], [-3.1, 1.15, '#cfd6dc'], [1.3, 0.75, '#c98a5a'], [3.4, 0.3, '#a98d72']].forEach(([x, h, c]) => k.b.add(G.box(1, 1, 1), '#f7ecd2', { x, y: h / 2, sx: 2.1, sy: h, sz: 2 }).add(G.box(1, 1, 1), c, { x, y: h - 0.08, sx: 2.2, sy: 0.16, sz: 2.1 }));
-    for (const s of [-1, 1]) { k.b.add(G.box(0.4, 9, 0.4), '#c94334', { x: s * 6.4, y: 4, z: -4 }); k.lantern(s * 5.6, 5.4, -3.6, '#f0a34a', 1.3); } return { pitch: 10, box: [4.6, -1, 2.6, 5], water: null, sky: '#dcefe9' };
+    for (const s of [-1, 1]) { k.b.add(G.box(0.4, 9, 0.4), '#c94334', { x: s * 6.4, y: 4, z: -4 }); k.lantern(s * 5.6, 5.4, -3.6, '#f0a34a', 1.3); } return { pitch: 10, box: [4.6, -1, 2.6, 5], water: null, sky: '#a9dcec' };
   },
   /* 銭湯の表。オープニングとタイトルで使う */
   title(k) {

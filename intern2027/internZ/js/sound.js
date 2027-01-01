@@ -1,7 +1,7 @@
 /* 効果音。音声ファイルは使わず、その場で合成する */
-let ac = null, out = null; const off = { fx: false, bgm: false };
+let ac = null, out = null; const off = { fx: false, bgm: false, talk: false };
 try { for (const k in off) off[k] = localStorage.getItem('ykm-off-' + k) === '1'; } catch (e) { /* 保存できない設定でも動かす */ }
-/* k: 'fx'（効果音）か 'bgm'（音楽） */
+/* k: 'fx'（効果音）か 'bgm'（音楽）か 'talk'（CPUのセリフ。文字だけ） */
 export const isOff = (k) => off[k];
 export function toggle(k) { off[k] = !off[k]; try { localStorage.setItem('ykm-off-' + k, off[k] ? '1' : '0'); } catch (e) { /* 無視 */ } return off[k]; }
 export function unlock() {

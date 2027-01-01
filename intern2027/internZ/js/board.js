@@ -2,82 +2,77 @@
    親の端末が run() を1歩ずつ進め、B をそのまま全員に配る。B は JSON にできる物だけで作る。
 
    町を回り、5つの名湯でコインを払って手形にはんこを押す。人が入った湯は値上がりする。
-   点 ＝ はんこ1つ20点 ＋ 5つ全部で15点 ＋ 持っているコイン（＋最後の表彰） */
+   町で出会う仲間を2匹まで連れて歩き、同じマスに止まった相手とはバトルして仲間を奪いあう。
+   点 ＝ はんこ1つ20点 ＋ 5つ全部で15点 ＋ 仲間1匹10点 ＋ 持っているコイン ＋ ボーナス（宝船など。＋最後の表彰）
+
+   差がつきすぎないためのしくみ：順位が下の人はバトルの力・売店の道具・サイコロのおまけで得をする／折り返しからは1位が
+   賞金首になり、倒すと賞金が出る／最後の周は最下位の人が逆転ルールを選び、最後のミニゲームに宝船の点がかかる */
+import { MAPS, mapOf } from './maps.js';
+export { MAPS, mapOf };
 export const BATHS = [
   { name: 'あか湯', c: '#d8443a', d: '肩こりに効く、赤い鉄の湯' }, { name: 'あお湯', c: '#3b76cf', d: 'つるつるになる、青い湯' },
   { name: 'みどり湯', c: '#3f9a5a', d: 'よもぎ香る、みどりの湯' }, { name: 'しろ湯', c: '#e9dfc8', d: 'まっ白な、にごり湯' }, { name: 'きん湯', c: '#e7b020', d: '町でいちばん豪華な湯' },
 ];
-/* マスの種類 s:入口 c:コイン x:すべる ?:できごと i:売店 v:勝負 b0〜b4:名湯 */
-const RING = ['s', 'c', '?', 'b0', 'c', 'i', 'x', 'c', 'b1', 'v', 'c', '?', 'b2', 'x', 'c', 'i', 'b3', 'c', '?', 'x', 'v', 'b4', 'c', 'i'];
-const CUT = ['x', '?', 'x'];                                 // 近道「じごく谷」
-export const FORK = 5, JOIN = 14, CUT0 = RING.length;
-export const NODES = (() => {
-  // 角の丸い縦長の輪。手前まん中から時計回り
-  const hw = 5.9, hz = 8.6, r = 3, out = [], seg = [[2 * hw - 2 * r], [Math.PI * r / 2], [2 * hz - 2 * r], [Math.PI * r / 2]], all = seg.reduce((a, [l]) => a + l, 0) * 2;
-  const at = (d) => {
-    d = ((d % all) + all) % all; const w = hw - r, h = hz - r;
-    if (d < w) return [-d, hz]; d -= w; const q = Math.PI * r / 2;
-    if (d < q) { const a = d / r; return [-w - Math.sin(a) * r, h + Math.cos(a) * r]; } d -= q;
-    if (d < 2 * h) return [-hw, h - d]; d -= 2 * h;
-    if (d < q) { const a = d / r; return [-w - Math.cos(a) * r, -h - Math.sin(a) * r]; } d -= q;
-    if (d < 2 * w) return [-w + d, -hz]; d -= 2 * w;
-    if (d < q) { const a = d / r; return [w + Math.sin(a) * r, -h - Math.cos(a) * r]; } d -= q;
-    if (d < 2 * h) return [hw, -h + d]; d -= 2 * h;
-    if (d < q) { const a = d / r; return [w + Math.cos(a) * r, h + Math.sin(a) * r]; } d -= q; return [w - d, hz];
-  };
-  RING.forEach((k, i) => { const [x, z] = at(all * i / RING.length); out.push({ k, x, z, next: [(i + 1) % RING.length] }); });
-  const a = out[FORK], b = out[JOIN]; CUT.forEach((k, i) => { const u = (i + 1) / (CUT.length + 1); out.push({ k, x: a.x + (b.x - a.x) * u, z: a.z + (b.z - a.z) * u, next: [i < CUT.length - 1 ? CUT0 + i + 1 : JOIN] }); });
-  out[FORK].next.push(CUT0); return out;
-})();
+/* who: 相手を選ぶ道具 */
 export const ITEMS = {
-  geta: { n: '下駄ダッシュ', d: 'サイコロを2つ振る' }, pick: { n: 'ぴったりサイコロ', d: '出る目を自分で決める' }, soap: { n: '石けんワナ', d: '今いるマスに置く。踏んだ人はすべって止まり、5枚くれる' },
-  mist: { n: '湯けむり玉', d: '1人の次の出目を3以下にする' }, half: { n: '割引券', d: '次に入る湯が半額になる' },
+  geta: { n: '下駄ダッシュ', d: 'サイコロを2つ振る' }, pick: { n: 'ねらいの目', d: '出る目を自分で決める' }, half: { n: '割引券', d: '次に入る湯が半額になる' },
+  soap: { n: '石けんワナ', d: '今いるマスに置く。踏んだ人はすべって止まり、5枚くれる' }, mist: { n: '湯けむり玉', d: '選んだ人の次の出目を3以下にする', who: 1 },
+  hook: { n: '引きぬき状', d: '選んだ人の仲間を1匹もらう。いなければ5枚もらう', who: 1 }, gong: { n: '果たし状', d: '進んだあと、選んだ人とバトルする', who: 1 }, swap: { n: 'のれん返し', d: '進む前に、選んだ人と場所を入れかえる', who: 1 },
 };
-export const TICK = { ask: 12, roll: 25 };
+/* 仲間。町に1匹ずつしかいない。pow: バトルで足される力 */
+export const PALS = {
+  duck: { n: 'アヒル隊長', pow: 1, d: 'サイコロの目に＋1' }, cat: { n: 'まねきねこ', pow: 1, d: '自分の番のはじめに3枚くれる' },
+  frog: { n: '用心棒ガエル', pow: 4, d: 'バトルに めっぽう強い' }, tanu: { n: 'いたずらだぬき', pow: 2, d: '自分の番のはじめに、いちばんの金持ちから2枚くすねる' },
+  ghost: { n: 'ゆげおばけ', pow: 2, d: '湯けむり玉・引きぬき状・のれん返しを はね返す' }, crane: { n: '恩返しのツル', pow: 2, d: '名湯の入湯料を4枚まけてくれる' },
+  capy: { n: 'カピバラ親分', pow: 2, d: 'ミニゲームのあとに3枚くれる' }, daru: { n: 'だるま先生', pow: 3, d: 'すべる床と石けんで すべらない' },
+};
+/* バトルの技。0は2に、2は1に、1は0に勝つ */
+export const MOVES = [{ n: '桶アタック', s: '湯けむりに強い' }, { n: '手ぬぐい返し', s: '桶に強い' }, { n: '湯けむり隠れ', s: '手ぬぐいに強い' }], MOVE_POW = 3;
+export const beats = (a, b) => (a - b + 3) % 3 === 1;
+/* 最後の周の逆転ルール */
+export const FINALS = [{ k: 'gold', n: '金のはんこ', d: '最後の周に押したはんこは、1つ40点' }, { k: 'raid', n: '下剋上バトル', d: 'バトルに勝つと、相手のはんこも奪える' }, { k: 'festa', n: '仲間まつり', d: '仲間1匹が20点になる' }];
+export const TICK = { ask: 12, roll: 25, fight: 9 };
 const rint = (a, b) => a + Math.floor(Math.random() * (b - a + 1)), pick = (a) => a[Math.floor(Math.random() * a.length)];
-export const score = (B, i) => { const n = B.stamps[i].reduce((a, b) => a + b, 0); return n * 20 + (n === 5 ? 15 : 0) + B.coins[i]; };
+export const score = (B, i) => { const n = B.stamps[i].reduce((a, b) => a + b, 0); return n * 20 + (n === 5 ? 15 : 0) + B.pals[i].length * (B.rule === 'festa' ? 20 : 10) + B.coins[i] + B.bonus[i]; };
+export const places = (B) => { const s = [0, 1, 2, 3].map((i) => score(B, i)); return s.map((v) => 1 + s.filter((w) => w > v).length); };
+export const power = (B, i) => B.pals[i].reduce((a, k) => a + PALS[k].pow, 0);
+/* 順位が下の人がもらう、バトルのおまけ */
+export const aid = (B, i, o) => { const r = places(B); return Math.min(3, Math.max(0, r[i] - r[o])); };
+const mix = (a) => a.map((v) => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map((v) => v[1]);
 
-export function create(turns) {
+export function create(turns, map = 0) {
   return {
-    turn: 0, turns, step: 'intro', pos: [0, 0, 0, 0], coins: [10, 10, 10, 10], stamps: [0, 0, 0, 0].map(() => [0, 0, 0, 0, 0]), items: [['geta'], ['pick'], ['soap'], ['half']].map((a, _, all) => [pick(all)[0]]),
+    map, hist: [[], [], [], []], cue: null,
+    turn: 0, turns, step: 'intro', pos: [0, 0, 0, 0], coins: [10, 10, 10, 10], stamps: [0, 0, 0, 0].map(() => [0, 0, 0, 0, 0]), items: [0, 0, 0, 0].map(() => [pick(['geta', 'pick', 'soap', 'half', 'gong'])]), pals: mix(Object.keys(PALS)).slice(0, 4).map((k) => [k]), wild: {}, bonus: [0, 0, 0, 0], king: -1, rule: '', rep: null, fight: null, boat: null, call: [-1, -1, -1, -1],
     price: [10, 10, 10, 10, 10], traps: {}, slow: [0, 0, 0, 0], half: [0, 0, 0, 0], plus: [0, 0, 0, 0], dice: [0, 0, 0, 0], use: ['', '', '', ''], done: [0, 0, 0, 0], left: 0, cur: -1, ask: null, msg: null, n: 0, twice: 0,
-    st: [0, 1, 2, 3].map(() => ({ win: 0, step: 0, red: 0, trap: 0, fall: 0, hit: 0, bath: 0, duel: 0 })), prev: [1, 2, 3, 4].map((v) => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map((a) => a[1]),      // 1周目の順番はくじ引き
+    st: [0, 1, 2, 3].map(() => ({ win: 0, step: 0, red: 0, trap: 0, fall: 0, hit: 0, bath: 0, duel: 0, steal: 0 })), prev: [1, 2, 3, 4].map((v) => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map((a) => a[1]),      // 1周目の順番はくじ引き
   };
 }
-/* 次の湯までの歩数（CPUの判断用） */
-const nextBath = (B, i, from, cut) => { let n = cut ? CUT0 : NODES[from].next[0], d = 1; while (d < 30) { const k = NODES[n].k; if (k[0] === 'b' && !B.stamps[i][+k[1]]) return { d, b: +k[1] }; n = NODES[n].next[0]; d++; } return { d: 99, b: -1 }; };
-
-/* CPU（と、時間切れの人の代わり）の選び方 */
-export function autoRoll(B, i, level = 1) {
-  const it = B.items[i]; if (!it.length || Math.random() > [0.25, 0.5, 0.75][level]) return {};
-  const t = pick(it), nb = nextBath(B, i, B.pos[i], false), lead = [0, 1, 2, 3].filter((j) => j !== i).sort((a, b) => score(B, b) - score(B, a))[0];
-  if (t === 'pick') return nb.d <= 6 ? { item: t, val: nb.d } : {};
-  if (t === 'mist') return { item: t, to: lead };
-  if (t === 'half') return B.half[i] ? {} : { item: t };
-  return { item: t };
-}
+/* 時間切れになった人のかわりの、無難な答え（CPUの考え方は brain.js） */
 export function autoAnswer(B, i, q) {
   if (q.type === 'bath') return q.cost <= 24 || B.turn > B.turns - 2 ? 0 : 1;
-  if (q.type === 'fork') { const a = nextBath(B, i, FORK, false), b = nextBath(B, i, FORK, true); return B.coins[i] < 6 ? pick([0, 1]) : a.d <= b.d ? 0 : 1; }
+  if (q.type === 'duel') return q.who.at(-1) < 0 ? q.who.length - 1 : pick(q.who.map((_, k) => k));
+  if (q.type === 'loot') return q.best; if (q.type === 'pal') return 2; if (q.type === 'final') return rint(0, 2);
   return 0;
 }
 
-/* 進行。yield で { t:待つ秒 } か { roll:秒 } か { ask:秒 } か { game:true } を返し、親がそれに従って次へ進める。
-   act.roll[i] に選んだ内容、act.ans に答えの番号を入れてもらう */
+/* 進行。yield で { t:待つ秒 } か { roll:秒 } か { ask:秒 } か { fight:秒 } か { game:true } を返し、親がそれに従って次へ進める。
+   act.roll[i] に選んだ内容、act.ans に答えの番号、act.pk[i] にバトルの技を入れてもらう */
 export function* run(B, act, names, resumed = false) {
+  const MAP = mapOf(B), NODES = MAP.nodes, cue = (i, k) => { B.cue = { id: ++B.n, i, k }; };
   const say = (text, who = -1, tone = '') => { B.msg = { id: ++B.n, text, who, tone }; };
   const coin = (i, v) => { const was = B.coins[i]; B.coins[i] = Math.max(0, was + v); B.pop = { id: ++B.n, i, v: B.coins[i] - was }; return B.coins[i] - was; };
   const ask = function* (i, q) { act.ans = null; B.ask = { id: ++B.n, i, ...q }; yield { ask: TICK.ask }; const a = act.ans ?? autoAnswer(B, i, B.ask); B.ask = null; return Math.max(0, Math.min(q.op.length - 1, a)); };
-  if (!resumed) { B.step = 'intro'; say('湯めぐり手形、はじまり！ 5つの名湯で はんこを集めよう', -1, 'good'); yield { t: 3.4 }; }
+  if (!resumed) { B.step = 'intro'; say(`「${MAP.n}」へようこそ！ 5つの名湯で はんこを集めよう`, -1, 'good'); yield { t: 2.8 }; if (B.map) { say(MAP.d, -1, 'odd'); yield { t: 2.4 }; } }
 
   const bath = function* (i, k) {
     if (B.stamps[i][k]) return;
-    const b = BATHS[k], cost = Math.ceil(B.price[k] * (B.half[i] ? 0.5 : 1) * (B.turn === B.turns ? 0.5 : 1));
+    const b = BATHS[k], cost = Math.max(1, Math.ceil(B.price[k] * (B.half[i] ? 0.5 : 1) * (B.turn === B.turns ? 0.5 : 1)) - (B.pals[i].includes('crane') ? 4 : 0)), gold = B.rule === 'gold';
     if (B.coins[i] < cost) { say(`${b.name}：${cost}枚。コインが足りない…`, i, 'bad'); yield { t: 1.3 }; return; }
-    const a = yield* ask(i, { type: 'bath', k, cost, text: `${b.name}に入る？ はんこ1つで20点`, op: [`入る（${cost}枚）`, 'やめておく'] });
+    const a = yield* ask(i, { type: 'bath', k, cost, text: `${b.name}に入る？ はんこ1つで${gold ? 40 : 20}点`, op: [`入る（${cost}枚）`, 'やめておく'] });
     if (a !== 0) { say('また今度', i); yield { t: 0.7 }; return; }
-    coin(i, -cost); B.half[i] = 0; B.stamps[i][k] = 1; B.price[k] += 3; B.st[i].bath++; B.bath = { id: ++B.n, i, k };
-    say(`${b.name}のはんこを押した！`, i, 'stamp'); yield { t: 2.3 };
+    coin(i, -cost); B.half[i] = 0; B.stamps[i][k] = 1; if (gold) B.bonus[i] += 20; B.price[k] += 3; B.st[i].bath++; B.bath = { id: ++B.n, i, k };
+    say(`${b.name}のはんこを押した！`, i, 'stamp'); cue(i, 'stamp'); yield { t: 2.3 };
     if (B.stamps[i].every(Boolean)) { say('五湯めぐり達成！ ボーナス15点', i, 'good'); yield { t: 2.2 }; }
   };
   const EVENTS = [
@@ -88,27 +83,79 @@ export function* run(B, act, names, resumed = false) {
     function* (i) { B.twice = 1; say('次のミニゲームは コイン2倍！', i, 'good'); yield { t: 2 }; },
     function* (i) { say('いい湯だな…コイン8枚を見つけた', i, 'good'); coin(i, 8); yield { t: 1.7 }; },
     function* (i) { const free = BATHS.map((_, k) => k).sort((a, b) => B.price[b] - B.price[a])[0]; B.price[free] = 6; say(`${BATHS[free].name}が 大安売り！ 6枚に`, i, 'good'); yield { t: 2 }; },
+    function* () { if (!B.pals.some((a) => a.length)) { say('お祭りだ！ みんなに4枚', -1, 'good'); for (let j = 0; j < 4; j++) coin(j, 4); } else { say('お祭りさわぎ！ みんなの仲間が となりの人へ', -1, 'odd'); yield { t: 1.2 }; B.pals = [3, 0, 1, 2].map((j) => B.pals[j]); B.mix = ++B.n; } yield { t: 1.8 }; },
+    function* (i) { const r = places(B), low = [0, 1, 2, 3].filter((j) => r[j] === Math.max(...r)); say(`番台さんの差し入れ！ いま最下位の${low.map(names).join('・')}に10枚`, low[0], 'good'); for (const j of low) { coin(j, 10); yield { t: 0.4 }; } yield { t: 1.4 }; },
   ];
-  const land = function* (i) {
+  /* 仲間を連れていく。いっぱいなら、だれかと交代する */
+  const join = function* (i, k) {
+    if (B.pals[i].length < 2) { B.pals[i].push(k); B.joined = { id: ++B.n, i, k }; say(`${PALS[k].n}が仲間になった！ ${PALS[k].d}`, i, 'good'); yield { t: 2.1 }; return true; }
+    const own = B.pals[i], a = yield* ask(i, { type: 'pal', pal: k, text: `${PALS[k].n}に会った。だれと交代する？（${PALS[k].d}）`, op: [...own.map((q) => PALS[q].n), '交代しない'], pals: own.slice() });
+    if (a > 1) { say('また会おうね', i); yield { t: 0.6 }; return false; } own[a] = k; B.joined = { id: ++B.n, i, k }; say(`${PALS[k].n}が仲間になった！`, i, 'good'); yield { t: 1.5 }; return true;
+  };
+  /* 仲間がoからiへ移る。いっぱいなら、いちばん力の弱い仲間と取りかえる */
+  const take = (i, o, k) => { B.pals[o].splice(B.pals[o].indexOf(k), 1); let back = ''; if (B.pals[i].length > 1) { const w = B.pals[i].slice().sort((a, b) => PALS[a].pow - PALS[b].pow)[0]; B.pals[i].splice(B.pals[i].indexOf(w), 1); B.pals[o].push(w); back = w; } B.pals[i].push(k); B.st[i].steal++; cue(...(Math.random() < 0.5 ? [i, 'take'] : [o, 'robbed'])); B.stole = { id: ++B.n, i, o, k }; return back; };
+  /* バトル：2人が同時に技を選び、サイコロ＋仲間の力＋技の相性＋順位のおまけ で競う */
+  const battle = function* (i, o) {
+    act.pk = [null, null, null, null]; const w = [i, o]; B.fight = { id: ++B.n, w, st: 'pick', ok: [0, 0], pw: w.map((q) => power(B, q)), aid: [aid(B, i, o), aid(B, o, i)] }; say(`${names(i)} 対 ${names(o)}！ 技を選べ！`, i, 'odd'); cue(Math.random() < 0.6 ? i : o, 'fight'); yield { fight: TICK.fight };
+    const F = B.fight, h = w.map((q) => act.pk[q] ?? rint(0, 2)); let d, s; do { d = [rint(1, 6), rint(1, 6)]; s = [0, 1].map((q) => d[q] + F.pw[q] + F.aid[q] + (beats(h[q], h[1 - q]) ? MOVE_POW : 0)); } while (s[0] === s[1]);
+    w.forEach((q, k) => { const r = beats(h[k], h[1 - k]) ? 1 : h[0] === h[1] ? 0 : -1; B.hist[q].push([h[k], r]); if (B.hist[q].length > 14) B.hist[q].shift(); });      // 技の癖を読むための、みんなが見た記録
+    Object.assign(F, { id: ++B.n, st: 'show', h, d, s, win: s[0] > s[1] ? 0 : 1 }); say(h[0] === h[1] ? '技は あいこ！ サイコロで決着だ' : `${MOVES[h[beats(h[0], h[1]) ? 0 : 1]].n}が きまった！`, -1, 'odd'); yield { t: 4.2 };
+    const a = w[F.win], b = w[1 - F.win]; B.st[a].duel++; const king = b === B.king, raid = B.rule === 'raid' ? B.stamps[b].findIndex((v, k) => v && !B.stamps[a][k]) : -1, had = B.pals[b].slice(), pay = Math.min(10, B.coins[b]), op = had.map((k) => `${PALS[k].n}`); op.push(`コイン${pay}枚`);
+    let c = op.length - 1; if (op.length > 1) { B.fight.st = 'loot'; c = yield* ask(a, { type: 'loot', text: '勝った！ 何をもらう？', op, pals: had, best: had.length ? had.map((k, n) => [PALS[k].pow, n]).sort((x, y) => y[0] - x[0])[0][1] : 0 }); } B.fight = null;
+    if (c < had.length) { const back = take(a, b, had[c]); say(`${names(a)}が ${PALS[had[c]].n}を奪った！${back ? `（${PALS[back].n}と交換）` : ''}`, a, 'good'); yield { t: 2.1 }; } else { const v = -coin(b, -pay); cue(...(Math.random() < 0.5 ? [a, 'win'] : [b, 'lose'])); yield { t: 0.4 }; coin(a, v); say(v ? `${names(a)}の勝ち！ ${v}枚もらった` : `${names(a)}の勝ち！ でも相手のさいふは からっぽ`, a, 'good'); yield { t: 1.7 }; }
+    if (raid >= 0) { B.stamps[b][raid] = 0; B.stamps[a][raid] = 1; B.bath = { id: ++B.n, i: a, k: raid }; say(`下剋上！ ${BATHS[raid].name}のはんこを奪った！`, a, 'stamp'); yield { t: 2.3 }; }
+    if (king) { coin(a, 10); say(`賞金首を たおした！ 賞金10枚`, a, 'good'); yield { t: 1.7 }; crown(); }
+  };
+  const crown = () => { const r = places(B), t = [0, 1, 2, 3].filter((i) => r[i] === 1); B.king = t.length === 1 && B.turn > B.turns / 2 ? t[0] : -1; };
+  /* 1マスずつ進む。通ったマスの名湯・仲間・ワナなどが効く */
+  const go = function* (i) {
+    while (B.left > 0) {
+      const nx = NODES[B.pos[i]].next; let c = 0;
+      if (nx.length > 1) c = yield* ask(i, { type: 'fork', text: 'わかれ道。どちらへ？', op: [`本通り（湯${MAP.baths}つ）`, MAP.cutName], sub2: ['ゆっくり回る', MAP.cutSub] });
+      B.pos[i] = nx[c]; B.left--; B.st[i].step++; yield { t: 0.34 };
+      const k = NODES[B.pos[i]].k, tr = B.traps[B.pos[i]];
+      if (B.wild[B.pos[i]]) { const n = B.pos[i], p = B.wild[n]; delete B.wild[n]; if (!(yield* join(i, p))) B.wild[n] = p; }
+      if (k === 's') { say('1周おめでとう！ 8枚もらった', i, 'good'); coin(i, 8); yield { t: 1 }; }
+      if (k[0] === 'b') yield* bath(i, +k[1]);
+      if (tr !== undefined && tr !== i && !B.pals[i].includes('daru')) { delete B.traps[B.pos[i]]; B.left = 0; B.st[i].trap++; B.slip = { id: ++B.n, i }; say(`石けんで すってんころり！ ${names(tr)}に5枚`, i, 'bad'); const v = -coin(i, -5); yield { t: 1.1 }; coin(tr, v); yield { t: 0.9 }; }
+    }
+  };
+  const land = function* (i, again) {
     const k = NODES[B.pos[i]].k, big = B.turn > B.turns - 2 ? 2 : 1;
     if (k === 'c') { say(`湯だまりで ${3 * big}枚ひろった`, i, 'good'); coin(i, 3 * big); yield { t: 1.1 }; }
-    else if (k === 'x') { B.st[i].red++; say(`つるっと すべって ${3 * big}枚おとした`, i, 'bad'); coin(i, -3 * big); yield { t: 1.2 }; }
-    else if (k === 'i') { if (B.items[i].length >= 3) { say('持ち物がいっぱい。かわりに3枚もらった', i); coin(i, 3); } else { const t = pick(Object.keys(ITEMS)); B.items[i].push(t); say(`売店で「${ITEMS[t].n}」をもらった`, i, 'good'); } yield { t: 1.6 }; }
-    else if (k === '?') { say('できごと マス！', i, 'odd'); yield { t: 0.9 }; yield* pick(EVENTS)(i); }
-    else if (k === 'v') {
-      const o = [0, 1, 2, 3].filter((j) => j !== i), c = yield* ask(i, { type: 'duel', text: 'サイコロ勝負！ だれと？ 負けたら7枚はらう', op: o.map((j) => names(j)), who: o }), e = o[c];
-      let a, b; do { a = rint(1, 6); b = rint(1, 6); } while (a === b);
-      B.duel = { id: ++B.n, i, o: e, a, b }; say(`${names(i)} 対 ${names(e)}！`, i, 'odd'); yield { t: 2.4 };
-      const w = a > b ? i : e, l = w === i ? e : i, v = -coin(l, -7); coin(w, v); B.st[w].duel++; say(`${names(w)}の勝ち！ ${v}枚ゲット`, w, 'good'); yield { t: 1.8 }; B.duel = null;
+    else if (k === 'x' && B.pals[i].includes('daru')) { say('だるま先生のおかげで すべらなかった！', i, 'good'); yield { t: 1.2 }; }
+    else if (k === 'x') { B.st[i].red++; say(`つるっと すべって ${3 * big}枚おとした`, i, 'bad'); coin(i, -3 * big); if (Math.random() < 0.4) cue(i, 'slip'); yield { t: 1.2 }; }
+    else if (k === 'i') { if (B.items[i].length >= 3) { say('持ち物がいっぱい。かわりに3枚もらった', i); coin(i, 3); } else { const r = places(B)[i], t = pick(r === 1 ? ['geta', 'pick', 'half', 'soap'] : r < 4 ? Object.keys(ITEMS) : ['hook', 'gong', 'swap', 'hook', 'mist', 'pick']); B.items[i].push(t); say(`売店で「${ITEMS[t].n}」をもらった`, i, 'good'); } yield { t: 1.6 }; }
+    else if (k === 'y' && !again) { say('つるっ！ 氷で 2マス先へ', i, 'odd'); B.st[i].red++; yield { t: 1 }; B.left = 2; yield* go(i); yield* land(i, true); return; }
+    else if (k === 'z') { say('ドカーン！ 噴火で みんな飛ばされた！', i, 'bad'); B.boom = { id: ++B.n }; yield { t: 1.2 }; const to = mix(NODES.map((_, n) => n).filter((n) => NODES[n].k !== 'z')); for (let j = 0; j < 4; j++) B.pos[j] = to[j]; B.warp = ++B.n; yield { t: 1.8 }; }
+    else if (k === 'w') {
+      say('くじ引き ガラガラ…', i, 'odd'); yield { t: 1.3 }; const u = Math.random(), free = Object.keys(PALS).filter((q) => !B.pals.some((a) => a.includes(q)) && !Object.values(B.wild).includes(q));
+      if (u < 0.2) { say('大当たり！ 12枚', i, 'good'); coin(i, 12); } else if (u < 0.45 && B.items[i].length < 3) { const t = pick(Object.keys(ITEMS)); B.items[i].push(t); say(`当たり！ 「${ITEMS[t].n}」をもらった`, i, 'good'); } else if (u < 0.6 && free.length && B.pals[i].length < 2) { yield* join(i, pick(free)); return; } else if (u < 0.9) { say('小当たり！ 5枚', i, 'good'); coin(i, 5); } else { say('はずれ… ちり紙のかわりに1枚', i, 'bad'); coin(i, 1); }
+      yield { t: 1.6 };
     }
+    else if (k === '?') { say('できごと マス！', i, 'odd'); yield { t: 0.9 }; yield* pick(EVENTS)(i); }
+    const all = [0, 1, 2, 3].filter((j) => j !== i), here = all.filter((j) => B.pos[j] === B.pos[i]), to = B.call[i]; B.call[i] = -1;
+    if (to >= 0) { say(`${names(to)}に 果たし状！`, i, 'odd'); yield { t: 1.1 }; yield* battle(i, to); }
+    else if (k === 'v' || (here.length && k !== 's')) { const o = k === 'v' ? all : [...here, -1], c = yield* ask(i, { type: 'duel', text: k === 'v' ? 'バトルのマス！ だれに挑む？' : 'ばったり会った！ バトルする？', op: o.map((j) => (j < 0 ? 'やめておく' : names(j))), who: o }); if (o[c] >= 0) yield* battle(i, o[c]); }
   };
 
   while (B.turn < B.turns) {
-    B.turn++; B.step = 'roll'; B.done = [0, 0, 0, 0]; B.dice = [0, 0, 0, 0]; B.use = ['', '', '', '']; B.cur = -1; act.roll = [null, null, null, null];
-    say(B.turn === B.turns ? '最後の1周！ 名湯がぜんぶ半額' : B.turn === B.turns - 1 ? 'のこり2周！ 湯だまりと すべる床が2倍' : `${B.turn}周目。サイコロを振ろう`, -1, B.turn > B.turns - 2 ? 'good' : '');
+    B.turn++; const half = Math.floor(B.turns / 2) + 1; B.cur = -1;
+    if (B.turn === half || B.turn === B.turns) {          // 折り返しの中間報告と、最後の周の前の発表
+      B.step = 'report'; crown(); const last = B.turn === B.turns, r = places(B), low = [0, 1, 2, 3].filter((i) => r[i] === Math.max(...r)), top = [0, 1, 2, 3].filter((i) => r[i] === 1); B.rep = { id: ++B.n, last, sc: [0, 1, 2, 3].map((i) => score(B, i)), r };
+      say(last ? `いよいよ最後の周！ いまの1位は ${top.map(names).join('・')}` : `中間報告！ いまの1位は ${top.map(names).join('・')}`, top[0], 'odd'); yield { t: 5 };
+      if (low.length < 4 && !last) { for (const i of low) { if (B.items[i].length < 3) B.items[i].push('hook'); coin(i, 8); } say(`追い上げの差し入れ！ ${low.map(names).join('・')}に 8枚と「引きぬき状」`, low[0], 'good'); yield { t: 2.6 }; }
+      if (B.king >= 0 && !last) { say(`${names(B.king)}は 今から賞金首！ バトルで倒すと賞金10枚`, B.king, 'bad'); cue(B.king, 'king'); yield { t: 2.8 }; }
+      if (last) { const w = pick(low), c = yield* ask(w, { type: 'final', text: '最下位の特権！ 最後の周の 逆転ルールを選んで', op: FINALS.map((f) => f.n), sub: FINALS.map((f) => f.d) }); B.rule = FINALS[c].k; say(`逆転ルール「${FINALS[c].n}」！ ${FINALS[c].d}`, w, 'stamp'); yield { t: 3.4 }; say('最後のミニゲームには 宝船！ 1位は30点。3位と4位の人なら45点', -1, 'good'); yield { t: 3.4 }; }
+      B.rep = null; if (last) cue(pick([0, 1, 2, 3]), 'last');
+    }
+    crown(); const all = Object.keys(PALS).filter((k) => !B.pals.some((a) => a.includes(k)) && !Object.values(B.wild).includes(k)), spots = mix(NODES.map((_, n) => n).filter((n) => !'sb'.includes(NODES[n].k[0]) && !(n in B.wild) && !B.pos.includes(n)));
+    for (const k of mix(all)) if (Object.keys(B.wild).length < MAP.wild) B.wild[spots.pop()] = k;
+    B.step = 'roll'; B.done = [0, 0, 0, 0]; B.dice = [0, 0, 0, 0]; B.use = ['', '', '', '']; B.cur = -1; act.roll = [null, null, null, null];
+    say(B.turn === B.turns ? '最後の1周！ 名湯がぜんぶ半額。宝船も待ってるぞ' : B.turn === B.turns - 1 ? 'のこり2周！ 湯だまりと すべる床が2倍' : `${B.turn}周目。サイコロを振ろう`, -1, B.turn > B.turns - 2 ? 'good' : '');
     yield { roll: TICK.roll };
     // 全員の選択を、同時に反映する
-    const slow = B.slow.slice(); B.slow = [0, 0, 0, 0]; const two = [0, 0, 0, 0];
+    const slow = [0, 0, 0, 0], hooks = []; B.call = [-1, -1, -1, -1]; const two = [0, 0, 0, 0];
     for (let i = 0; i < 4; i++) {
       const a = act.roll[i] || {}, at = a.item ? B.items[i].indexOf(a.item) : -1; let v = rint(1, 6);
       if (at >= 0) {
@@ -117,38 +164,41 @@ export function* run(B, act, names, resumed = false) {
         else if (a.item === 'pick') v = Math.max(1, Math.min(6, Math.round(+a.val) || 1));
         else if (a.item === 'soap') B.traps[B.pos[i]] = i;
         else if (a.item === 'half') B.half[i] = 1;
-        else if (a.item === 'mist') { const t = [0, 1, 2, 3].includes(a.to) && a.to !== i ? a.to : (i + 1) % 4; slow[t] = 1; }
+        else { const t = [0, 1, 2, 3].includes(a.to) && a.to !== i ? a.to : (i + 1) % 4; if (a.item === 'mist') { if (!B.pals[t].includes('ghost')) slow[t] = 1; } else if (a.item === 'gong') B.call[i] = t; else hooks.push([a.item, i, t]); }
       } B.dice[i] = v;
     }
-    for (let i = 0; i < 4; i++) { if (slow[i]) B.dice[i] = Math.min(3, B.dice[i]); B.dice[i] += B.plus[i]; }
+    for (let i = 0; i < 4; i++) { if (slow[i]) B.dice[i] = Math.min(3, B.dice[i]); if (B.pals[i].includes('duck')) B.plus[i]++; B.dice[i] += B.plus[i]; }
     B.fog = slow; B.step = 'show'; B.shown = ++B.n; yield { t: 2 };
+    for (let i = 0; i < 4; i++) if (B.use[i] === 'mist') { const t = act.roll[i].to; if (B.pals[t] && B.pals[t].includes('ghost')) { say(`ゆげおばけが ${names(t)}を湯けむり玉から守った！`, t, 'good'); yield { t: 1.5 }; } }
+    for (const [what, i, t] of hooks) {
+      if (B.pals[t].includes('ghost')) { say(`${names(i)}の「${ITEMS[what].n}」を ゆげおばけが はね返した！`, t, 'good'); yield { t: 1.7 }; }
+      else if (what === 'swap') { say(`のれん返し！ ${names(i)}と${names(t)}が入れかわる`, i, 'odd'); yield { t: 1 }; [B.pos[i], B.pos[t]] = [B.pos[t], B.pos[i]]; B.warp = ++B.n; yield { t: 1.5 }; }
+      else if (B.pals[t].length) { const k = B.pals[t].slice().sort((a, b) => PALS[b].pow - PALS[a].pow)[0], back = take(i, t, k); say(`${names(i)}が ${names(t)}の${PALS[k].n}を引きぬいた！${back ? `（${PALS[back].n}と交換）` : ''}`, i, 'odd'); yield { t: 2.1 }; }
+      else { const v = -coin(t, -5); coin(i, v); say(`仲間がいない！ かわりに ${v}枚もらった`, i, 'good'); yield { t: 1.4 }; }
+    }
     const order = [0, 1, 2, 3].sort((a, b) => B.prev[a] - B.prev[b] || a - b); B.step = 'move';
     for (const i of order) {
       B.cur = i; B.left = B.dice[i]; say(`${names(i)}の番。${B.left}つ進む`, i); yield { t: 0.9 };
-      while (B.left > 0) {
-        const nx = NODES[B.pos[i]].next; let c = 0;
-        if (nx.length > 1) c = yield* ask(i, { type: 'fork', text: 'わかれ道。どちらへ？', op: ['本通り（湯が2つ）', 'じごく谷（近道・すべる）'] });
-        B.pos[i] = nx[c]; B.left--; B.st[i].step++; yield { t: 0.34 };
-        const k = NODES[B.pos[i]].k, tr = B.traps[B.pos[i]];
-        if (k === 's') { say('1周おめでとう！ 8枚もらった', i, 'good'); coin(i, 8); yield { t: 1 }; }
-        if (k[0] === 'b') yield* bath(i, +k[1]);
-        if (tr !== undefined && tr !== i) { delete B.traps[B.pos[i]]; B.left = 0; B.st[i].trap++; B.slip = { id: ++B.n, i }; say(`石けんで すってんころり！ ${names(tr)}に5枚`, i, 'bad'); const v = -coin(i, -5); yield { t: 1.1 }; coin(tr, v); yield { t: 0.9 }; }
-      }
+      if (B.pals[i].includes('cat')) { coin(i, 3); say('まねきねこが 3枚まねいた', i, 'good'); yield { t: 0.9 }; }
+      if (B.pals[i].includes('tanu')) { const o = [0, 1, 2, 3].filter((j) => j !== i).sort((a, b) => B.coins[b] - B.coins[a])[0], v = -coin(o, -2); if (v) { yield { t: 0.3 }; coin(i, v); say(`いたずらだぬきが ${names(o)}から ${v}枚くすねた`, i, 'odd'); yield { t: 1.1 }; } }
+      yield* go(i);
       yield* land(i); yield { t: 0.25 };
     }
-    B.cur = -1; B.step = 'game'; B.plus = [0, 0, 0, 0]; say('ミニゲームの時間だ！', -1, 'odd'); yield { t: 1.3 };
+    B.cur = -1; B.step = 'game'; B.plus = [0, 0, 0, 0]; say(B.turn === B.turns ? '最後のミニゲーム！ 勝てば宝船だ！' : 'ミニゲームの時間だ！', -1, 'odd'); yield { t: B.turn === B.turns ? 2.4 : 1.3 };
     yield { game: true };                                    // 親がミニゲームを行い、reward() を呼んでから続ける
   }
   B.step = 'end';
 }
 /* ミニゲームの結果を反映する。1位は次のサイコロに＋2、2位は＋1 */
 export function reward(B, ranks, gain, stats) {
-  const g = gain.map((v) => v * (B.twice ? 2 : 1)); B.twice = 0; B.prev = ranks.slice(); g.forEach((v, i) => { B.coins[i] += v; if (ranks[i] === 1 && ranks.some((r) => r > 1)) B.st[i].win++; B.plus[i] = ranks[i] === 1 ? 2 : ranks[i] === 2 ? 1 : 0; });
+  const r = places(B), draw = ranks.every((q) => q === 1), g = gain.map((v, i) => v * (B.twice ? 2 : 1) + (B.pals[i].includes('capy') ? 3 : 0));
+  B.boat = B.turn === B.turns && !draw ? ranks.map((q, i) => (q === 1 ? 30 : q === 2 ? 15 : 0) * (r[i] > 2 ? 1.5 : 1)).map(Math.round) : null; if (B.boat) B.boat.forEach((v, i) => { B.bonus[i] += v; });      // 宝船
+  B.twice = 0; B.prev = ranks.slice(); g.forEach((v, i) => { B.coins[i] += v; if (ranks[i] === 1 && ranks.some((r) => r > 1)) B.st[i].win++; B.plus[i] = (ranks[i] === 1 ? 2 : ranks[i] === 2 ? 1 : 0) + (r[i] === 4 ? 1 : 0); });
   if (stats) stats.forEach((q, i) => { B.st[i].fall += q.fall; B.st[i].hit += q.hit; }); return g;
 }
 /* 最後の表彰。3つ選んで10点ずつ */
 export function awards(B) {
-  const A = [['win', 'ミニゲーム王', 'いちばん多く勝った'], ['step', '健脚賞', 'いちばん多く歩いた'], ['fall', 'ずぶぬれ賞', 'いちばん多くお湯に落ちた'], ['hit', '体を張ったで賞', 'いちばん多くぶつけられた'], ['red', 'つるつる賞', 'いちばん多くすべった'], ['duel', '勝負師賞', 'サイコロ勝負に強かった']];
+  const A = [['win', 'ミニゲーム王', 'いちばん多く勝った'], ['step', '健脚賞', 'いちばん多く歩いた'], ['fall', 'ずぶぬれ賞', 'いちばん多くお湯に落ちた'], ['hit', '体を張ったで賞', 'いちばん多くぶつけられた'], ['red', 'つるつる賞', 'いちばん多くすべった'], ['duel', 'バトル王', 'いちばん多くバトルに勝った'], ['steal', '引きぬき名人', 'いちばん多く仲間を奪った']];
   const list = A.map(([k, n, d]) => { const m = Math.max(...B.st.map((s) => s[k])); return { n, d, m, who: [0, 1, 2, 3].filter((i) => B.st[i][k] === m) }; }).filter((a) => a.m > 0 && a.who.length <= 2);
   const first = list.filter((a) => a.n === 'ミニゲーム王'), rest = list.filter((a) => a.n !== 'ミニゲーム王').map((a) => [Math.random(), a]).sort((a, b) => a[0] - b[0]).map((a) => a[1]); return [...rest.slice(0, 3 - first.length), ...first].map(({ n, d, who }) => ({ n, d, who }));
 }

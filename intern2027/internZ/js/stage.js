@@ -20,7 +20,7 @@ export class Stage {
     const sun = this.sun = new T.DirectionalLight('#fff3dc', 2.3); sun.position.set(-5, 15, 7); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -9.5, right: 9.5, top: 10.5, bottom: -10.5, near: 1, far: 36 }); sun.shadow.normalBias = 0.03; s.add(sun, sun.target);
     /* 水面：手前を濃く、奥を明るく。波は少なめ */
     const wg = flat(new T.PlaneGeometry(60, 44, 1, 8)), a = new T.Color('#319eaa'), b = new T.Color('#82d5cd'), c = new T.Color(), col = []; for (let i = 0; i < wg.attributes.position.count; i++) { c.copy(a).lerp(b, T.MathUtils.clamp((8 - wg.attributes.position.getZ(i)) / 20, 0, 1)); col.push(c.r, c.g, c.b); } wg.setAttribute('color', new T.Float32BufferAttribute(col, 3));
-    this.water = new T.Group(); const w = new T.Mesh(wg, new T.MeshLambertMaterial({ vertexColors: true })); w.receiveShadow = true; this.waves = tex('waves', [7, 5]); const wv = new T.Mesh(flat(new T.PlaneGeometry(60, 44)), new T.MeshBasicMaterial({ map: this.waves, transparent: true, opacity: 0.5, depthWrite: false })); wv.position.y = 0.01; this.water.add(w, wv); s.add(this.water);
+    this.water = new T.Group(); const w = this.sea = new T.Mesh(wg, new T.MeshLambertMaterial({ vertexColors: true })); w.receiveShadow = true; this.waves = tex('waves', [7, 5]); const wv = new T.Mesh(flat(new T.PlaneGeometry(60, 44)), new T.MeshBasicMaterial({ map: this.waves, transparent: true, opacity: 0.5, depthWrite: false })); wv.position.y = 0.01; this.water.add(w, wv); s.add(this.water);
     const puff = make(64, 64, (g) => { const q = g.createRadialGradient(32, 32, 2, 32, 32, 31); q.addColorStop(0, 'rgba(255,255,255,.6)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); });
     this.steam = Array.from({ length: 8 }, (_, i) => { const p = new T.Sprite(new T.SpriteMaterial({ map: puff, transparent: true, depthWrite: false })); p.userData = { s: i % 2 ? 1 : -1, z: -8 + (i >> 1) * 1.1, o: i * 0.37 }; s.add(p); return p; });
     this.fx = new Fx(s); this.chars = []; this.cast = []; this.an = [];
@@ -39,11 +39,13 @@ export class Stage {
     if (ids.length === this.cast.length && ids.every((c, i) => c === this.cast[i])) return; this.cast = ids.slice(); this.chars.forEach((g) => this.s.remove(g));
     this.chars = ids.map((c) => { const g = makeChar(c); this.s.add(g); return g; }); this.cols = ids.map((c) => CHARS[c].color); this.blobs.forEach((b) => { b.visible = false; }); this.an = ids.map(() => ({ y: 0, sq: 1, sv: 0, lean: 0, fall: 0, t: Math.random() * 9 }));
   }
+  /* 水の色を変える。色の名前か、赤緑青の倍率 */
+  tint(c) { if (Array.isArray(c)) this.sea.material.color.setRGB(...c); else this.sea.material.color.set(c); }
   setGame(id) {
-    if (this.game === id) return; this.game = id; this.reset();
+    if (this.game === id) return; this.game = id; this.reset(); this.tint('#ffffff');
     for (const o of [this.set, this.prop && this.prop.group]) if (o) { this.s.remove(o); o.traverse((q) => { if (q.isInstancedMesh) q.dispose(); if (q.geometry) q.geometry.dispose(); for (const m of [].concat(q.material || [])) { if (m.map && !m.map.userData.keep) m.map.dispose(); m.dispose(); } }); }
     const k = this.kit = new Kit(this), c = this.spec = SETS[id] ? SETS[id](k) : { pitch: 50, box: [5, -5, 5, 1.5], water: null }; this.set = k.done(); this.s.add(this.set); this.prop = VIEWS[id] ? VIEWS[id](this) : null; if (this.prop) this.s.add(this.prop.group);
-    this.water.visible = c.water !== null && c.water !== undefined; if (this.water.visible) this.water.position.y = c.water; this.water.scale.set(c.pool ? c.pool[0] / 30 : 1, 1, c.pool ? c.pool[1] / 22 : 1); if (id === 'board') this.water.scale.set(2, 1, 2); this.waves.repeat.set(...(c.pool ? [2, 2] : [7, 5]));
+    this.water.visible = c.water !== null && c.water !== undefined; if (this.water.visible) this.water.position.y = c.water; this.water.scale.set(c.pool ? c.pool[0] / 30 : 1, 1, c.pool ? c.pool[1] / 22 : 1); if (id === 'board') this.water.scale.set(5, 1, 5); this.waves.repeat.set(...(c.pool ? [2, 2] : [7, 5]));
     this.s.background.set(c.sky || '#dcefe9'); this.hemi.intensity = 2 * (c.dim || 1); this.sun.intensity = 2.3 * (c.dim || 1); this.rings.forEach((r) => { r.visible = false; }); this.me.visible = this.belt.visible = this.cup.visible = false; this.sun.position.set(-5, 15, 7); this.sun.target.position.set(0, 0, 0); this.fit();
   }
   duck(c = '#ffd23e') {
@@ -51,18 +53,18 @@ export class Stage {
     const g = new T.Group(); g.add(b.mesh(vmat(0.4))); return g;
   }
   reset() { this.seen = null; this.zoom = 0; this.an.forEach((a) => { a.fall = 0; a.y = 0; a.sq = 1; a.sv = 0; }); this.fx.clear(); this.chars.forEach((g) => { g.visible = true; }); }
-  setInsets(t, b) { t = Math.round(t); b = Math.round(b); if (Math.abs(t - this.ins.t) < 3 && Math.abs(b - this.ins.b) < 3) return; this.ins = { t, b }; this.fit(); }
+  setInsets(t, b, r = 0) { t = Math.round(t); b = Math.round(b); r = Math.round(r); if (Math.abs(t - this.ins.t) < 3 && Math.abs(b - this.ins.b) < 3 && r === this.ins.r) return; this.ins = { t, b, r }; this.fit(); }
   resize() { const w = this.w = innerWidth, h = this.h = innerHeight; this.r.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); this.r.setSize(w, h, false); this.fit(); }
   /* 決めた範囲が、画面の空いている所にぴったり入る位置へカメラを置く */
   fit() {
-    const c = this.spec; if (!c || !this.w) return; const { w, h, cam } = this, [X, Z0, Z1, Y] = c.box, p = c.pitch * PI / 180, sw = w * 0.965, sh = Math.max(110, h - this.ins.t - this.ins.b);
+    const c = this.spec; if (!c || !this.w) return; const { w, h, cam } = this, [X, Z0, Z1, Y] = c.box, p = c.pitch * PI / 180, free = w - (this.ins.r || 0), sw = free * 0.965, sh = Math.max(110, h - this.ins.t - this.ins.b);
     cam.aspect = w / h; cam.zoom = 1; cam.clearViewOffset(); cam.updateProjectionMatrix(); const look = this.look.set(0, 0, (Z0 + Z1) / 2), pts = [[-X, 0, Z1], [X, 0, Z1], [-X, 0, Z0], [X, 0, Z0], [-X, Y, Z0], [X, Y, Z0]]; let lo = 4, hi = 110, q;
     const at = (d) => { cam.position.set(look.x, look.y + Math.sin(p) * d, look.z + Math.cos(p) * d); cam.lookAt(look); cam.updateMatrixWorld(); let a = 1e9, b = -1e9, e = 1e9, f = -1e9; for (const v of pts) { this.v.set(...v).project(cam); const x = (this.v.x + 1) / 2 * w, y = (1 - this.v.y) / 2 * h; a = Math.min(a, x); b = Math.max(b, x); e = Math.min(e, y); f = Math.max(f, y); } return { a, b, e, f }; };
     for (let i = 0; i < 22; i++) { const m = (lo + hi) / 2; q = at(m); if (q.b - q.a > sw || q.f - q.e > sh || Z1 + 1 > Math.cos(p) * m + look.z + Math.sin(p) * m) lo = m; else hi = m; } q = at(hi);
-    this.off = [(q.a + q.b) / 2 - w / 2, (q.e + q.f) / 2 - (this.ins.t + sh / 2)]; cam.setViewOffset(w, h, ...this.off, w, h); this.base.copy(cam.position); this.dir = this.base.clone().sub(look);
+    this.off = [(q.a + q.b) / 2 - free / 2, (q.e + q.f) / 2 - (this.ins.t + sh / 2)]; cam.setViewOffset(w, h, ...this.off, w, h); this.base.copy(cam.position); this.dir = this.base.clone().sub(look);
   }
   /* 場面の側でカメラを決めるとき（すごろく・オープニング） */
-  aim(px, py, pz, lx, ly, lz) { const c = this.cam; this.base.set(px, py, pz); this.look.set(lx, ly, lz); if (c.view && c.view.enabled) c.clearViewOffset(); c.setViewOffset(this.w, this.h, 0, (this.ins.b - this.ins.t) / 2, this.w, this.h); c.position.copy(this.base); c.lookAt(this.look); this.free = true; }
+  aim(px, py, pz, lx, ly, lz) { const c = this.cam; this.base.set(px, py, pz); this.look.set(lx, ly, lz); if (c.view && c.view.enabled) c.clearViewOffset(); c.setViewOffset(this.w, this.h, (this.ins.r || 0) / 2, (this.ins.b - this.ins.t) / 2, this.w, this.h); c.position.copy(this.base); c.lookAt(this.look); this.free = true; }
 
   /* 1人ぶんの身ぶり。m: { x,y,z,dir, sp:速さ, dash,stun, out:落ちてからの秒, pose:'win'|'lose'|'wave'|'hold'|'pull'|'', size, still } */
   act(i, m, dt) {

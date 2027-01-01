@@ -1,5 +1,5 @@
 /* せまるのれん、いろいろ座ぶとん、のれん綱引き、水でっぽう番長 */
-import { DT, BODY, BOX, NONE, base, four, row, player, walk, collide, lastStanding, rankBy, thinker, rnd, r2, pickOne, shuffle } from './kit.js';
+import { DT, BODY, BOX, NONE, base, four, row, player, walk, collide, lastStanding, rankBy, thinker, rnd, r2, pickOne, shuffle, trait } from './kit.js';
 
 /* ── せまるのれん ── fix.w = [出る時刻, 速さ, すき間の幅, すき間の中心x…]。のれんは奥から手前へ動く */
 export const noren = (() => {
@@ -26,11 +26,16 @@ export const noren = (() => {
     ai(s, i, level, m) {
       const me = s.p[i]; if (me.out) return NONE;
       return thinker(m, level, () => {
-        const sight = [6, 9, 13][level], w = s.fix.w.find((q) => s.time > q[0] && at(q, s.time) < me.z + 0.3 && me.z - at(q, s.time) < sight);
+        const sight = [6, 9, 13, 16][level], w = s.fix.w.find((q) => s.time > q[0] && at(q, s.time) < me.z + 0.3 && me.z - at(q, s.time) < sight);
         if (!w) return { x: -me.x * 0.3, z: -1 - me.z };
-        if (m.w !== w[0]) { m.w = w[0]; m.off = rnd(-1, 1) * [1.15, 0.72, 0.3][level]; }
+        if (m.w !== w[0]) { m.w = w[0]; m.off = rnd(-1, 1) * [1.15, 0.72, 0.3, 0.14][level]; }
         const g = w.slice(3).sort((a, b) => Math.abs(a - me.x) - Math.abs(b - me.x))[0] + m.off, d = g - me.x;
-        return { x: d, z: Math.abs(d) > 2 ? 1.2 : -1 - me.z > 0 ? 0 : (-1 - me.z) * 0.4, fast: Math.abs(d) > 0.5 ? 1 : 0, dash: Math.abs(d) > 2.6 && Math.random() < [0, 0.1, 0.3][level] };
+        if (level > 1) {        // 着くまでの時間を比べ、間に合わないときは手前へ下がって時間をかせぐ。次のすき間も見て寄っておく
+          const t = Math.max(0, me.z - at(w, s.time)) / w[1], need = Math.max(0, Math.abs(d) - w[2] / 2 + 0.35) / 4.9, nx = s.fix.w[s.fix.w.indexOf(w) + 1]; if (need < 0.02 && nx) { const n = nx[3] - me.x, side = Math.max(0, w[2] / 2 - 0.55); return { x: Math.max(-side, Math.min(side, me.x + n - (g - m.off))) + (g - m.off) - me.x, z: -2.5 - me.z, fast: 0 }; }
+          const foe = me.cd <= 0 && t > 1.1 && Math.random() < 0.1 * trait(m, 'act') && s.p.find((q) => q !== me && !q.out && Math.abs(q.z - me.z) < 1 && Math.abs(q.x - me.x) < 2.2); if (foe) return { x: foe.x - me.x, z: foe.z - me.z, fast: 1, dash: true };
+          return { x: d, z: need > t * 0.9 ? Math.abs(d) * 0.7 : 0, fast: 1, dash: me.cd <= 0 && need > t - 0.12 && Math.abs(d) > 1.6 };
+        }
+        return { x: d, z: Math.abs(d) > 2 ? 1.2 : -1 - me.z > 0 ? 0 : (-1 - me.z) * 0.4, fast: Math.abs(d) > 0.5 ? 1 : 0, dash: Math.abs(d) > 2.6 && Math.random() < [0, 0.1, 0.3, 0.6][level] };
       });
     },
   };
@@ -63,10 +68,12 @@ export const zabuton = (() => {
       const a = at(s.fix.rd, s.time);
       return thinker(m, level, () => {
         if (a.st === 0) return { x: -me.x * 0.4, z: -me.z * 0.4 };
-        if (m.q !== a.q) { m.q = a.q; m.wait = rnd(0.1, [1.1, 0.7, 0.35][level]); m.bad = Math.random() < [0.16, 0.07, 0.015][level]; }
+        if (level > 1 && a.st === 1 && a.left < 0.9 && m.q === a.q && me.cd <= 0 && a.r.g[cell(me.x, me.z)] === a.r.c) {       // 安全な座ぶとんから、相手を外へはじき出す
+          const f = s.p.find((o) => o !== me && !o.out && Math.hypot(o.x - me.x, o.z - me.z) < 2.2 && a.r.g[cell(o.x + (o.x - me.x) * 1.4, o.z + (o.z - me.z) * 1.4)] !== a.r.c); if (f && Math.random() < 0.3 * trait(m, 'act')) return { x: f.x - me.x, z: f.z - me.z, dash: true, fast: 1 }; }
+        if (m.q !== a.q) { m.q = a.q; m.wait = rnd(0.1, [1.1, 0.7, 0.35, 0.26][level]); m.bad = Math.random() < [0.16, 0.07, 0.015, 0.003][level]; }
         if (a.u < SHOW + m.wait) return null;
         let best = 1e9, g = null; a.r.g.forEach((c, k) => { if ((c === a.r.c) === m.bad) return; const q = mid(k), d = Math.hypot(q.x - me.x, q.z - me.z) + s.p.filter((o) => o !== me && !o.out && cell(o.x, o.z) === k).length * 0.8; if (d < best) { best = d; g = q; } });
-        const foe = a.st === 1 && best < 0.9 && me.cd <= 0 && Math.random() < [0, 0.06, 0.2][level] && s.p.find((o) => o !== me && !o.out && Math.hypot(o.x - me.x, o.z - me.z) < 1.9);
+        const foe = a.st === 1 && best < 0.9 && me.cd <= 0 && Math.random() < [0, 0.06, 0.2, 0.3][level] * trait(m, 'act') && s.p.find((o) => o !== me && !o.out && Math.hypot(o.x - me.x, o.z - me.z) < 1.9);
         return foe ? { x: foe.x - me.x, z: foe.z - me.z, dash: true, fast: 1 } : g && { x: g.x - me.x, z: g.z - me.z, fast: best > 0.8 ? 1 : 0, dash: best > 3.5 && a.left < 1 && Math.random() < 0.3 * level };
       });
     },
@@ -88,7 +95,7 @@ export const tug = (() => {
       if (Math.abs(s._x) >= 3 || s.time >= 30) s.over = true;
     },
     ranks: (s) => rankBy(s.ex.team.map((t) => (Math.abs(s.ex.pos) < 0.05 ? 0 : (s.ex.pos > 0) === (t === 0) ? 1 : -1))), note: (s, i) => s.p[i].pts + '力',
-    ai(s, i, level, m) { const n = near(s.time); let c = 0; if (m.n !== n) { m.n = n; m.at = beat(n) + rnd(-1, 1) * [0.24, 0.15, 0.08][level]; m.did = false; } if (!m.did && s.time >= m.at) { m.did = true; c = judge(s.time); } return { ...NONE, c }; },
+    ai(s, i, level, m) { const n = near(s.time); let c = 0; if (m.n !== n) { m.n = n; m.at = beat(n) + rnd(-1, 1) * [0.24, 0.15, 0.08, 0.055][level]; m.did = false; } if (!m.did && s.time >= m.at) { m.did = true; c = judge(s.time); } return { ...NONE, c }; },
   };
 })();
 
@@ -118,12 +125,12 @@ export const shoot = (() => {
     ai(s, i, level, m) {
       const me = s.p[i]; if (me.out) return NONE;
       if (me.f) {
-        const o = thinker(m, level, () => { const live = s.p.filter((p) => !p.f && !p.out); if (!live.includes(m.foe) || Math.random() < 0.12) m.foe = pickOne(live); const f = m.foe; if (!f) return null; const t = (f.z - Z) / V, tx = f.x + f.vx * t * [0.2, 0.6, 0.9][level]; m.ok = Math.abs(tx - me.x) < [1.1, 0.95, 0.8][level]; return { x: tx - me.x, z: 0, fast: Math.abs(tx - me.x) > 0.6 ? 1 : 0 }; });
-        o.dash = me.cd <= 0 && !!m.ok && Math.random() < [0.05, 0.14, 0.3][level]; return o;
+        const o = thinker(m, level, () => { const live = s.p.filter((p) => !p.f && !p.out); if (!live.includes(m.foe) || Math.random() < 0.12) m.foe = pickOne(live); const f = m.foe; if (!f) return null; const t = (f.z - Z) / V, tx = f.x + f.vx * t * [0.2, 0.6, 0.9, 1][level]; m.ok = Math.abs(tx - me.x) < [1.1, 0.95, 0.8, 0.7][level]; return { x: tx - me.x, z: 0, fast: Math.abs(tx - me.x) > 0.6 ? 1 : 0 }; });
+        o.dash = me.cd <= 0 && !!m.ok && Math.random() < [0.05, 0.14, 0.3, 0.4][level]; return o;
       }
       const near = s.ex.sh.filter(([, x, z, v]) => { const t = (me.z - z) / V; return t > -0.05 && t < 0.62 && Math.abs(x + v * t - me.x) < 1.3; }).sort((a, b) => b[2] - a[2])[0];
       const o = thinker(m, level, () => { if (near) { const d = me.x - near[1]; return { x: Math.abs(me.x) > 3.4 ? -me.x : d >= 0 ? 1 : -1, z: 0, fast: 1 }; } if (!m.g || Math.random() < 0.3) m.g = { x: rnd(-3.6, 3.6), z: rnd(-0.5, 5.6) }; return { x: m.g.x - me.x, z: m.g.z - me.z }; });
-      if (near) { if (m.sh !== near[0]) { m.sh = near[0]; m.jump = Math.random() < [0.25, 0.42, 0.68][level]; } const t = (me.z - near[2]) / V; o.dash = m.jump && me.y <= 0 && t < 0.24; } return o;
+      if (near) { if (m.sh !== near[0]) { m.sh = near[0]; m.jump = Math.random() < [0.25, 0.42, 0.68, 0.84][level]; } const t = (me.z - near[2]) / V; o.dash = m.jump && me.y <= 0 && t < 0.24; } return o;
     },
   };
 })();

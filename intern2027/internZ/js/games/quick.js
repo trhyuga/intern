@@ -14,7 +14,7 @@ export const stop = {
   },
   ranks: (s) => rankBy(s.p.map((p) => (p.f ? -Math.round(Math.abs(p.pts - 10) * 100) : -1e6))), note: (s, i) => (s.p[i].f ? s.p[i].pts.toFixed(2) + '秒' : '押さず'),
   center: (s, local, mine) => (s.over ? '' : s.p[mine] && s.p[mine].f ? '押した！' : local < 3 ? local.toFixed(1) : '？'),
-  ai(s, i, level, m) { m.v ??= 10 + (Math.random() + Math.random() - 1) * [2.6, 1.3, 0.6][level]; return { ...NONE, v: s.time >= m.v ? m.v : 0 }; },
+  ai(s, i, level, m) { m.v ??= 10 + (Math.random() + Math.random() - 1) * [2.6, 1.3, 0.6, 0.35][level]; return { ...NONE, v: s.time >= m.v ? m.v : 0 }; },
 };
 
 export const mash = {
@@ -23,7 +23,7 @@ export const mash = {
   create: () => base(row(0)),
   step(s, inputs) { if (s.over) return; s.time += DT; s.p.forEach((p, i) => { p.pts += Math.min(6, (inputs[i] || NONE).n || 0); }); if (s.time >= 10.4) s.over = true; },   // 終わりぎわの連打が届くのを少し待つ
   ranks: (s) => rankBy(s.p.map((p) => p.pts)), note: (s, i) => s.p[i].pts + '回',
-  ai(s, i, level, m) { m.r ??= [4.6, 6.2, 8][level] * rnd(0.85, 1.15); return { ...NONE, n: Math.random() < m.r * DT ? 1 : 0 }; },
+  ai(s, i, level, m) { m.r ??= [4.6, 6.2, 8, 9.4][level] * rnd(0.85, 1.15); return { ...NONE, n: Math.random() < m.r * DT ? 1 : 0 }; },
 };
 
 /* 3問。1問 = 見る6.5秒 → 答える5秒 → 答え合わせ2秒。答え c は「問題番号×10＋選んだ番号」 */
@@ -54,7 +54,7 @@ export const count = (() => {
     options(s, mine) { const { q, st } = at(s.now ?? s.time); return st === 1 ? { q, op: s.fix.qs[q].op, a: s.ex.a[mine] } : null; },
     ai(s, i, level, m) {
       const { q, u, st } = at(s.time); if (st !== 1) return NONE;
-      if (m.q !== q) { m.q = q; m.at = SEE + rnd(0.8, [4, 3, 2][level]); const Q = s.fix.qs[q], good = Q.op.indexOf(Q.n); m.k = Math.random() < [0.4, 0.62, 0.85][level] ? good : Math.max(0, Math.min(3, good + pickOne([-1, 1]))); }
+      if (m.q !== q) { m.q = q; m.at = SEE + rnd(0.8, [4, 3, 2, 1.5][level]); const Q = s.fix.qs[q], good = Q.op.indexOf(Q.n); m.k = Math.random() < [0.4, 0.62, 0.85, 0.96][level] ? good : Math.max(0, Math.min(3, good + pickOne([-1, 1]))); }
       return u >= m.at ? { ...NONE, c: q * 10 + m.k + 1 } : NONE;
     },
   };

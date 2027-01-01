@@ -1,5 +1,5 @@
 /* 四角い床のゲーム：小銭ひろい、くずれるすのこ、あわあわ塗り、あつあつ湯たんぽ、せっけんホッケー、番台アヒル */
-import { DT, BODY, BOX, NONE, base, four, row, player, walk, collide, lastStanding, rankBy, thinker, rnd, r2, pickOne, shuffle } from './kit.js';
+import { DT, BODY, BOX, NONE, base, four, row, player, walk, collide, lastStanding, rankBy, thinker, rnd, r2, pickOne, shuffle, trait, clamp } from './kit.js';
 const pad = BODY * 0.8, near = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /* ── 小銭ひろい ── 品物 [番号, 種類, x, z, 落ちる時刻]。種類 0:小銭 1:金貨 2:焼け石 */
@@ -26,6 +26,11 @@ export const coins = (() => {
       const me = s.p[i];
       return thinker(m, level, () => {
         for (const [, k, x, z, t] of s.ex.it) if (k === 2 && level > 0 && t - s.time < 1 && Math.hypot(me.x - x, me.z - z) < 1.5) return { x: me.x - x || 0.1, z: me.z - z, fast: 1 };
+        if (level > 1) {        // 取りに行く順番を2つ先まで考える。ほかの人が先に着く品は値引きする
+          const L = s.ex.it.filter((q) => q[1] !== 2).map(([, k, x, z, t]) => { const mine = Math.max(near(me, { x, z }) / 4.7, t - s.time), foe = Math.min(...s.p.filter((q) => q !== me).map((q) => Math.max(Math.hypot(q.x - x, q.z - z) / 4.7 + q.stun, t - s.time))); return { x, z, t, v: (k ? 3 : 1) * (foe < mine - 0.1 ? 0.3 : foe < mine + 0.15 ? 0.65 : 1), at: mine }; });
+          let top = 0, go = null; for (const a of L) { let v = a.v / (a.at + 0.3); for (const b of L) if (b !== a) { const u = Math.max(a.at + near(a, b) / 4.7, b.t - s.time); v = Math.max(v, (a.v + b.v * 0.8) / (u + 0.3)); } v *= rnd(level > 2 ? 0.95 : 0.8, 1); if (v > top) { top = v; go = a; } }
+          return go ? { x: go.x - me.x, z: go.z - me.z, fast: near(me, go) > 0.4 ? 1 : 0 } : { x: -me.x * 0.5, z: -me.z * 0.5 };
+        }
         let g = null, best = 1e9; for (const [, k, x, z, t] of s.ex.it) { if (k === 2) continue; const d = Math.max(Math.hypot(me.x - x, me.z - z), (t - s.time) * 4) - (k ? 2.5 : 0) + rnd(0, 1.2 - level * 0.5); if (d < best) { best = d; g = { x: x - me.x, z: z - me.z, fast: 1 }; } }
         return g;
       });
@@ -56,10 +61,19 @@ export const tiles = (() => {
     ai(s, i, level, m) {
       const me = s.p[i]; if (me.out) return NONE;
       const ok = (k, at) => k >= 0 && !(s.ex.t[k] > 0 && at > s.ex.t[k] + HOLD - 0.05 && at < s.ex.t[k] + HOLD + back(s.ex.t[k]));
+      /* つよいCPU：板が落ちるぎりぎりまで乗って板を節約し、4枚先まで道が続く方へ進む */
+      const here0 = cell(me.x, me.z), t00 = s.ex.t[here0], rest = here0 >= 0 && t00 > 0 && s.time <= t00 + HOLD ? t00 + HOLD - s.time : HOLD;
+      const deep = (k, at, n, seen) => { if (!n) return 0; const kx = k % W, kz = Math.floor(k / W); let top = 0; for (let dz = -1; dz < 2; dz++) for (let dx = -1; dx < 2; dx++) { if (!dx && !dz) continue; const x = kx + dx, z = kz + dz; if (x < 0 || z < 0 || x >= W || z >= H) continue; const q = z * W + x, t = at + (dx && dz ? 0.48 : 0.34); if (seen.includes(q) || !ok(q, t)) continue; if (dx && dz && !(ok(kz * W + x, t - 0.24) && ok(z * W + kx, t - 0.24))) continue; seen.push(q); const fresh = !s.ex.t[q] || t > s.ex.t[q] + HOLD; top = Math.max(top, (fresh ? 1 : 0.35) + deep(q, t + (fresh ? 0.35 : 0), n - 1, seen)); seen.pop(); if (top >= n) return top; } return top; };
       const o = thinker(m, level, () => {
+        if (level > 1 && here0 >= 0 && me.y <= 0) {
+          const c0 = mid(here0), crowd = s.p.some((q) => q !== me && !q.out && near(me, q) < 1.7); if (rest > 0.5 && !crowd) return { x: (c0.x - me.x) * 0.8, z: (c0.z - me.z) * 0.8 };
+          let top = -1, go = null; const kx = here0 % W, kz = Math.floor(here0 / W);
+          for (let dz = -1; dz < 2; dz++) for (let dx = -1; dx < 2; dx++) { const x = kx + dx, z = kz + dz; if ((!dx && !dz) || x < 0 || z < 0 || x >= W || z >= H) continue; const k = z * W + x, at = s.time + (dx && dz ? 0.48 : 0.34); if (!ok(k, at) || (dx && dz && !(ok(kz * W + x, at - 0.2) && ok(z * W + kx, at - 0.2)))) continue; const c = mid(k), fresh = !s.ex.t[k] || at > s.ex.t[k] + HOLD; let v = (fresh ? 1.2 : 0.2) + deep(k, at + 0.35, level > 2 ? 4 : 2, [here0, k]) + rnd(0, level > 2 ? 0.1 : 1.3) - Math.hypot(c.x, c.z) * 0.05; for (const q of s.p) if (q !== me && !q.out) v -= Math.max(0, 1.9 - near(c, q)) * 0.9; if (k === m.go) v += 0.5; if (v > top) { top = v; go = c; m.next = k; } }
+          if (go) { m.go = m.next; return { x: go.x - me.x, z: go.z - me.z, fast: 1 }; }
+        }
         let best = -1e9, g = null;
         for (let a = 0; a < 16; a++) {
-          const dx = Math.sin(a * Math.PI / 8), dz = Math.cos(a * Math.PI / 8); let sc = rnd(0, 1.6 - level * 0.6) + (dx * (m.x || 0) + dz * (m.z || 0)) * 0.7;
+          const dx = Math.sin(a * Math.PI / 8), dz = Math.cos(a * Math.PI / 8); let sc = rnd(0, Math.max(0.2, 1.6 - level * 0.6)) + (dx * (m.x || 0) + dz * (m.z || 0)) * 0.7;
           for (const d of [0.9, 1.6, 2.6]) { const k = cell(me.x + dx * d, me.z + dz * d); if (ok(k, s.time + d / 4.3)) { sc += 2; if (!s.ex.t[k] || s.time > s.ex.t[k] + HOLD) sc += 0.5; } else sc -= d < 1 ? 4 : d < 2 ? 2 : 0; }
           sc -= Math.hypot(me.x + dx * 2, me.z + dz * 2) * 0.14;
           for (const q of s.p) if (q !== me && !q.out) sc -= Math.max(0, 1.6 - Math.hypot(me.x + dx - q.x, me.z + dz - q.z)) * 0.5;
@@ -68,7 +82,7 @@ export const tiles = (() => {
       });
       const ahead = cell(me.x + o.x * 0.75, me.z + o.z * 0.75), land = cell(me.x + o.x * 3, me.z + o.z * 3);
       const here = cell(me.x, me.z), soon = here >= 0 && s.ex.t[here] > 0 && s.time > s.ex.t[here] + HOLD - 0.12 && s.time < s.ex.t[here] + HOLD + 0.1;
-      o.dash = me.y <= 0 && (!ok(ahead, s.time + 0.12) || soon) && (ok(land, s.time + 0.74) || soon) && Math.random() < [0.15, 0.5, 0.9][level]; return o;
+      o.dash = me.y <= 0 && (!ok(ahead, s.time + 0.12) || soon) && (ok(land, s.time + 0.74) || soon) && Math.random() < [0.15, 0.5, 0.9, 1][level]; return o;
     },
   };
 })();
@@ -94,7 +108,11 @@ export const paint = (() => {
     ai(s, i, level, m) {
       const me = s.p[i];
       return thinker(m, level, () => {
-        for (const q of s.p) { const d = near(me, q); if (q !== me && d < 2.3 && me.cd <= 0 && Math.random() < [0.05, 0.15, 0.35][level]) return { x: q.x - me.x, z: q.z - me.z, dash: true, fast: 1 }; }
+        for (const q of s.p) { const d = near(me, q); if (q !== me && d < 2.3 && me.cd <= 0 && Math.random() < [0.05, 0.15, 0.1, 0.08][level] * trait(m, 'act')) return { x: q.x - me.x, z: q.z - me.z, dash: true, fast: 1 }; }
+        if (level > 1) {        // 2回曲がる道すじを比べ、いちばん広く塗れる方へ。上位の人の色を優先して消し、ダッシュでも塗る
+          const most = Math.max(...s.p.filter((q) => q !== me).map((q) => q.pts), 1), worth = s.p.map((q, j) => (j === i ? 0 : 1 + 0.5 * q.pts / most)), gain = (x, z, dx, dz, n, seen) => { let v = 0; for (let q = 1; q <= n; q++) for (const w of [-0.5, 0.5]) { const a = Math.floor((x + dx * q * 0.7 + dz * w) / C + W / 2), b = Math.floor((z + dz * q * 0.7 - dx * w) / C + H / 2); if (a < 0 || b < 0 || a >= W || b >= H) { v -= 0.3; continue; } const k = b * W + a; if (seen.has(k)) continue; seen.add(k); const c = s.ex.g[k]; v += (c === '-' ? 1 : worth[c]) * (1 - q * 0.03); } return v; };
+          let top = -1e9, go = null; for (let a = 0; a < 16; a++) { const dx = Math.sin(a * Math.PI / 8), dz = Math.cos(a * Math.PI / 8), seen = new Set(), v1 = gain(me.x, me.z, dx, dz, 4, seen); let v2 = 0; for (const t of [-1.6, -0.8, 0, 0.8, 1.6]) { const b = a * Math.PI / 8 + t; v2 = Math.max(v2, gain(me.x + dx * 2.8, me.z + dz * 2.8, Math.sin(b), Math.cos(b), 4, new Set(seen))); } let v = v1 * 1.3 + v2 + rnd(0, level > 2 ? 0.8 : 6) + (dx * (m.x || 0) + dz * (m.z || 0)) * (level > 2 ? 1.6 : 0.8); for (const q of s.p) if (q !== me && near({ x: me.x + dx * 1.5, z: me.z + dz * 1.5 }, q) < 1.5) v -= 1.5 * trait(m, 'care'); if (v > top) { top = v; go = { x: dx, z: dz, fast: 1, dash: me.cd <= 0 && v1 > 5 && Math.hypot(me.vx, me.vz) > 3 && Math.sin(me.dir) * dx + Math.cos(me.dir) * dz > 0.9 }; } } return go;
+        }
         let best = -1e9, g = null;
         for (let a = 0; a < 12; a++) {
           const dx = Math.sin(a * Math.PI / 6), dz = Math.cos(a * Math.PI / 6); let sc = rnd(0, 3 - level) + (dx * (m.x || 0) + dz * (m.z || 0)) * 1.2;
@@ -130,11 +148,18 @@ export const bomb = (() => {
       const me = s.p[i]; if (me.out) return NONE;
       return thinker(m, level, () => {
         const wall = { x: -me.x * Math.max(0, Math.abs(me.x) - 2.8) * 0.5, z: -me.z * Math.max(0, Math.abs(me.z) - 3.4) * 0.5 };
-        if (s.ex.h === i) { const q = s.p.filter((a) => a !== me && !a.out).sort((a, b) => near(me, a) - near(me, b))[0]; if (!q) return null; const d = near(me, q); return { x: q.x + q.vx * 0.15 * level - me.x, z: q.z + q.vz * 0.15 * level - me.z, fast: 1, dash: d < 2.8 && Math.random() < [0.1, 0.3, 0.6][level] }; }
+        if (s.ex.h === i && level > 1) {     // 追いつける時間がいちばん短い人を、行き先を読んで追う
+          const c = s.p.filter((a) => a !== me && !a.out).map((q) => { const d = near(me, q), t = Math.min(0.5, d / 7), x = clamp(q.x + q.vx * t, -4.3, 4.3), z = clamp(q.z + q.vz * t, -6.4, 6.4), corner = Math.max(0, Math.abs(q.x) - 2.6) + Math.max(0, Math.abs(q.z) - 4.4); return { q, x, z, v: Math.hypot(x - me.x, z - me.z) - corner * 0.5 + q.stun * -2 + (m.prey === q ? -0.5 : 0) }; }).sort((a, b) => a.v - b.v)[0]; if (!c) return null; m.prey = c.q; const d = Math.hypot(c.x - me.x, c.z - me.z), f = (Math.sin(me.dir) * (c.x - me.x) + Math.cos(me.dir) * (c.z - me.z)) / (d || 1); return { x: c.x - me.x, z: c.z - me.z, fast: 1, dash: me.cd <= 0 && d < 3.1 && f > 0.85 };
+        }
+        if (s.ex.h === i) { const q = s.p.filter((a) => a !== me && !a.out).sort((a, b) => near(me, a) - near(me, b))[0]; if (!q) return null; const d = near(me, q); return { x: q.x + q.vx * 0.15 * level - me.x, z: q.z + q.vz * 0.15 * level - me.z, fast: 1, dash: d < 2.8 && Math.random() < [0.1, 0.3, 0.6, 0.8][level] }; }
         const h = s.p[s.ex.h]; if (!h) return { x: -me.x, z: -me.z };
+        if (level > 1) {        // 逃げ道を16方向から選ぶ。角に追いこまれず、ほかの人を盾にする
+          const hx = h.x + h.vx * 0.25, hz = h.z + h.vz * 0.25; let top = -1e9, go = null; const d0 = near(me, h);
+          for (let a = -1; a < 16; a++) { const k = a < 0 ? 0 : 1.7, dx = Math.sin(a * Math.PI / 8), dz = Math.cos(a * Math.PI / 8), x = clamp(me.x + dx * k, -4.3, 4.3), z = clamp(me.z + dz * k, -6.4, 6.4), d = Math.hypot(x - hx, z - hz), side = Math.max(0, Math.abs(x) - 2.6) + Math.max(0, Math.abs(z) - 4.2), others = s.p.filter((q) => q !== me && q !== h && !q.out); let v = Math.min(d, 7) * 1.5 - side * 1.15 + rnd(0, level > 2 ? 0.2 : 0.8) - (d < 1.7 ? 4 : 0); for (const q of others) { if (Math.hypot(q.x - hx, q.z - hz) < d - 0.8) v += 0.5; if (Math.hypot(q.x - x, q.z - z) < 1.3) v -= 1; } if (v > top) { top = v; go = { x: a < 0 ? 0 : dx, z: a < 0 ? 0 : dz, fast: 1, dash: a >= 0 && me.cd <= 0 && d0 < 2.5 && h.stun <= 0 && Math.sin(me.dir) * dx + Math.cos(me.dir) * dz > 0.7 }; } } return go;
+        }
         const d = near(me, h); if (d > 5.5) return { x: wall.x, z: wall.z };
         const tx = (me.z - h.z) * (m.sgn ||= pickOne([-1, 1])), tz = -(me.x - h.x) * m.sgn, c = Math.max(0, 1 - d / 5);
-        return { x: (me.x - h.x) / d * 1.4 + tx / d * c + wall.x, z: (me.z - h.z) / d * 1.4 + tz / d * c + wall.z, fast: 1, dash: d < 2 && Math.random() < [0.05, 0.25, 0.5][level] };
+        return { x: (me.x - h.x) / d * 1.4 + tx / d * c + wall.x, z: (me.z - h.z) / d * 1.4 + tz / d * c + wall.z, fast: 1, dash: d < 2 && Math.random() < [0.05, 0.25][level] };
       });
     },
   };
@@ -177,11 +202,20 @@ export const hockey = (() => {
     ai(s, i, level, m) {
       const me = s.p[i], t = s.ex.team[i], own = t ? -1 : 1, b = s._b, mate = s.p.find((_, j) => j !== i && s.ex.team[j] === t);
       return thinker(m, level, () => {
+        if (level > 1) {        // 石けんの行き先（壁のはね返りも）を読んで先回りし、相手のいないすみへ打つ。味方とは役割を分ける
+          const path = (t) => { let x = b.x + b.vx * t, z = b.z + b.vz * t; const X = D[0] - B, Z = D[1] - B; if (Math.abs(x) > X) x = Math.sign(x) * (2 * X - Math.abs(x)); if (Math.abs(z) > Z && Math.abs(x) > GOAL) z = Math.sign(z) * (2 * Z - Math.abs(z)); return { x, z }; }, reach = (p) => { for (let t = 0.05; t < 1.4; t += 0.15) if (near(p, path(t)) < 4.6 * t + 1) return t; return 1.4; };
+          const mt = reach(me), at = reach(mate), att = mt + (m.att ? -0.25 : 0.05) <= at, q = path(Math.min(mt, 0.7)); m.att = att; const foes = s.p.filter((_, j) => s.ex.team[j] !== t);
+          if (!att) { const gz = own * (D[1] - 1.5), danger = (b.z * own > 0 ? 1 : 0.35), aim = b.vz * own > 1 ? clamp(b.x + b.vx * Math.min(1, (gz - b.z) / (b.vz || 1)), -GOAL, GOAL) : b.x * 0.55; if (b.z * own > 2.4 && near(me, q) < 2.2) return { x: q.x - me.x, z: q.z - me.z, fast: 1, dash: me.cd <= 0 && (me.z - q.z) * own > 0.3 }; return { x: clamp(aim, -2, 2) - me.x, z: gz - own * (1 - danger) * 2.6 - me.z, fast: 1 }; }
+          const keep = foes.slice().sort((a, c) => (a.z - c.z) * own)[0], gx = (keep.x > 0 ? -1 : 1) * (GOAL - 0.75), ax = gx - q.x, az = -own * (D[1] + 0.4) - q.z, al = Math.hypot(ax, az) || 1, ux = ax / al, uz = az / al, dx = q.x - me.x, dz = q.z - me.z, d = Math.hypot(dx, dz) || 1, line = (dx * ux + dz * uz) / d;
+          if (line > 0.82 && d < 2.6) return { x: dx, z: dz, fast: 1, dash: me.cd <= 0 && d < 2.2 };
+          if (line < 0.1) { const sd = Math.sign((me.x - q.x) * uz - (me.z - q.z) * ux) || 1; return { x: q.x - ux * 1.1 + uz * sd * 1.75 - me.x, z: q.z - uz * 1.1 - ux * sd * 1.75 - me.z, fast: 1 }; }
+          return { x: q.x - ux * 1.55 - me.x, z: q.z - uz * 1.55 - me.z, fast: 1 };
+        }
         const px = b.x + b.vx * 0.12 * level, pz = b.z + b.vz * 0.12 * level, closer = near(me, b) <= near(mate, b) + (m.att ? 0.8 : 0); m.att = closer;
         if (!closer) return { x: px * 0.5 - me.x, z: own * (D[1] - 1.9) - me.z };                 // 1人は守りに残る
         const gx = -px * 0.3, gz = -own * D[1] - pz, gl = Math.hypot(gx, gz) || 1, bx = px - gx / gl * 1.5, bz = pz - gz / gl * 1.5;   // 石けんの後ろに回ってから打つ
         const behind = (me.z - pz) * own > 0.4, d = Math.hypot(px - me.x, pz - me.z);
-        if (behind && d < 2.3) return { x: px - me.x, z: pz - me.z, fast: 1, dash: me.cd <= 0 && Math.random() < [0.15, 0.4, 0.8][level] };
+        if (behind && d < 2.3) return { x: px - me.x, z: pz - me.z, fast: 1, dash: me.cd <= 0 && Math.random() < [0.15, 0.4][level] };
         const sx = !behind && Math.abs(me.x - px) < 1.5 ? (me.x >= px ? 1.8 : -1.8) : 0; return { x: bx + sx - me.x, z: bz - me.z, fast: 1 };
       });
     },
@@ -210,10 +244,10 @@ export const daruma = (() => {
     ranks: (s) => rankBy(s.p.map((p) => (p.f ? 1000 - p.pts : -p.z))), note: (s, i) => (s.p[i].f ? s.p[i].pts.toFixed(1) + '秒' : ''),
     ai(s, i, level, m) {
       const k = look(s.fix.sc, s.time), slow = m.slow ??= rnd(0, 1); if (m.was !== k) { m.was = k; m.at = s.time; m.slow = Math.random(); }
-      const late = [0.95, 0.75, 0.6][level] * (0.45 + slow * 0.75);                               // ふりむきかけに気づくまでの時間
-      const go = k === 0 ? s.time - m.at > [0.5, 0.3, 0.12][level] * slow : k === 1 ? s.time - m.at < late : s.time - m.at < late - WARN;
+      const late = [0.95, 0.75, 0.6, 0.56][level] * ([0.45, 0.45, 0.45, 0.62][level] + slow * [0.75, 0.75, 0.75, 0.5][level]);                               // ふりむきかけに気づくまでの時間
+      const go = k === 0 ? s.time - m.at > [0.5, 0.3, 0.16, 0.1][level] * slow : k === 1 ? s.time - m.at < late : s.time - m.at < late - WARN;
       return { ...NONE, x: 0, z: go ? -PACE_D[level] : 0 };
     },
   };
 })();
-const PACE_D = [0.8, 0.92, 1];
+const PACE_D = [0.8, 0.92, 1, 1];

@@ -5,7 +5,8 @@
      create(opt) → s   s = { time, over, p:[4人], ex:{変わっていくもの}, fix:{始まる前に決まるもの。1回だけ送る} }。「_」で始まるものは参加者に送らない
      step(s, inputs)   1/60秒進める。input = { x, z, dash, n:連打数, c:選んだ答え, v:自分の端末で測った秒 }
      move(p, inp, dt)  1人ぶんの動き。参加者の端末の先読みでも使う
-     ai(s, i, level, m), ranks(s), note(s, i) … 結果に添える文字 */
+     ai(s, i, level, m) level は 0よわい〜3達人。m はその席の覚え書きで、m.ps に性格,
+     ranks(s), note(s, i) … 結果に添える文字 */
 export const DT = 1 / 60;
 export const BODY = 0.7;
 export const BOX = [4.9, 7];                // 四角い床の半分の幅と奥行き
@@ -70,7 +71,10 @@ export const rankBy = (v) => v.map((a) => 1 + v.filter((b) => b > a).length);
 export const lastStanding = (s) => rankBy(s.p.map((p) => p.out || Infinity));
 
 /* CPUの考える間隔と、手元のぶれ。決めた動きを次に考えるまで続ける */
-export const THINK = [0.42, 0.26, 0.12], AIM = [0.45, 0.25, 0.08], PACE = [0.72, 0.9, 1];
+export const THINK = [0.42, 0.26, 0.13, 0.08], AIM = [0.45, 0.25, 0.08, 0.04], PACE = [0.72, 0.9, 1, 1];
+/* CPUの性格（persona.js）。m.ps が無ければ、ふつう */
+export const trait = (m, k) => (m.ps ? m.ps[k] : 1);
+export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export function thinker(m, level, plan) {
   m.t = (m.t || 0) - DT;
   if (m.t > 0) return { ...NONE, x: m.x || 0, z: m.z || 0 };
