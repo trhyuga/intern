@@ -344,10 +344,11 @@ function insets(force) {
 }
 export const refit = () => insets(true);
 let lastTick = -1, myY = 0, held = -1;
+const RAM = ['sumo', 'boss', 'noren', 'zabuton', 'paint'];      // 体当たりでぶつかり合うミニゲーム
 /* 音と、得点などの飛び出す文字 */
 function onEvent(n, i, v) {
   const R = A.R, p = R && R.phase; if (!p || p === 'ready') return;
-  if (p === 'play') { if (n === 'coin' || n === 'lose') { if (A.gm.info.id !== 'tug' && v && A.gm.info.id !== 'stop' && A.gm.info.id !== 'daruma') pop(i, (v > 0 ? '＋' : '−') + Math.abs(v), v > 0 ? '' : 'bad'); if (i === A.mine) play(n); return; } if (n === 'dash') { if (i === A.mine && A.gm.info.stick) play(A.gm.info.btn === 'ジャンプ' && !(S && R.solo) ? 'jump' : A.gm.info.id === 'shoot' ? 'squirt' : 'dash'); return; } play(n, i === A.mine ? 1 : 0.55); return; }
+  if (p === 'play') { if (n === 'coin' || n === 'lose') { if (A.gm.info.id !== 'tug' && v && A.gm.info.id !== 'stop' && A.gm.info.id !== 'daruma') pop(i, (v > 0 ? '＋' : '−') + Math.abs(v), v > 0 ? '' : 'bad'); if (i === A.mine) play(n); return; } if (n === 'dash') { if (i === A.mine && A.gm.info.stick) play(A.gm.info.btn === 'ジャンプ' && !(S && R.solo) ? 'jump' : A.gm.info.id === 'shoot' ? 'squirt' : 'dash'); return; } play(n === 'hit' && RAM.includes(A.gm.info.id) ? 'charge' : n, i === A.mine ? 1 : 0.55); return; }
   if ((n === 'hit' || n === 'step') && i === undefined) return; if (n === 'coin' || n === 'lose') pop(i, (v > 0 ? '＋' : '−') + Math.abs(v) + '枚', v > 0 ? '' : 'bad'); play(n === 'boom' ? 'volcano' : n, i === undefined || i === A.mine || n === 'stamp' ? 1 : 0.6); if (n === 'stamp') duck(); if (n === 'boom') duck(1.3);
 }
 function demoState(dt) {

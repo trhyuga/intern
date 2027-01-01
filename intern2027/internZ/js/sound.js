@@ -86,11 +86,12 @@ const FX = {
   roll: () => { for (let i = 0; i < 7; i++) noise(0.04, 1800 + i * 120, 0.5, i * 0.07); }, beat: () => { tone(210, 120, 0.1, 'triangle', 0.7); noise(0.04, 1500, 0.3); }, good: () => { tone(880, 880, 0.08, 'triangle', 0.35); tone(1320, 1320, 0.14, 'triangle', 0.35, 0.07); }, miss: () => tone(200, 150, 0.14, 'sawtooth', 0.12), emo: () => { tone(800, 1100, 0.07, 'sine', 0.3); tone(1100, 1500, 0.08, 'sine', 0.3, 0.08); }, squirt: () => { noise(0.18, 2600, 0.4); tone(700, 300, 0.15, 'sine', 0.15); }, don: () => { tone(130, 48, 0.4, 'triangle', 1.1); noise(0.05, 400, 0.6); },
   win: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, f, i === 5 ? 0.5 : 0.16, 'triangle', 0.45, i * 0.12)),
 };
-/* 鳴らす名前 → [音源, 音量, 続けて鳴らす時の最短の間（ミリ秒）] */
+/* 鳴らす名前 → [音源, 音量, 続けて鳴らす時の最短の間（ミリ秒）, 頭を飛ばす秒数] */
 const SE = {
   tap: ['ui_tap', 0.5, 80], ok: ['ui_confirm', 0.6], roll: ['dice_roll', 1.1], stop: ['dice_stop', 1.2], step: ['step', 0.5, 130], coin: ['coin', 0.7, 90], stamp: ['stamp', 1.1], item: ['item_get', 0.7], shop: ['shop_buy', 0.9], pal: ['friend_get', 0.75], taken: ['friend_lost', 1],
   lottery: ['lottery', 1.3], steam: ['steam', 0.8], splash: ['splash', 1.1, 120], volcano: ['volcano', 1.1], slide: ['ice_slide', 0.8], count: ['countdown_tick', 0.7], go: ['go', 0.95], over: ['time_up', 0.85], jump: ['jump', 0.6, 120], land: ['land', 0.45, 120], hit: ['hit', 0.8, 70], paint: ['paint', 0.35, 230], pass: ['pass', 0.95],
-  warp: ['', 1, 500],
+  warp: ['warp', 0.7, 500, 0.08], lose: ['coin_loss', 0.85, 150], fall: ['fall', 0.8, 150], boom: ['hot_water_bag_burst', 1.1, 120], quack: ['duck_quack', 0.9, 300], drum: ['drumroll', 0.9], reveal: ['award_reveal', 0.9], fire: ['fireworks', 0.75, 200], emo: ['stamp_press', 0.55, 120],
+  dash: ['dash_whoosh', 0.55, 120], charge: ['body_charge', 0.95, 90, 0.23], squirt: ['water_gun', 0.6, 150], don: ['taiko_don', 1, 200], beat: ['taiko_don', 0.65, 200, 0.015], good: ['judgement_perfect', 0.65, 100], miss: ['judgement_miss', 0.5, 100],
   fight: ['battle_start', 1.1], fightwin: ['battle_win', 0.9], fightlose: ['battle_lose', 0.85], lap: ['checkpoint', 1.1], rule: ['reverse_rule', 0.95], win: ['minigame_win', 0.95], lost: ['minigame_lose', 0.8], victory: ['victory', 1],
 };
 const last = {}, log = [];
@@ -101,7 +102,7 @@ export function play(n, v = 1, len = 0) {
   try {
     const b = d && have[d[0]]; if (d && d[0] && !b) load(d[0]); if (!b) { if (FX[n]) FX[n](); return; }
     if (voices.size >= 10) { const o = voices.values().next().value; voices.delete(o); o.stop(); }
-    const s = ac.createBufferSource(), g = ac.createGain(), t = ac.currentTime; s.buffer = b; g.gain.value = d[1] * v; s.connect(g).connect(se); voices.add(s); s.onended = () => { voices.delete(s); g.disconnect(); }; s.start(t);
+    const s = ac.createBufferSource(), g = ac.createGain(), t = ac.currentTime; s.buffer = b; g.gain.value = d[1] * v; s.connect(g).connect(se); voices.add(s); s.onended = () => { voices.delete(s); g.disconnect(); }; s.start(t, d[3] || 0);
     if (len) { g.gain.setValueAtTime(d[1] * v, t + len - 0.08); g.gain.linearRampToValueAtTime(0, t + len); s.stop(t + len + 0.02); }
   } catch (e) { console.warn(e); }
 }

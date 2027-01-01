@@ -191,7 +191,7 @@ function legend() { const M = mapOf(A.B), n = (k) => M.nodes.filter((x) => x.k =
 
 /* ───────── 表彰式 ───────── */
 let finId = '', finAt = 0, finKey = '';
-function beats(f) { const out = [[0, 'intro', 0]]; let t = 2.2; f.aw.forEach((_, i) => { out.push([t, 'aw' + i, 0]); t += 3.6; }); for (const n of [1, 2, 3]) { out.push([t, 'r' + n, n]); t += 2.3; } out.push([t, 'drum', 3]); t += 2.4; out.push([t, 'top', 4]); out.push([t + 4.2, 'end', 4]); return out; }
+function beats(f) { const out = [[0, 'intro', 0]]; let t = 2.2; f.aw.forEach((_, i) => { out.push([t, 'aw' + i, 0]); t += 3.6; }); for (const n of [1, 2, 3]) { out.push([t, 'r' + n, n]); t += 2.3; } out.push([t, 'drum', 3]); t += 2.1; out.push([t, 'top', 4]); out.push([t + 4.2, 'end', 4]); return out; }
 export function finalTick() {
   const R = A.R, f = R.fin; if (!f) return; if (finId !== f.id) { finId = f.id; finAt = performance.now(); finKey = ''; } const t = (performance.now() - finAt) / 1000, b = beats(f).filter((x) => x[0] <= t).at(-1); A.fin = { order: f.order, rank: f.rank, shown: b[2], drum: b[1] === 'drum' }; const key = b[1] + R.seats.map((s) => s.name).join() + isHost(); if (key === finKey && screen.childElementCount) return; const fresh = !finKey.startsWith(b[1]), jump = b[1] === 'end' && !finKey.startsWith('top'); finKey = key;
   const skip = b[1] === 'end' ? null : btn('けっかへ', () => { finAt = -1e9; }, 'slim'), who = f.order[4 - b[2]], k = [], s = b[1]; if (fresh && s === 'top') setTimeout(() => talk(f.order[0], 'win', f.score[0], 800), 1300); if (fresh) play(s === 'drum' ? 'drum' : s === 'top' ? 'victory' : s === 'end' ? (jump ? 'victory' : '') : 'reveal');
