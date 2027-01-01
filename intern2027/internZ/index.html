@@ -2,19 +2,34 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>internZ（準備中）</title>
-<style>
-  body{ margin:0; min-height:100vh; min-height:100dvh; display:grid; place-items:center;
-        font-family:"Hiragino Kaku Gothic ProN","Yu Gothic",system-ui,sans-serif;
-        background:#14181f; color:#c8cfda; text-align:center; }
-  h1{ margin:0 0 .5em; color:#e6c36a; }
-</style>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d3a6b">
+<title>ゆけむりパーティ（試作版）</title>
+<meta name="description" content="1〜4人が別々の携帯から集まって遊ぶ、銭湯のパーティゲーム（試作版）">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main>
-    <h1>internZ</h1>
-    <p>作品、準備中。</p>
-  </main>
+<canvas id="view" aria-hidden="true"></canvas>
+<div id="pad" aria-hidden="true"><div id="stick"><i></i></div></div>
+<div id="tags" aria-hidden="true"></div>
+
+<div id="hud" hidden>
+  <div id="chips"></div>
+  <div id="clock"></div>
+</div>
+<p id="big" aria-live="assertive"></p>
+<button id="dash" type="button" hidden>ドン！</button>
+
+<div id="choices" hidden></div>
+
+<main id="screen"></main>
+<div id="veil" hidden><p></p></div>
+<div id="corner"><span id="net"></span><button id="mute" type="button"></button><button id="quit" type="button" hidden>やめる</button></div>
+<noscript>このゲームには JavaScript が必要です。</noscript>
+<script>
+  // 古いブラウザなどで本体が動かなかったときに、真っ白のままにしない
+  window.addEventListener('error', function (e) { if (!window.started) { var m = document.getElementById('screen'); m.innerHTML = '<section class="card"><h2>始められませんでした</h2><p>ページを読み込み直してください。直らないときは、ブラウザを新しくしてください。</p></section>'; } }, true);
+</script>
+<script type="module" src="js/main.js"></script>
 </body>
 </html>
