@@ -1,7 +1,7 @@
 /* すごろくのCPUの考え方。見えている情報だけで決める（サイコロの目や、相手が選んだ技をのぞくことはしない）。
    level 0 よわい … 思いつき / 1 ふつう … 目の前の得だけを見る / 2 つよい … 自分の先の周まで、何度もためして比べる
    3 達人 … ためす回数を増やし、相手への影響と、技の癖も読む。 ps は性格（persona.js） */
-import { PALS, ITEMS, MOVE_POW, beats, score, places, power, aid, mapOf, SHORT, LOOT, safe, ahead } from './board.js';
+import { PALS, ITEMS, MOVE_POW, beats, score, places, power, aid, mapOf, SHORT, LOOT, safe, ahead, PAL_PT, TREAT, tame } from './board.js';
 import { PLAIN } from './persona.js';
 const rint = (a, b) => a + Math.floor(Math.random() * (b - a + 1)), pick = (a) => a[Math.floor(Math.random() * a.length)], others = (i) => [0, 1, 2, 3].filter((j) => j !== i), TRY = [0, 0, 90, 220];
 
@@ -9,7 +9,7 @@ const rint = (a, b) => a + Math.floor(Math.random() * (b - a + 1)), pick = (a) =
 const WIN = {}; export function winRate(gap, edge = null) { const k = gap + '/' + edge; return WIN[k] ??= (() => { let w = 0, n = 0; for (const e of edge === null ? [MOVE_POW, 0, -MOVE_POW] : [edge]) for (let a = 1; a < 7; a++) for (let b = 1; b < 7; b++) { const d = a - b + gap + e; if (d) { n++; if (d > 0) w++; } } return n ? w / n : 0.5; })(); }
 const gapOf = (B, i, o) => power(B, i) + aid(B, i, o) - power(B, o) - aid(B, o, i);
 /* 仲間1匹の値打ち。点のほか、残りの周に受ける得を足す */
-function palWorth(B, k) { const t = Math.max(0, B.turns - B.turn + 1); return (B.rule === 'festa' ? 20 : 10) + { duck: 1.6, cat: 3, tanu: 2, frog: 3.2, ghost: 1.3, crane: 2.4, capy: 3, daru: 1.8 }[k] * t; }
+function palWorth(B, k) { const t = Math.max(0, B.turns - B.turn + 1); return (B.rule === 'festa' ? PAL_PT + 10 : PAL_PT) + { duck: 1.6, cat: 3, tanu: 2, frog: 3.2, ghost: 1.3, crane: 2.4, capy: 3, daru: 1.8 }[k] * t; }
 /* 相手を1点へこませることの値打ち。上位の相手ほど高い */
 const hurt = (B, i, o, ps) => { const r = places(B); return (r[o] === 1 ? 0.75 * ps.hunt : r[o] < r[i] ? 0.5 : 0.25); };
 function battleGain(B, i, o, ps) {
@@ -23,10 +23,10 @@ function trek(B, i, o = {}) {
   const crane = B.pals[i].includes('crane') ? 4 : 0, daru = B.pals[i].includes('daru'), extra = (B.pals[i].includes('duck') ? 1 : 0) + (B.short ? SHORT.plus : 0), price = B.price.slice(), base = coins, end = Math.min(B.turns, B.turn + 2);
   const bath = (k) => { if (st[k]) return; const c = Math.max(1, Math.ceil(price[k] * (half ? 0.5 : 1) * (turn === B.turns ? 0.5 : 1)) - crane); if (coins < c) return; if (o.skip === k) { o.skip = -1; return; } coins -= c; half = 0; st[k] = 1; v += gold ? 40 : 20; gold = false; if (st.every(Boolean)) v += 15; };
   const walk = (n, slid) => {
-    while (n-- > 0) { const nx = N[at].next; let c = 0; if (nx.length > 1) { if (forced !== undefined) { c = forced; forced = undefined; } else c = rint(0, 1); } at = nx[c]; const k = N[at].k; if (k === 's') coins += 8; if (k[0] === 'b') bath(+k[1]); if (wild.has(String(at)) && pals < 2) { pals++; v += 14; wild.delete(String(at)); } const t = B.traps[at]; if (t !== undefined && t !== i && !daru) { coins = Math.max(0, coins - 5); return; } }
+    while (n-- > 0) { const nx = N[at].next; let c = 0; if (nx.length > 1) { if (forced !== undefined) { c = forced; forced = undefined; } else c = rint(0, 1); } at = nx[c]; const k = N[at].k; if (k === 's') coins += 8; if (k[0] === 'b') bath(+k[1]); if (wild.has(String(at)) && pals < 2) { pals += 0.5; v += 11; wild.delete(String(at)); } const t = B.traps[at]; if (t !== undefined && t !== i && !daru) { coins = Math.max(0, coins - 5); return; } }
     const k = N[at].k, big = turn > B.turns - 2 ? 2 : 1; if (k === 'c') coins += 3 * big; else if (k === 'x' && !daru) coins = Math.max(0, coins - 3 * big); else if (k === 'i') v += 4; else if (k === '?') v += 2; else if (k === 'w') coins += 5; else if (k === 'z') at = rint(0, N.length - 1); else if (k === 'v') v += o.duel || 0; else if (k === 'y' && !slid) walk(2, true);
   };
-  if (left !== undefined) walk(left); for (turn++; turn <= end; turn++) { coins += 5; price.forEach((_, k) => { if (Math.random() < 0.35) price[k] += 3; }); if (wild.size < 2) wild.add(String(rint(1, N.length - 1))); walk(rint(1, 6) + extra); }
+  if (left !== undefined) walk(left); for (turn++; turn <= end; turn++) { coins += 5; price.forEach((_, k) => { if (Math.random() < 0.35) price[k] += 3; }); if (wild.size < 1) wild.add(String(rint(1, N.length - 1))); walk(rint(1, 6) + extra); }
   return v + (coins - base);
 }
 const mean = (n, f) => { let s = 0; for (let k = 0; k < n; k++) s += f(); return s / n; };
@@ -70,6 +70,10 @@ export function answer(B, i, q, level, ps = PLAIN) {
     const v = q.who.map((o, k) => [o < 0 ? (1 - ps.act) * 6 : level < 2 ? gapOf(B, i, o) * 2 + B.pals[o].length * 3 : battleGain(B, i, o, ps), k]).sort((a, b) => b[0] - a[0]); return v[0][1];
   }
   if (q.type === 'loot') { if (!level) return rint(0, q.op.length - 1); const o = B.fight ? B.fight.w[1 - B.fight.win] : -1, low = B.pals[i].length > 1 ? Math.min(...B.pals[i].map((k) => palWorth(B, k))) : 0, coin = Math.min(LOOT, o < 0 ? LOOT : B.coins[o]), v = q.pals.map((k, m) => [(palWorth(B, k) - low) * (0.6 + ps.pal * 0.4), m]); v.push([coin, q.pals.length]); return v.sort((a, b) => b[0] - a[0])[0][1]; }
+  if (q.type === 'meet') {      // なつく率と値打ちを比べて、おもてなしするか決める
+    const end = q.op.length - 1, low = B.pals[i].length > 1 ? Math.min(...B.pals[i].map((k) => palWorth(B, k))) : 0, w = (palWorth(B, q.pal) - low) * (0.6 + ps.pal * 0.4); if (!level) return rint(0, q.rich ? 1 : 0); if (w <= 0) return end;
+    return q.rich && w * (tame(B, i, q.pal, true) - tame(B, i, q.pal)) / 100 > TREAT.cost * (B.coins[i] > 15 ? 0.7 : 1) ? 1 : 0;
+  }
   if (q.type === 'pal') { if (!level) return rint(0, 2); const v = B.pals[i].map((k, m) => [palWorth(B, k), m]).sort((a, b) => a[0] - b[0])[0]; return palWorth(B, q.pal) > v[0] ? v[1] : 2; }
   if (q.type === 'final') {
     if (level < 2) return rint(0, 2); const top = others(i).sort((a, b) => score(B, b) - score(B, a)), save = B.rule, val = (j, r) => { B.rule = r; B.turn = B.turns; const s = mean(n / 2, () => trek(B, j, { left: rint(1, 6), coins: B.coins[j] + 6 })); B.rule = save; return s; };

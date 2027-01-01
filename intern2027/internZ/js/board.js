@@ -2,8 +2,8 @@
    親の端末が run() を1歩ずつ進め、B をそのまま全員に配る。B は JSON にできる物だけで作る。
 
    町を回り、5つの名湯でコインを払って手形にはんこを押す。人が入った湯は値上がりする。
-   町で出会う仲間を2匹まで連れて歩き、同じマスに止まった相手とはバトルして仲間を奪いあう。
-   点 ＝ はんこ1つ20点 ＋ 5つ全部で15点 ＋ 仲間1匹10点 ＋ 持っているコイン ＋ ボーナス（宝船など。＋最後の表彰）
+   町にときどき現れる仲間に声をかけ、なつけば2匹まで連れて歩ける。同じマスに止まった相手とはバトルして仲間を奪いあう。
+   点 ＝ はんこ1つ20点 ＋ 5つ全部で15点 ＋ 仲間1匹15点 ＋ 持っているコイン ＋ ボーナス（宝船など。＋最後の表彰）
 
    実力：出目を見たあと、切り札で1つだけずらせる（ショートは1回、ほかは2回）／道具とバトルの読み合い／ミニゲーム
    差がつきすぎないためのしくみ：点の差が大きいほどバトルで力のおまけ／折り返しで、差が開いた最下位に差し入れ、1位は賞金首／
@@ -21,26 +21,30 @@ export const ITEMS = {
   soap: { n: '石けんワナ', d: '今いるマスに置く。踏んだ人はすべって止まり、5枚くれる' }, mist: { n: '湯けむり玉', d: '選んだ人の次の出目を3以下にする', who: 1 },
   hook: { n: '引きぬき状', d: '選んだ人の仲間を1匹もらう。いなければ5枚もらう', who: 1 }, gong: { n: '果たし状', d: '進んだあと、選んだ人とバトルする', who: 1 }, swap: { n: 'のれん返し', d: '進む前に、選んだ人と場所を入れかえる', who: 1 },
 };
-/* 仲間。町に1匹ずつしかいない。pow: バトルで足される力 */
+/* 仲間。町に1匹ずつしかいない。star: めずらしさ（なつきにくさ） pow: バトルで足される力 */
 export const PALS = {
-  duck: { n: 'アヒル隊長', pow: 1, d: 'サイコロの目に＋1' }, cat: { n: 'まねきねこ', pow: 1, d: '自分の番のはじめに3枚くれる' },
-  frog: { n: '用心棒ガエル', pow: 4, d: 'バトルに めっぽう強い' }, tanu: { n: 'いたずらだぬき', pow: 2, d: '自分の番のはじめに、いちばんの金持ちから2枚くすねる' },
-  ghost: { n: 'ゆげおばけ', pow: 2, d: '湯けむり玉・引きぬき状・のれん返しを はね返す' }, crane: { n: '恩返しのツル', pow: 2, d: '名湯の入湯料を4枚まけてくれる' },
-  capy: { n: 'カピバラ親分', pow: 2, d: 'ミニゲームのあとに3枚くれる' }, daru: { n: 'だるま先生', pow: 3, d: 'すべる床と石けんで すべらない' },
+  duck: { n: 'アヒル隊長', star: 1, pow: 1, d: 'サイコロの目に＋1' }, cat: { n: 'まねきねこ', star: 1, pow: 1, d: '自分の番のはじめに3枚くれる' },
+  frog: { n: '用心棒ガエル', star: 3, pow: 4, d: 'バトルに めっぽう強い' }, tanu: { n: 'いたずらだぬき', star: 2, pow: 2, d: '自分の番のはじめに、いちばんの金持ちから2枚くすねる' },
+  ghost: { n: 'ゆげおばけ', star: 2, pow: 2, d: '湯けむり玉・引きぬき状・のれん返しを はね返す' }, crane: { n: '恩返しのツル', star: 2, pow: 2, d: '名湯の入湯料を4枚まけてくれる' },
+  capy: { n: 'カピバラ親分', star: 2, pow: 2, d: 'ミニゲームのあとに3枚くれる' }, daru: { n: 'だるま先生', star: 3, pow: 3, d: 'すべる床と石けんで すべらない' },
 };
+/* 仲間1匹の点 / めずらしさごとの、なつく率（％） / おもてなしに払う枚数と、上がる率 / 逃げられた人が、次にもらうおまけ */
+export const PAL_PT = 15, TAME = [0, 65, 50, 35], TREAT = { cost: 6, up: 25 }, LOVE = 20;
 /* バトルの技。0は2に、2は1に、1は0に勝つ */
 export const MOVES = [{ n: '桶アタック', s: '湯けむりに強い' }, { n: '手ぬぐい返し', s: '桶に強い' }, { n: '湯けむり隠れ', s: '手ぬぐいに強い' }], MOVE_POW = 3;
 export const beats = (a, b) => (a - b + 3) % 3 === 1;
 /* 最後の周の逆転ルール */
-export const FINALS = [{ k: 'gold', n: '金のはんこ', d: '最後の周に最初に押した はんこが40点になる' }, { k: 'raid', n: '下剋上バトル', d: '自分より上の人にバトルで勝つと＋20点（1回だけ）' }, { k: 'festa', n: '仲間まつり', d: '仲間1匹が20点になる' }];
+export const FINALS = [{ k: 'gold', n: '金のはんこ', d: '最後の周に最初に押した はんこが40点になる' }, { k: 'raid', n: '下剋上バトル', d: '自分より上の人にバトルで勝つと＋20点（1回だけ）' }, { k: 'festa', n: '仲間まつり', d: '仲間1匹が25点になる' }];
 export const TICK = { ask: 12, roll: 25, fight: 9 }, QUICK = { ask: 10, roll: 18, fight: 8 }, TUNE = 6, LOOT = 6;
 const rint = (a, b) => a + Math.floor(Math.random() * (b - a + 1)), pick = (a) => a[Math.floor(Math.random() * a.length)];
-export const score = (B, i) => { const n = B.stamps[i].reduce((a, b) => a + b, 0); return n * 20 + (n === 5 ? 15 : 0) + B.pals[i].length * (B.rule === 'festa' ? 20 : 10) + B.coins[i] + B.bonus[i]; };
+export const score = (B, i) => { const n = B.stamps[i].reduce((a, b) => a + b, 0); return n * 20 + (n === 5 ? 15 : 0) + B.pals[i].length * (B.rule === 'festa' ? PAL_PT + 10 : PAL_PT) + B.coins[i] + B.bonus[i]; };
 export const places = (B) => { const s = [0, 1, 2, 3].map((i) => score(B, i)); return s.map((v) => 1 + s.filter((w) => w > v).length); };
 export const power = (B, i) => Math.max(0, ...B.pals[i].map((k) => PALS[k].pow)) + (B.pals[i].length > 1 ? 1 : 0);
 /* 点で負けている人がもらう、バトルのおまけ。15点差で＋1、30点差で＋2 */
 export const aid = (B, i, o) => Math.max(0, Math.min(2, Math.floor((score(B, o) - score(B, i)) / 15)));
 /* この周に仲間を奪われた人からは、もう奪えない */
+/* いま声をかけたら、なつく率。逃げられた数と、最下位の人にはおまけ */
+export const tame = (B, i, k, treat = false) => Math.min(95, TAME[PALS[k].star] + (B.love ? B.love[i] : 0) + (places(B)[i] === 4 ? 10 : 0) + (treat ? TREAT.up : 0));
 export const safe = (B, i) => B.safe[i] === B.turn;
 /* n歩進んだ先。fork: 途中に分かれ道がある */
 export function ahead(B, i, n) { const N = mapOf(B).nodes; let at = B.pos[i], fork = false; while (n-- > 0) { if (N[at].next.length > 1) fork = true; at = N[at].next[0]; } return { at, fork, k: N[at].k }; }
@@ -52,7 +56,7 @@ export function create(turns, map = 0, short = false) {
   const ten = short ? SHORT.coins : 10;
   return {
     short, map, adj: [0, 0, 0, 0].map(() => (short ? 1 : 2)), tn: null, safe: [0, 0, 0, 0], once: [0, 0, 0, 0], hist: [[], [], [], []], cue: null,
-    turn: 0, turns, step: 'intro', pos: [0, 0, 0, 0], coins: [ten, ten, ten, ten], stamps: [0, 0, 0, 0].map(() => [0, 0, 0, 0, 0]), items: [0, 0, 0, 0].map(() => mix(['geta', 'pick', 'soap', 'half', 'gong']).slice(0, short ? 2 : 1)), pals: mix(Object.keys(PALS)).slice(0, 4).map((k) => [k]), wild: {}, bonus: [0, 0, 0, 0], king: -1, rule: '', rep: null, fight: null, boat: null, call: [-1, -1, -1, -1],
+    turn: 0, turns, step: 'intro', pos: [0, 0, 0, 0], coins: [ten, ten, ten, ten], stamps: [0, 0, 0, 0].map(() => [0, 0, 0, 0, 0]), items: [0, 0, 0, 0].map(() => mix(['geta', 'pick', 'soap', 'half', 'gong']).slice(0, short ? 2 : 1)), pals: [[], [], [], []], love: [0, 0, 0, 0], meet: null, wild: {}, bonus: [0, 0, 0, 0], king: -1, rule: '', rep: null, fight: null, boat: null, call: [-1, -1, -1, -1],
     price: [10, 10, 10, 10, 10], traps: {}, slow: [0, 0, 0, 0], half: [0, 0, 0, 0], plus: [0, 0, 0, 0], dice: [0, 0, 0, 0], use: ['', '', '', ''], done: [0, 0, 0, 0], left: 0, cur: -1, ask: null, msg: null, n: 0, twice: 0,
     st: [0, 1, 2, 3].map(() => ({ win: 0, step: 0, red: 0, trap: 0, fall: 0, hit: 0, bath: 0, duel: 0, steal: 0 })), prev: [1, 2, 3, 4].map((v) => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map((a) => a[1]),      // 1周目の順番はくじ引き
   };
@@ -61,7 +65,7 @@ export function create(turns, map = 0, short = false) {
 export function autoAnswer(B, i, q) {
   if (q.type === 'bath') return q.cost <= 24 || B.turn > B.turns - 2 ? 0 : 1;
   if (q.type === 'duel') return q.who.at(-1) < 0 ? q.who.length - 1 : pick(q.who.map((_, k) => k));
-  if (q.type === 'loot') return q.best; if (q.type === 'pal') return 2; if (q.type === 'final') return rint(0, 2);
+  if (q.type === 'loot') return q.best; if (q.type === 'pal') return q.op.length - 1; if (q.type === 'final') return rint(0, 2);
   return 0;
 }
 
@@ -93,14 +97,28 @@ export function* run(B, act, names, resumed = false) {
     function* (i) { B.twice = 1; say('次のミニゲームは コイン2倍！', i, 'good'); yield { t: 2 }; },
     function* (i) { say('いい湯だな…コイン8枚を見つけた', i, 'good'); coin(i, 8); yield { t: 1.7 }; },
     function* (i) { const free = BATHS.map((_, k) => k).sort((a, b) => B.price[b] - B.price[a])[0]; B.price[free] = 6; say(`${BATHS[free].name}が 大安売り！ 6枚に`, i, 'good'); yield { t: 2 }; },
-    function* () { if (!B.pals.some((a) => a.length)) { say('お祭りだ！ みんなに4枚', -1, 'good'); for (let j = 0; j < 4; j++) coin(j, 4); } else { say('お祭りさわぎ！ みんなの仲間が となりの人へ', -1, 'odd'); yield { t: 1.2 }; B.pals = [3, 0, 1, 2].map((j) => B.pals[j]); B.mix = ++B.n; } yield { t: 1.8 }; },
+    function* (i) { const k = Object.values(B.wild)[0] || pick(free()); if (!k) { say('お祭りだ！ みんなに4枚', -1, 'good'); for (let j = 0; j < 4; j++) coin(j, 4); yield { t: 1.8 }; return; } let n = B.pos[i], g = rint(3, 6); while (g-- > 0 || 'sb'.includes(NODES[n].k[0]) || (n in B.wild && B.wild[n] !== k)) n = NODES[n].next[0]; for (const q of Object.keys(B.wild)) if (B.wild[q] === k) delete B.wild[q]; B.wild[n] = k; sfx('lottery', i); say(`光る足あとを発見！ この先に ${PALS[k].n}がいる…！`, i, 'good'); yield { t: 2.2 }; },
     function* (i) { const r = places(B), low = [0, 1, 2, 3].filter((j) => r[j] === Math.max(...r)); say(`番台さんの差し入れ！ いま最下位の${low.map(names).join('・')}に10枚`, low[0], 'good'); for (const j of low) { coin(j, 10); yield { t: 0.4 }; } yield { t: 1.4 }; },
   ];
+  const free = () => Object.keys(PALS).filter((k) => !B.pals.some((a) => a.includes(k)) && !Object.values(B.wild).includes(k));
+  const ok = (n) => !'sb'.includes(NODES[n].k[0]) && !(n in B.wild) && !B.pos.includes(n);
+  /* 現れる場所。near: 半分くらいは、まだ仲間のいない人の少し先に現れる */
+  const spot = (near) => { const lone = [0, 1, 2, 3].filter((i) => !B.pals[i].length); if (near && lone.length && Math.random() < 0.6) { let n = B.pos[pick(lone)], g = rint(2, B.short ? 8 : 6); while (g-- > 0) n = NODES[n].next[0]; if (ok(n)) return n; } return pick(NODES.map((_, n) => n).filter(ok)); };
+  /* B.meet は、みんなの画面に出す演出の合図。try: ドキドキ / got: 仲間になった / gone: 逃げられた */
+  const show = (st, i, k, more = {}) => { B.meet = { id: ++B.n, st, i, k, ...more }; };
+  /* 町にいる仲間に出会った。声をかけて、なつけば仲間になる。逃げられると別の場所へ行くが、次はなつきやすい */
+  const meet = function* (i, n) {
+    const k = B.wild[n], P = PALS[k], rich = B.coins[i] >= TREAT.cost, p = [tame(B, i, k), tame(B, i, k, true)], op = ['声をかける', 'おもてなし', '見送る'], sub = [`なつく率 ${p[0]}%`, `${TREAT.cost}枚で ${p[1]}%`, 'また今度']; if (!rich) { op.splice(1, 1); sub.splice(1, 1); }
+    const a = yield* ask(i, { type: 'meet', pal: k, rich, text: `${P.n}に 出会った！`, op, sub2: sub }); if (a === op.length - 1) { say('そっと 見送った', i); yield { t: 0.7 }; return; }
+    const treat = rich && a === 1; if (treat) coin(i, -TREAT.cost); show('try', i, k); say(`${P.n}に ${treat ? 'おもてなし！' : '声をかけた！'} 気持ちは とどくか…？`, i, 'odd'); yield { t: 2.6 };
+    if (Math.random() * 100 < p[treat ? 1 : 0]) { delete B.wild[n]; if (!(yield* join(i, k))) B.wild[n] = k; return; }
+    (B.love ||= [0, 0, 0, 0])[i] += LOVE; delete B.wild[n]; B.wild[spot()] = k; show('gone', i, k); say(`${P.n}は 逃げてしまった… 次は なつきやすいぞ（＋${LOVE}%）`, i, 'bad'); yield { t: 2.2 };
+  };
   /* 仲間を連れていく。いっぱいなら、だれかと交代する */
   const join = function* (i, k) {
-    if (B.pals[i].length < 2) { B.pals[i].push(k); B.joined = { id: ++B.n, i, k }; say(`${PALS[k].n}が仲間になった！ ${PALS[k].d}`, i, 'good'); yield { t: 2.1 }; return true; }
-    const own = B.pals[i], a = yield* ask(i, { type: 'pal', pal: k, text: `${PALS[k].n}に会った。だれと交代する？（${PALS[k].d}）`, op: [...own.map((q) => PALS[q].n), '交代しない'], pals: own.slice() });
-    if (a > 1) { say('また会おうね', i); yield { t: 0.6 }; return false; } own[a] = k; B.joined = { id: ++B.n, i, k }; say(`${PALS[k].n}が仲間になった！`, i, 'good'); yield { t: 1.5 }; return true;
+    const won = function* () { if (B.love) B.love[i] = 0; cue(i, 'take'); show('got', i, k); say(`${PALS[k].n}が仲間になった！ ${PALS[k].d}`, i, 'good'); yield { t: 3.8 }; return true; }; if (B.pals[i].length < 2) { B.pals[i].push(k); return yield* won(); }
+    const own = B.pals[i], a = yield* ask(i, { type: 'pal', pal: k, text: `${PALS[k].n}が なついた！ だれと交代する？（${PALS[k].d}）`, op: [...own.map((q) => PALS[q].n), '交代しない'], pals: own.slice() });
+    if (a > 1) { say('また会おうね', i); yield { t: 0.6 }; return false; } own[a] = k; return yield* won();
   };
   /* 仲間がoからiへ移る。いっぱいなら、いちばん力の弱い仲間と取りかえる */
   const take = (i, o, k) => { B.pals[o].splice(B.pals[o].indexOf(k), 1); let back = ''; if (B.pals[i].length > 1) { const w = B.pals[i].slice().sort((a, b) => PALS[a].pow - PALS[b].pow)[0]; B.pals[i].splice(B.pals[i].indexOf(w), 1); B.pals[o].push(w); back = w; } B.pals[i].push(k); B.safe[o] = B.turn; B.st[i].steal++; cue(...(Math.random() < 0.5 ? [i, 'take'] : [o, 'robbed'])); B.stole = { id: ++B.n, i, o, k }; return back; };
@@ -124,7 +142,7 @@ export function* run(B, act, names, resumed = false) {
       if (nx.length > 1) c = yield* ask(i, { type: 'fork', text: 'わかれ道。どちらへ？', op: [`本通り（湯${MAP.baths}つ）`, MAP.cutName], sub2: ['ゆっくり回る', MAP.cutSub] });
       B.pos[i] = nx[c]; B.left--; B.st[i].step++; yield { t: B.short ? 0.25 : 0.32 };
       const k = NODES[B.pos[i]].k, tr = B.traps[B.pos[i]];
-      if (B.wild[B.pos[i]]) { const n = B.pos[i], p = B.wild[n]; delete B.wild[n]; if (!(yield* join(i, p))) B.wild[n] = p; }
+      if (B.wild[B.pos[i]]) yield* meet(i, B.pos[i]);
       if (k === 's') { sfx('lap', i); say('1周おめでとう！ 8枚もらった', i, 'good'); coin(i, 8); yield { t: 1 }; }
       if (k[0] === 'b') yield* bath(i, +k[1]);
       if (tr !== undefined && tr !== i && !B.pals[i].includes('daru')) { delete B.traps[B.pos[i]]; B.left = 0; B.st[i].trap++; B.slip = { id: ++B.n, i }; sfx('slide', i); say(`石けんで すってんころり！ ${names(tr)}に5枚`, i, 'bad'); const v = -coin(i, -5); yield { t: 1.1 }; coin(tr, v); yield { t: 0.9 }; }
@@ -139,8 +157,8 @@ export function* run(B, act, names, resumed = false) {
     else if (k === 'y' && !again) { sfx('slide', i); say('つるっ！ 氷で 2マス先へ', i, 'odd'); B.st[i].red++; yield { t: 1 }; B.left = 2; yield* go(i); yield* land(i, true); return; }
     else if (k === 'z') { say('ドカーン！ 噴火で みんな飛ばされた！', i, 'bad'); B.boom = { id: ++B.n }; yield { t: 1.2 }; const to = mix(NODES.map((_, n) => n).filter((n) => NODES[n].k !== 'z')); for (let j = 0; j < 4; j++) B.pos[j] = to[j]; B.warp = ++B.n; yield { t: 1.8 }; }
     else if (k === 'w') {
-      sfx('lottery', i); let got = false; say('くじ引き ガラガラ…', i, 'odd'); yield { t: 1.3 }; const u = Math.random(), free = Object.keys(PALS).filter((q) => !B.pals.some((a) => a.includes(q)) && !Object.values(B.wild).includes(q));
-      if (u < 0.2) { say('大当たり！ 12枚', i, 'good'); coin(i, 12); } else if (u < 0.45 && B.items[i].length < 3) { const t = pick(Object.keys(ITEMS)); B.items[i].push(t); sfx('item', i); say(`当たり！ 「${ITEMS[t].n}」をもらった`, i, 'good'); } else if (u < 0.6 && free.length && B.pals[i].length < 2) { yield* join(i, pick(free)); got = true; } else if (u < 0.9) { say('小当たり！ 5枚', i, 'good'); coin(i, 5); } else { say('はずれ… ちり紙のかわりに1枚', i, 'bad'); coin(i, 1); }
+      sfx('lottery', i); let got = false; say('くじ引き ガラガラ…', i, 'odd'); yield { t: 1.3 }; const u = Math.random(), left = free();
+      if (u < 0.2) { say('大当たり！ 12枚', i, 'good'); coin(i, 12); } else if (u < 0.45 && B.items[i].length < 3) { const t = pick(Object.keys(ITEMS)); B.items[i].push(t); sfx('item', i); say(`当たり！ 「${ITEMS[t].n}」をもらった`, i, 'good'); } else if (u < 0.53 && left.length && B.pals[i].length < 2) { say('と、特賞だー！！', i, 'stamp'); yield { t: 1.3 }; yield* join(i, pick(left)); got = true; } else if (u < 0.9) { say('小当たり！ 5枚', i, 'good'); coin(i, 5); } else { say('はずれ… ちり紙のかわりに1枚', i, 'bad'); coin(i, 1); }
       if (!got) yield { t: 1.6 };
     }
     else if (k === '?') { say('できごと マス！', i, 'odd'); yield { t: 0.9 }; yield* pick(EVENTS)(i); }
@@ -159,8 +177,7 @@ export function* run(B, act, names, resumed = false) {
       if (last) { const w = pick(low), c = yield* ask(w, { type: 'final', text: '最下位の特権！ 最後の周の 逆転ルールを選んで', op: FINALS.map((f) => f.n), sub: FINALS.map((f) => f.d) }); B.rule = FINALS[c].k; say(`逆転ルール「${FINALS[c].n}」！ ${FINALS[c].d}`, w, 'stamp'); yield { t: 3.4 }; say(`最後のミニゲームには 宝船！ 1位は${V.boat[0]}点、2位は${V.boat[1]}点`, -1, 'good'); yield { t: 3.4 }; }
       B.rep = null; if (last) cue(pick([0, 1, 2, 3]), 'last'); else if (B.king >= 0) cue(B.king, 'king');
     }
-    crown(); const all = Object.keys(PALS).filter((k) => !B.pals.some((a) => a.includes(k)) && !Object.values(B.wild).includes(k)), spots = mix(NODES.map((_, n) => n).filter((n) => !'sb'.includes(NODES[n].k[0]) && !(n in B.wild) && !B.pos.includes(n)));
-    for (const k of mix(all)) if (Object.keys(B.wild).length < MAP.wild) B.wild[spots.pop()] = k;
+    crown(); { const come = mix(free()).slice(0, Math.max(0, MAP.wild - Object.keys(B.wild).length)); if (come.length) { for (const k of come) B.wild[spot(true)] = k; B.step = 'news'; sfx('steam'); say(`仲間の気配…！ 町に ${come.map((k) => `${PALS[k].n}（${'★'.repeat(PALS[k].star)}）`).join('と')}が現れた！`, -1, 'good'); yield { t: 3.3 }; } }
     B.step = 'roll'; B.done = [0, 0, 0, 0]; B.dice = [0, 0, 0, 0]; B.use = ['', '', '', '']; B.cur = -1; act.roll = [null, null, null, null]; if (B.short) B.plus = B.plus.map((v) => v + SHORT.plus);
     say(B.turn === B.turns ? '最後の1周！ 名湯がぜんぶ半額。宝船も待ってるぞ' : B.turn === B.turns - 1 ? 'のこり2周！ 湯だまりと すべる床が2倍' : `${B.turn}周目。サイコロを振ろう`, -1, B.turn > B.turns - 2 ? 'good' : '');
     yield { roll: tick.roll };

@@ -17,7 +17,7 @@ const SHAPE = {
 /* 同じ仲間の形は使い回す */
 export function makePal(k) { const c = cache[k] ||= (() => { const q = new Bake(); SHAPE[k](q); return q.mesh(vmat(0.5)); })(); const m = new T.Mesh(c.geometry, c.material); m.castShadow = true; return m; }
 export function palPics() {
-  const r = new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }), cam = new T.PerspectiveCamera(28, 1, 0.1, 20), out = {}; r.setSize(128, 128, false); cam.position.set(0.7, 1.05, 2.9); cam.lookAt(0, 0.58, 0);
+  const r = new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }), cam = new T.PerspectiveCamera(28, 1, 0.1, 20), out = {}; r.setSize(256, 256, false); cam.position.set(0.7, 1.05, 2.9); cam.lookAt(0, 0.58, 0);
   for (const k of Object.keys(SHAPE)) { const s = new T.Scene(), d = new T.DirectionalLight('#fff', 2); s.add(new T.HemisphereLight('#fff', '#d9b58c', 2.4)); d.position.set(2, 4, 5); s.add(d); const q = new Bake(); SHAPE[k](q); s.add(q.mesh(vmat(0.5))); r.render(s, cam); out[k] = r.domElement.toDataURL(); }
   r.dispose(); r.forceContextLoss(); return out;
 }

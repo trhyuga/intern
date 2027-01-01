@@ -399,6 +399,13 @@ function track(R, p) {
   const more = end ? ['award_ceremony'] : [];
   if (p === 'ready' || p === 'play') return [mini, [road, ...more]]; if (!B || p === 'result') return [road, [mini, ...more]]; return [B.fight ? 'battle' : road, ['battle', mini, ...more]];
 }
+/* 仲間の大きな演出。音は、自分のことなら大きく、ほかの人のことなら控えめに */
+let palNo = 0;
+function palFx(st, i, k, from = -1) {
+  const o = $('#over'), me = i === A.mine || from === A.mine, v = me ? 1 : 0.55, no = ++palNo, len = { try: 3200, got: 2950, gone: 1700, steal: 1650 }[st]; o.hidden = false; o.className = ''; o.replaceChildren(P.palCard(st, i, k, from));
+  setTimeout(() => { if (no === palNo && o.querySelector('.palfx')) o.hidden = true; }, len);
+  if (st === 'try') { duck(2.3); play('drum', 0.75 * v, 2); } else if (st === 'got') { duck(2.4); play('pal', 1.3 * v); setTimeout(() => play('fire', v), 260); setTimeout(() => play('fire', 0.7 * v), 900); if (i === A.mine) { play('win', 0.8); try { navigator.vibrate && navigator.vibrate([70, 50, 180]); } catch (e) { /* 振動の無い端末 */ } } } else if (st === 'gone') play('miss', v);
+}
 /* すごろくの大きな演出：周の合図、はんこ、サイコロ勝負 */
 function boardFx() {
   const B = A.B; if (!B) return; const o = $('#over');
@@ -408,7 +415,9 @@ function boardFx() {
   if (B.bath && seenB.bath !== B.bath.id) { if (seenB.bath !== undefined && B.n - B.bath.id < 4) { const q = BD.BATHS[B.bath.k]; o.hidden = false; o.className = ''; o.replaceChildren(el('div', { className: 'hanko', style: { '--c': q.c === '#e9dfc8' ? '#8b7a5c' : q.c } }, el('small', { textContent: names(B.bath.i) }), q.name, el('small', { textContent: '入湯済' }))); setTimeout(() => { if (!A.B || !A.B.fight) o.hidden = true; }, 1950); } seenB.bath = B.bath.id; } else if (!B.bath) seenB.bath = 0;
   const F = B.fight; if (F) { const k = F.id + F.st + F.ok.join(''); if (seenB.fight !== k) { const show = F.st === 'show' && seenB.fid !== F.id, open = !seenB.fight; seenB.fight = k; seenB.fid = F.id; o.hidden = false; o.className = 'top'; if (F.st !== 'loot') P.fight(F, o, show); if (open) { play('fight'); duck(0.6); } if (show) { play('roll', 1, 1.25); setTimeout(() => play('stop'), 1200); setTimeout(() => { if (!A.B) return; duck(1.1); play(F.w.includes(A.mine) ? (F.w[F.win] === A.mine ? 'fightwin' : 'fightlose') : 'fightwin', F.w.includes(A.mine) ? 1 : 0.55); }, 1500); } } } else if (seenB.fight) { seenB.fight = ''; o.hidden = true; o.className = ''; }
   if (B.tuned && seenB.tuned !== B.tuned.id) { if (B.n - B.tuned.id < 3) { play('ok'); B.tuned.v.forEach((v, i) => v && pop(i, v > 0 ? '＋1' : '−1', 'say')); } seenB.tuned = B.tuned.id; } if (B.gain && seenB.gain !== B.gain.id) { if (B.n - B.gain.id < 3) { play('win'); pop(B.gain.i, `＋${B.gain.v}点`); } seenB.gain = B.gain.id; }
-  const J = B.joined; if (J && seenB.join !== J.id) { if (B.n - J.id < 3) { play('pal', J.i === A.mine ? 1 : 0.6); duck(1); } seenB.join = J.id; } const Q = B.stole; if (Q && seenB.stole !== Q.id) { if (B.n - Q.id < 3) { play(Q.o === A.mine ? 'taken' : 'pal', Q.o === A.mine || Q.i === A.mine ? 1 : 0.6); duck(1); pop(Q.o, 'とられた！', 'bad'); } seenB.stole = Q.id; }
+  const J = B.meet; if ((B.ask || B.fight) && o.querySelector('.palfx')) o.hidden = true;
+  if (J && seenB.meet !== J.id) { if (B.n - J.id < 4) palFx(J.st, J.i, J.k); seenB.meet = J.id; }
+  const Q = B.stole; if (Q && seenB.stole !== Q.id) { if (B.n - Q.id < 3) { play(Q.o === A.mine ? 'taken' : 'pal', Q.o === A.mine || Q.i === A.mine ? 1 : 0.6); duck(1); pop(Q.o, 'とられた！', 'bad'); palFx('steal', Q.i, Q.k, Q.o); } seenB.stole = Q.id; }
   if (B.rep && seenB.rep !== B.rep.id) { seenB.rep = B.rep.id; flash(B.rep.last ? '最終決戦！' : '中間報告', 1.5); play('lap'); duck(1.2); }
   if (B.rule && seenB.rule !== B.rule) { if (seenB.turn === B.turn) { play('rule'); duck(1.2); } } seenB.rule = B.rule; const E = B.se; if (E && seenB.se !== E.id) { if (B.n - E.id < 4) play(E.n, E.i < 0 || E.i === A.mine ? 1 : 0.6); seenB.se = E.id; }
 }

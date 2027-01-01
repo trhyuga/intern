@@ -3,7 +3,7 @@ import * as T from '../lib/three.module.js';
 import { G, Bake, vmat } from './geo.js';
 import { make, tex } from './tex.js';
 import { makePal } from './pals.js';
-import { BATHS, mapOf, ahead } from './board.js';
+import { BATHS, PALS, mapOf, ahead } from './board.js';
 const PI = Math.PI;
 const TOP = [[0, 0, 0], [-PI / 2, 0, 0], [0, 0, PI / 2], [0, 0, -PI / 2], [PI / 2, 0, 0], [PI, 0, 0]];   // 1〜6 を上に向ける回し方
 
@@ -83,7 +83,8 @@ export function boardView(stage) {
   const soaps = new Map(), soapG = new T.BoxGeometry(0.7, 0.24, 0.46), at = [0, 1, 2, 3].map(() => ({ n: -1, x: 0, z: 0, fx: 0, fz: 0, tx: 0, tz: 0, k: 1, d: 0.3, h: 0, dir: 0 })); const cam = { x: 0, z: 6, d: 0 }; let seen = {}, steamAt = 0, fx = 0;
   /* 仲間：持ち主のうしろをついて歩く。まだだれのものでもない仲間は、マスの上で待っている */
   const pals = {}, halo = new T.MeshBasicMaterial({ color: '#fff27a', transparent: true, opacity: 0.75, depthWrite: false }), haloG = new T.RingGeometry(0.62, 0.86, 28).rotateX(-PI / 2);
-  const palAt = (k) => pals[k] ||= (() => { const m = makePal(k), h = new T.Mesh(haloG, halo); m.scale.setScalar(0.01); group.add(m, h); return { m, h, x: 0, z: 0, s: 0, new: true, own: -2, hop: 0 }; })();
+  const beamG = new T.CylinderGeometry(0.5, 0.72, 4.4, 20, 1, true), beam = ['', '#fff3b0', '#ffcf3f', '#ff7fb0'].map((c) => c && new T.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.3, side: T.DoubleSide, depthWrite: false }));      // めずらしい仲間ほど、濃い色の光の柱
+  const palAt = (k) => pals[k] ||= (() => { const m = makePal(k), h = new T.Mesh(haloG, halo), l = new T.Mesh(beamG, beam[PALS[k].star]); l.position.y = 2.2; h.add(l); m.scale.setScalar(0.01); group.add(m, h); return { m, h, x: 0, z: 0, s: 0, new: true, own: -2, hop: 0 }; })();
   const crown = new T.Mesh(new T.TorusGeometry(0.34, 0.09, 8, 20).rotateX(PI / 2), new T.MeshStandardMaterial({ color: '#ffc928', metalness: 0.5, roughness: 0.3 })); for (let q = 0; q < 5; q++) { const s = new T.Mesh(new T.ConeGeometry(0.1, 0.3, 6), crown.material); s.position.set(Math.sin(q * 1.2566) * 0.34, 0.18, Math.cos(q * 1.2566) * 0.34); crown.add(s); } group.add(crown);
   const walk = (B, dt, t) => {
     const live = new Set(); const put = (k, x, z, own, size, dir) => {
@@ -91,13 +92,13 @@ export function boardView(stage) {
       let y = 0.22; if (p.hop > 0) { p.hop = Math.max(0, p.hop - dt * 1.5); const e = 1 - p.hop; p.x = p.fx + (x - p.fx) * e; p.z = p.fz + (z - p.fz) * e; y += Math.sin(e * PI) * 3.4; p.m.rotation.y = e * 12; if (!p.hop) stage.fx.burst('star', 8, x, 1, z, { color: '#ffd23e', sp: 2.4, up: 4 }); } else { const q = Math.min(1, dt * 7), mv = Math.hypot(x - p.x, z - p.z); p.x += (x - p.x) * q; p.z += (z - p.z) * q; y += Math.abs(Math.sin(t * (mv > 0.2 ? 13 : 3.2) + x)) * (mv > 0.2 ? 0.3 : 0.07); p.m.rotation.y = own < 0 ? Math.sin(t * 1.6) * 0.5 : dir; }
       p.s += (size - p.s) * Math.min(1, dt * 8); p.m.scale.setScalar(p.s); p.m.position.set(p.x, y, p.z); p.h.visible = own < 0; p.h.position.set(p.x, 0.25, p.z); p.h.scale.setScalar(1 + Math.sin(t * 4) * 0.08); p.m.visible = true;
     };
-    for (const [n, k] of Object.entries(B.wild)) put(k, NODES[n].x, NODES[n].z, -1, 0.95, 0);
+    for (const [n, k] of Object.entries(B.wild)) put(k, NODES[n].x, NODES[n].z, -1, B.step === 'news' ? 1.7 : 1.05, 0);
     B.pals.forEach((l, i) => l.forEach((k, q) => { const a = at[i], d = a.dir + PI + (q ? -0.75 : 0.75), r = i === B.cur ? 1.1 : 0.82; put(k, a.x + Math.sin(d) * r, a.z + Math.cos(d) * r, i, i === B.cur ? 0.78 : 0.6, a.dir); }));
     for (const k of Object.keys(pals)) if (!live.has(k)) { const p = pals[k]; p.s = 0; p.m.visible = p.h.visible = false; p.new = true; p.own = -2; }
     crown.visible = B.king >= 0; if (crown.visible) { const a = at[B.king]; crown.position.set(a.x, (B.king === B.cur ? 2.55 : 2.15) + Math.sin(t * 3) * 0.05, a.z); crown.rotation.y = t; }
   };
   return { group, update(_, dt, c, t) {
-    const B = c.B; if (!B) return; const F = stage.fx, on = stage.on; if (built < 0) build(B); if (air) air.userData.tick(dt, t);
+    const B = c.B; if (!B) return; const F = stage.fx, on = stage.on; if (built < 0) build(B); if (B.meet && B.meet.id !== seen.meet) { if (seen.meet !== undefined && B.meet.st === 'got' && B.n - B.meet.id < 4) { const a = at[B.meet.i]; F.burst('paper', 50, a.x, 2.6, a.z, { colors: ['#ffd23e', '#ff7f96', '#59c9c2', '#ffffff'], sp: 4, up: 6, life: 2.2 }); } seen.meet = B.meet.id; } else if (!B.meet) seen.meet = 0; if (air) air.userData.tick(dt, t);
     BATHS.forEach((q, i) => { const done = c.mine >= 0 && B.stamps[c.mine][i], half = B.turn === B.turns, key = `${B.price[i]}${done}${half}`, g = signs[i]; if (g.key !== key) { g.key = key; if (g.s.material.map) g.s.material.map.dispose(); g.s.material.map = make(288, 120, (x) => { x.fillStyle = done ? '#5d6b66' : '#fff8e8'; x.strokeStyle = q.c; x.lineWidth = 9; x.beginPath(); x.roundRect(6, 6, 276, 108, 26); x.fill(); x.stroke(); x.fillStyle = done ? '#fff8e8' : '#33241b'; x.textAlign = 'center'; x.font = '900 42px "Hiragino Maru Gothic ProN",sans-serif'; x.fillText(q.name, 144, 50); x.font = '900 40px "Hiragino Maru Gothic ProN",sans-serif'; x.fillText(done ? 'はんこ済み' : (half ? Math.ceil(B.price[i] / 2) : B.price[i]) + '枚', 144, 96); }); g.s.material.needsUpdate = true; } });
     const same = (i) => { const l = [0, 1, 2, 3].filter((j) => B.pos[j] === B.pos[i]), k = l.indexOf(i); if (l.length === 1) return [0, 0]; if (i === B.cur) return [0, 0.1]; const a = k / l.length * 2 * PI + PI / 4; return [Math.sin(a) * 0.72, Math.cos(a) * 0.62]; };
     const end = B.step === 'roll' || B.step === 'show' || B.step === 'tune' || B.step === 'hold';
@@ -124,7 +125,7 @@ export function boardView(stage) {
     if (B.slip && B.slip.id !== fx) { if (fx || B.n - B.slip.id < 3) { const a = at[B.slip.i]; F.burst('bubble', 16, a.x, 0.5, a.z, { sp: 3, up: 3, color: '#ffd3e4' }); on('hit', B.slip.i); } fx = B.slip.id; } if (seen.pop === undefined) seen.pop = B.pop ? B.pop.id : 0; if (seen.bath === undefined) seen.bath = B.bath ? B.bath.id : 0;
     if (t > steamAt) { steamAt = t + 0.35; const q = Math.floor(Math.random() * 7), p = q < 5 || !vent ? [BPOS[q % 5][0] + 1, 4.3, BPOS[q % 5][1] - 0.7] : vent; if (mapOf(B).id === 'fest' && Math.random() < 0.16) F.burst('star', 22, (Math.random() - 0.5) * 18, 7, -12 - Math.random() * 4, { color: ['#ff8fa8', '#ffe14d', '#8fd8ff', '#a8f0a0'][q % 4], sp: 5, up: 4, life: 1.2 }); F.burst('bubble', 1, ...p, { sp: 0.3, up: 1.2, life: 1.8, size: 1.9 }); }
     /* カメラ：順番の人を追う。全体を見るボタンや、みんなで振る時間は引いた画 */
-    const wide = c.wide || B.step === 'intro' || B.step === 'report' || B.step === 'end' || B.step === 'game', f = cur || at[Math.max(0, c.mine)], asp = (stage.w - (stage.ins.r || 0)) / stage.h, near = (B.fight || (B.ask && B.ask.type === 'bath') || (B.bath && B.step === 'move' && B.n - B.bath.id < 2)) ? 0.8 : 1, use = Math.max(140, stage.h - stage.ins.t - stage.ins.b) / stage.h, dist = wide ? Math.max(12.9 / (0.3057 * asp), 15.5 / (0.3057 * Math.max(use, 0.48))) * 0.99 : Math.max(5.6 / (0.3057 * asp), 5.4 / (0.3057 * use)) * near, k = Math.min(1, dt * 3.2);
+    const wide = c.wide || B.step === 'intro' || B.step === 'news' || B.step === 'report' || B.step === 'end' || B.step === 'game', f = cur || at[Math.max(0, c.mine)], asp = (stage.w - (stage.ins.r || 0)) / stage.h, near = (B.fight || (B.ask && (B.ask.type === 'bath' || B.ask.type === 'meet')) || (B.bath && B.step === 'move' && B.n - B.bath.id < 2)) ? 0.8 : 1, use = Math.max(140, stage.h - stage.ins.t - stage.ins.b) / stage.h, dist = wide ? Math.max(12.9 / (0.3057 * asp), 15.5 / (0.3057 * Math.max(use, 0.48))) * 0.99 : Math.max(5.6 / (0.3057 * asp), 5.4 / (0.3057 * use)) * near, k = Math.min(1, dt * 3.2);
     if (!cam.d) cam.d = dist * 1.3; cam.x += ((wide ? 0 : f.x * 0.94) - cam.x) * k; cam.z += ((wide ? -1.4 : Math.min(5.4, f.z - 0.4)) - cam.z) * k; cam.d += (dist - cam.d) * k; cam.p = (cam.p ?? 1) + ((wide ? 1.02 : 0.96) - (cam.p ?? 1)) * k; const p = cam.p; stage.aim(cam.x, Math.sin(p) * cam.d, cam.z + Math.cos(p) * cam.d, cam.x, 0.6, cam.z); stage.sun.position.set(cam.x - 5, 15, cam.z + 7); stage.sun.target.position.set(cam.x, 0, cam.z);
   } };
 }
