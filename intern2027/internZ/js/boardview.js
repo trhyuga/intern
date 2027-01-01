@@ -5,7 +5,7 @@ import { make, tex } from './tex.js';
 import { makePal } from './pals.js';
 import { BATHS, mapOf, ahead } from './board.js';
 const PI = Math.PI;
-const TOP = [[0, 0, 0], [PI / 2, 0, 0], [0, 0, PI / 2], [0, 0, -PI / 2], [-PI / 2, 0, 0], [PI, 0, 0]];   // 1〜6 を上に向ける回し方
+const TOP = [[0, 0, 0], [-PI / 2, 0, 0], [0, 0, PI / 2], [0, 0, -PI / 2], [PI / 2, 0, 0], [PI, 0, 0]];   // 1〜6 を上に向ける回し方
 
 /* 町ごとの色と飾り。道の形は maps.js */
 const LOOK = {
@@ -107,7 +107,7 @@ export function boardView(stage) {
       let y = 0.22; a.tx = tx; a.tz = tz; if (a.k < 1) { a.k = Math.min(1, a.k + dt / a.d); const e = a.k; a.x = a.fx + (tx - a.fx) * e; a.z = a.fz + (tz - a.fz) * e; y += Math.sin(e * PI) * a.h; if (a.k >= 1) F.burst('bubble', 3, a.x, 0.3, a.z, { sp: 1.2, up: 1, life: 0.35, size: 0.7, color: '#fff3d0' }); } else { const q = Math.min(1, dt * 9); a.x += (tx - a.x) * q; a.z += (tz - a.z) * q; if (i !== B.cur || end) { let d = -a.dir; d = Math.atan2(Math.sin(d), Math.cos(d)); a.dir += d * Math.min(1, dt * 6); } }
       const slip = B.slip && B.slip.i === i && B.slip.id === fx, tone = B.msg && B.msg.who === i && i === B.cur ? B.msg.tone : ''; stage.chars[i].visible = true;
       stage.act(i, { x: a.x, y, z: a.z, fy: 0.24, dir: a.dir, sp: 0, size: i === B.cur ? 1.25 : 1.02, stun: slip && B.left === 0 ? 1 : 0, pose: a.k < 1 ? '' : tone === 'good' || tone === 'stamp' ? 'win' : tone === 'bad' ? 'lose' : B.ask && B.ask.i === i ? 'talk' : end && B.done[i] ? 'wave' : '' }, dt);
-      const d = dice[i], show = B.step === 'show', r = show ? (B.dice[i] - B.plus[i] - 1) % 6 : 0; d.visible = show || (B.step === 'roll' && !B.done[i]); d.position.set(a.x, 3.15 + Math.sin(t * 4 + i) * 0.08, a.z); if (show) { const e = Math.min(1, dt * 9); d.rotation.set(d.rotation.x + (TOP[r][0] + 0.5 - d.rotation.x) * e, d.rotation.y + (0.0 - d.rotation.y) * e, d.rotation.z + (TOP[r][2] - d.rotation.z) * e); } else d.rotation.set((t * 5 + i) % (2 * PI), (t * 6.3) % (2 * PI), (t * 3 + i) % (2 * PI));
+      const d = dice[i], show = B.step === 'show', r = show ? (B.dice[i] - B.plus[i] + 11) % 6 : 0; d.visible = show || (B.step === 'roll' && !B.done[i]); d.position.set(a.x, 3.15 + Math.sin(t * 4 + i) * 0.08, a.z); if (show) { const e = Math.min(1, dt * 9); d.rotation.set(d.rotation.x + (TOP[r][0] + 0.5 - d.rotation.x) * e, d.rotation.y + (0.0 - d.rotation.y) * e, d.rotation.z + (TOP[r][2] - d.rotation.z) * e); } else d.rotation.set((t * 5 + i) % (2 * PI), (t * 6.3) % (2 * PI), (t * 3 + i) % (2 * PI));
     }
     walk(B, dt, t);
     /* しかけと合図 */

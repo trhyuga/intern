@@ -1,6 +1,6 @@
 /* 画面ごとの中身：オープニング、タイトル、待合室、説明、結果、すごろくの札、表彰式 */
 import { GAMES, playlist } from './games/index.js';
-import { ITEMS, MAPS, mapOf, PALS, MOVES, MOVE_POW, FINALS, beats as wins, score as scoreOf, ahead, LOOT, SHORT, LONG, BATHS } from './board.js';
+import { ITEMS, MAPS, mapOf, PALS, MOVES, MOVE_POW, FINALS, beats as wins, score as scoreOf, ahead, power, LOOT, SHORT, LONG, BATHS } from './board.js';
 import { rankBy } from './games/kit.js';
 import { COLORS } from './games/more.js';
 import { CHARS } from './chars.js';
@@ -9,7 +9,7 @@ import { TEAM } from './stage.js';
 import { cleanCode } from './net.js';
 import { play, duck, isOff, toggle } from './sound.js';
 import { $, el, txt, store, last, cleanName, setText, kick, rec, STICKERS, bestLines } from './ui.js';
-import { A, isHost, startHost, publish, setReady, pickChar, startSeries, startBoard, advance, toLobby, roll, reply, EMOS, sendEmo, talk, taunt, joinRoom, openRoom, stopAll, resumeRoom, askBack, nextHost, refit, log } from './main.js';
+import { A, isHost, startHost, publish, setReady, pickChar, startSeries, startBoard, advance, toLobby, roll, reply, EMOS, sendEmo, talk, taunt, joinRoom, openRoom, stopAll, resumeRoom, pickCpu, cpuLevel, shuffleCpu, levelOf, askBack, nextHost, refit, log } from './main.js';
 import qrcode from '../lib/qrcode.mjs';
 export { COLORS };
 const screen = $('#screen');
@@ -24,7 +24,8 @@ function corner() { $('#emo').hidden = !A.R || A.R.phase === 'play' || A.R.phase
 /* ───────── オープニングとタイトル ───────── */
 const LINES = [[0.4, 2.9, '山のふもとの\nちいさな銭湯。'], [3.1, 5.8, '日が暮れると、湯の精たちが\nこっそり あつまってきます。'], [5.95, 7.5, 'さあ、今夜は なにして遊ぶ？']]; let line = '';
 export function boot() {
-  const q = new URLSearchParams(location.search), code = cleanCode(q.get('room')); const rec = last.get(); if (rec && last.here && (code.length !== 5 || code === rec.code)) return rec.solo ? title() : resumeRoom(rec); if (rec && !rec.solo && code === rec.code) return resumeRoom(rec); if (code.length === 5 || q.has('skip')) return title();
+  side();
+  const q = new URLSearchParams(location.search), code = cleanCode(q.get('room')); const rec = last.get(); if (rec && last.here && (code.length !== 5 || code === rec.code)) return rec.solo ? title() : resumeRoom(rec); if (code.length === 5 || q.has('skip')) return title();
   A.op = 2.69; A.hold = true; put(el('button', { type: 'button', className: 'tapme', textContent: '画面をタップしてはじめる', onclick: () => { A.hold = false; A.op = 0; play('tap'); put(btn('とばす', endOpening, 'slim skip')); } }));
 }
 function endOpening() { A.op = Math.max(A.op, 7.9); setText($('#caption'), ''); line = ''; title(true); }
@@ -39,7 +40,7 @@ function takeName(inp) { const n = cleanName(inp.value); store.set('ykm-name', n
 export function title(drop) {
   stopAll(); const code = cleanCode(new URLSearchParams(location.search).get('room')), name = nameField(), label = el('label', {}, 'ニックネーム（ほかの人にも見えます。本名は書かないでね）', name); if (drop === true) for (let i = 0; i < 4; i++) setTimeout(() => play('don'), i * 130); if (drop === true) setTimeout(() => play('win'), 700);
   const rec = last.get();
-  if (code.length === 5) put(logo(), card(txt('h2', '部屋 ' + code + ' に入る'), label, btn('入る', () => joinRoom(code, takeName(name)), 'main'), btn('入らずにタイトルへ', () => { const u = new URL(location.href); u.searchParams.delete('room'); history.replaceState(null, '', u); title(); })));
+  if (code.length === 5) put(logo(), card(txt('h2', '部屋 ' + code + ' に入る'), label, rec && !rec.solo && rec.code === code ? btn('さっきの席にもどる', () => resumeRoom(rec), 'navy') : null, btn('入る', () => joinRoom(code, takeName(name)), 'main'), btn('入らずにタイトルへ', () => { const u = new URL(location.href); u.searchParams.delete('room'); history.replaceState(null, '', u); title(); })));
   else put(logo(drop === true), card(label, rec ? btn(rec.solo ? 'ひとり用の続きから' : `さっきの部屋（${rec.code}）にもどる`, () => resumeRoom(rec), 'navy') : null, btn('部屋を作ってみんなで遊ぶ', () => openRoom(takeName(name)), 'main'),
     el('div', { className: 'two' }, btn('部屋に入る', () => enterCode(takeName(name)), 'navy'), btn('ひとりで遊ぶ', () => startHost('solo', takeName(name)))), el('div', { className: 'three' }, btn('あそびかた', () => help(), 'slim'), btn('記録帳', () => book(), 'slim'), btn('はじめの話', () => { A.op = 0; A.hold = false; put(btn('とばす', endOpening, 'slim skip')); }, 'slim'))));
   corner();
@@ -54,7 +55,7 @@ function panel(...k) { const p = $('#panel'); p.hidden = false; p.replaceChildre
 function shut() { $('#panel').hidden = true; A.menu = false; }
 function help() {
   const li = (a) => el('ul', {}, ...a.map((t) => txt('li', t)));
-  panel(txt('h2', 'あそびかた'), txt('h3', '湯めぐりすごろく'), li(['みんな同時にサイコロを振って、順番に進む', '5つの名湯で入湯料を払い、手形に はんこを集める', 'はんこ1つ20点、5つそろうと＋15点。仲間1匹10点、コイン1枚1点', '人が入った湯は値上がりする。早い者勝ち', '出目を見たあと、切り札で1つだけずらせる（サクッとは1回、じっくりは2回）', '1周ごとにミニゲーム。コインと、次のサイコロのおまけがもらえる']), txt('h3', '仲間とバトル'), li(['町で会った仲間は、2匹まで連れて歩ける。それぞれ得意なことがちがう', '同じマスに止まると、バトルを挑める。勝てば相手の仲間を奪える', 'バトルは3すくみ。桶アタック→湯けむり隠れ→手ぬぐい返し→桶アタックの順に強い', '点で負けているほど、バトルで力のおまけがつく。仲間を奪われるのは1周に1回まで', '折り返しで中間報告。1位は賞金首になり、みんなにねらわれる', '最後の周は、最下位の人が逆転ルールを選ぶ。最後のミニゲームには宝船の点がかかる']), btn('仲間の図鑑', palBook, 'slim'), txt('h3', '4つの町'), li(MAPS.map((m) => `${m.n}：${m.d}`)), txt('h3', 'CPU'), li(['強さは4段階。性格はキャラごとにちがう（「キャラを選ぶ」で見られる）', 'バトルでは得意技をよく出す。強いほど癖をかくし、達人はあなたの癖も読む']), txt('h3', 'ミニゲーム'), li(['全部で16種類。足りない人数はCPUが入る', '画面をなぞると移動、右下のボタンでアクション', 'パソコンでは矢印キーとスペースキー']), txt('h3', 'みんなで遊ぶとき'), li(['部屋を作った人が、コードかQRコードを見せる', '途中で抜けても、CPUが代わりに動かす', '部屋主が抜けても、ほかの人が自動で引きつぐ']), btn('とじる', shut, 'main'));
+  panel(txt('h2', 'あそびかた'), txt('h3', '湯めぐりすごろく'), li(['みんな同時にサイコロを振って、順番に進む', '5つの名湯で入湯料を払い、手形に はんこを集める', 'はんこ1つ20点、5つそろうと＋15点。仲間1匹10点、コイン1枚1点', '人が入った湯は値上がりする。早い者勝ち', '出目を見たあと、切り札で1つだけずらせる（サクッとは1回、じっくりは2回）', '1周ごとにミニゲーム。コインと、次のサイコロのおまけがもらえる']), txt('h3', '仲間とバトル'), li(['町で会った仲間は、2匹まで連れて歩ける。それぞれ得意なことがちがう', '同じマスに止まると、バトルを挑める。勝てば相手の仲間を奪える', 'バトルは3すくみ。桶アタック→湯けむり隠れ→手ぬぐい返し→桶アタックの順に強い', '点で負けているほど、バトルで力のおまけがつく。仲間を奪われるのは1周に1回まで', '折り返しで中間報告。1位は賞金首になり、みんなにねらわれる', '最後の周は、最下位の人が逆転ルールを選ぶ。最後のミニゲームには宝船の点がかかる']), btn('仲間の図鑑', palBook, 'slim'), txt('h3', '4つの町'), li(MAPS.map((m) => `${m.n}：${m.d}`)), txt('h3', 'CPU'), li(['強さは4段階。性格はキャラごとにちがう（「キャラを選ぶ」で見られる）', 'バトルでは得意技をよく出す。強いほど癖をかくし、達人はあなたの癖も読む']), txt('h3', 'ミニゲーム'), li(['全部で16種類。足りない人数はCPUが入る', '画面をなぞると移動、左下のボタンでアクション（メニューで右下にも変えられる）', 'パソコンでは矢印キーとスペースキー']), txt('h3', 'みんなで遊ぶとき'), li(['部屋を作った人が、コードかQRコードを見せる', '途中で抜けても、CPUが代わりに動かす', '部屋主が抜けても、ほかの人が自動で引きつぐ']), btn('とじる', shut, 'main'));
 }
 function palBook() { panel(txt('h2', '仲間の図鑑'), el('div', { className: 'pals' }, ...Object.entries(PALS).map(([k, p]) => el('div', {}, pal(k), el('div', {}, txt('b', p.n), txt('span', p.d), txt('small', `バトル力 ${p.pow}`))))), btn('とじる', shut, 'main')); }
 function book() {
@@ -63,9 +64,13 @@ function book() {
 }
 /* 元の部屋主が参加者として戻っている時だけ出す */
 const backBtn = () => (A.mode === 'guest' && A.R && A.R.owner === A.mine && A.R.host !== A.mine ? btn(A.R.back ? 'つぎの区切りで 部屋主にもどります' : '部屋主にもどる', () => { shut(); askBack(); }, 'navy') : null);
+const sideSeg = () => el('div', { className: 'lv' }, el('p', { className: 'small' }, 'ボタン（ドン！・ジャンプなど）の場所'), el('div', { className: 'seg', role: 'group', 'aria-label': 'ボタンの場所' }, ...[['左下', 'left'], ['右下', 'right']].map(([t, v]) => el('button', { type: 'button', textContent: t, 'aria-pressed': String(righty() === (v === 'right')), onclick: () => { play('tap'); side(v); menu(); } }))));
+/* アクションのボタンを、この端末だけ右下にする（はじめは左下） */
+const righty = () => store.get('ykm-side') === 'right';
+export function side(v) { if (v) store.set('ykm-side', v); document.body.classList.toggle('righty', righty()); }
 function menu() {
   A.menu = true; const t = (k, n) => btn(`${n}：${isOff(k) ? 'オフ' : 'オン'}`, () => { toggle(k); menu(); }), q = A.R || A.mode ? btn('やめてタイトルへ', () => { if (q.dataset.ok) { shut(); last.clear(); title(); } else { q.dataset.ok = 1; q.textContent = 'もう一度押すとやめます'; } }) : null;
-  panel(txt('h2', A.mode === 'solo' && A.R ? 'ひとやすみ' : 'メニュー'), el('div', { className: 'three' }, t('bgm', '音楽'), t('fx', '効果音'), t('talk', 'セリフ')), A.code ? txt('p', `部屋コード ${A.code}`) : null, el('div', { className: 'two' }, btn('あそびかた', help), btn('記録帳', book)), backBtn(), q, A.mode === 'host' ? txt('p', 'あなたが抜けても、ほかの人が部屋を引きつぎます。', 'small') : null, btn('とじる', shut, 'main'));
+  panel(txt('h2', A.mode === 'solo' && A.R ? 'ひとやすみ' : 'メニュー'), el('div', { className: 'three' }, t('bgm', '音楽'), t('fx', '効果音'), t('talk', 'セリフ')), A.code ? txt('p', `部屋コード ${A.code}`) : null, el('div', { className: 'two' }, btn('あそびかた', help), btn('記録帳', book)), sideSeg(), backBtn(), q, A.mode === 'host' ? txt('p', 'あなたが抜けても、ほかの人が部屋を引きつぎます。', 'small') : null, btn('とじる', shut, 'main'));
 }
 $('#menu').onclick = () => { play('tap'); if ($('#panel').hidden) menu(); else shut(); };
 $('#emo').onclick = () => { play('tap'); const e = $('#emos'); e.hidden = !e.hidden; if (!e.childElementCount) e.append(...EMOS.map((t, i) => el('button', { type: 'button', textContent: t, onclick: () => { sendEmo(i); e.hidden = true; } }))); };
@@ -88,6 +93,18 @@ function seg(label, items, now, set, cls = '') { return el('div', { className: '
 function charPage() {
   const R = A.R; put(card(txt('h2', 'キャラを選ぶ'), el('div', { className: 'cast' }, ...CHARS.map((c, i) => { const o = R.seats.findIndex((s) => s.ch === i), taken = o >= 0 && o !== A.mine && !R.seats[o].cpu; return el('button', { type: 'button', disabled: taken, 'aria-pressed': String(o === A.mine), style: { borderColor: c.color }, onclick: () => { play('tap'); pickChar(i); } }, el('img', { src: A.faces[i], alt: '' }), txt('span', taken ? R.seats[o].name : c.name)); })), ...((c) => [txt('p', CHARS[c].d, 'small'), el('p', { className: 'small' }, `CPUのときは「${PERSONA[c].type}」。${PERSONA[c].d}。よく出す技は${PERSONA[c].fav < 0 ? '決まっていない' : '「' + MOVES[PERSONA[c].fav].n + '」'}。`)])(R.seats[A.mine].ch), btn('決まり', () => { A.page = ''; show(); }, 'main')));
 }
+/* CPUの相手を選ぶ。cpuAt: いま選んでいる席 */
+let cpuAt = -1;
+function openCpu(i) { cpuAt = i; A.page = 'cpu'; show(); }
+function cpuPage() {
+  const R = A.R, list = [0, 1, 2, 3].filter((i) => R.seats[i].cpu); if (!list.length) { A.page = ''; return lobby(); } if (!list.includes(cpuAt)) cpuAt = list[0]; const s = R.seats[cpuAt], q = PERSONA[s.ch];
+  put(card(txt('h2', 'CPUの相手を選ぶ'),
+    el('div', { className: 'foes', role: 'group', 'aria-label': 'どのCPUを変えるか' }, ...list.map((i) => el('button', { type: 'button', 'aria-pressed': String(i === cpuAt), style: { borderColor: CHARS[R.seats[i].ch].color }, onclick: () => { play('tap'); openCpu(i); } }, face(i), el('div', {}, txt('b', R.seats[i].name), txt('small', LEVELS[levelOf(i)][0]))))),
+    el('div', { className: 'cast' }, ...CHARS.map((c, i) => { const o = R.seats.findIndex((x) => x.ch === i), man = o >= 0 && !R.seats[o].cpu; return el('button', { type: 'button', disabled: man, 'aria-pressed': String(o === cpuAt), style: { borderColor: c.color }, onclick: () => { play('tap'); pickCpu(cpuAt, i); } }, el('img', { src: A.faces[i], alt: '' }), txt('span', man ? R.seats[o].name : c.name), txt('small', PERSONA[i].type.replace('型', ''))); })),
+    el('p', { className: 'small' }, `「${q.type}」${q.d}。よく出す技は${q.fav < 0 ? '決まっていない' : '「' + MOVES[q.fav].n + '」'}。`),
+    el('div', { className: 'lv' }, el('p', { className: 'small' }, `${s.name}の強さ`), seg('このCPUの強さ', LEVELS.map((t, i) => [t[0], i]), levelOf(cpuAt), (v) => cpuLevel(cpuAt, v))),
+    el('div', { className: 'two' }, btn('おまかせで選ぶ', () => shuffleCpu(), 'slim'), btn('決まり', () => { A.page = ''; show(); }, 'main'))));
+}
 function pickPage() { put(card(txt('h2', '1本だけ遊ぶ'), el('div', { className: 'games' }, ...GAMES.map((x) => el('button', { type: 'button', className: 'btn', onclick: () => { play('tap'); A.page = ''; startSeries([x.info.id], 'one'); } }, x.info.name, x.info.team ? txt('small', x.info.team === '2v2' ? '2対2' : '1対3') : null))), btn('もどる', () => { A.page = 'set'; show(); }))); }
 const ROAD = { s: '#1d3a6b', c: '#d99b25', x: '#5b484b', '?': '#c25f8a', i: '#418454', v: '#c65337', y: '#4e9daf', z: '#5b484b', w: '#9465b7', b: '#d8443a' }, LAND = { town: '#a9cf86', snow: '#e4eff6', fire: '#d9a883', fest: '#4a5c86' };
 /* 町の道の略図 */
@@ -99,15 +116,15 @@ function setPage() {
   const R = A.R, board = R.kind === 'board', back = () => { A.page = ''; show(); };
   put(card(txt('h2', 'くわしい設定'),
     board ? el('div', { className: 'lv' }, el('p', { className: 'small' }, R.short ? 'サクッと：4周で約10〜15分。大きく進む特急サイコロ' : `じっくり：${R.laps}周`), seg('長さ', [['サクッと', 0], ...[4, 6, 10].map((n) => [n + '周', n])], R.short ? 0 : R.laps, (v) => { R.short = !v; if (v) R.laps = v; })) : el('div', { className: 'lv' }, txt('p', 'ミニゲームの本数', 'small'), seg('本数', [3, 5, 10].map((n) => [n + '本', n]), R.len, (v) => { R.len = v; })),
-    el('div', { className: 'lv' }, el('p', { className: 'small' }, `CPUの強さ：${LEVELS[R.level][1]}`), seg('CPUの強さ', LEVELS.map((t, i) => [t[0], i]), R.level, (v) => { R.level = v; })),
+    el('div', { className: 'lv' }, el('p', { className: 'small' }, `CPU全員の強さ：${LEVELS[R.level][1]}（ひとりずつは「CPUの相手」で）`), seg('CPUの強さ', LEVELS.map((t, i) => [t[0], i]), [0, 1, 2, 3].some((i) => R.seats[i].cpu && levelOf(i) !== R.level) ? -1 : R.level, (v) => { R.level = v; for (const i of [0, 1, 2, 3]) cpuLevel(i, null); })),
     board ? btn(`町：${mapName(R)}　▸`, () => { A.page = 'map'; show(); }, 'slim') : null, btn('ミニゲームを1本だけ遊ぶ　▸', () => { A.page = 'pick'; show(); }, 'slim'), btn('決まり', back, 'main')));
 }
 function lobby() {
   const R = A.R, board = R.kind === 'board', h = isHost();
   put(card(A.mode === 'host' ? el('div', { className: 'room' }, qr(), el('div', {}, txt('span', '部屋コード', 'small'), txt('strong', A.code), (() => { const b = btn('招待を送る', () => share(b), 'navy'); return b; })())) : txt('h2', A.mode === 'solo' ? 'ひとりで遊ぶ' : '部屋 ' + A.code), A.mode === 'host' && !R.signal ? txt('p', '新しい人が入れない状態です。つなぎ直しています…', 'err') : null,
-    el('ul', { className: 'seats grid' }, ...R.seats.map((s, i) => seatRow(i, i === A.mine ? 'あなた' : s.cpu ? 'CPU' : !s.up ? '通信切れ' : i === R.host ? '部屋主' : i === nextHost(R) ? '次の部屋主' : '参加中'))),
+    el('ul', { className: 'seats grid' }, ...R.seats.map((s, i) => seatRow(i, i === A.mine ? 'あなた' : s.cpu ? 'CPU・' + LEVELS[levelOf(i)][0] : !s.up ? '通信切れ' : i === R.host ? '部屋主' : i === nextHost(R) ? '次の部屋主' : '参加中', h && s.cpu ? el('button', { type: 'button', className: 'swap', textContent: '▸', 'aria-label': s.name + 'を変える', onclick: () => { play('tap'); openCpu(i); } }) : null))),
     h ? el('div', { className: 'modes', role: 'group', 'aria-label': '遊びかた' }, ...[['short', 'サクッと すごろく', '4周・約10〜15分', 'おすすめ'], ['long', 'じっくり すごろく', `${R.laps}周・たっぷり`, ''], ['series', 'ミニゲーム連戦', `${R.len}本つづけて`, '']].map(([k, t, d, tag]) => el('button', { type: 'button', className: k, 'aria-pressed': String((board ? (R.short ? 'short' : 'long') : 'series') === k), onclick: () => { play('tap'); R.kind = k === 'series' ? k : 'board'; if (k !== 'series') R.short = k === 'short'; publish(); } }, txt('b', t), txt('small', d), tag ? txt('em', tag) : null))) : txt('p', board ? `湯めぐりすごろく（${mapName(R)}・${R.short ? 'サクッと4周・約10〜15分' : R.laps + '周'}）` : `ミニゲーム連戦（${R.len}本）`),
-    h ? txt('p', [board ? '町：' + mapName(R) : '', `CPU：${LEVELS[R.level][0]}`].filter(Boolean).join('　'), 'small now') : null, el('div', { className: 'two' }, btn('キャラを選ぶ', () => { A.page = 'char'; show(); }, 'slim'), h ? btn('くわしい設定', () => { A.page = 'set'; show(); }, 'slim') : null), h ? btn('はじめる', () => (board ? startBoard() : startSeries(playlist(R.len))), 'main') : txt('p', '部屋主が始めるのを待っています。'), backBtn(), A.mode !== 'solo' && nextHost(R) !== undefined ? txt('p', `部屋主の通信が切れたら、${R.seats[nextHost(R)].name}さんが 引きつぎます`, 'small') : null));
+    h && board ? txt('p', '町：' + mapName(R), 'small now') : null, el('div', { className: h && R.seats.some((s) => s.cpu) ? 'three' : 'two' }, btn('キャラを選ぶ', () => { A.page = 'char'; show(); }, 'slim'), h && R.seats.some((s) => s.cpu) ? btn('CPUの相手', () => openCpu(cpuAt), 'slim') : null, h ? btn('くわしい設定', () => { A.page = 'set'; show(); }, 'slim') : null), h ? btn('はじめる', () => (board ? startBoard() : startSeries(playlist(R.len))), 'main') : txt('p', '部屋主が始めるのを待っています。'), backBtn(), A.mode !== 'solo' && nextHost(R) !== undefined ? txt('p', `部屋主の通信が切れたら、${R.seats[nextHost(R)].name}さんが 引きつぎます`, 'small') : null));
 }
 
 /* ───────── ミニゲームの前と後 ───────── */
@@ -177,7 +194,7 @@ export function board() {
   }
   const me = B.ask && B.ask.i === m, can = B.step === 'roll' && !B.done[m], M = B.msg || { text: '', who: -1, tone: '' }, say = (t, w, tone) => el('div', { className: 'say ' + tone }, w >= 0 ? face(w) : null, txt('p', t)), k = [], timer = () => el('div', { className: 'timer' }, el('i', {}));
   if (B.ask) k.push(say(me ? B.ask.text : `${R.seats[B.ask.i].name}が 考えています…`, B.ask.i, '')); else k.push(say(M.text, M.who, M.tone));
-  const q = B.ask; if (me && q.type === 'final') k.push(el('p', { className: 'chance', textContent: gapLine(B) }), el('div', { className: 'finals' }, ...FINALS.map((f, i) => el('button', { type: 'button', className: 'btn ' + f.k, onclick: () => { play('tap'); reply(B.ask.id, i); for (const b of document.querySelectorAll('#screen .btn')) b.disabled = true; } }, el('em', {}, ruleIcon(f.k), f.k === 'festa' ? txt('small', '最大') : null, txt('i', '＋20点')), txt('b', f.n), txt('span', f.d), txt('small', '▸ ' + tip(B, f.k, m))))), timer()); else if (me) { const list = q.sub, pic = (i) => q.pals && q.pals[i] ? pal(q.pals[i]) : q.type === 'duel' && q.who[i] >= 0 ? face(q.who[i]) : null; k.push(el('div', { className: list ? 'list' : q.op.length === 2 ? 'two' : q.op.length === 4 ? 'two' : 'three' }, ...q.op.map((t, i) => pick(t, pic(i), list ? q.sub[i] : q.sub2 ? q.sub2[i] : q.pals && q.pals[i] ? PALS[q.pals[i]].d : q.type === 'duel' && q.who[i] >= 0 ? `力 ${B.pals[q.who[i]].reduce((a, k) => a + PALS[k].pow, 0)}` : '', () => { reply(B.ask.id, i); for (const b of document.querySelectorAll('#screen .btn')) b.disabled = true; }, i === 0 && B.ask.type === 'bath' || q.type === 'loot' ? 'main' : 'navy'))), timer()); }
+  const q = B.ask; if (me && q.type === 'final') k.push(el('p', { className: 'chance', textContent: gapLine(B) }), el('div', { className: 'finals' }, ...FINALS.map((f, i) => el('button', { type: 'button', className: 'btn ' + f.k, onclick: () => { play('tap'); reply(B.ask.id, i); for (const b of document.querySelectorAll('#screen .btn')) b.disabled = true; } }, el('em', {}, ruleIcon(f.k), f.k === 'festa' ? txt('small', '最大') : null, txt('i', '＋20点')), txt('b', f.n), txt('span', f.d), txt('small', '▸ ' + tip(B, f.k, m))))), timer()); else if (me) { const list = q.sub, pic = (i) => q.pals && q.pals[i] ? pal(q.pals[i]) : q.type === 'duel' && q.who[i] >= 0 ? face(q.who[i]) : null; k.push(el('div', { className: list ? 'list' : q.op.length === 2 ? 'two' : q.op.length === 4 ? 'two' : 'three' }, ...q.op.map((t, i) => pick(t, pic(i), list ? q.sub[i] : q.sub2 ? q.sub2[i] : q.pals && q.pals[i] ? PALS[q.pals[i]].d : q.type === 'duel' && q.who[i] >= 0 ? `力 ${power(B, q.who[i])}` : '', () => { reply(B.ask.id, i); for (const b of document.querySelectorAll('#screen .btn')) b.disabled = true; }, i === 0 && B.ask.type === 'bath' || q.type === 'loot' ? 'main' : 'navy'))), timer()); }
   else if (can) {
     const it = B.items[m], ok = !sel.item || ((sel.item !== 'pick' || sel.val) && (!ITEMS[sel.item].who || sel.to >= 0));
     if (it.length) k.push(el('div', { className: 'items' }, ...it.map((t, i) => el('button', { type: 'button', textContent: ITEMS[t].n, 'aria-pressed': String(sel.item === t && sel.at === i), onclick: () => { play('tap'); const same = sel.item === t && sel.at === i; Object.assign(sel, { item: same ? '' : t, at: i, val: 0, to: -1 }); board(); } }))), txt('p', sel.item ? ITEMS[sel.item].d : '道具は、振る前に1つ使えます。', 'small'));
@@ -206,7 +223,7 @@ export function finalTick() {
 export function show() {
   const R = A.R; if (!R) return; const p = R.phase, play1 = p === 'play', i = A.gm.info, d = $('#dash'); A.op = null; $('#white').style.opacity = 0; $('#caption').textContent = ''; hud(); const label = i.btnSolo && R.team && R.team[A.mine] === 0 ? i.btnSolo : i.btn || '';
   d.hidden = !play1 || !i.btn; d.firstElementChild.textContent = label; d.classList.toggle('long', label.length > 3); d.classList.toggle('wide', !i.stick); $('#choices').hidden = true; if (!play1) $('#stick').className = ''; if (p !== 'lobby') A.page = ''; if (p !== 'board') { $('#over').hidden = true; bKey = ''; }
-  if (play1) { if (screen.childElementCount) { put(); A.view.reset(); if (i.stick && !store.get('ykm-stick')) { const s = $('#stick'); s.style.left = innerWidth * 0.26 + 'px'; s.style.top = innerHeight - 84 + 'px'; s.className = 'on hint'; store.set('ykm-stick', '1'); setTimeout(() => s.classList.contains('hint') && (s.className = ''), 4200); } } if (document.activeElement) document.activeElement.blur(); }
-  else if (p === 'lobby') (A.page === 'char' ? charPage : A.page === 'pick' ? pickPage : A.page === 'map' ? mapPage : A.page === 'set' ? setPage : lobby)(); else if (p === 'ready') ready(); else if (p === 'result' && R.res) result(); else if (p === 'board') { bKey = ''; board(); } else if (p === 'final') finalTick();
+  if (play1) { if (screen.childElementCount) { put(); A.view.reset(); if (i.stick && !store.get('ykm-stick')) { const s = $('#stick'); s.style.left = innerWidth * (righty() ? 0.26 : 0.74) + 'px'; s.style.top = innerHeight - 84 + 'px'; s.className = 'on hint'; store.set('ykm-stick', '1'); setTimeout(() => s.classList.contains('hint') && (s.className = ''), 4200); } } if (document.activeElement) document.activeElement.blur(); }
+  else if (p === 'lobby') (A.page === 'char' ? charPage : A.page === 'cpu' && isHost() ? cpuPage : A.page === 'pick' ? pickPage : A.page === 'map' ? mapPage : A.page === 'set' ? setPage : lobby)(); else if (p === 'ready') ready(); else if (p === 'result' && R.res) result(); else if (p === 'board') { bKey = ''; board(); } else if (p === 'final') finalTick();
   corner();
 }

@@ -139,9 +139,9 @@ export function* run(B, act, names, resumed = false) {
     else if (k === 'y' && !again) { sfx('slide', i); say('つるっ！ 氷で 2マス先へ', i, 'odd'); B.st[i].red++; yield { t: 1 }; B.left = 2; yield* go(i); yield* land(i, true); return; }
     else if (k === 'z') { say('ドカーン！ 噴火で みんな飛ばされた！', i, 'bad'); B.boom = { id: ++B.n }; yield { t: 1.2 }; const to = mix(NODES.map((_, n) => n).filter((n) => NODES[n].k !== 'z')); for (let j = 0; j < 4; j++) B.pos[j] = to[j]; B.warp = ++B.n; yield { t: 1.8 }; }
     else if (k === 'w') {
-      sfx('lottery', i); say('くじ引き ガラガラ…', i, 'odd'); yield { t: 1.3 }; const u = Math.random(), free = Object.keys(PALS).filter((q) => !B.pals.some((a) => a.includes(q)) && !Object.values(B.wild).includes(q));
-      if (u < 0.2) { say('大当たり！ 12枚', i, 'good'); coin(i, 12); } else if (u < 0.45 && B.items[i].length < 3) { const t = pick(Object.keys(ITEMS)); B.items[i].push(t); sfx('item', i); say(`当たり！ 「${ITEMS[t].n}」をもらった`, i, 'good'); } else if (u < 0.6 && free.length && B.pals[i].length < 2) { yield* join(i, pick(free)); return; } else if (u < 0.9) { say('小当たり！ 5枚', i, 'good'); coin(i, 5); } else { say('はずれ… ちり紙のかわりに1枚', i, 'bad'); coin(i, 1); }
-      yield { t: 1.6 };
+      sfx('lottery', i); let got = false; say('くじ引き ガラガラ…', i, 'odd'); yield { t: 1.3 }; const u = Math.random(), free = Object.keys(PALS).filter((q) => !B.pals.some((a) => a.includes(q)) && !Object.values(B.wild).includes(q));
+      if (u < 0.2) { say('大当たり！ 12枚', i, 'good'); coin(i, 12); } else if (u < 0.45 && B.items[i].length < 3) { const t = pick(Object.keys(ITEMS)); B.items[i].push(t); sfx('item', i); say(`当たり！ 「${ITEMS[t].n}」をもらった`, i, 'good'); } else if (u < 0.6 && free.length && B.pals[i].length < 2) { yield* join(i, pick(free)); got = true; } else if (u < 0.9) { say('小当たり！ 5枚', i, 'good'); coin(i, 5); } else { say('はずれ… ちり紙のかわりに1枚', i, 'bad'); coin(i, 1); }
+      if (!got) yield { t: 1.6 };
     }
     else if (k === '?') { say('できごと マス！', i, 'odd'); yield { t: 0.9 }; yield* pick(EVENTS)(i); }
     const all = [0, 1, 2, 3].filter((j) => j !== i), here = all.filter((j) => B.pos[j] === B.pos[i]), to = B.call[i]; B.call[i] = -1;

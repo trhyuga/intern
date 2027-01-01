@@ -5,6 +5,8 @@ export function make(w, h, draw, rep) { const c = document.createElement('canvas
 /* 同じ模様は1枚だけ作って使い回す */
 export function tex(name, rep = [1, 1]) { const k = name + rep; if (!store.has(k)) { const [n, ...a] = name.split(':'), t = make(...DRAW[n](...a), rep); t.userData.keep = true; store.set(k, t); } return store.get(k); }
 const rand = (n) => { let s = n * 9301 + 49297; return () => (s = (s * 9301 + 49297) % 233280) / 233280; };
+/* 古いブラウザ（iOS 15 など）には roundRect が無いので補う */
+if (!CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) { const q = Math.min(Array.isArray(r) ? r[0] : r || 0, w / 2, h / 2); this.moveTo(x + q, y); this.arcTo(x + w, y, x + w, y + h, q); this.arcTo(x + w, y + h, x, y + h, q); this.arcTo(x, y + h, x, y, q); this.arcTo(x, y, x + w, y, q); this.closePath(); };
 const mix = (a, b, k) => '#' + new T.Color(a).lerp(new T.Color(b), k).getHexString();
 const speck = (g, w, h, c, n, r, seed = 1) => { const q = rand(seed); g.fillStyle = c; for (let i = 0; i < n; i++) { g.beginPath(); g.arc(q() * w, q() * h, r * (0.4 + q()), 0, 7); g.fill(); } };
 const mark = (g, x, y, s, c) => { g.strokeStyle = c; g.lineCap = 'round'; g.lineWidth = s * 0.13; for (const k of [-0.32, 0, 0.32]) { const t = k ? -0.42 : -0.6; g.beginPath(); g.moveTo(x + k * s, y + t * s); g.bezierCurveTo(x + (k + 0.16) * s, y + (t + 0.22) * s, x + (k - 0.16) * s, y + 0.0 * s, x + k * s, y + 0.2 * s); g.stroke(); } g.beginPath(); g.ellipse(x, y + 0.12 * s, 0.62 * s, 0.42 * s, 0, 0.35, Math.PI - 0.35); g.stroke(); };

@@ -12,7 +12,7 @@ import { CHARS, portraits } from './chars.js';
 import { palPics } from './pals.js';
 import { HostNet, GuestNet } from './net.js';
 import { play, unlock, music, sleep, duck, warm, whenMute, isOff } from './sound.js';
-import { $, el, session, last, cleanName, setText, kick, toast, logGame, logFinal } from './ui.js';
+import { $, el, session, last, mark, once, cleanName, setText, kick, toast, logGame, logFinal } from './ui.js';
 import { tex } from './tex.js';
 import * as P from './pages.js';
 
@@ -59,9 +59,9 @@ function readInput() {
 function newRound() { Object.assign(ctl, { c: 0, v: 0, beat: -1 }); usedTaps = ctl.taps; usedC = 0; local = 0; }
 
 /* ───────── 親（部屋主） ───────── */
-const emptySeat = (i) => ({ i, ch: i, coins: 0, cpu: true, name: '', token: '', id: '', link: null, up: true, ready: true, taps: 0, inp: { x: 0, z: 0, c: 0, v: 0 }, d: null, cl: null, cs: 0, want: 0, ack: 0, last: 0, gone: 0 });
+const emptySeat = (i) => ({ i, ch: i, coins: 0, cpu: true, lv: null, name: '', token: '', id: '', link: null, up: true, ready: true, taps: 0, inp: { x: 0, z: 0, c: 0, v: 0 }, d: null, cl: null, cs: 0, want: 0, ack: 0, last: 0, gone: 0 });
 export function startHost(m, name) {
-  A.mode = m; A.name = name; seats = [0, 1, 2, 3].map(emptySeat); Object.assign(seats[0], { cpu: false, name, token, id: token.slice(0, 6) });
+  A.mode = m; A.name = name; seats = [0, 1, 2, 3].map(emptySeat); Object.assign(seats[0], { cpu: false, name, token, id: mark(token) });
   A.mine = 0; A.B = null; gen = null; A.R = { phase: 'lobby', kind: 'board', level: 1, map: 0, short: true, laps: 6, len: 5, code: A.code, gen: 0, host: 0, owner: 0, res: null, signal: true, game: 'sumo', no: 0, total: 0, round: 0, log: [] }; publish();
 }
 let keepAt = 0, keepT = 0;
@@ -71,7 +71,7 @@ function keep(now) {
 }
 /* 全員に今の部屋の様子を配り、自分の画面も作り直す */
 export function publish() {
-  const R = A.R; R.seats = seats.map((s) => ({ cpu: s.cpu, ch: s.ch, name: s.cpu ? CHARS[s.ch].name : s.name, up: s.up, ready: s.ready, coins: s.coins, id: s.id })); R.b = A.B;
+  const R = A.R; R.seats = seats.map((s) => ({ cpu: s.cpu, lv: s.lv, ch: s.ch, name: s.cpu ? CHARS[s.ch].name : s.name, up: s.up, ready: s.ready, coins: s.coins, id: s.id })); R.b = A.B;
   for (const s of seats) if (s.link) s.link.send({ k: 'room', you: s.i, r: R }); P.show(); keep();
 }
 const tell = (d) => { for (const s of seats) if (s.link) s.link.send(d); };
@@ -82,10 +82,10 @@ function onLink(l) {
     if (!s) {
       if (d.k === 'ask') { l.send({ k: 'ask', n: seats.filter((x) => x.link).length }); return; }
       if (d.k !== 'hello' || typeof d.token !== 'string' || !R) return; clearTimeout(to); const t = d.token.slice(0, 40);
-      s = seats.find((x) => !x.cpu && x.i !== A.mine && (x.token ? x.token === t : x.id === t.slice(0, 6))) || seats.find((x) => x.cpu);
+      s = seats.find((x) => !x.cpu && x.i !== A.mine && (x.token ? x.token === t : x.id === mark(t))) || seats.find((x) => x.cpu);
       if (!s) { l.send({ k: 'full' }); setTimeout(() => l.close(), 1000); return; }
       if (s.link) { const o = s.link; o.onClose = null; o.onMsg = null; o.send({ k: 'moved' }); setTimeout(() => o.close(), 300); } const back = !s.cpu;
-      Object.assign(s, { cpu: false, name: cleanName(d.name) || 'ゲスト', token: t, id: t.slice(0, 6), link: l, up: true, d: null, cl: null, cs: 0, seq: 0, want: 0, last: performance.now(), ready: back && s.ready && R.phase === 'ready', gone: 0 });
+      Object.assign(s, { cpu: false, name: cleanName(d.name) || 'ゲスト', token: t, id: mark(t), link: l, up: true, d: null, cl: null, cs: 0, seq: 0, want: 0, last: performance.now(), ready: back && s.ready && R.phase === 'ready', gone: 0 });
       publish(); return;
     }
     if (d.k === 'i') {                              // 操作
@@ -99,18 +99,24 @@ function onLink(l) {
   };
   l.onClose = () => { clearTimeout(to); const s = seats.find((x) => x.link === l); if (s) { s.link = null; s.up = false; s.gone = performance.now(); publish(); checkReady(); } };
 }
-function leave(s) { const l = s.link; Object.assign(s, emptySeat(s.i), { ch: s.ch, coins: s.coins }); if (l) { l.onClose = null; l.close(); } publish(); checkReady(); }
+function leave(s) { const l = s.link; if (s.i === A.R.owner) A.R.owner = -1; Object.assign(s, emptySeat(s.i), { ch: s.ch, coins: s.coins }); if (l) { l.onClose = null; l.close(); } publish(); checkReady(); }
 /* キャラを選ぶ。ほかの人が使っていれば断り、CPUが使っていれば入れかえる */
-function changeChar(s, c) { if (A.R.phase !== 'lobby' || !CHARS[c]) return; const o = seats.find((x) => x.ch === c); if (o === s || (o && !o.cpu)) return; if (o) o.ch = s.ch; s.ch = c; publish(); }
+function changeChar(s, c) { if (A.R.phase !== 'lobby' || !Number.isInteger(c) || !CHARS[c]) return; const o = seats.find((x) => x.ch === c); if (o === s || (o && !o.cpu)) return; if (o) o.ch = s.ch; s.ch = c; publish(); }
 export function setReady() { if (isHost()) { seats[A.mine].ready = true; publish(); checkReady(); } else if (A.net.link) A.net.link.send({ k: 'ready' }); }
 export function pickChar(c) { if (isHost()) changeChar(seats[A.mine], c); else if (A.net.link) A.net.link.send({ k: 'char', c }); }
 
+/* CPUの相手を選ぶ。i: 席 c: キャラ（ほかのCPUが使っていれば入れかわる） */
+export function pickCpu(i, c) { if (isHost() && seats[i].cpu) changeChar(seats[i], c); }
+export function cpuLevel(i, v) { if (!isHost() || !seats[i].cpu) return; seats[i].lv = v; publish(); }
+export function shuffleCpu() { if (!isHost() || A.R.phase !== 'lobby') return; const free = CHARS.map((_, c) => c).filter((c) => !seats.some((s) => !s.cpu && s.ch === c)); for (const s of seats) if (s.cpu) s.ch = free.splice(Math.floor(Math.random() * free.length), 1)[0]; publish(); }
+/* CPUごとの強さ。決めていなければ、みんな共通の強さ */
+export const levelOf = (i) => { const s = A.R.seats[i]; return s.cpu && s.lv !== null && s.lv !== undefined ? s.lv : A.R.level; };
 /* CPUの性格。抜けた人の代わりをするときは、ふつうの性格で動かす */
 const persona = (s) => (s.cpu ? PERSONA[s.ch] : PLAIN);
 
 /* ゲームの流れ */
 const names = (i) => A.R.seats[i].name;
-function begin(run, list) { Object.assign(A.R, { run, list, total: list.length, no: 0, solos: [], log: [], save: null, st: [0, 1, 2, 3].map(() => ({ win: 0, fall: 0, hit: 0 })) }); seats.forEach((s) => { s.coins = 0; }); }
+function begin(run, list) { Object.assign(A.R, { run, list, key: Math.random().toString(36).slice(2, 9), total: list.length, no: 0, solos: [], log: [], save: null, st: [0, 1, 2, 3].map(() => ({ win: 0, fall: 0, hit: 0 })) }); seats.forEach((s) => { s.coins = 0; }); }
 export function startSeries(list, run = 'series') { A.B = null; gen = null; begin(run, list); nextGame(); }
 export function startBoard() { begin('board', A.R.short ? shortlist() : lastSolo(playlist(A.R.laps))); A.B = BD.create(A.R.short ? BD.SHORT.turns : A.R.laps, A.R.map < 0 ? Math.floor(Math.random() * BD.MAPS.length) : A.R.map, A.R.short); act = { roll: [], ans: null }; gen = BD.run(A.B, act, names); setPhase('board'); boardNext(); }
 /* すごろくの最後は宝船がかかるので、組に分かれないゲームにする */
@@ -124,7 +130,7 @@ export function advance() { const R = A.R; if (R.phase !== 'result') return; if 
 /* すべて終わり。表彰の中身を決める */
 function finish() {
   const R = A.R, B = A.B, board = R.run === 'board', score = board ? [0, 1, 2, 3].map((i) => BD.score(B, i)) : seats.map((s) => s.coins), aw = BD.awards(board ? B : { st: R.st.map((s) => ({ ...s, step: 0, red: 0, duel: 0 })) }); const base = score.slice(); if (board) aw.forEach((a) => a.who.forEach((i) => { score[i] += 10; }));
-  const rank = K.rankBy(score); R.fin = { id: R.round + '-' + R.total, board, aw, base, score, rank, order: [0, 1, 2, 3].sort((a, b) => rank[a] - rank[b]), stamps: board ? B.stamps.map((s) => s.reduce((a, b) => a + b, 0)) : null, pals: board ? B.pals.map((p) => p.slice()) : null, bonus: board ? B.bonus.slice() : null, coins: board ? B.coins.slice() : null }; gen = null; wait = null; setPhase('final');
+  const rank = K.rankBy(score); R.fin = { id: R.key + '-' + R.round, board, aw, base, score, rank, order: [0, 1, 2, 3].sort((a, b) => rank[a] - rank[b]), stamps: board ? B.stamps.map((s) => s.reduce((a, b) => a + b, 0)) : null, pals: board ? B.pals.map((p) => p.slice()) : null, bonus: board ? B.bonus.slice() : null, coins: board ? B.coins.slice() : null }; gen = null; wait = null; setPhase('final');
 }
 export function toLobby() { A.B = null; gen = null; wait = null; setPhase('lobby'); }
 function setPhase(p) {
@@ -154,10 +160,10 @@ export function reply(id, c) { if (isHost()) answer(A.mine, id, c); else if (A.n
 function boardTick(dt) {
   if (!gen || !wait) return; const B = A.B, auto = (s) => s.cpu || !s.up;
   if (wait.t !== undefined) { if ((wait.t -= dt * (B.short ? BD.SHORT.speed : 1)) <= 0) boardNext(); }
-  else if (wait.roll !== undefined) { const was = wait.roll; wait.roll -= dt; seats.forEach((s) => { if (!B.done[s.i] && ((auto(s) && (act.at[s.i] -= dt) <= 0) || wait.roll <= 0)) choose(s.i, auto(s) ? AI.roll(B, s.i, A.R.level, persona(s)) : {}); }); if (was && B.done.every(Boolean)) boardNext(); }
-  else if (wait.tune !== undefined) { const N = B.tn; wait.tune -= dt; seats.forEach((s) => { if (!N.ok[s.i] && auto(s) && (act.at[s.i] -= dt * 1.6) <= 0) answer(s.i, N.id, AI.tune(B, s.i, A.R.level, persona(s))); }); if (N.ok.every(Boolean) || wait.tune <= 0) boardNext(); }
-  else if (wait.fight !== undefined) { const F = B.fight; wait.fight -= dt; F.w.forEach((i, k) => { if (!F.ok[k] && auto(seats[i]) && (act.at[i] -= dt) <= 0) answer(i, F.id, AI.move(B, i, F.w[1 - k], A.R.level, persona(seats[i]))); }); if (F.ok[0] && F.ok[1] || wait.fight <= 0) boardNext(); }
-  else if (wait.ask !== undefined) { wait.ask -= dt; const s = seats[B.ask.i]; if (auto(s) && act.ans === null && (act.at[0] -= dt) <= 0) act.ans = AI.answer(B, s.i, B.ask, A.R.level, persona(s)); if (act.ans !== null || wait.ask <= 0) boardNext(); }
+  else if (wait.roll !== undefined) { const was = wait.roll; wait.roll -= dt; seats.forEach((s) => { if (!B.done[s.i] && ((auto(s) && (act.at[s.i] -= dt) <= 0) || wait.roll <= 0)) choose(s.i, auto(s) ? AI.roll(B, s.i, levelOf(s.i), persona(s)) : {}); }); if (was && B.done.every(Boolean)) boardNext(); }
+  else if (wait.tune !== undefined) { const N = B.tn; wait.tune -= dt; seats.forEach((s) => { if (!N.ok[s.i] && auto(s) && (act.at[s.i] -= dt * 1.6) <= 0) answer(s.i, N.id, AI.tune(B, s.i, levelOf(s.i), persona(s))); }); if (N.ok.every(Boolean) || wait.tune <= 0) boardNext(); }
+  else if (wait.fight !== undefined) { const F = B.fight; wait.fight -= dt; F.w.forEach((i, k) => { if (!F.ok[k] && auto(seats[i]) && (act.at[i] -= dt) <= 0) answer(i, F.id, AI.move(B, i, F.w[1 - k], levelOf(i), persona(seats[i]))); }); if (F.ok[0] && F.ok[1] || wait.fight <= 0) boardNext(); }
+  else if (wait.ask !== undefined) { wait.ask -= dt; const s = seats[B.ask.i]; if (auto(s) && act.ans === null && (act.at[0] -= dt) <= 0) act.ans = AI.answer(B, s.i, B.ask, levelOf(s.i), persona(s)); if (act.ans !== null || wait.ask <= 0) boardNext(); }
 }
 /* スタンプ */
 /* バトルの図の中に出すひとこと */
@@ -178,7 +184,7 @@ function hostTick(dt, now) {
     while (acc >= K.DT && !S.over) {
       acc -= K.DT; const own = readInput(); if (A.gm.sum) { own.c = ctl.c - usedC; usedC = ctl.c; }
       const inputs = seats.map((s) => {
-        if (s.i === A.mine) return own; s.ack++; if (s.cpu || !s.up || now - s.last > 1500) return A.gm.ai(S, s.i, R.level, mems[s.i]);   // 連絡が途切れた人はCPUが代わる
+        if (s.i === A.mine) return own; s.ack++; if (s.cpu || !s.up || now - s.last > 1500) return A.gm.ai(S, s.i, levelOf(s.i), mems[s.i]);   // 連絡が途切れた人はCPUが代わる
         const p = S.p[s.i], dash = s.want > 0, n = s.taps; s.taps = 0; if (dash) s.want = p.cd <= 0 && p.stun <= 0 && p.y <= 0 ? 0 : s.want - 1; const c = A.gm.sum ? Math.min(3, s.cs) : s.inp.c; if (A.gm.sum) s.cs -= c; return { ...s.inp, c, dash, n };
       }); A.gm.step(S, inputs);
     }
@@ -212,7 +218,7 @@ function fromHost(d) {
     g.buf.push({ at: now, s: st }); if (g.buf.length > 40) g.buf.shift(); const off = st.time - now; g.off = g.off === null || Math.abs(off - g.off) > 0.3 ? off : g.off + (off - g.off) * 0.08; correct(st.p[A.mine], d.a);
   } else if (d.k === 'b' && d.b) { A.B = d.b; if (R) { R.b = d.b; A.bAt = performance.now(); P.board(); } } else if (d.k === 'emo') bubble(d.i, d.e);
   else if (d.k === 'full') { stopAll(); P.msgCard('満員です', 'この部屋には、もう4人います。', 'もどる', P.title); }
-  else if (d.k === 'end') { if (A.net.link) { A.net.link.onClose = null; A.net.link.close(); } if (R) { R.seats[R.host].left = !d.keep; } lostHost(d.keep ? 4 : 0.2); }
+  else if (d.k === 'end') { if (A.net.link) { A.net.link.onClose = null; A.net.link.close(); } if (R) { R.seats[R.host].left = !d.keep; } lostHost(d.keep ? 4 : 0.2, d.keep ? 0 : 1); }
 }
 /* 親から届いた自分の位置を起点に、まだ届いていない操作をやり直して今の位置を出す */
 function correct(p, ack) {
@@ -230,14 +236,14 @@ async function lostHost(after = A.R && A.R.phase === 'lobby' ? 30 : 12, up = 0, 
 }
 async function takeOver(my) {
   const R = A.R; if (A.net !== my || !g.lost || !R) return; const h = new HostNet();
-  try { await h.open(onLink, signal(h), { code: A.code, gen: R.gen + 1 }); } catch (e) { h.stop(); return; }     // 先にほかの人が引きついだら、そちらにつながるのを待つ
+  try { await h.open(onLink, signal(h), { code: A.code, gen: R.gen + 1 }); } catch (e) { h.stop(); setTimeout(() => takeOver(my), e.message === 'unavailable-id' ? 6000 : 3000); return; }     // 電波が無ければ、もどるまで試す。先にほかの人が引きついだら、そちらにつながる
   if (A.net !== my || !g.lost) { h.stop(); return; }
   g.lost = false; A.net = h; A.mode = 'host'; my.stop(); R.gen++; assume(); toast('部屋主を引きつぎました');
 }
 /* 手元の控えから、部屋主として続きを始める */
 function assume() {
-  const R = A.R, now = performance.now(); A.back = false; loneAt = now; R.back = false;
-  seats = R.seats.map((s, i) => (s.cpu || s.left ? { ...emptySeat(i), ch: s.ch, coins: s.coins } : { ...emptySeat(i), cpu: false, ch: s.ch, name: s.name, coins: s.coins, id: s.id, up: i === A.mine, ready: s.ready, token: i === A.mine ? token : '', gone: now }));
+  const R = A.R, now = performance.now(); A.back = false; loneAt = now; R.back = false; if (R.owner >= 0 && (R.seats[R.owner].cpu || R.seats[R.owner].left)) R.owner = -1;
+  seats = R.seats.map((s, i) => (s.cpu || s.left ? { ...emptySeat(i), ch: s.ch, lv: s.left ? null : s.lv ?? null, coins: s.coins } : { ...emptySeat(i), cpu: false, ch: s.ch, name: s.name, coins: s.coins, id: s.id, up: i === A.mine, ready: s.ready, token: i === A.mine ? token : '', gone: now }));
   Object.assign(R, { host: A.mine, paused: false, signal: true }); act = { roll: [], ans: null }; gen = null; wait = null; left = 20; A.gm = byId(R.game);
   if (R.phase === 'ready' || R.phase === 'play') { deal({ team: R.team, solo: R.team ? R.team.indexOf(0) : 0 }); setPhase('ready'); }
   else if (R.phase === 'board') { if (R.save) A.B = JSON.parse(R.save); gen = BD.run(A.B, act, names, !!R.save); publish(); boardNext(); } else publish();
@@ -348,7 +354,7 @@ const RAM = ['sumo', 'boss', 'noren', 'zabuton', 'paint'];      // 体当たり�
 /* 音と、得点などの飛び出す文字 */
 function onEvent(n, i, v) {
   const R = A.R, p = R && R.phase; if (!p || p === 'ready') return;
-  if (p === 'play') { if (n === 'coin' || n === 'lose') { if (A.gm.info.id !== 'tug' && v && A.gm.info.id !== 'stop' && A.gm.info.id !== 'daruma') pop(i, (v > 0 ? '＋' : '−') + Math.abs(v), v > 0 ? '' : 'bad'); if (i === A.mine) play(n); return; } if (n === 'dash') { if (i === A.mine && A.gm.info.stick) play(A.gm.info.btn === 'ジャンプ' && !(S && R.solo) ? 'jump' : A.gm.info.id === 'shoot' ? 'squirt' : 'dash'); return; } play(n === 'hit' && RAM.includes(A.gm.info.id) ? 'charge' : n, i === A.mine ? 1 : 0.55); return; }
+  if (p === 'play') { if (n === 'coin' || n === 'lose') { if (A.gm.info.id !== 'tug' && v && A.gm.info.id !== 'stop' && A.gm.info.id !== 'daruma') pop(i, (v > 0 ? '＋' : '−') + Math.abs(v), v > 0 ? '' : 'bad'); if (i === A.mine) play(n); return; } if (n === 'dash') { if (i === A.mine && A.gm.info.stick) play(A.gm.info.btn === 'ジャンプ' && !(A.gm.info.team === '1v3' && R.team && R.team[A.mine] === 0) ? 'jump' : A.gm.info.id === 'shoot' ? 'squirt' : 'dash'); return; } play(n === 'hit' && RAM.includes(A.gm.info.id) ? 'charge' : n, i === A.mine ? 1 : 0.55); return; }
   if ((n === 'hit' || n === 'step') && i === undefined) return; if (n === 'coin' || n === 'lose') pop(i, (v > 0 ? '＋' : '−') + Math.abs(v) + '枚', v > 0 ? '' : 'bad'); play(n === 'boom' ? 'volcano' : n, i === undefined || i === A.mine || n === 'stamp' ? 1 : 0.6); if (n === 'stamp') duck(); if (n === 'boom') duck(1.3);
 }
 function demoState(dt) {
@@ -372,7 +378,7 @@ function frame(now) {
   let big = ''; if (banner) { if (clock > banner.until) banner = null; else big = banner.t; }
   if (play1) {
     const n = Math.ceil(h), me = st.p[A.mine], time = gm.limit - st.time, hide = gm.hideClock || h > 0; if (n > 0) big = String(n); else if (st.over) big = 'そこまで！'; else if (gm.center) big = gm.center(st, local, A.mine); else if (st.time < 0.8) big = 'はじめ！'; else if (me && me.out && st.time - me.out < 1.6) big = 'アウト！'; else if (gm.info.id === 'sumo' && st.time > 11.2 && st.time < 12.6) big = 'ふたが縮む！';
-    if (n !== lastCount) { if (n > 0) play('count'); else if (lastCount > 0) play('go'); lastCount = n; } if (st.over && lastLog !== 'o' + R.round) { lastLog = 'o' + R.round; play('over'); }
+    if (n !== lastCount) { if (n > 0) play('count'); else if (lastCount > 0) play('go'); lastCount = n; } if (st.over && lastLog !== 'o' + R.key + R.round) { lastLog = 'o' + R.key + R.round; play('over'); }
     const cl = $('#clock'), t = Math.max(0, Math.ceil(time)), ten = !hide && t <= 10 && !st.over, five = ten && t <= 5; if (cl) { const ck = gm.clock && gm.clock(st.time), s = gm.hideClock ? (gm.info.id === 'stop' ? '？' : '♨') : ck ? (ck.includes('延長') ? '延長' : String(t)) : String(Math.min(t, gm.limit)); setText(cl, s); cl.classList.toggle('ten', ten && !five); if (five && t > 0 && t !== lastTick) play('count', 0.75); lastTick = five ? t : -1; if (five && !cl.classList.contains('five')) cl.classList.add('five'); if (!five) cl.classList.remove('five'); } const bar = $('#bar i'); bar.style.transform = `scaleX(${gm.hideClock ? 1 : Math.max(0, Math.min(1, time / gm.limit))})`; bar.className = five ? 'five' : ten ? 'ten' : '';
     if (me && h <= 0 && !st.over) { if (gm.info.id === 'paint' && Math.hypot(me.vx, me.vz) > 1) play('paint'); if (myY > 0.3 && !(me.y > 0.06) && !me.out) play('land'); myY = me.y || 0; if (gm.info.id === 'bomb') { if (held >= 0 && view.holder !== held && st.p[held] && !st.p[held].out) play('pass', view.holder === A.mine || held === A.mine ? 1 : 0.6); held = view.holder; } }
     P.chipValues(st); const d = $('#dash'); d.style.setProperty('--cd', me && gm.info.btn === 'ドン！' ? Math.min(1, me.cd / 1.15) : 0); d.classList.toggle('off', !me || !!me.out || (gm.info.id === 'stop' && !!me.f)); choices(st, h);
@@ -408,8 +414,8 @@ function boardFx() {
 }
 /* 結果を、この端末の記録帳に1回だけ残す */
 export function log() {
-  const R = A.R; if (R.phase === 'result' && lastLog !== 'r' + R.round) { lastLog = 'r' + R.round; play(R.res[A.mine] === 1 ? 'win' : 'lost'); duck(1); { const c = [0, 1, 2, 3].filter((i) => R.seats[i].cpu && !R.res.every((r) => r === 1)), i = c[R.round % c.length]; if (c.length) setTimeout(() => A.R === R && R.phase === 'result' && talk(i, R.res[i] === 1 ? 'win' : 'lose', R.round, 1500), 700); } logGame(R.game, R.res[A.mine], R.res.every((r) => r === 1), R.pts[A.mine], R.solo[A.mine], R.seats.filter((s) => !s.cpu).length); }
-  if (R.phase === 'final' && lastLog !== 'f' + R.fin.id) { lastLog = 'f' + R.fin.id; logFinal(R.fin.board, R.fin.rank[A.mine], R.fin.stamps ? R.fin.stamps[A.mine] : 0); }
+  const R = A.R; if (R.phase === 'result' && lastLog !== 'r' + R.key + R.round) { lastLog = 'r' + R.key + R.round; play(R.res[A.mine] === 1 ? 'win' : 'lost'); duck(1); { const c = [0, 1, 2, 3].filter((i) => R.seats[i].cpu && !R.res.every((r) => r === 1)), i = c[R.round % c.length]; if (c.length) setTimeout(() => A.R === R && R.phase === 'result' && talk(i, R.res[i] === 1 ? 'win' : 'lose', R.round, 1500), 700); } if (once(`r${R.key}${R.round}.${A.mine}`)) logGame(R.game, R.res[A.mine], R.res.every((r) => r === 1), R.pts[A.mine], R.solo[A.mine], R.seats.filter((s) => !s.cpu).length); }
+  if (R.phase === 'final' && lastLog !== 'f' + R.fin.id) { lastLog = 'f' + R.fin.id; if (once(`f${R.fin.id}.${A.mine}`)) logFinal(R.fin.board, R.fin.rank[A.mine], R.fin.stamps ? R.fin.stamps[A.mine] : 0); }
 }
 
 /* ───────── 端末まわり ───────── */
