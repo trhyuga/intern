@@ -2,8 +2,9 @@
 import { sumo, boss, sweep } from './sumo.js';
 import { coins, tiles, paint, bomb, hockey, daruma } from './field.js';
 import { stop, mash, count } from './quick.js';
+import { noren, zabuton, tug, shoot } from './more.js';
 import { shuffle } from './kit.js';
-export const GAMES = [sumo, coins, tiles, stop, paint, bomb, sweep, daruma, mash, count, hockey, boss];
+export const GAMES = [sumo, coins, tiles, stop, paint, bomb, sweep, daruma, mash, count, noren, zabuton, hockey, tug, boss, shoot];
 export const byId = (id) => GAMES.find((g) => g.info.id === id) || sumo;
 /* 組み分け。1対3の1人役は last（前回までに1人役をした席）を避ける */
 export function teamsFor(g, soloed = []) {

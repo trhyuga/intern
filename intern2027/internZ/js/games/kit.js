@@ -2,13 +2,13 @@
 
    ゲーム1本の形：
      info   … id, name, rule, tips, btn（ボタンの文字。無ければ null）, stick, team（'2v2' | '1v3'）, arena
-     create(opt) → s   s = { time, over, p:[4人], ex:{画面に必要なもの} }。「_」で始まるものは参加者に送らない
+     create(opt) → s   s = { time, over, p:[4人], ex:{変わっていくもの}, fix:{始まる前に決まるもの。1回だけ送る} }。「_」で始まるものは参加者に送らない
      step(s, inputs)   1/60秒進める。input = { x, z, dash, n:連打数, c:選んだ答え, v:自分の端末で測った秒 }
      move(p, inp, dt)  1人ぶんの動き。参加者の端末の先読みでも使う
      ai(s, i, level, m), ranks(s), note(s, i) … 結果に添える文字 */
 export const DT = 1 / 60;
 export const BODY = 0.7;
-export const BOX = [4.9, 5.6];                // 四角い床の半分の幅と奥行き
+export const BOX = [4.9, 7];                // 四角い床の半分の幅と奥行き
 export const NONE = { x: 0, z: 0, dash: false, n: 0, c: 0, v: 0 };
 export const rnd = (a, b) => a + Math.random() * (b - a);
 export const pickOne = (a) => a[Math.floor(Math.random() * a.length)];
@@ -20,7 +20,7 @@ export const player = (x, z) => ({ x, z, y: 0, vx: 0, vz: 0, vy: 0, dir: Math.at
 export const SPOTS = [[-1, 1], [1, 1], [1, -1], [-1, -1]];
 export const four = (k, kz = k) => SPOTS.map(([x, z]) => player(x * k, z * kz));
 export const row = (z = 0) => [-3.6, -1.2, 1.2, 3.6].map((x) => Object.assign(player(x, z), { dir: 0 }));
-export const base = (p, ex = {}) => ({ time: 0, over: false, p, ex });
+export const base = (p, ex = {}, fix = {}) => ({ time: 0, over: false, p, ex, fix });
 
 const DASH_V = 11, DASH_T = 0.2, DASH_CD = 1.15;
 export const JUMP = 7.4, GRAV = 20;
@@ -85,10 +85,10 @@ export function thinker(m, level, plan) {
 const KEYS = ['x', 'z', 'y', 'vx', 'vz', 'vy', 'dir', 'dash', 'cd', 'stun', 'out', 'hits', 'dashes', 'pts', 'f'];
 const r3 = (v) => Math.round(v * 1000) / 1000;
 export const pack = (s) => [r3(s.time), s.over ? 1 : 0, ...s.p.map((p) => KEYS.map((k) => r3(p[k]))), s.ex];
-export const unpack = (a) => ({ time: a[0], over: !!a[1], p: a.slice(2, 6).map((v) => Object.fromEntries(KEYS.map((k, i) => [k, +v[i] || 0]))), ex: a[6] || {} });
+export const unpack = (a, fix = {}) => ({ fix, time: a[0], over: !!a[1], p: a.slice(2, 6).map((v) => Object.fromEntries(KEYS.map((k, i) => [k, +v[i] || 0]))), ex: a[6] || {} });
 export function blend(a, b, k) {
   return {
-    time: a.time + (b.time - a.time) * k, over: b.over, ex: { ...(k < 0.5 ? a : b).ex, ...(a.ex.b && b.ex.b ? { b: a.ex.b.map((v, i) => v + (b.ex.b[i] - v) * k) } : {}) },   // ex.b は動く玉の位置
+    fix: b.fix, time: a.time + (b.time - a.time) * k, over: b.over, ex: { ...(k < 0.5 ? a : b).ex, ...(a.ex.b && b.ex.b ? { b: a.ex.b.map((v, i) => v + (b.ex.b[i] - v) * k) } : {}) },   // ex.b は動く玉の位置
     p: a.p.map((p, i) => { const q = b.p[i]; let d = q.dir - p.dir; d = Math.atan2(Math.sin(d), Math.cos(d)); return { ...(k < 0.5 ? p : q), x: p.x + (q.x - p.x) * k, z: p.z + (q.z - p.z) * k, y: p.y + (q.y - p.y) * k, dir: p.dir + d * k }; }),
   };
 }

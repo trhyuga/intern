@@ -1,96 +1,137 @@
-/* ゲームごとの道具の見た目。VIEWS[id](stage) → { group, update(st, dt, c, now), lift?(i) } */
+/* ゲームや場面ごとの、動く道具の見た目。VIEWS[id](stage) → { group, update(st, dt, c, now), move?(i, st) → キャラの位置や身ぶりの足し分 } */
 import * as T from '../lib/three.module.js';
-import { canvasTex } from './stage.js';
+import { G, Bake, vmat } from './geo.js';
+import { tex } from './tex.js';
+import { boardView } from './boardview.js';
 import { sweep } from './games/sumo.js';
 import { coins, tiles, paint, hockey, daruma } from './games/field.js';
 import { count } from './games/quick.js';
+import { noren, zabuton, tug, shoot, COLORS } from './games/more.js';
 
-const std = (color, o = {}) => new T.MeshStandardMaterial({ color, roughness: 0.6, ...o });
+const PI = Math.PI, std = (color, o = {}) => new T.MeshStandardMaterial({ color, roughness: 0.6, ...o }), glow = (color, o = {}) => new T.MeshBasicMaterial({ color, transparent: true, depthWrite: false, ...o });
 const mesh = (geo, mat, x = 0, y = 0, z = 0) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); return m; };
-const shade = (m) => { m.castShadow = true; return m; };
+const shade = (m) => { m.castShadow = true; return m; }, bake = (f, mat) => { const b = new Bake(); f(b); return b.mesh(mat || vmat(0.55)); };
+const floor = (geo, mat, x = 0, y = 0.02, z = 0) => { const m = mesh(geo, mat, x, y, z); m.rotation.x = -PI / 2; return m; };
 /* 番号ごとに物を出し入れする */
 function pool(group, make) {
   const live = new Map();
-  return (list, key, place) => {
-    const seen = new Set(); for (const it of list) { const k = key(it); seen.add(k); let m = live.get(k); if (!m) { m = make(it); live.set(k, m); group.add(m); } place(m, it); }
-    for (const [k, m] of live) if (!seen.has(k)) { group.remove(m); live.delete(k); }
-  };
+  return (list, key, place) => { const seen = new Set(); for (const it of list) { const k = key(it); seen.add(k); let m = live.get(k); if (!m) { m = make(it); live.set(k, m); group.add(m); m.userData.born = true; } place(m, it); m.userData.born = false; } for (const [k, m] of live) if (!seen.has(k)) { group.remove(m); live.delete(k); } };
 }
-const strip = (w, d, color, z, y = 0.02) => { const m = mesh(new T.PlaneGeometry(w, d), new T.MeshBasicMaterial({ color, transparent: true, opacity: 0.85 }), 0, y, z); m.rotation.x = -Math.PI / 2; return m; };
+const COLORS4 = ['#ffd23e', '#ee6f78', '#57c7d4', '#ffffff'];
 
 export const VIEWS = {
   sweep() {
-    const group = new T.Group(), bar = new T.Group(); group.add(bar);
-    group.add(shade(mesh(new T.CylinderGeometry(0.5, 0.6, 1.5, 24), std('#cf3f2e'), 0, 0.75, 0)), shade(mesh(new T.SphereGeometry(0.42, 20, 14), std('#ffd23e'), 0, 1.6, 0)));
-    const stick = shade(mesh(new T.CylinderGeometry(0.12, 0.12, 10.4, 12), std('#e8c88d'), 0, 0.42, 0)); stick.rotation.x = Math.PI / 2; bar.add(stick);
-    for (const s of [-1, 1]) { bar.add(shade(mesh(new T.BoxGeometry(0.42, 0.2, 2.6), std('#2c5291'), 0, 0.38, s * 3.7)), shade(mesh(new T.BoxGeometry(0.36, 0.28, 2.5), std('#fff3d0', { roughness: 1 }), 0, 0.15, s * 3.7))); }
+    const group = new T.Group(), bar = new T.Group(); group.add(bar, bake((b) => b.add(G.cyl(0.5, 0.66, 1.3, 24), '#3c3541', { y: 0.65 }).add(G.cyl(0.53, 0.53, 0.2, 24), '#ffd45d', { y: 1 }).add(G.ball(16), '#ffd45d', { y: 1.5, s: 0.4 })));
+    bar.add(bake((b) => { for (const s of [-1, 1]) { for (let q = 0; q < 6; q++) b.add(G.cyl(0.13, 0.13, 0.36, 12), q % 2 ? '#22365c' : '#ffd45d', { y: 0.44, z: s * (0.7 + q * 0.36), rx: PI / 2 }); b.add(G.box(0.44, 0.22, 2.7), '#356b8f', { y: 0.42, z: s * 3.95 }); for (let q = 0; q < 9; q++) b.add(G.box(0.36, 0.32, 0.24), q % 2 ? '#fff3d0' : '#f1dca6', { y: 0.16, z: s * (2.8 + q * 0.29) }); } }));
+    for (const s of [0, PI]) { const m = floor(new T.RingGeometry(1.2, 5.25, 20, 1, -PI / 2 + s, 0.42), glow('#e94332', { opacity: 0.2 }), 0, 0.014, 0), h = new T.Group(); h.add(m); bar.add(h); }
     return { group, update(st, dt, c, now) { bar.rotation.y = sweep.angle(now); } };
   },
-  coins() {
-    const group = new T.Group(), disc = new T.CylinderGeometry(0.36, 0.36, 0.1, 24), big = new T.CylinderGeometry(0.58, 0.58, 0.14, 28), hole = new T.BoxGeometry(0.2, 0.12, 0.2), spot = new T.CircleGeometry(1, 28), rock = new T.DodecahedronGeometry(0.62, 0);
-    const silver = std('#cfd6dc', { metalness: 0.5, roughness: 0.3 }), gold = std('#ffc62e', { metalness: 0.4, roughness: 0.3 }), dark = std('#7a5a22'), stone = std('#5b3a34', { emissive: '#d2351c', emissiveIntensity: 0.75 });
+  coins(stage) {
+    const group = new T.Group(), silver = std('#e3e9ee', { metalness: 0.35, roughness: 0.3, emissive: '#8b98a5', emissiveIntensity: 0.3 }), gold = std('#ffcc33', { metalness: 0.3, roughness: 0.3, emissive: '#c98700', emissiveIntensity: 0.35 }), dark = std('#4a5560'), stone = std('#5b3a34', { emissive: '#e0391c', emissiveIntensity: 0.9 }), disc = G.cyl(0.4, 0.4, 0.12, 24), big = G.cyl(0.64, 0.64, 0.17, 28), warn = tex('danger'), C = new T.CircleGeometry(1, 30);
     const put = pool(group, ([, k]) => {
-      const g = new T.Group(), b = new T.Group(); g.add(b); g.userData.b = b;
-      if (k === 2) b.add(shade(mesh(rock, stone))); else { const d = shade(mesh(k ? big : disc, k ? gold : silver)); d.rotation.x = Math.PI / 2; b.add(d); if (!k) { const h = mesh(hole, dark); h.rotation.x = Math.PI / 2; b.add(h); } }
-      const s = mesh(spot, new T.MeshBasicMaterial({ color: k === 2 ? '#e0291b' : '#4a3018', transparent: true, opacity: 0.4, depthWrite: false }), 0, 0.02, 0); s.rotation.x = -Math.PI / 2; g.add(s); g.userData.s = s; return g;
+      const g = new T.Group(), b = new T.Group(); g.add(b); if (k === 2) b.add(shade(mesh(G.rock(), stone))), b.children[0].scale.setScalar(0.62); else { const d = shade(mesh(k ? big : disc, k ? gold : silver)); d.rotation.x = PI / 2; b.add(d); const h = mesh(k ? G.cyl(0.45, 0.45, 0.19, 24) : G.box(0.22, 0.14, 0.22), k ? std('#ffe58a') : dark); h.rotation.x = PI / 2; b.add(h); }
+      const s = floor(C, k === 2 ? glow('#fff', { map: warn }) : glow('#1f4a55', { opacity: 0.35 })); g.add(s); Object.assign(g.userData, { b, s }); return g;
     });
-    return { group, update(st, dt, c, now) { put(st.ex.it || [], (i) => i[0], (m, [, k, x, z, t]) => {
-      const u = Math.max(0, t - now), left = t + coins.LIFE - now; m.position.set(x, 0, z); m.userData.b.position.y = (k ? 0.7 : 0.5) + u * 7; m.userData.b.rotation.y += dt * (k === 2 ? 5 : 3);
-      m.userData.s.scale.setScalar(k === 2 ? 1.15 * (1.1 - u / 1.3 * 0.5) : (k ? 0.6 : 0.4) * (1 - u / 1.3 * 0.5)); m.visible = left > 1 || Math.sin(now * 22) > -0.2;
-    }); } };
+    return { group, update(st, dt, c, now) { const gone = new Map((this.old || []).map((i) => [i[0], i])); put(st.ex.it || [], (i) => i[0], (m, [id, k, x, z, t]) => {
+      gone.delete(id); const u = Math.max(0, t - now), left = t + coins.LIFE - now, b = m.userData.b, s = m.userData.s; m.position.set(x, 0, z); b.position.y = (k === 1 ? 0.75 : 0.52) + u * 7.5; b.rotation.y += dt * (k === 2 ? 6 : 3); s.scale.setScalar(k === 2 ? 1.15 : (k ? 0.66 : 0.44) * (1 - u * 0.35)); if (k === 2) { s.material.opacity = u > 0 ? 0.62 + Math.sin(now * 14) * 0.28 : 0; s.rotation.z = 0; } m.visible = left > 1 || Math.sin(now * 20) > -0.2;
+    }); for (const [, k, x, z, t] of gone.values()) if (k === 2 && st.time > t - 0.3) { stage.fx.burst('star', 12, x, 0.3, z, { colors: ['#ff8a3c', '#ffd23e'], sp: 4, up: 4, life: 0.5 }); stage.fx.ring(x, 0.05, z, '#e94332', 1.5, 0.3); stage.shake = Math.max(stage.shake, 0.08); } this.old = st.ex.it; } };
   },
   tiles(stage) {
-    const group = new T.Group(), geo = new T.BoxGeometry(tiles.C * 0.95, 0.3, tiles.C * 0.95), mats = ['#e5b878', '#d9a25f'].map((c) => std(c)), hot = std('#ee7a55');
-    const all = Array.from({ length: tiles.W * tiles.H }, (_, k) => { const { x, z } = tiles.mid(k), base = mats[(k % tiles.W + Math.floor(k / tiles.W)) % 2], m = shade(mesh(geo, base, x, -0.15, z)); m.receiveShadow = true; m.userData = { x, z, base }; group.add(m); return m; });
-    return { group, update(st, dt, c, now) { (st.ex.t || []).forEach((t0, k) => {
-      const m = all[k]; if (!m) return; const u = t0 ? now - t0 : -1, falling = u > tiles.HOLD, gone = tiles.gone(t0, now);
-      m.material = u >= 0 && !falling ? hot : m.userData.base; m.position.x = m.userData.x + (u > 0.3 && !falling ? Math.sin(now * 60 + k) * 0.05 : 0);
-      if (gone) { m.position.y = -0.15 - 12 * (u - tiles.HOLD) ** 2; m.visible = m.position.y > -3; } else { m.position.y += (-0.15 - m.position.y) * Math.min(1, dt * 9); m.visible = true; }
-    }); } };
+    const group = new T.Group(), N = tiles.W * tiles.H, top = new T.InstancedMesh(new T.BoxGeometry(tiles.C * 0.95, 0.42, tiles.C * 0.95), new T.MeshStandardMaterial({ map: tex('stone'), roughness: 0.75 }), N), o = new T.Object3D(), c0 = new T.Color(), y = new Float32Array(N), cr = new T.InstancedMesh(new T.PlaneGeometry(tiles.C * 0.9, tiles.C * 0.9).rotateX(-PI / 2), new T.MeshBasicMaterial({ map: tex('crack'), transparent: true, depthWrite: false }), N); top.castShadow = top.receiveShadow = true; top.frustumCulled = cr.frustumCulled = false; group.add(top, cr);
+    const base = ['#f4f2e8', '#d3dadb'], STEP = [[0, '#f6d9ae'], [0.35, '#f2a05a'], [0.65, '#e23f2c']];
+    return { group, update(st, dt, c, now) { for (let k = 0; k < N; k++) {
+      const t0 = (st.ex.t || [])[k] || 0, u = t0 ? now - t0 : -1, hot = u >= 0 && u <= tiles.HOLD, gone = tiles.gone(t0, now), { x, z } = tiles.mid(k); if (gone) y[k] = -12 * (u - tiles.HOLD) ** 2; else y[k] += -y[k] * Math.min(1, dt * 9);
+      const j = hot && u > 0.4 ? Math.sin(now * 60 + k) * 0.05 : 0; o.position.set(x + j, y[k] - 0.21, z); o.rotation.set(gone ? (u - 1) * 1.2 : 0, 0, gone ? (u - 1) * (k % 2 ? 1 : -1) : 0); o.scale.setScalar(y[k] < -4 ? 0.001 : 1); o.updateMatrix(); top.setMatrixAt(k, o.matrix); c0.set(hot ? STEP.reduce((a, [q, v]) => (u >= q ? v : a), '') : base[(k % tiles.W + Math.floor(k / tiles.W)) % 2]); top.setColorAt(k, c0); o.position.y += 0.215; o.scale.setScalar(hot ? Math.min(1, 0.4 + u) : 0.001); o.updateMatrix(); cr.setMatrixAt(k, o.matrix);
+    } top.instanceMatrix.needsUpdate = top.instanceColor.needsUpdate = cr.instanceMatrix.needsUpdate = true; } };
+  },
+  stop(stage) {
+    const group = new T.Group(), clock = new T.Group(); clock.position.set(0, 4.6, -5.3); clock.add(mesh(G.cyl(2.35, 2.35, 0.3, 48).clone().rotateX(PI / 2), std('#674738')), mesh(new T.CircleGeometry(2.15, 48), new T.MeshStandardMaterial({ map: tex('clock'), roughness: 0.6 }), 0, 0, 0.17)); const hand = new T.Group(); hand.position.z = 0.24; hand.add(mesh(G.box(0.13, 1.75, 0.05), std('#c94334'), 0, 0.72, 0), mesh(G.cyl(0.18, 0.18, 0.1, 16).clone().rotateX(PI / 2), std('#674738'))); const cloth = mesh(new T.PlaneGeometry(4.7, 5), new T.MeshStandardMaterial({ map: tex('cloth:#1d3a6b:？'), side: T.DoubleSide, roughness: 0.9 }), 0, 0, 0.4); clock.add(hand, cloth); group.add(clock); let k = 0;
+    return { group, move: (i, st) => (st.p[i].f && !st.over ? { pose: 'wave' } : null), update(st, dt, c) { const t = c.local || 0, hide = t >= 3 && !st.over ? 1 : 0; k += (hide - k) * Math.min(1, dt * 7); cloth.position.y = (1 - k) * 5.6; cloth.visible = k > 0.02; cloth.scale.x = 0.98 + Math.sin(stage.t * 2) * 0.02; hand.rotation.z = -(st.over ? 10 : Math.min(t, 15)) * PI / 30; } };
   },
   paint(stage) {
-    const S = 24, cv = document.createElement('canvas'); cv.width = paint.W * S; cv.height = paint.H * S; const g = cv.getContext('2d'), tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace;
-    const group = new T.Group(), m = mesh(new T.PlaneGeometry(paint.W * paint.C, paint.H * paint.C), std('#fff', { map: tex, transparent: true, roughness: 0.35 }), 0, 0.015, 0); m.rotation.x = -Math.PI / 2; m.receiveShadow = true; group.add(m); let was = '', cols = '';
-    return { group, update(st) {
-      const s = st.ex.g || ''; if (s === was && cols === stage.cols.join()) return; was = s; cols = stage.cols.join(); g.clearRect(0, 0, cv.width, cv.height);
-      for (let k = 0; k < s.length; k++) { if (s[k] === '-') continue; const x = (k % paint.W + 0.5) * S, y = (Math.floor(k / paint.W) + 0.5) * S; g.fillStyle = stage.cols[+s[k]]; g.beginPath(); g.arc(x, y, S * 0.68, 0, 7); g.fill(); }
-      g.fillStyle = 'rgba(255,255,255,.5)'; for (let k = 0; k < s.length; k++) { if (s[k] === '-') continue; const x = (k % paint.W + 0.3 + (k * 7 % 5) * 0.08) * S, y = (Math.floor(k / paint.W) + 0.3) * S; g.beginPath(); g.arc(x, y, 2.5 + k % 3, 0, 7); g.fill(); }
-      tex.needsUpdate = true;
+    const S = 28, cv = document.createElement('canvas'); cv.width = paint.W * S; cv.height = paint.H * S; const g = cv.getContext('2d'), tx = new T.CanvasTexture(cv); tx.colorSpace = T.SRGBColorSpace;
+    const group = new T.Group(), m = floor(new T.PlaneGeometry(paint.W * paint.C, paint.H * paint.C), std('#fff', { map: tx, transparent: true, roughness: 0.3 })); m.receiveShadow = true; group.add(m); let was = '', cols = '', flash = new Map(), ft = 0;
+    return { group, update(st, dt) {
+      const s = st.ex.g || ''; ft += dt; for (const [k, v] of flash) { if (v - dt <= 0) flash.delete(k); else flash.set(k, v - dt); } if (s === was && cols === stage.cols.join() && (!flash.size || ft < 0.05)) return; ft = 0;
+      for (let k = 0; k < s.length; k++) if (was[k] && was[k] !== '-' && was[k] !== s[k] && s[k] !== '-') flash.set(k, 0.22); was = s; cols = stage.cols.join(); g.clearRect(0, 0, cv.width, cv.height); const X = (k) => (k % paint.W + 0.5) * S, Y = (k) => (Math.floor(k / paint.W) + 0.5) * S;
+      for (let q = 0; q < 2; q++) for (let k = 0; k < s.length; k++) { if (s[k] === '-') continue; g.fillStyle = flash.has(k) ? '#ffffff' : q ? stage.cols[+s[k]] : 'rgba(40,40,70,.28)'; g.beginPath(); g.arc(X(k), Y(k) + (q ? 0 : 4), S * 0.7, 0, 7); g.fill(); }
+      g.fillStyle = 'rgba(255,255,255,.62)'; g.strokeStyle = 'rgba(255,255,255,.66)'; g.lineWidth = 2.5; for (let k = 0; k < s.length; k++) { if (s[k] === '-' || (k * 7 % 5) > 2) continue; const n = +s[k], x = X(k) + (k * 13 % 9) - 4, y = Y(k) + (k * 5 % 9) - 4; g.beginPath(); if (n === 0) { g.arc(x, y, 4.5, 0, 7); g.fill(); } else if (n === 1) { g.arc(x, y, 5, 0, 7); g.stroke(); } else if (n === 2) { g.fillRect(x - 4, y - 4, 8, 8); } else { g.moveTo(x - 5, y); g.lineTo(x + 5, y); g.moveTo(x, y - 5); g.lineTo(x, y + 5); g.stroke(); } }
+      tx.needsUpdate = true;
     } };
   },
   bomb(stage) {
-    const group = new T.Group(), b = new T.Group(), mat = std('#e8b04a', { metalness: 0.45, roughness: 0.35, emissive: '#ff2a00', emissiveIntensity: 0 }); group.add(b);
-    const body = shade(mesh(new T.SphereGeometry(0.62, 24, 16), mat)); body.scale.set(1.15, 0.62, 0.85); b.add(body); for (const x of [-0.4, -0.2, 0, 0.2, 0.4]) { const r = mesh(new T.TorusGeometry(0.5 * Math.sqrt(1 - (x / 0.72) ** 2), 0.045, 8, 24), mat, x, 0, 0); r.rotation.y = Math.PI / 2; r.scale.y = 0.78; b.add(r); } b.add(shade(mesh(new T.CylinderGeometry(0.13, 0.16, 0.22, 14), std('#cf3f2e'), 0, 0.45, 0)));
-    let pop = 0, last = null;
-    return { group, update(st, dt, c, now) {
-      stage.holder = st.ex.h; const h = st.p[st.ex.h], k = [5, 11, 24][st.ex.hot || 0], q = Math.sin(now * k) * 0.5 + 0.5; b.visible = !!h; if (h) { b.position.set(h.x, h.y + 2.15, h.z); last = h; b.scale.setScalar(1 + q * 0.13 * (1 + (st.ex.hot || 0))); mat.emissiveIntensity = q * (st.ex.hot || 0) * 0.5; }
-      if ((st.ex.pop || 0) > pop && last) { stage.burst(stage.drops, 26, last.x, 1.6, last.z, 6, 7); stage.shake = 0.4; c.boom = true; } pop = st.ex.pop || 0;
+    const group = new T.Group(), b = new T.Group(), mat = std('#cb6243', { metalness: 0.35, roughness: 0.35, emissive: '#ff2a00', emissiveIntensity: 0 }), body = shade(mesh(G.ball(20), mat)); body.scale.set(0.82, 0.46, 0.6); b.add(body); for (const x of [-0.44, -0.22, 0, 0.22, 0.44]) { const r = mesh(G.ring(0.55 * Math.sqrt(1 - (x / 0.82) ** 2), 0.05, 20), mat, x, 0, 0); r.rotation.y = PI / 2; r.scale.y = 0.8; b.add(r); } b.add(shade(mesh(G.cyl(0.14, 0.18, 0.24, 14), std('#f3bd4f'), 0, 0.5, 0)));
+    const ring = floor(new T.RingGeometry(0.98, 1.4, 40), glow('#ff8a1f')); group.add(b, ring); let pop = 0, last = null;
+    return { group, move: (i, st) => (st.ex.h === i ? { pose: 'hold' } : null), update(st, dt, c, now) {
+      const h = st.p[st.ex.h], hot = st.ex.hot || 0, q = Math.sin(now * [6, 12, 26][hot]) * 0.5 + 0.5; b.visible = ring.visible = !!h && !st.over; stage.holder = st.ex.h; if (h) { b.position.set(h.x + (hot ? (Math.random() - 0.5) * 0.07 * hot : 0), h.y + 2.3, h.z); b.rotation.y = h.dir; last = { x: h.x, z: h.z }; b.scale.setScalar(1.05 + q * 0.13 * (1 + hot)); mat.emissiveIntensity = q * hot * 0.6; ring.position.set(h.x, 0.03, h.z); ring.scale.setScalar(1 + q * 0.14); ring.material.color.set(hot === 2 ? '#e94332' : '#ff8a1f'); if (Math.random() < dt * (5 + hot * 14)) stage.fx.burst('bubble', 1, h.x, 2.8, h.z, { sp: 0.7, up: 2, life: 0.7, size: 1.3 }); }
+      if ((st.ex.pop || 0) > pop && last) { stage.fx.burst('drop', 30, last.x, 2, last.z, { color: '#e9fffc', sp: 6, up: 6 }); stage.fx.burst('bubble', 26, last.x, 2, last.z, { sp: 5, up: 3, life: 1, size: 2.2 }); stage.fx.burst('star', 12, last.x, 2, last.z, { color: '#ffd23e', sp: 6, up: 5 }); stage.fx.ring(last.x, 0.06, last.z, '#ffffff', 4.5, 0.4); stage.shake = 0.35; c.boom = true; } pop = st.ex.pop || 0;
     } };
   },
   hockey(stage) {
-    const group = new T.Group(), [w, d] = hockey.D, puck = new T.Group(); group.add(puck);
-    const soap = shade(mesh(new T.CylinderGeometry(hockey.B, hockey.B * 0.94, 0.34, 28), std('#ff9fc0', { roughness: 0.25 }), 0, 0.2, 0)); puck.add(soap, mesh(new T.TorusGeometry(0.36, 0.04, 8, 24).rotateX(Math.PI / 2), std('#fff'), 0, 0.37, 0));
-    const ice = mesh(new T.PlaneGeometry(w * 2, d * 2), std('#d6f2f4', { roughness: 0.15 }), 0, 0.012, 0); ice.rotation.x = -Math.PI / 2; ice.receiveShadow = true; group.add(ice, strip(w * 2, 0.1, '#8fb9c9', 0));
-    for (const s of [-1, 1]) {
-      const c = s > 0 ? '#cf3f2e' : '#2c5291', wall = std('#f6efe0'); group.add(strip(hockey.GOAL * 2, 1, c, s * (d - 0.5)));
-      for (const x of [-1, 1]) { const len = w + 0.15 - hockey.GOAL; group.add(shade(mesh(new T.BoxGeometry(len, 0.5, 0.25), wall, x * (hockey.GOAL + len / 2), 0.25, s * (d + 0.13))), shade(mesh(new T.CylinderGeometry(0.17, 0.17, 1.1, 14), std(c), x * hockey.GOAL, 0.55, s * (d + 0.13)))); }
-      group.add(shade(mesh(new T.BoxGeometry(0.25, 0.5, d * 2 + 0.5), wall, s * (w + 0.13), 0.25, 0)));
-    }
-    let sc = 0; return { group, update(st, dt, c) { const [x, z] = st.ex.b || [0, 0], n = (st.ex.sc || [0, 0]).reduce((a, b) => a + b, 0); if (n > sc) { stage.burst(stage.stars, 16, puck.position.x, 0.8, puck.position.z, 5, 6); c.goal = true; } sc = n; puck.position.set(x, 0, z); soap.rotation.y += dt * 2; } };
+    const group = new T.Group(), [w, d] = hockey.D, puck = new T.Group(); group.add(puck); puck.add(bake((b) => b.add(G.cyl(hockey.B, hockey.B * 0.94, 0.34, 28), '#26303a', { y: 0.2 }).add(G.ring(0.4, 0.05, 24), '#ffffff', { y: 0.38, rx: PI / 2 }).add(G.box(0.36, 0.03, 0.12), '#ffffff', { y: 0.385 }))); const soap = puck.children[0], halo = floor(new T.RingGeometry(0.66, 0.82, 32), glow('#26303a', { opacity: 0.35 })); puck.add(halo);
+    const line = (geo, c, x, z, o = 0.9) => group.add(floor(geo, glow(c, { opacity: o }), x, 0.014, z)); line(new T.PlaneGeometry(w * 2, 0.12), '#8fb0c0', 0, 0); line(new T.RingGeometry(1.35, 1.47, 48), '#8fb0c0', 0, 0); line(new T.CircleGeometry(0.16, 20), '#8fb0c0', 0, 0);
+    group.add(bake((b) => { for (const s of [-1, 1]) { const c = s > 0 ? '#ca4638' : '#315dc3'; for (const x of [-1, 1]) { const len = w + 0.15 - hockey.GOAL; b.add(G.box(1, 1, 1), '#fbfbf5', { x: x * (hockey.GOAL + len / 2), y: 0.28, z: s * (d + 0.14), sx: len, sy: 0.56, sz: 0.28 }).add(G.box(1, 1, 1), c, { x: x * (hockey.GOAL + len / 2), y: 0.58, z: s * (d + 0.14), sx: len, sy: 0.08, sz: 0.32 }).add(G.cyl(0.2, 0.2, 1.3, 14), c, { x: x * hockey.GOAL, y: 0.65, z: s * (d + 0.14) }); } b.add(G.box(1, 1, 1), c, { y: 0.02, z: s * (d + 0.5), sx: hockey.GOAL * 2, sy: 0.05, sz: 0.8 }); } for (const s of [-1, 1]) for (const e of [-1, 1]) b.add(G.box(1, 1, 1), '#fbfbf5', { x: s * (w + 0.14), y: 0.28, z: e * (d / 2 + 0.1), sx: 0.28, sy: 0.56, sz: d + 0.3 }).add(G.box(1, 1, 1), e > 0 ? '#ca4638' : '#315dc3', { x: s * (w + 0.14), y: 0.58, z: e * (d / 2 + 0.1), sx: 0.32, sy: 0.08, sz: d + 0.3 }); }));
+    for (const s of [-1, 1]) { const c = s > 0 ? '#ca4638' : '#315dc3', m = floor(new T.RingGeometry(hockey.GOAL - 0.1, hockey.GOAL + 0.06, 32, 1, 0, PI), glow(c, { opacity: 0.8 }), 0, 0.016, s * d); if (s < 0) m.rotation.z = PI; group.add(m); const f = floor(new T.CircleGeometry(hockey.GOAL - 0.1, 32, 0, PI), glow(c, { opacity: 0.16 }), 0, 0.013, s * d); if (s < 0) f.rotation.z = PI; group.add(f); }
+    let sc = 0, px = 0, pz = 0; return { group, update(st, dt, c) { const [x, z] = st.ex.b || [0, 0], n = (st.ex.sc || [0, 0]).reduce((a, b) => a + b, 0); if (n > sc) { stage.fx.burst('paper', 40, px, 1, pz, { colors: COLORS4, sp: 4, up: 7, life: 1.4 }); stage.fx.ring(px, 0.06, pz, '#ffffff', 4, 0.5); stage.shake = 0.2; c.goal = true; } sc = n; const v = Math.hypot(x - px, z - pz) / Math.max(dt, 0.001); if (v > 7 && v < 60 && Math.random() < dt * 40) stage.fx.burst('bubble', 1, px, 0.15, pz, { sp: 0.6, up: 0.8, life: 0.4 }); px = x; pz = z; puck.position.set(x, 0, z); soap.rotation.y += dt * (1 + v * 0.4); } };
   },
   daruma(stage) {
-    const group = new T.Group(), duck = stage.duck(); duck.scale.setScalar(2.5); duck.position.set(0, 0.5, -7.2); duck.traverse((o) => { o.castShadow = true; }); group.add(duck, strip(10.2, 0.28, '#cf3f2e', daruma.GOAL), strip(10.2, 0.12, '#fff', daruma.GOAL + 0.3));
-    const sign = mesh(new T.ConeGeometry(0.3, 0.7, 4), new T.MeshBasicMaterial({ color: '#cf3f2e' }), 0, 4.6, -7.2); sign.rotation.x = Math.PI; group.add(sign); let a = Math.PI;
-    return { group, update(st, dt, c, now) { const k = st.ex.sc ? daruma.look(st.ex.sc, now) : 0, to = k === 2 ? 0 : k === 1 ? Math.PI * 0.55 : Math.PI; a += (to - a) * Math.min(1, dt * 16); duck.rotation.y = a; duck.position.y = 0.5 + (k === 1 ? Math.abs(Math.sin(now * 20)) * 0.15 : 0); sign.visible = k === 2; c.look = k; } };
+    const group = new T.Group(), duck = stage.duck(); duck.scale.setScalar(2.3); duck.position.set(0, 0.5, -8.1); group.add(duck, bake((b) => b.add(G.box(1, 1, 1), '#8b5033', { z: -8.1, y: 0.25, sx: 5, sy: 0.5, sz: 1.9 }).add(G.box(1, 1, 1), '#c94334', { z: -7.13, y: 0.25, sx: 5.1, sy: 0.3, sz: 0.06 }))); const eyes = new T.Group(); for (const s of [-1, 1]) { const e = mesh(G.ball(14), std('#fff'), s * 0.2, 0.98, 0.64); e.scale.set(0.17, 0.19, 0.06); const q = mesh(G.ball(10), std('#222'), s * 0.2, 0.96, 0.71); q.scale.set(0.06, 0.07, 0.03); eyes.add(e, q); } duck.add(eyes);
+    const goal = floor(new T.PlaneGeometry(10, 0.9), glow('#ffffff', { map: tex('goal', [5, 0.5]) }), 0, 0.02, daruma.GOAL); const cone = floor(new T.RingGeometry(1, 16, 30, 1, -PI / 2 - 0.62, 1.24), glow('#e94332', { opacity: 0.2 }), 0, 0.025, -8.1); group.add(goal, cone); let a = PI;
+    return { group, move: (i, st) => (st.p[i].f && !st.over ? { pose: 'win' } : null), update(st, dt, c, now) { const k = st.fix && st.fix.sc ? daruma.look(st.fix.sc, now) : 0, to = k === 2 ? 0 : k === 1 ? PI * 0.6 : PI; a += (to - a) * Math.min(1, dt * 16); duck.rotation.y = a; duck.position.y = 0.5 + (k === 1 ? Math.abs(Math.sin(now * 20)) * 0.16 : 0); eyes.visible = k === 2; eyes.scale.set(1, 1 + Math.sin(now * 9) * 0.06, 1); cone.visible = k === 2; cone.material.opacity = 0.17 + Math.sin(now * 11) * 0.06; c.look = k; } };
   },
-  mash() {
-    const group = new T.Group(), h = [0, 0, 0, 0], geo = new T.CylinderGeometry(0.62, 0.8, 1, 20), mat = std('#8fe3e6', { transparent: true, opacity: 0.8, roughness: 0.15 });
-    const col = [0, 1, 2, 3].map((i) => { const m = mesh(geo, mat, -3.6 + i * 2.4, 0, 0); group.add(m); return m; });
-    return { group, lift: (i) => h[i], update(st, dt) { st.p.forEach((p, i) => { h[i] += (p.pts * 0.062 - h[i]) * Math.min(1, dt * 10); col[i].scale.y = Math.max(0.01, h[i]); col[i].position.y = h[i] / 2; col[i].visible = h[i] > 0.02; }); } };
+  mash(stage) {
+    const group = new T.Group(), h = [0, 0, 0, 0], was = [0, 0, 0, 0], cool = [0, 0, 0, 0], col = [0, 1, 2, 3].map((i) => { const m = mesh(G.cyl(0.62, 0.74, 1, 20), std('#8fe3e6', { transparent: true, opacity: 0.82, roughness: 0.15 }), -3.6 + i * 2.4, 0, 0); group.add(m); return m; }), lids = col.map((m) => { const s = shade(mesh(G.cyl(0.84, 0.84, 0.14, 24), std('#e6c38d'), m.position.x, 0, 0)); group.add(s); return s; });
+    group.add(bake((b) => { for (let i = 0; i < 4; i++) { const x = -3.6 + i * 2.4; b.add(G.cyl(1, 0.86, 0.9, 22, true), '#c28f60', { x, y: 0.45 }).add(G.cyl(0.92, 0.9, 0.1, 22), '#43b3b8', { x, y: 0.72 }); for (const y of [0.18, 0.74]) b.add(G.ring(0.97, 0.05, 24), '#74534a', { x, y, rx: PI / 2 }); b.add(G.box(1, 1, 1), '#e6d4b6', { x: x + 1.08, y: 3.4, z: -1.2, sx: 0.16, sy: 6.8, sz: 0.1 }); for (let q = 1; q < 7; q++) b.add(G.box(1, 1, 1), q % 2 ? '#74534a' : '#c94334', { x: x + 1, y: q, z: -1.14, sx: 0.3, sy: 0.06, sz: 0.1 }); } }));
+    return { group, move: (i) => ({ y: h[i] + 0.96 }), update(st, dt) { st.p.forEach((p, i) => { const g = Math.min(5.6, p.pts * 0.055), x = -3.6 + i * 2.4; h[i] += (g - h[i]) * Math.min(1, dt * 11); cool[i] -= dt; if (p.pts > was[i] && cool[i] <= 0) { cool[i] = 0.07; stage.fx.burst('drop', 3, x, h[i] + 0.9, 0.3, { color: '#e9fffc', sp: 2.4, up: 3.4, life: 0.5 }); if (stage.an[i]) stage.an[i].sq = Math.min(stage.an[i].sq, 0.84); } was[i] = p.pts; col[i].scale.y = Math.max(0.01, h[i] + 0.2); col[i].position.y = 0.7 + h[i] / 2; lids[i].position.y = h[i] + 0.88; }); } };
   },
   count(stage) {
-    const group = new T.Group(), bench = shade(mesh(new T.BoxGeometry(10.3, 0.5, 2), std('#d9a25f'), 0, -0.25, 5.3)); bench.receiveShadow = true; group.add(bench);
-    const put = pool(group, ([, y]) => { const d = stage.duck(y[0] ? '#ffd23e' : '#ffffff'); d.scale.setScalar(1.15); return d; });
-    return { group, update(st, dt, c, now) { if (!st.ex.qs) return; const { q, u } = count.at(now); put(st.ex.qs[q].d.map((d, i) => [q * 100 + i, d]), (x) => x[0], (m, [, [, z, dir, t, v]]) => { const x = dir * (-7.4 + (u - t) * v); m.position.set(x, -0.45 + Math.sin(now * 6 + z * 3) * 0.06, z); m.rotation.y = dir * Math.PI / 2; m.visible = u > t && Math.abs(x) < 7.5; }); } };
+    const group = new T.Group(), put = pool(group, ([, y]) => { const d = stage.duck(y[0] ? '#ffcf2e' : '#ffffff'); d.scale.setScalar(1.15); return d; });
+    return { group, update(st, dt, c, now) { const qs = st.fix && st.fix.qs; if (!qs) return; const { q, u } = count.at(now); put(qs[q].d.map((d, i) => [q * 100 + i, d]), (x) => x[0], (m, [, [, z, dir, t, v]]) => { const x = dir * (-6.9 + (u - t) * v); m.position.set(x, -0.38 + Math.sin(now * 6 + z * 3) * 0.06, z); m.rotation.y = dir * PI / 2; m.rotation.z = Math.sin(now * 8 + z) * 0.07; m.visible = u > t && Math.abs(x) < 6.9; if (m.visible && Math.random() < dt * 3) stage.fx.burst('bubble', 1, x - dir * 0.8, -0.3, z, { sp: 0.4, up: 0.5, life: 0.5, size: 0.8 }); }); } };
+  },
+  noren() {
+    const group = new T.Group(), cl = ['#1d3a6b', '#2c5291'].map((c, i) => new T.MeshStandardMaterial({ map: tex(`cloth:${c}:${i ? '♨' : 'ゆ'}`), roughness: 0.9, side: T.DoubleSide })), geo = new T.PlaneGeometry(1, 1.85), stripe = tex('danger');
+    const put = pool(group, (w) => { const g = new T.Group(), half = w[2] / 2; g.add(shade(mesh(G.cyl(0.08, 0.08, 10.2, 10).clone().rotateZ(PI / 2), std('#8a5a3c'), 0, 2.05, 0))); const gaps = w.slice(3).sort((a, b) => a - b); let x = -5; const fill = (b) => { const n = Math.max(1, Math.round((b - x) / 1.15)), s = (b - x) / n; if (b - x < 0.1) { x = b; return; } for (let i = 0; i < n; i++) { const m = shade(mesh(geo, cl[i % 2], x + s * (i + 0.5), 1.08, 0)); m.scale.x = s * 0.97; m.userData.ph = i + x; g.add(m); } g.add(floor(new T.PlaneGeometry(b - x, 0.34), glow('#fff', { map: stripe.clone(), opacity: 0.85 }), (x + b) / 2, 0.03, 0.2)); const t = g.children.at(-1).material.map; t.userData = {}; t.wrapS = T.RepeatWrapping; t.repeat.set((b - x) / 0.5, 1); x = b; }; for (const q of gaps) { fill(Math.max(-5, q - half)); x = Math.min(5, q + half); } fill(5); for (const q of gaps) g.add(floor(new T.PlaneGeometry(w[2], 1.5), glow('#c8ffd9', { opacity: 0.4 }), q, 0.02, 0.5)); return g; });
+    return { group, update(st, dt, c, now) { const ws = (st.fix && st.fix.w) || []; put(ws.filter((w) => now > w[0] && noren.at(w, now) < 9), (w) => w[0], (m, w) => { m.position.z = noren.at(w, now); m.children.forEach((q) => { if (q.userData.ph !== undefined) q.rotation.x = -0.16 + Math.sin(now * 5 + q.userData.ph) * 0.08; }); }); } };
+  },
+  zabuton(stage) {
+    const group = new T.Group(), mats = COLORS.map((c) => new T.MeshStandardMaterial({ map: tex(`cushion:${c.c}:${c.m}`), roughness: 0.85 })), blank = new T.MeshStandardMaterial({ map: tex('cushion:#9c93ab:?'), roughness: 0.85 }), geo = new T.BoxGeometry(zabuton.CX * 0.94, 0.42, zabuton.CZ * 0.94), all = Array.from({ length: zabuton.W * zabuton.H }, (_, k) => { const q = zabuton.mid(k), m = shade(mesh(geo, blank, q.x, -0.21, q.z)); m.receiveShadow = true; group.add(m); return m; }); let was = -1;
+    return { group, update(st, dt, c, now) { const rd = st.fix && st.fix.rd; if (!rd) return; const a = zabuton.at(rd, now), key = a.q * 3 + a.st; all.forEach((m, k) => { const ok = a.r.g[k] === a.r.c, flip = a.st === 0 && a.u < 0.45; m.material = flip ? blank : mats[a.r.g[k]]; const to = a.st === 2 && !ok ? -2.4 : -0.21; m.position.y += (to - m.position.y) * Math.min(1, dt * (to < -1 ? 7 : 10)); m.rotation.z = a.st === 1 && a.left < 0.6 && !ok ? Math.sin(now * 45 + k) * 0.03 : 0; m.visible = m.position.y > -2.2; if (key !== was && a.st === 2 && !ok) stage.fx.ring(m.position.x, -0.5, m.position.z, '#dffaf8', 1.7, 0.6); }); if (key !== was && a.st === 2) c.splash = true; was = key; c.call = a; } };
+  },
+  tug(stage) {
+    const group = new T.Group(), rope = new T.Group(); group.add(rope); rope.add(bake((b) => { for (let q = -23; q <= 23; q++) b.add(G.cyl(0.15, 0.15, 0.32, 10), q % 2 ? '#f3e3bd' : '#d8b982', { y: 0.95, z: q * 0.3, rx: PI / 2 + 0.25, ry: 0 }); })); const flag = shade(mesh(new T.PlaneGeometry(1.5, 0.95), new T.MeshStandardMaterial({ map: tex('cloth:#c94334:ゆ'), side: T.DoubleSide }), 0, 1.5, 0)); rope.add(flag); for (const [z, c] of [[3, '#ca4638'], [-3, '#315dc3']]) group.add(floor(new T.PlaneGeometry(6, 0.16), glow(c, { opacity: 0.85 }), 0, 0.02, z));
+    let pos = 0, pow = [0, 0, 0, 0], was = [0, 0, 0, 0];
+    return { group, move: (i, st) => { const t = st.ex.team[i], near = st.p[i].z < 0 ? st.p[i].z > -3 : st.p[i].z < 3, lose = st.over && Math.abs(pos) > 2.7 && (pos > 0) !== (t === 0); return { z: pos, y: lose && near ? -0.25 : 0, pose: st.over ? '' : 'pull', pow: pow[i], x: (t ? 1 : -1) * 0.02 + (Math.abs(st.p[i].z) > 3.5 ? 0.35 : -0.35) }; }, update(st, dt, c) { pos += ((st.ex.pos || 0) - pos) * Math.min(1, dt * 9); rope.position.z = pos; flag.rotation.y = Math.sin(stage.t * 3) * 0.3; st.p.forEach((p, i) => { pow[i] = Math.max(0, pow[i] - dt * 3.4); if (p.dashes > was[i]) { pow[i] = 1; if (p.pts > 0) stage.fx.burst('bubble', 3, p.x, 0.1, p.z + pos, { sp: 1.6, up: 1, life: 0.4, color: '#e6d4a8' }); } was[i] = p.dashes; }); } };
+  },
+  shoot(stage) {
+    const group = new T.Group(), ball = std('#7fd8f2', { transparent: true, opacity: 0.9, roughness: 0.1 }), spot = new T.CircleGeometry(0.42, 20), put = pool(group, () => { const g = new T.Group(), b = shade(mesh(G.ball(14), ball, 0, 0.75, 0)); b.scale.setScalar(0.4); g.add(b, floor(spot, glow('#e94332', { opacity: 0.4 }))); return g; }); const gun = bake((b) => b.add(G.cyl(0.2, 0.2, 1, 14), '#57c7d4', { rx: PI / 2, z: 0.3 }).add(G.cyl(0.09, 0.09, 0.6, 10), '#ffcf4a', { rx: PI / 2, z: 1 }).add(G.ball(12), '#ff6f61', { y: 0.28, z: 0.1, s: 0.3 })); group.add(gun); const lane = floor(new T.PlaneGeometry(0.9, 13), glow('#ffffff', { opacity: 0.14 }), 0, 0.018, 0.2); group.add(lane); let n = 0;
+    return { group, move: (i, st) => (st.p[i].f ? { y: 0.55, pose: st.over ? '' : 'hold' } : null), update(st, dt, c) { const b = st.p.find((p) => p.f); gun.visible = !!b; if (b) { gun.position.set(b.x, 1.75, b.z + 0.75 - Math.max(0, b.cd - 0.22) * 1.6); lane.position.x = b.x; if (b.dashes > n) stage.fx.burst('drop', 6, b.x, 1.5, b.z + 1.6, { color: '#aeeaf8', sp: 2, up: 2, life: 0.4 }); n = b.dashes; } const gone = new Map((this.old || []).map((s) => [s[0], s])); put(st.ex.sh || [], (s) => s[0], (m, [id, x, z]) => { gone.delete(id); m.position.set(x, 0, z); }); for (const [, x, z] of gone.values()) if (z < 7) stage.fx.burst('drop', 16, x, 0.8, z, { color: '#aeeaf8', sp: 3.5, up: 4 }); this.old = st.ex.sh; } };
+  },
+  board: boardView,
+
+  /* ── 場面 ── */
+  lobby(stage) {
+    let was = ''; return { group: new T.Group(), update(_, dt, c, t) { const key = stage.cast.map((x, i) => x + (c.seats && c.seats[i].cpu ? 'c' : 'p')); stage.cast.forEach((_, i) => { const x = -3.3 + i * 2.2; if (was && was[i] !== key[i]) { stage.fx.burst('bubble', 16, x, 0.9, 0.4, { sp: 2.6, up: 3, size: 1.4 }); stage.an[i].sq = 0.6; } const s = c.seats && c.seats[i]; stage.chars[i].visible = true; stage.act(i, { x, z: i % 3 ? 0.35 : 0, dir: -x * 0.07, size: 1.15, pose: s && !s.cpu ? 'wave' : '' }, dt); }); was = key; } };
+  },
+  result(stage) {
+    let at = 0; return { group: new T.Group(), update(_, dt, c, t) { at += dt; const r = c.res; if (!r) return; const win = [0, 1, 2, 3].filter((i) => r[i] === 1), lose = [0, 1, 2, 3].filter((i) => r[i] > 1).sort((a, b) => r[a] - r[b]), L = { 1: [[0, -0.9]], 2: [[-2.9, -0.9], [2.9, -0.9]], 3: [[-2.7, -0.2], [2.7, -0.2], [1.5, -1.7]] }[lose.length] || [];
+      win.forEach((i, k) => { stage.chars[i].visible = true; stage.act(i, { x: (k - (win.length - 1) / 2) * 2.2, z: 0.9, dir: 0, size: 1.35, pose: win.length === 4 ? 'wave' : 'win' }, dt); }); lose.forEach((i, k) => { stage.chars[i].visible = true; stage.act(i, { x: L[k][0], z: L[k][1], dir: -L[k][0] * 0.12, size: 1.1, pose: 'lose' }, dt); }); if (win.length < 4 && at < 5 && Math.random() < dt * 16) stage.fx.burst('paper', 2, 0, 5, 0.6, { colors: COLORS4, spread: 7, sp: 0.8, up: 0.5, life: 2.6 }); } };
+  },
+  /* 表彰式。c.fin = { order:[1位の席, 2位…], rank, shown:発表が済んだ人数（下の順位から） } */
+  final(stage) {
+    const P = [[-0.9, 1.7], [-3.1, 1.15], [1.3, 0.75], [3.4, 0.3]], k = [0, 0, 0, 0]; let boom = 0, seen = 0;
+    return { group: new T.Group(), update(_, dt, c, t) { const f = c.fin; if (!f) return; if (f.shown !== seen) { if (f.shown > seen) { const s = P[4 - f.shown]; stage.fx.burst('paper', f.shown === 4 ? 70 : 18, s[0], s[1] + 3.4, 0.4, { colors: COLORS4, sp: 4, up: 4, life: 2.4 }); } seen = f.shown; }
+      f.order.forEach((i, r) => { const on = 4 - r <= f.shown, a = -3.3 + i * 2.2; k[i] = on ? Math.min(1, k[i] + dt * 1.6) : 0; const e = k[i], x = a + (P[r][0] - a) * e, z = 2.6 - 2.6 * e, y = P[r][1] * e + Math.sin(e * PI) * 1.6; stage.chars[i].visible = true; stage.act(i, { x, y, z, fy: e > 0.98 ? P[r][1] : 0, dir: 0, size: r === 0 && f.shown === 4 ? 1.35 : 1.12, pose: e < 1 ? (f.drum ? 'talk' : '') : f.rank[i] === 1 ? 'win' : r === 3 ? 'lose' : 'wave' }, dt); if (r === 0 && e >= 1) { const g = stage.chars[i]; stage.cup.visible = true; stage.cup.position.set(x, g.position.y + g.userData.body.position.y * 1.35 + 2.15, 0.1); stage.cup.rotation.y = t * 1.5; stage.cup.scale.setScalar(1.3); } }); if (f.shown < 4) stage.cup.visible = false;
+      if (f.shown === 4 && t > boom) { boom = t + 0.4 + Math.random() * 0.7; const x = (Math.random() - 0.5) * 10, y = 5 + Math.random() * 2.5, col = COLORS4[Math.floor(Math.random() * 3)]; stage.fx.burst('star', 16, x, y, -4, { color: col, sp: 5, up: 3, life: 0.9, size: 1.2 }); stage.fx.burst('paper', 12, 0, 7, 0.5, { colors: COLORS4, spread: 11, sp: 0.6, up: 0.3, life: 3 }); stage.on('fire', -1); }
+    } };
+  },
+  /* オープニングとタイトル。c.op = はじまってからの秒数（タイトルでは 99） */
+  title(stage) {
+    const group = new T.Group(), panes = 'ゆけむり'.split('').map((s, i) => { const p = new T.Group(), m = mesh(new T.PlaneGeometry(1.24, 1.5), new T.MeshStandardMaterial({ map: tex(`cloth:${i % 2 ? '#2c5291' : '#1d3a6b'}:${s}`), side: T.DoubleSide, roughness: 0.9, emissive: '#2a4a86', emissiveIntensity: 0.35 }), 0, -0.75, 0); p.add(m); p.position.set(-1.92 + i * 1.28, 3.6, 0.5); group.add(p); return p; }); group.add(shade(mesh(G.cyl(0.07, 0.07, 5.5, 10).clone().rotateZ(PI / 2), std('#8a5a3c'), 0, 3.62, 0.5))); const warm = new T.PointLight('#ffb45e', 30, 12, 1.6); warm.position.set(0, 2.2, 2.4); group.add(warm); let puff = 0;
+    const ease = (a, b, t) => { const k = Math.max(0, Math.min(1, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
+    return { group, update(_, dt, c, t) { const o = c.op ?? 99, open = ease(5.9, 7, o) * (o < 7.9 ? 1 : 0); panes.forEach((p, i) => { p.rotation.x = Math.sin(t * 1.7 + i * 0.7) * 0.07 - open * 1.1; p.rotation.z = (i < 2 ? -1 : 1) * open * 0.3; }); warm.intensity = 30 + Math.sin(t * 7) * 2;
+      if (t > puff) { puff = t + 0.13; stage.fx.burst('bubble', 1, 4.6, 14, -8, { sp: 0.5, up: 1.9, life: 2.6, size: 4.5, color: '#c9cbe6' }); }
+      const n = stage.cast.length; stage.cast.forEach((_, i) => { const ch = stage.chars[i]; if (o < 7.9) { const s = 2.7 + i * 0.3, u = (o - s) / 2.1, side = i % 2 ? 1 : -1; ch.visible = u > 0 && u < 1; if (!ch.visible) { stage.act(i, { x: 0, z: -40 }, dt); ch.visible = false; return; } const e = Math.min(1, u * 1.7), x = side * (7 * (1 - e) + 0.4 * e), z = 7.5 - 9 * u, px = ch.position.x; stage.act(i, { x, z, dir: Math.atan2(x - px, -0.07), sp: 4, size: 1.1 }, dt); ch.visible = true; } else { const front = i % 2, k = i >> 1, x = (k - (n / 2 - 1) / 2) * 2.25 + (front ? 0.35 : -0.35), z = front ? 2.7 : 0.95, d = Math.max(0, Math.min(1, (o - 7.9 - i * 0.07) * 2.4)); ch.visible = true; stage.act(i, { x, z, y: (1 - d) ** 2 * 7, dir: -x * 0.05, size: 1.12, pose: d < 1 ? '' : (Math.floor(t / 2.4) + i) % 4 === 0 ? 'win' : 'wave' }, dt); } });
+      const asp = stage.w / stage.h, d = Math.min(40, 5 / (0.3057 * asp)); if (o < 7.9) { const a = ease(0.3, 3.1, o), q = ease(5.7, 7.6, o); const z = (d * 0.95) * (1 - q) + 3.2 * q, ly = 12.2 * (1 - a) + 2.4 * a; stage.aim(3.4 * (1 - a), (10 * (1 - a) + 3.1 * a) * (1 - q) + 2.2 * q, z + 3 * (1 - a), 3.8 * (1 - a), ly * (1 - q) + 2.3 * q, -6 * (1 - q) - 3 * q); }
+    } };
   },
 };

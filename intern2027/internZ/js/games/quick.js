@@ -36,25 +36,25 @@ export const count = (() => {
     create() {
       const qs = [0, 1, 2].map((q) => {
         const n = Math.floor(rnd(4, 7)) + q * 2, w = 1 + q * 2, lo = n - Math.floor(rnd(0, 4)), op = [lo, lo + 1, lo + 2, lo + 3];
-        const d = shuffle([...Array(n).fill(1), ...Array(w).fill(0)]).map((y, i, a) => [y, r2(rnd(-3.6, 3.6)), pickOne([-1, 1]), r2(0.2 + i / a.length * (SEE - 3.4) + rnd(0, 0.3)), r2(rnd(4.6, 6.2))]);   // [黄色か, 奥行き, 向き, 出る時刻, 速さ]
+        const d = shuffle([...Array(n).fill(1), ...Array(w).fill(0)]).map((y, i, a) => [y, r2(rnd(-5, 3.4)), pickOne([-1, 1]), r2(0.2 + i / a.length * (SEE - 3.4) + rnd(0, 0.3)), r2(rnd(4.6, 6.2))]);   // [黄色か, 奥行き, 向き, 出る時刻, 速さ]
         return { n, op, d };
       });
-      return Object.assign(base(row(5.2), { qs, a: [0, 0, 0, 0] }), { _done: -1 });
+      return Object.assign(base(row(6), { a: [0, 0, 0, 0] }, { qs }), { _done: -1 });
     },
     step(s, inputs) {
-      if (s.over) return; s.time += DT; const { q, u, st } = at(s.time); const Q = s.ex.qs[q];
+      if (s.over) return; s.time += DT; const { q, u, st } = at(s.time); const Q = s.fix.qs[q];
       if (st === 0 && s._done !== q) { s._done = q; s.ex.a = [0, 0, 0, 0]; }
       if (st === 1) s.p.forEach((p, i) => { const c = (inputs[i] || NONE).c || 0, k = c - q * 10; if (!s.ex.a[i] && k >= 1 && k <= 4) { s.ex.a = s.ex.a.slice(); s.ex.a[i] = k; p._g = Q.op[k - 1] === Q.n ? 10 + Math.ceil((1 - (u - SEE) / ANS) * 5) : 0; p.dashes++; } });
       if (st === 2) s.p.forEach((p) => { if (p._g) { p.pts += p._g; } p._g = 0; });
       if (s.time >= ONE * 3) s.over = true;
     },
     ranks: (s) => rankBy(s.p.map((p) => p.pts)), note: (s, i) => s.p[i].pts + '点',
-    center(s, local, mine) { if (s.over) return ''; const t = s.now ?? s.time, { q, u, st } = at(t); return st === 0 ? (u < 1 ? `第${q + 1}問` : '') : st === 1 ? (s.ex.a[mine] ? '' : '黄色は何羽？') : `正解 ${s.ex.qs[q].n}羽`; },
+    center(s, local, mine) { if (s.over) return ''; const t = s.now ?? s.time, { q, u, st } = at(t); return st === 0 ? (u < 1 ? `第${q + 1}問` : '') : st === 1 ? (s.ex.a[mine] ? '' : '黄色は何羽？') : `正解 ${s.fix.qs[q].n}羽`; },
     /* 選べるときだけ選択肢を返す */
-    options(s, mine) { const { q, st } = at(s.now ?? s.time); return st === 1 ? { q, op: s.ex.qs[q].op, a: s.ex.a[mine] } : null; },
+    options(s, mine) { const { q, st } = at(s.now ?? s.time); return st === 1 ? { q, op: s.fix.qs[q].op, a: s.ex.a[mine] } : null; },
     ai(s, i, level, m) {
       const { q, u, st } = at(s.time); if (st !== 1) return NONE;
-      if (m.q !== q) { m.q = q; m.at = SEE + rnd(0.8, [4, 3, 2][level]); const Q = s.ex.qs[q], good = Q.op.indexOf(Q.n); m.k = Math.random() < [0.4, 0.62, 0.85][level] ? good : Math.max(0, Math.min(3, good + pickOne([-1, 1]))); }
+      if (m.q !== q) { m.q = q; m.at = SEE + rnd(0.8, [4, 3, 2][level]); const Q = s.fix.qs[q], good = Q.op.indexOf(Q.n); m.k = Math.random() < [0.4, 0.62, 0.85][level] ? good : Math.max(0, Math.min(3, good + pickOne([-1, 1]))); }
       return u >= m.at ? { ...NONE, c: q * 10 + m.k + 1 } : NONE;
     },
   };

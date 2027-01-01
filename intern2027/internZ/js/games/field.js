@@ -11,7 +11,7 @@ export const coins = (() => {
     create: () => Object.assign(base(four(2.4), { it: [] }), { _next: 0, _id: 1 }),
     step(s, inputs) {
       if (s.over) return; s.time += DT; s.p.forEach((p, i) => move(p, inputs[i] || NONE, DT)); collide(s);
-      if (s.time >= s._next && s.time < 33) { const u = Math.random(), k = u < 0.09 ? 1 : u < 0.3 ? 2 : 0; s.ex.it.push([s._id++, k, r2(rnd(-1, 1) * (BOX[0] - 0.9)), r2(rnd(-1, 1) * (BOX[1] - 0.9)), r2(s.time + 1.3)]); s._next = s.time + (s.time > 22 ? 0.2 : 0.34) * rnd(0.7, 1.3); }
+      if (s.time >= s._next && s.time < 33) { const u = Math.random(), k = u < 0.09 ? 1 : u < 0.3 ? 2 : 0; s.ex.it.push([s._id++, k, r2(rnd(-1, 1) * (BOX[0] - 0.9)), r2(rnd(-1, 1) * (BOX[1] - 0.9)), r2(s.time + 1.3)]); s._next = s.time + (s.time > 22 ? 0.17 : 0.28) * rnd(0.7, 1.3); }
       const order = shuffle([0, 1, 2, 3]);
       s.ex.it = s.ex.it.filter(([, k, x, z, t]) => {
         if (s.time < t) return true;
@@ -35,14 +35,14 @@ export const coins = (() => {
 
 /* ── くずれるすのこ ── ex.t[マス] = 最後に踏まれた時刻（0なら無事） */
 export const tiles = (() => {
-  const W = 7, H = 8, C = 1.4, HOLD = 1, move = (p, inp, dt) => walk(p, inp, dt, { speed: 4.3, jump: true });
+  const W = 7, H = 10, C = 1.4, HOLD = 1, move = (p, inp, dt) => walk(p, inp, dt, { speed: 4.3, jump: true });
   const back = (t0) => (t0 > 22 ? 1e9 : 3 + t0 * 0.15), cell = (x, z) => { const a = Math.floor(x / C + W / 2), b = Math.floor(z / C + H / 2); return a < 0 || b < 0 || a >= W || b >= H ? -1 : b * W + a; };
   const gone = (t0, now) => t0 > 0 && now > t0 + HOLD && now < t0 + HOLD + back(t0);
   const mid = (k) => ({ x: (k % W + 0.5 - W / 2) * C, z: (Math.floor(k / W) + 0.5 - H / 2) * C });
   return {
     info: { id: 'tiles', name: 'くずれるすのこ', rule: '踏んだ板は、すぐに落ちる。動き続けて最後まで残ろう！', tips: ['画面をなぞって移動', '「ジャンプ」で穴をとびこえる', '落ちた板は、はじめのうちは戻ってくる'], btn: 'ジャンプ', stick: true, arena: 'none' },
     limit: 60, W, H, C, HOLD, gone, mid, move,
-    create: () => base(four(2.8, 3.5), { t: Array(W * H).fill(0) }),
+    create: () => base(four(2.8, 4.2), { t: Array(W * H).fill(0) }),
     step(s, inputs) {
       if (s.over) return; s.time += DT; s.p.forEach((p, i) => move(p, inputs[i] || NONE, DT)); collide(s);
       for (const p of s.p) {
@@ -75,11 +75,11 @@ export const tiles = (() => {
 
 /* ── あわあわ塗り ── ex.g は床のマスを1文字ずつ並べたもの（'-'は未塗り、0〜3は席） */
 export const paint = (() => {
-  const W = 14, H = 16, C = 0.7, move = (p, inp, dt) => walk(p, inp, dt, { speed: 4.6, dash: true, box: BOX });
+  const W = 14, H = 20, C = 0.7, move = (p, inp, dt) => walk(p, inp, dt, { speed: 4.6, dash: true, box: BOX });
   return {
     info: { id: 'paint', name: 'あわあわ塗り', rule: '歩いた床が自分の色の泡になる。いちばん広く塗ろう！', tips: ['画面をなぞって移動', '「ドン！」で相手をはじき飛ばす', '相手の色は上から塗りかえせる'], btn: 'ドン！', stick: true, arena: 'deck', quiet: true },
     limit: 30, W, H, C, move,
-    create: () => Object.assign(base(four(3.4, 4), { g: '-'.repeat(W * H) }), { _g: Array(W * H).fill(-1) }),
+    create: () => Object.assign(base(four(3.4, 5), { g: '-'.repeat(W * H) }), { _g: Array(W * H).fill(-1) }),
     step(s, inputs) {
       if (s.over) return; s.time += DT; s.p.forEach((p, i) => move(p, inputs[i] || NONE, DT)); collide(s, { knock: 9 });
       for (const i of shuffle([0, 1, 2, 3])) {
@@ -142,13 +142,13 @@ export const bomb = (() => {
 
 /* ── せっけんホッケー ── 2対2。ex.b = 石けんの [x, z]。team 0 は手前、1 は奥を守る */
 export const hockey = (() => {
-  const B = 0.62, GOAL = 2.1, D = [BOX[0], 6.1], move = (p, inp, dt) => walk(p, inp, dt, { speed: 4.8, dash: true, box: D });
+  const B = 0.62, GOAL = 2.1, D = [BOX[0], 7], move = (p, inp, dt) => walk(p, inp, dt, { speed: 4.8, dash: true, box: D });
   const kick = (s) => { const b = s._b; b.x = 0; b.z = 0; b.vx = rnd(-1, 1); b.vz = 0; s._wait = 1; };
   return {
     info: { id: 'hockey', name: 'せっけんホッケー', team: '2v2', rule: '2対2。すべる石けんを、相手側の門に入れよう。先に3点！', tips: ['画面をなぞって移動し、体で石けんを押す', '「ドン！」で強く打つ・相手をはじく', '手前を守るか奥を守るかは、足もとの色で確認'], btn: 'ドン！', stick: true, arena: 'rink' },
     limit: 45, GOAL, D, B, move,
     create(opt = {}) {
-      const t = opt.team || [0, 1, 1, 0], n = [0, 0]; const s = base(t.map((k) => { const a = n[k]++; const p = player(a ? 1.9 : -1.9, k ? -3.2 : 3.2); p.dir = k ? 0 : Math.PI; return p; }), { team: t, sc: [0, 0], b: [0, 0] });
+      const t = opt.team || [0, 1, 1, 0], n = [0, 0]; const s = base(t.map((k) => { const a = n[k]++; const p = player(a ? 1.9 : -1.9, k ? -3.8 : 3.8); p.dir = k ? 0 : Math.PI; return p; }), { team: t, sc: [0, 0], b: [0, 0] });
       s._b = { x: 0, z: 0, vx: 0, vz: 0 }; s._wait = 0; s._n = 0; return s;
     },
     step(s, inputs) {
@@ -188,18 +188,18 @@ export const hockey = (() => {
   };
 })();
 
-/* ── 番台アヒルがふりむいた ── ex.sc = [ふりむく時刻, 前を向く時刻, …] は最初に決めて全員に渡す */
+/* ── 番台アヒルがふりむいた ── fix.sc = [ふりむく時刻, 前を向く時刻, …] は最初に決めて全員に渡す */
 export const daruma = (() => {
-  const GOAL = -4.4, START = 5, WARN = 0.5, move = (p, inp, dt) => { if (p.f) return; walk(p, { x: inp.x * 0.7, z: inp.z, dash: false }, dt, { speed: 1.75, box: [BOX[0], BOX[1] + 0.3], freeze: true }); };
+  const GOAL = -5.4, START = 6, WARN = 0.5, move = (p, inp, dt) => { if (p.f) return; walk(p, { x: inp.x * 0.7, z: inp.z, dash: false }, dt, { speed: 2.05, box: [BOX[0], BOX[1]], freeze: true }); };
   /* 0:前を向いている（進める） 1:ふりむきかけ 2:見ている */
   const look = (sc, t) => { for (let i = 0; i < sc.length; i += 2) { if (t < sc[i] - WARN) return 0; if (t < sc[i]) return 1; if (t < sc[i + 1]) return 2; } return 0; };
   return {
     info: { id: 'daruma', name: '番台アヒルがふりむいた', rule: 'アヒルが見ていないすきに進んで、奥の線まで先に着こう！', tips: ['上へなぞって前進、指をはなすと止まる', 'アヒルがふりむいたら止まる', '見られたまま動くと後ろへ戻される'], btn: null, stick: true, arena: 'deck' },
     limit: 45, GOAL, look, move,
-    create() { const sc = []; let t = 0; while (t < 46) { t += rnd(1.5, 3.2); sc.push(r2(t)); t += rnd(1.2, 2.1); sc.push(r2(t)); } return base(row(START).map((p) => Object.assign(p, { dir: Math.PI })), { sc }); },
+    create() { const sc = []; let t = 0; while (t < 46) { t += rnd(1.5, 3.2); sc.push(r2(t)); t += rnd(1.2, 2.1); sc.push(r2(t)); } return base(row(START).map((p) => Object.assign(p, { dir: Math.PI })), {}, { sc }); },
     step(s, inputs) {
       if (s.over) return; s.time += DT; s.p.forEach((p, i) => move(p, inputs[i] || NONE, DT)); collide(s);
-      const seen = look(s.ex.sc, s.time) === 2 && look(s.ex.sc, s.time - 0.28) === 2;             // 通信の遅れぶん、少し待ってから見とがめる
+      const seen = look(s.fix.sc, s.time) === 2 && look(s.fix.sc, s.time - 0.28) === 2;             // 通信の遅れぶん、少し待ってから見とがめる
       for (const p of s.p) {
         if (p.f) continue;
         if (seen && p.stun <= 0 && Math.hypot(p.vx, p.vz) > 0.7) { p.stun = 1.1; p.vz = 5.2; p.vx = 0; p.hits++; }
@@ -209,7 +209,7 @@ export const daruma = (() => {
     },
     ranks: (s) => rankBy(s.p.map((p) => (p.f ? 1000 - p.pts : -p.z))), note: (s, i) => (s.p[i].f ? s.p[i].pts.toFixed(1) + '秒' : ''),
     ai(s, i, level, m) {
-      const k = look(s.ex.sc, s.time), slow = m.slow ??= rnd(0, 1); if (m.was !== k) { m.was = k; m.at = s.time; m.slow = Math.random(); }
+      const k = look(s.fix.sc, s.time), slow = m.slow ??= rnd(0, 1); if (m.was !== k) { m.was = k; m.at = s.time; m.slow = Math.random(); }
       const late = [0.95, 0.75, 0.6][level] * (0.45 + slow * 0.75);                               // ふりむきかけに気づくまでの時間
       const go = k === 0 ? s.time - m.at > [0.5, 0.3, 0.12][level] * slow : k === 1 ? s.time - m.at < late : s.time - m.at < late - WARN;
       return { ...NONE, x: 0, z: go ? -PACE_D[level] : 0 };
