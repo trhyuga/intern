@@ -17,5 +17,7 @@ export function playlist(n) {
   let out = []; while (out.length < n) { let a; do { a = shuffle(GAMES); } while ((out.length && a[0] === out.at(-1)) || a.some((g, i) => i && g.info.team && a[i - 1].info.team) || a[0].info.team); out = out.concat(a); }
   return out.slice(0, n).map((g) => g.info.id);
 }
+/* ショートモードの4本：全員が敵 → 2対2 → 1対3 → 全員が敵（宝船） */
+export function shortlist() { const t = (k) => shuffle(GAMES.filter((g) => g.info.team === k)).map((g) => g.info.id), a = t(undefined); return [a[0], t('2v2')[0], t('1v3')[0], a[1]]; }
 /* もらえるコイン。組のゲームは勝ち10・負け3 */
 export function gains(g, ranks) { const draw = ranks.every((r) => r === 1); return ranks.map((r) => (draw ? 5 : g.info.team ? (r === 1 ? 10 : 3) : [10, 6, 3, 1][r - 1])); }

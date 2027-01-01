@@ -11,7 +11,7 @@ const TOP = [[0, 0, 0], [PI / 2, 0, 0], [0, 0, PI / 2], [0, 0, -PI / 2], [-PI / 
 const LOOK = {
   town: { sky: '#82d5cd', sea: '#ffffff', land: 'grass', edge: '#b08b5c', way: '#e3d3ae', cut: '#a8695a', wall: '#f6e8cb', dim: 1 },
   snow: { sky: '#cfe3f0', sea: '#b9d4f0', land: 'snow', edge: '#b9cbd8', way: '#c9b59a', cut: '#9fd8ee', wall: '#efe6da', dim: 0.86, roof: '#f7fbff' },
-  fire: { sky: '#f6c79a', sea: [6, 0.55, 0.7], land: 'ash', edge: '#5b4643', way: '#ecd6a6', cut: '#4a3a3c', wall: '#f3dfbd', dim: 0.96 },
+  fire: { sky: '#f6c79a', sea: [3.4, 0.62, 0.72], land: 'ash', edge: '#5b4643', way: '#ecd6a6', cut: '#4a3a3c', wall: '#f3dfbd', dim: 0.96 },
   fest: { sky: '#1d2450', sea: '#4a5aa0', land: 'grass:#54806a:#3d6658', edge: '#4d4a58', way: '#cbb795', cut: '#b56a78', wall: '#efdcc0', dim: 0.72 },
 };
 function town(group, map) {

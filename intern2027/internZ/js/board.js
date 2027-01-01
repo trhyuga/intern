@@ -31,7 +31,7 @@ export const MOVES = [{ n: '桶アタック', s: '湯けむりに強い' }, { n:
 export const beats = (a, b) => (a - b + 3) % 3 === 1;
 /* 最後の周の逆転ルール */
 export const FINALS = [{ k: 'gold', n: '金のはんこ', d: '最後の周に押したはんこは、1つ40点' }, { k: 'raid', n: '下剋上バトル', d: 'バトルに勝つと、相手のはんこも奪える' }, { k: 'festa', n: '仲間まつり', d: '仲間1匹が20点になる' }];
-export const TICK = { ask: 12, roll: 25, fight: 9 };
+export const TICK = { ask: 12, roll: 25, fight: 9 }, QUICK = { ask: 10, roll: 18, fight: 8 };
 const rint = (a, b) => a + Math.floor(Math.random() * (b - a + 1)), pick = (a) => a[Math.floor(Math.random() * a.length)];
 export const score = (B, i) => { const n = B.stamps[i].reduce((a, b) => a + b, 0); return n * 20 + (n === 5 ? 15 : 0) + B.pals[i].length * (B.rule === 'festa' ? 20 : 10) + B.coins[i] + B.bonus[i]; };
 export const places = (B) => { const s = [0, 1, 2, 3].map((i) => score(B, i)); return s.map((v) => 1 + s.filter((w) => w > v).length); };
@@ -40,10 +40,13 @@ export const power = (B, i) => B.pals[i].reduce((a, k) => a + PALS[k].pow, 0);
 export const aid = (B, i, o) => { const r = places(B); return Math.min(3, Math.max(0, r[i] - r[o])); };
 const mix = (a) => a.map((v) => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map((v) => v[1]);
 
-export function create(turns, map = 0) {
+/* ショートモード：4周だけ。サイコロに＋3、コインと道具を多めに持って始まり、待ち時間も短い。見せ場（仲間・バトル・中間報告・逆転・宝船）は全部入る */
+export const SHORT = { turns: 4, plus: 3, coins: 16, speed: 1.25 };
+export function create(turns, map = 0, short = false) {
+  const ten = short ? SHORT.coins : 10;
   return {
-    map, hist: [[], [], [], []], cue: null,
-    turn: 0, turns, step: 'intro', pos: [0, 0, 0, 0], coins: [10, 10, 10, 10], stamps: [0, 0, 0, 0].map(() => [0, 0, 0, 0, 0]), items: [0, 0, 0, 0].map(() => [pick(['geta', 'pick', 'soap', 'half', 'gong'])]), pals: mix(Object.keys(PALS)).slice(0, 4).map((k) => [k]), wild: {}, bonus: [0, 0, 0, 0], king: -1, rule: '', rep: null, fight: null, boat: null, call: [-1, -1, -1, -1],
+    short, map, hist: [[], [], [], []], cue: null,
+    turn: 0, turns, step: 'intro', pos: [0, 0, 0, 0], coins: [ten, ten, ten, ten], stamps: [0, 0, 0, 0].map(() => [0, 0, 0, 0, 0]), items: [0, 0, 0, 0].map(() => mix(['geta', 'pick', 'soap', 'half', 'gong']).slice(0, short ? 2 : 1)), pals: mix(Object.keys(PALS)).slice(0, 4).map((k) => [k]), wild: {}, bonus: [0, 0, 0, 0], king: -1, rule: '', rep: null, fight: null, boat: null, call: [-1, -1, -1, -1],
     price: [10, 10, 10, 10, 10], traps: {}, slow: [0, 0, 0, 0], half: [0, 0, 0, 0], plus: [0, 0, 0, 0], dice: [0, 0, 0, 0], use: ['', '', '', ''], done: [0, 0, 0, 0], left: 0, cur: -1, ask: null, msg: null, n: 0, twice: 0,
     st: [0, 1, 2, 3].map(() => ({ win: 0, step: 0, red: 0, trap: 0, fall: 0, hit: 0, bath: 0, duel: 0, steal: 0 })), prev: [1, 2, 3, 4].map((v) => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map((a) => a[1]),      // 1周目の順番はくじ引き
   };
@@ -59,10 +62,10 @@ export function autoAnswer(B, i, q) {
 /* 進行。yield で { t:待つ秒 } か { roll:秒 } か { ask:秒 } か { fight:秒 } か { game:true } を返し、親がそれに従って次へ進める。
    act.roll[i] に選んだ内容、act.ans に答えの番号、act.pk[i] にバトルの技を入れてもらう */
 export function* run(B, act, names, resumed = false) {
-  const MAP = mapOf(B), NODES = MAP.nodes, cue = (i, k) => { B.cue = { id: ++B.n, i, k }; };
+  const tick = B.short ? QUICK : TICK, MAP = mapOf(B), NODES = MAP.nodes, cue = (i, k) => { B.cue = { id: ++B.n, i, k }; };
   const say = (text, who = -1, tone = '') => { B.msg = { id: ++B.n, text, who, tone }; };
   const coin = (i, v) => { const was = B.coins[i]; B.coins[i] = Math.max(0, was + v); B.pop = { id: ++B.n, i, v: B.coins[i] - was }; return B.coins[i] - was; };
-  const ask = function* (i, q) { act.ans = null; B.ask = { id: ++B.n, i, ...q }; yield { ask: TICK.ask }; const a = act.ans ?? autoAnswer(B, i, B.ask); B.ask = null; return Math.max(0, Math.min(q.op.length - 1, a)); };
+  const ask = function* (i, q) { act.ans = null; B.ask = { id: ++B.n, i, ...q }; yield { ask: tick.ask }; const a = act.ans ?? autoAnswer(B, i, B.ask); B.ask = null; return Math.max(0, Math.min(q.op.length - 1, a)); };
   if (!resumed) { B.step = 'intro'; say(`「${MAP.n}」へようこそ！ 5つの名湯で はんこを集めよう`, -1, 'good'); yield { t: 2.8 }; if (B.map) { say(MAP.d, -1, 'odd'); yield { t: 2.4 }; } }
 
   const bath = function* (i, k) {
@@ -96,7 +99,7 @@ export function* run(B, act, names, resumed = false) {
   const take = (i, o, k) => { B.pals[o].splice(B.pals[o].indexOf(k), 1); let back = ''; if (B.pals[i].length > 1) { const w = B.pals[i].slice().sort((a, b) => PALS[a].pow - PALS[b].pow)[0]; B.pals[i].splice(B.pals[i].indexOf(w), 1); B.pals[o].push(w); back = w; } B.pals[i].push(k); B.st[i].steal++; cue(...(Math.random() < 0.5 ? [i, 'take'] : [o, 'robbed'])); B.stole = { id: ++B.n, i, o, k }; return back; };
   /* バトル：2人が同時に技を選び、サイコロ＋仲間の力＋技の相性＋順位のおまけ で競う */
   const battle = function* (i, o) {
-    act.pk = [null, null, null, null]; const w = [i, o]; B.fight = { id: ++B.n, w, st: 'pick', ok: [0, 0], pw: w.map((q) => power(B, q)), aid: [aid(B, i, o), aid(B, o, i)] }; say(`${names(i)} 対 ${names(o)}！ 技を選べ！`, i, 'odd'); cue(Math.random() < 0.6 ? i : o, 'fight'); yield { fight: TICK.fight };
+    act.pk = [null, null, null, null]; const w = [i, o]; B.fight = { id: ++B.n, w, st: 'pick', ok: [0, 0], pw: w.map((q) => power(B, q)), aid: [aid(B, i, o), aid(B, o, i)] }; say(`${names(i)} 対 ${names(o)}！ 技を選べ！`, i, 'odd'); cue(Math.random() < 0.6 ? i : o, 'fight'); yield { fight: tick.fight };
     const F = B.fight, h = w.map((q) => act.pk[q] ?? rint(0, 2)); let d, s; do { d = [rint(1, 6), rint(1, 6)]; s = [0, 1].map((q) => d[q] + F.pw[q] + F.aid[q] + (beats(h[q], h[1 - q]) ? MOVE_POW : 0)); } while (s[0] === s[1]);
     w.forEach((q, k) => { const r = beats(h[k], h[1 - k]) ? 1 : h[0] === h[1] ? 0 : -1; B.hist[q].push([h[k], r]); if (B.hist[q].length > 14) B.hist[q].shift(); });      // 技の癖を読むための、みんなが見た記録
     Object.assign(F, { id: ++B.n, st: 'show', h, d, s, win: s[0] > s[1] ? 0 : 1 }); say(h[0] === h[1] ? '技は あいこ！ サイコロで決着だ' : `${MOVES[h[beats(h[0], h[1]) ? 0 : 1]].n}が きまった！`, -1, 'odd'); yield { t: 4.2 };
@@ -151,9 +154,9 @@ export function* run(B, act, names, resumed = false) {
     }
     crown(); const all = Object.keys(PALS).filter((k) => !B.pals.some((a) => a.includes(k)) && !Object.values(B.wild).includes(k)), spots = mix(NODES.map((_, n) => n).filter((n) => !'sb'.includes(NODES[n].k[0]) && !(n in B.wild) && !B.pos.includes(n)));
     for (const k of mix(all)) if (Object.keys(B.wild).length < MAP.wild) B.wild[spots.pop()] = k;
-    B.step = 'roll'; B.done = [0, 0, 0, 0]; B.dice = [0, 0, 0, 0]; B.use = ['', '', '', '']; B.cur = -1; act.roll = [null, null, null, null];
+    B.step = 'roll'; B.done = [0, 0, 0, 0]; B.dice = [0, 0, 0, 0]; B.use = ['', '', '', '']; B.cur = -1; act.roll = [null, null, null, null]; if (B.short) B.plus = B.plus.map((v) => v + SHORT.plus);
     say(B.turn === B.turns ? '最後の1周！ 名湯がぜんぶ半額。宝船も待ってるぞ' : B.turn === B.turns - 1 ? 'のこり2周！ 湯だまりと すべる床が2倍' : `${B.turn}周目。サイコロを振ろう`, -1, B.turn > B.turns - 2 ? 'good' : '');
-    yield { roll: TICK.roll };
+    yield { roll: tick.roll };
     // 全員の選択を、同時に反映する
     const slow = [0, 0, 0, 0], hooks = []; B.call = [-1, -1, -1, -1]; const two = [0, 0, 0, 0];
     for (let i = 0; i < 4; i++) {

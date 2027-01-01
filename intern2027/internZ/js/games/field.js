@@ -169,6 +169,22 @@ export const bomb = (() => {
 export const hockey = (() => {
   const B = 0.62, GOAL = 2.1, D = [BOX[0], 7], move = (p, inp, dt) => walk(p, inp, dt, { speed: 4.8, dash: true, box: D });
   const kick = (s) => { const b = s._b; b.x = 0; b.z = 0; b.vx = rnd(-1, 1); b.vz = 0; s._wait = 1; };
+  /* 1つの手を試した先の、石けんと自分の位置の良さ。ほかの人は石けんを追うものとして動かす */
+  const look = (s, me0, mate, foes, inp, own, n) => {
+    const h = 1 / 30, me = { ...me0 }, b = { ...s._b }, oth = [mate, ...foes].map((p) => ({ x: p.x, z: p.z, vx: p.vx, vz: p.vz, st: p.stun, own: p === mate ? own : -own })); let v = 0;
+    for (let k = 0; k < n; k++) {
+      move(me, k ? { x: inp.x, z: inp.z, dash: false } : inp, DT); move(me, { x: inp.x, z: inp.z, dash: false }, DT);
+      for (const p of oth) { if ((p.st -= h) > 0) continue; const tx = b.x - p.x, tz = b.z + p.own * 0.9 - p.z, d = Math.hypot(tx, tz) || 1, q = 0.35; p.vx += (tx / d * 4.4 - p.vx) * q; p.vz += (tz / d * 4.4 - p.vz) * q; p.x += p.vx * h; p.z += p.vz * h; }
+      b.x += b.vx * h; b.z += b.vz * h; b.vx *= 0.985; b.vz *= 0.985;
+      for (const p of [me, ...oth]) { const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz) || 1; if (d >= B + BODY) continue; const nx = dx / d, nz = dz / d; b.x = p.x + nx * (B + BODY); b.z = p.z + nz * (B + BODY); const rel = (p.vx - b.vx) * nx + (p.vz - b.vz) * nz; if (rel > 0) { b.vx += nx * rel * 1.5; b.vz += nz * rel * 1.5; } }
+      const f = Math.hypot(b.vx, b.vz); if (f > 13) { b.vx *= 13 / f; b.vz *= 13 / f; }
+      if (Math.abs(b.x) > D[0] - B) { b.x = Math.sign(b.x) * (D[0] - B); b.vx *= -0.85; }
+      if (Math.abs(b.z) > D[1] - B) { if (Math.abs(b.x) < GOAL - 0.2) return (b.z * own > 0 ? -14 : 14) - k * 0.1 * (b.z * own > 0 ? -1 : 1); b.z = Math.sign(b.z) * (D[1] - B); b.vz *= -0.85; }
+      if (k > 3) v -= b.z * own * 0.012;
+    }
+    const end = (-own * D[1] - b.z) / (b.vz || 1e-6), mouth = end > 0 && end < 1.2 && Math.abs(b.x + b.vx * end) < GOAL - 0.3 ? 2.2 : 0, mine = (own * D[1] - b.z) / (b.vz || 1e-6), risk = mine > 0 && mine < 1.2 && Math.abs(b.x + b.vx * mine) < GOAL ? 3 : 0;
+    return v - b.z * own * 0.45 - b.vz * own * 0.22 + mouth - risk - Math.min(4, Math.hypot(me.x - b.x, me.z - b.z - own * 1.2)) * 0.5;
+  };
   return {
     info: { id: 'hockey', name: 'せっけんホッケー', team: '2v2', rule: '2対2。すべる石けんを、相手側の門に入れよう。先に3点！', tips: ['画面をなぞって移動し、体で石けんを押す', '「ドン！」で強く打つ・相手をはじく', '手前を守るか奥を守るかは、足もとの色で確認'], btn: 'ドン！', stick: true, arena: 'rink' },
     limit: 45, GOAL, D, B, move,
@@ -202,14 +218,13 @@ export const hockey = (() => {
     ai(s, i, level, m) {
       const me = s.p[i], t = s.ex.team[i], own = t ? -1 : 1, b = s._b, mate = s.p.find((_, j) => j !== i && s.ex.team[j] === t);
       return thinker(m, level, () => {
-        if (level > 1) {        // 石けんの行き先（壁のはね返りも）を読んで先回りし、相手のいないすみへ打つ。味方とは役割を分ける
-          const path = (t) => { let x = b.x + b.vx * t, z = b.z + b.vz * t; const X = D[0] - B, Z = D[1] - B; if (Math.abs(x) > X) x = Math.sign(x) * (2 * X - Math.abs(x)); if (Math.abs(z) > Z && Math.abs(x) > GOAL) z = Math.sign(z) * (2 * Z - Math.abs(z)); return { x, z }; }, reach = (p) => { for (let t = 0.05; t < 1.4; t += 0.15) if (near(p, path(t)) < 4.6 * t + 1) return t; return 1.4; };
-          const mt = reach(me), at = reach(mate), att = mt + (m.att ? -0.25 : 0.05) <= at, q = path(Math.min(mt, 0.7)); m.att = att; const foes = s.p.filter((_, j) => s.ex.team[j] !== t);
-          if (!att) { const gz = own * (D[1] - 1.5), danger = (b.z * own > 0 ? 1 : 0.35), aim = b.vz * own > 1 ? clamp(b.x + b.vx * Math.min(1, (gz - b.z) / (b.vz || 1)), -GOAL, GOAL) : b.x * 0.55; if (b.z * own > 2.4 && near(me, q) < 2.2) return { x: q.x - me.x, z: q.z - me.z, fast: 1, dash: me.cd <= 0 && (me.z - q.z) * own > 0.3 }; return { x: clamp(aim, -2, 2) - me.x, z: gz - own * (1 - danger) * 2.6 - me.z, fast: 1 }; }
-          const keep = foes.slice().sort((a, c) => (a.z - c.z) * own)[0], gx = (keep.x > 0 ? -1 : 1) * (GOAL - 0.75), ax = gx - q.x, az = -own * (D[1] + 0.4) - q.z, al = Math.hypot(ax, az) || 1, ux = ax / al, uz = az / al, dx = q.x - me.x, dz = q.z - me.z, d = Math.hypot(dx, dz) || 1, line = (dx * ux + dz * uz) / d;
-          if (line > 0.82 && d < 2.6) return { x: dx, z: dz, fast: 1, dash: me.cd <= 0 && d < 2.2 };
-          if (line < 0.1) { const sd = Math.sign((me.x - q.x) * uz - (me.z - q.z) * ux) || 1; return { x: q.x - ux * 1.1 + uz * sd * 1.75 - me.x, z: q.z - uz * 1.1 - ux * sd * 1.75 - me.z, fast: 1 }; }
-          return { x: q.x - ux * 1.55 - me.x, z: q.z - uz * 1.55 - me.z, fast: 1 };
+        if (level > 1) {        // つよいCPU：16方向（とドン！）を1秒先まで頭の中で動かし、石けんがいちばん良い所へ行く手を選ぶ
+          const foes = s.p.filter((_, j) => s.ex.team[j] !== t), back = near(me, b) > near(mate, b) + (m.back ? -0.6 : 0.6); m.back = back;
+          let top = -1e9, go = null; const gate = { x: clamp(b.x * 0.6 + b.vx * 0.25, -GOAL + 0.3, GOAL - 0.3), z: own * (D[1] - 1.6) };
+          for (let a = -1; a < 16; a++) for (const dash of me.cd <= 0 && a >= 0 ? [false, true] : [false]) {
+            const inp = { x: a < 0 ? 0 : Math.sin(a * Math.PI / 8), z: a < 0 ? 0 : Math.cos(a * Math.PI / 8), dash }; if (dash && near(me, b) > 3) continue;
+            const v = look(s, me, mate, foes, inp, own, level > 2 ? 27 : 13) + rnd(0, level > 2 ? 0.1 : 5) - (dash ? 0.25 : 0) - (back ? Math.hypot(me.x + inp.x * 1.6 - gate.x, me.z + inp.z * 1.6 - gate.z) * 0.45 : 0); if (v > top) { top = v; go = { x: inp.x, z: inp.z, fast: 1, dash }; }
+          } return go;
         }
         const px = b.x + b.vx * 0.12 * level, pz = b.z + b.vz * 0.12 * level, closer = near(me, b) <= near(mate, b) + (m.att ? 0.8 : 0); m.att = closer;
         if (!closer) return { x: px * 0.5 - me.x, z: own * (D[1] - 1.9) - me.z };                 // 1人は守りに残る

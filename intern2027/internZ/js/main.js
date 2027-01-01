@@ -3,7 +3,7 @@
    部屋主がいなくなったら、残った人のうち1人が R と B を引きついで新しい親になる（takeOver）。
    画面の部品は ui.js、画面ごとの中身は pages.js */
 import * as K from './games/kit.js';
-import { GAMES, byId, teamsFor, playlist, gains } from './games/index.js';
+import { GAMES, byId, teamsFor, playlist, shortlist, gains } from './games/index.js';
 import * as BD from './board.js';
 import * as AI from './brain.js';
 import { PERSONA, PLAIN } from './persona.js';
@@ -61,7 +61,7 @@ function newRound() { Object.assign(ctl, { c: 0, v: 0, beat: -1 }); usedTaps = c
 const emptySeat = (i) => ({ i, ch: i, coins: 0, cpu: true, name: '', token: '', id: '', link: null, up: true, ready: true, taps: 0, inp: { x: 0, z: 0, c: 0, v: 0 }, d: null, cl: null, cs: 0, want: 0, ack: 0, last: 0, gone: 0 });
 export function startHost(m, name) {
   A.mode = m; A.name = name; seats = [0, 1, 2, 3].map(emptySeat); Object.assign(seats[0], { cpu: false, name, token, id: token.slice(0, 6) });
-  A.mine = 0; A.B = null; gen = null; A.R = { phase: 'lobby', kind: 'board', level: 1, map: 0, laps: 6, len: 5, code: A.code, gen: 0, host: 0, res: null, signal: true, game: 'sumo', no: 0, total: 0, round: 0, log: [] }; publish();
+  A.mine = 0; A.B = null; gen = null; A.R = { phase: 'lobby', kind: 'board', level: 1, map: 0, short: true, laps: 6, len: 5, code: A.code, gen: 0, host: 0, res: null, signal: true, game: 'sumo', no: 0, total: 0, round: 0, log: [] }; publish();
 }
 /* 全員に今の部屋の様子を配り、自分の画面も作り直す */
 export function publish() {
@@ -105,7 +105,7 @@ const persona = (s) => (s.cpu ? PERSONA[s.ch] : PLAIN);
 const names = (i) => A.R.seats[i].name;
 function begin(run, list) { Object.assign(A.R, { run, list, total: list.length, no: 0, solos: [], log: [], save: null, st: [0, 1, 2, 3].map(() => ({ win: 0, fall: 0, hit: 0 })) }); seats.forEach((s) => { s.coins = 0; }); }
 export function startSeries(list, run = 'series') { A.B = null; gen = null; begin(run, list); nextGame(); }
-export function startBoard() { begin('board', lastSolo(playlist(A.R.laps))); A.B = BD.create(A.R.laps, A.R.map < 0 ? Math.floor(Math.random() * BD.MAPS.length) : A.R.map); act = { roll: [], ans: null }; gen = BD.run(A.B, act, names); setPhase('board'); boardNext(); }
+export function startBoard() { begin('board', A.R.short ? shortlist() : lastSolo(playlist(A.R.laps))); A.B = BD.create(A.R.short ? BD.SHORT.turns : A.R.laps, A.R.map < 0 ? Math.floor(Math.random() * BD.MAPS.length) : A.R.map, A.R.short); act = { roll: [], ans: null }; gen = BD.run(A.B, act, names); setPhase('board'); boardNext(); }
 /* すごろくの最後は宝船がかかるので、組に分かれないゲームにする */
 function lastSolo(l) { const n = l.length - 1, k = l.findLastIndex((id, i) => !byId(id).info.team && i < n); if (byId(l[n]).info.team) [l[n], l[k]] = [l[k], l[n]]; return l; }
 function nextGame() {
@@ -121,15 +121,16 @@ function finish() {
 }
 export function toLobby() { A.B = null; gen = null; wait = null; setPhase('lobby'); }
 function setPhase(p) {
-  const R = A.R; R.phase = p; if (p === 'ready') { seats.forEach((s) => { s.ready = s.cpu; }); left = 45; }
+  const R = A.R; R.phase = p; if (p === 'ready') { seats.forEach((s) => { s.ready = s.cpu; }); left = fast() ? 30 : 45; }
   if (p === 'play') { mems = seats.map((s) => ({ ps: persona(s) })); hold = 3; endWait = acc = 0; newRound(); seats.forEach((s) => { s.want = s.taps = s.cs = 0; s.cl = 0; s.d = null; s.inp = { x: 0, z: 0, c: 0, v: 0 }; }); R.res = null; R.round++; }
   if (p === 'result') {
-    left = 20; R.res = A.gm.ranks(S); const g = gains(A.gm, R.res), stats = S.p.map((q) => ({ fall: q.out ? 1 : 0, hit: q.hits })), draw = R.res.every((r) => r === 1); R.note = seats.map((s, i) => (A.gm.note ? A.gm.note(S, i) : '')); R.pts = S.p.map((q) => q.pts); R.solo = S.p.map((q, i) => A.gm.info.team === '1v3' && R.team[i] === 0);
+    left = fast() ? 12 : 20; R.res = A.gm.ranks(S); const g = gains(A.gm, R.res), stats = S.p.map((q) => ({ fall: q.out ? 1 : 0, hit: q.hits })), draw = R.res.every((r) => r === 1); R.note = seats.map((s, i) => (A.gm.note ? A.gm.note(S, i) : '')); R.pts = S.p.map((q) => q.pts); R.solo = S.p.map((q, i) => A.gm.info.team === '1v3' && R.team[i] === 0);
     if (R.run === 'board') { R.gain = BD.reward(A.B, R.res, g, stats); R.boat = A.B.boat; A.B.coins.forEach((v, i) => { seats[i].coins = v; }); } else { R.gain = g; g.forEach((v, i) => { seats[i].coins += v; const q = R.st[i]; q.fall += stats[i].fall; q.hit += stats[i].hit; if (R.res[i] === 1 && !draw) q.win++; }); }
     R.log.push({ g: A.gm.info.id, w: draw ? [] : [0, 1, 2, 3].filter((i) => R.res[i] === 1) });
   }
   publish();
 }
+const fast = () => A.R.run === 'board' && A.B && A.B.short;
 function checkReady() { if (isHost() && A.R && A.R.phase === 'ready' && seats.every((s) => s.ready || !s.up)) setPhase('play'); }
 
 /* すごろくの進行。board.js の run() を1歩ずつ進める */
@@ -145,7 +146,7 @@ export function roll(a) { if (isHost()) choose(A.mine, a); else if (A.net.link) 
 export function reply(id, c) { if (isHost()) answer(A.mine, id, c); else if (A.net.link) A.net.link.send({ k: 'ans', id, c }); }
 function boardTick(dt) {
   if (!gen || !wait) return; const B = A.B, auto = (s) => s.cpu || !s.up;
-  if (wait.t !== undefined) { if ((wait.t -= dt) <= 0) boardNext(); }
+  if (wait.t !== undefined) { if ((wait.t -= dt * (B.short ? BD.SHORT.speed : 1)) <= 0) boardNext(); }
   else if (wait.roll !== undefined) { const was = wait.roll; wait.roll -= dt; seats.forEach((s) => { if (!B.done[s.i] && ((auto(s) && (act.at[s.i] -= dt) <= 0) || wait.roll <= 0)) choose(s.i, auto(s) ? AI.roll(B, s.i, A.R.level, persona(s)) : {}); }); if (was && B.done.every(Boolean)) boardNext(); }
   else if (wait.fight !== undefined) { const F = B.fight; wait.fight -= dt; F.w.forEach((i, k) => { if (!F.ok[k] && auto(seats[i]) && (act.at[i] -= dt) <= 0) answer(i, F.id, AI.move(B, i, F.w[1 - k], A.R.level, persona(seats[i]))); }); if (F.ok[0] && F.ok[1] || wait.fight <= 0) boardNext(); }
   else if (wait.ask !== undefined) { wait.ask -= dt; const s = seats[B.ask.i]; if (auto(s) && act.ans === null && (act.at[0] -= dt) <= 0) act.ans = AI.answer(B, s.i, B.ask, A.R.level, persona(s)); if (act.ans !== null || wait.ask <= 0) boardNext(); }

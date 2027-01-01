@@ -1,7 +1,7 @@
 /* すごろくのCPUの考え方。見えている情報だけで決める（サイコロの目や、相手が選んだ技をのぞくことはしない）。
    level 0 よわい … 思いつき / 1 ふつう … 目の前の得だけを見る / 2 つよい … 自分の先の周まで、何度もためして比べる
    3 達人 … ためす回数を増やし、相手への影響と、技の癖も読む。 ps は性格（persona.js） */
-import { PALS, ITEMS, MOVE_POW, beats, score, places, power, aid, mapOf } from './board.js';
+import { PALS, ITEMS, MOVE_POW, beats, score, places, power, aid, mapOf, SHORT } from './board.js';
 import { PLAIN } from './persona.js';
 const rint = (a, b) => a + Math.floor(Math.random() * (b - a + 1)), pick = (a) => a[Math.floor(Math.random() * a.length)], others = (i) => [0, 1, 2, 3].filter((j) => j !== i), TRY = [0, 0, 90, 220];
 
@@ -20,7 +20,7 @@ function battleGain(B, i, o, ps) {
 /* 自分1人の動きを、残りの周（最大3周）だけ先までためす。とれた点の増えかたを返す */
 function trek(B, i, o = {}) {
   const N = mapOf(B).nodes, st = B.stamps[i].slice(), wild = new Set(Object.keys(B.wild)); let at = o.at ?? B.pos[i], coins = o.coins ?? B.coins[i], left = o.left, half = o.half ?? B.half[i], v = 0, pals = B.pals[i].length, turn = B.turn, forced = o.fork;
-  const crane = B.pals[i].includes('crane') ? 4 : 0, daru = B.pals[i].includes('daru'), extra = B.pals[i].includes('duck') ? 1 : 0, price = B.price.slice(), base = coins, end = Math.min(B.turns, B.turn + 2);
+  const crane = B.pals[i].includes('crane') ? 4 : 0, daru = B.pals[i].includes('daru'), extra = (B.pals[i].includes('duck') ? 1 : 0) + (B.short ? SHORT.plus : 0), price = B.price.slice(), base = coins, end = Math.min(B.turns, B.turn + 2);
   const bath = (k) => { if (st[k]) return; const c = Math.max(1, Math.ceil(price[k] * (half ? 0.5 : 1) * (turn === B.turns ? 0.5 : 1)) - crane); if (coins < c) return; if (o.skip === k) { o.skip = -1; return; } coins -= c; half = 0; st[k] = 1; v += B.rule === 'gold' ? 40 : 20; if (st.every(Boolean)) v += 15; };
   const walk = (n, slid) => {
     while (n-- > 0) { const nx = N[at].next; let c = 0; if (nx.length > 1) { if (forced !== undefined) { c = forced; forced = undefined; } else c = rint(0, 1); } at = nx[c]; const k = N[at].k; if (k === 's') coins += 8; if (k[0] === 'b') bath(+k[1]); if (wild.has(String(at)) && pals < 2) { pals++; v += 14; wild.delete(String(at)); } const t = B.traps[at]; if (t !== undefined && t !== i && !daru) { coins = Math.max(0, coins - 5); return; } }
