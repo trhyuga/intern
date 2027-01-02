@@ -45,7 +45,7 @@ function sounds(R, fresh, was) {
 }
 
 /* ───────── 絵の部分 ───────── */
-export function stage(k, kids, cls = '') { return el('header', { className: 'stage ' + cls, style: { backgroundImage: `url("${sceneUrl(k)}")` } }, kids); }
+export function stage(k, kids, cls = '') { return el('header', { className: 'stage ' + cls, style: { backgroundImage: `url("${sceneUrl(k)}")${k === 'cover' ? ', var(--blur)' : ''}` } }, kids); }
 /* 旅人1人。手描きの絵では、装備は着せずに、新しいものから2つを足元に置く */
 export function body(look, log, step, mood = '') {
   if (!art.ready) return img(avatarUrl(look, log, mood));
@@ -165,4 +165,4 @@ function sliders() {
 export function menu() { panel(txt('h2', 'メニュー'), el('p', { className: 'lead' }, '部屋コード ', txt('b', A.R.code)), ...sliders(), btn('部屋を出る', () => confirmBox('部屋を出ますか？ 同じコードで戻れます。', '出る', leave)), btn('とじる', shut, 'quiet')); }
 
 window.addEventListener('again', show);
-art.load(() => { document.body.classList.toggle('art', art.ready); show(); });
+art.load(() => { document.body.classList.remove('art'); show(); });

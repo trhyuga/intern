@@ -5,7 +5,7 @@ html,body{margin:0;height:100%;background:#efe0c2;color:var(--ink);font-family:"
 h1,h2,h3,p,ul,ol,figure{margin:0;padding:0}ul,ol{list-style:none}button,input{font:inherit;color:inherit}button{cursor:pointer;touch-action:manipulation}
 body{word-break:auto-phrase;overflow-wrap:anywhere}.byhand body{word-break:keep-all}h2,h3,p,small,b,li,dd,.btn,.t{text-wrap:pretty}
 #app{max-width:520px;height:100dvh;margin:0 auto;display:flex;flex-direction:column;background:var(--paper);overflow:hidden;box-shadow:0 0 40px #4b3a3022}
-.stage{position:relative;flex:0 0 31dvh;min-height:190px;background:#ddd center bottom/cover}
+.stage{position:relative;flex:0 0 31dvh;min-height:190px;background:#e6d6b4 center bottom/cover}
 .stage.tall{flex-basis:46dvh}.stage.mid{flex-basis:25dvh;min-height:160px}
 body[data-p=reveal] .stage{flex-basis:25dvh;min-height:165px}
 .sheet{position:relative;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:20px 18px calc(26px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:13px;background:var(--paper) radial-gradient(#e9d9b533 1px,transparent 1.5px) 0 0/9px 9px;border-top:3px solid var(--ink)}
@@ -160,3 +160,5 @@ body[data-p=reveal] .stage{flex-basis:25dvh;min-height:165px}
 @media (max-width:345px){.people button{min-height:100px}.votes strong{font-size:21px}.tools span{font-size:11px}}
 .votes strong .was{display:block;font-size:13px;margin-bottom:3px}.nb{display:inline-block}.mine.tall2 p{display:block;text-align:left}.mine.tall2 p small{display:block;width:auto;font-size:14px;line-height:1.45}.opt .t small{display:block;font-size:13px;font-weight:500;color:var(--sub);line-height:1.4}.opt .t small+b{display:block}
 .fresh[data-p=reveal] .guessed .faces{animation:pop .4s .15s backwards}
+/* 表紙が届くまでの下地。art/s_cover.webp をぼかして96×110に縮めたもの */
+:root{--blur:url(data:image/webp;base64,UklGRrICAABXRUJQVlA4IKYCAABQHACdASpgAG4APqlEmkmmKqKiOFOMyVAVCUAWjcs7S9ei6sqP7jyAePtP2GAYt1BWRu2GQ7RmdWlxppceegrVrkycz6FQgg/6XanMGhkY0D6u/Jt5puPTMgjhfgDnFA7upLuaexpa0LT+ICMnQXhLUDCbIf48S0sflFXWHBKCUvE1IqJZ8aYA9jid6sh9bTJxSq1pxqmxx4zNQ/f3wNdjQT3zcxNLWDwIYsf/7dMoJvy6WvUira2XdUCjcd8jijQu4bua77b/ixMnr5OcsF1xX7mnFIY0OaMjc8bTqPG6h4F+y78s25nqnvMAAPnSa2cHpSt4epe5otqAlvHkMLR0+Ng4TvUqicUqxmQ1vlVkgmaeLV4g3339PhgcolLvSfEESIYMPirKFSSuzRt2dXm+7xBt7v4EjHUU4mW3JcOA2MPqRnG2v4PeHUF6ZqOE43bQiUh/YJhDqfCC5oQAmjLdCgCwGYyfPtR0k/yZPoyTfvpLuswgSGX98xHZj9Bv0ekRrgPwHHwgKDvnsZa/ZvTt1L2wweHL81ViZmJVIMr0sge1v55Ie6RQ0WoxzoEGTXpRu+VpsmNv6yNp32KiVEXJy8obJ7szfH6kdlnPh8i6AiDRBu1TiYnFVLXPBj+rKn0Tnm75lD6f+voiHWS0t2CuDABsBiQ0cNRDUjIAkMi43SFKpEBCS1zcSIedEkSCzzn+HrMVZwBcgx0rIPDU+qL5i6RxCfIXb6xhzpeTv6VlVealtOmLHjDPcGPwtwFxoTzIp7wmcT/AT3aXcPbUjVeZM8anpRLPuug6zit12QsTDHwU9KNTnXsFxi7ErAfFa39oxRJyXOo40RrmLMxp5kg2/MMCOP97fGOKTkg2tmf5H74uJORyRESNrjpNfsQ3wOd81vJgAAA=)}
