@@ -18,12 +18,14 @@ export const face = (i, cls = '', glad = false) => { const s = A.R.seats[i]; ret
 const PLAIN = { cover: 'title', bridge: 0, fork: 2, ruins: 1, tower: 3, hall: 3, vault: 'end' };
 export const itemUrl = (id) => art.itemArt(id) || itemSvg(id), shardUrl = (k) => art.shardArt(k) || shardSvg(k), sceneUrl = (k) => art.sceneArt(String(k)) || sceneSvg(PLAIN[k] ?? (String(k)[1] === '_' ? 'end' : k));
 export const nm = (i) => A.R.seats[i].name;
+let sus = -1;      // 答え合わせで、予想だけを見せている番
 let sel = { n: -1, guess: null }, last = '', chap = -1, tick = 0, since = 0, typed = null;
 
 let place = '';
 export function show() {
-  const R = A.R; if (R) art.need(R.seats.map((s) => s.look), R.phase !== 'lobby'); const key = A.busy ? 'busy' : !R ? 'title' : R.phase + R.n + (R.phase === 'step' ? stepKey() : '') + (R.phase === 'answer' && A.my ? 'w' : '') + (R.phase === 'answer' && sel.n === R.n && sel.guess !== null ? 'g' : ''), fresh = key !== last, was = last, top = $('#app .sheet') ? $('#app .sheet').scrollTop : 0;
-  if (fresh) { const p = last.replace(/[wg]+$/, ''); last = key; if (key.replace(/[wg]+$/, '') !== p) since = Date.now(); }
+  const R = A.R; if (R) art.need(R.seats.map((s) => s.look), R.phase !== 'lobby'); if (R && R.phase === 'reveal' && sus !== R.n && last.startsWith('answer' + R.n)) { const n = sus = R.n; setTimeout(() => { if (sus === n) { sus = -1; show(); } }, 2800); } else if (R && R.phase !== 'reveal') sus = -1;
+  const key = A.busy ? 'busy' : !R ? 'title' : R.phase + R.n + (R.phase === 'step' ? stepKey() : '') + (R.phase === 'reveal' && sus === R.n ? 'z' : '') + (R.phase === 'answer' && A.my ? 'w' : '') + (R.phase === 'answer' && sel.n === R.n && sel.guess !== null ? 'g' : ''), fresh = key !== last, was = last, top = $('#app .sheet') ? $('#app .sheet').scrollTop : 0;
+  if (fresh) { const p = last.replace(/[wgz]+$/, ''); last = key; if (key.replace(/[wgz]+$/, '') !== p) since = Date.now(); }
   if (R && R.phase !== 'answer') sel = { n: R.n, guess: null }; else if (R && sel.n !== R.n) sel = { n: R.n, guess: null };
   document.body.classList.toggle('fresh', fresh); document.body.dataset.p = R && !A.busy ? R.phase : 'title'; document.body.dataset.s = R && !A.busy && R.step ? R.step.t : '';
   const page = A.busy ? busy() : !R ? title() : { lobby, pick, answer, reveal, step: stepPage, end: endPage }[R.phase]();
@@ -36,10 +38,10 @@ export function show() {
 /* 場面に合う曲と、出来事の音。入った直後や読み込み直しでは、過ぎた出来事の音を鳴らさない */
 function sounds(R, fresh, was) {
   if (!R || A.busy) return snd.scene(A.busy || R ? 'title' : 'title', false); const s = R.step, p = R.phase, id = R.code + R.gen + '.' + R.n + '.';
-  const tune = p === 'lobby' ? 'title' : p !== 'step' && p !== 'end' ? 'journey' : p === 'end' || ['look', 'mirror', 'pairs'].includes(s.t) ? 'campfire' : s.t === 'rank' ? 'title' : ['tower', 'unite'].includes(s.t) || ['tower', 'glow', 'name'].includes(s.id) ? 'keeper' : ['chest', 'shards', 'work'].includes(s.id) ? 'treasure' : 'adventure';
-  snd.scene(tune, p === 'reveal' || p === 'end' || (p === 'step' && (['clue', 'mirror', 'pairs', 'tale', 'rank'].includes(s.t) || !!s.out))); if (!fresh || !was || was === 'busy' || was === 'title') return;
-  if (p === 'reveal') { snd.play(R.rev.mood === 'new' ? 'discovery' : 'common', id); snd.play('shard', id, 1.3); } else if (p === 'pick') snd.play('page', id); else if (p === 'answer' && !A.my && sel.guess === null) snd.play('page', id + 'a');
-  else if (p === 'step') { const k = s.t === 'tale' ? { meet: 'transition', tower: 'transition', glow: 'shard', chest: 'chest', shards: 'treasure_sparkle', work: '' }[s.id] : s.t === 'clue' ? (s.out ? 'puzzle' : '') : s.out ? (s.t === 'fork' ? 'common' : 'cooperate') : s.t === 'rank' ? 'discovery' : s.t === 'mirror' ? (R.seats[s.who].grow !== null ? 'growth' : R.seats[s.who].feel === null ? 'page' : '') : 'page'; if (k) snd.play(k, id + (s.out ? 'o' : '')); if (s.t === 'rank') snd.play('treasure_sparkle', id, s.k === 'team' ? .8 : R.seats.length * .7 + .3); if (s.t === 'tower' && s.out) snd.play('keeper_surprise', id, 1.6); }
+  const tune = p === 'lobby' ? 'title' : p !== 'step' && p !== 'end' ? 'journey' : p === 'end' || ['look', 'mirror', 'pairs'].includes(s.t) ? 'campfire' : R.n < 0 || s.t === 'rank' || s.t === 'vote' ? 'title' : ['tower', 'fix', 'best', 'unite'].includes(s.t) || ['tower', 'past'].includes(s.id) ? 'keeper' : s.t === 'feat' || ['chest', 'work'].includes(s.id) ? 'treasure' : 'adventure';
+  snd.scene(tune, p === 'reveal' || p === 'end' || (p === 'step' && (['clue', 'mirror', 'pairs', 'tale', 'rank', 'feat'].includes(s.t) || !!s.out))); if (!fresh || !was || was === 'busy' || was === 'title') return;
+  if (p === 'reveal' && sus === R.n) snd.play('page', id + 'z'); else if (p === 'reveal') { snd.play(R.rev.mood === 'new' ? 'discovery' : 'common', id); snd.play('shard', id, 1.3); } else if (p === 'pick') snd.play('page', id); else if (p === 'answer' && !A.my && sel.guess === null) snd.play('page', id + 'a');
+  else if (p === 'step') { const k = s.t === 'tale' ? { start: 'transition', meet: 'transition', tower: 'transition', past: 'shard', chest: 'chest', work: 'treasure_sparkle' }[s.id] : s.t === 'feat' ? 'treasure_sparkle' : s.t === 'clue' ? (s.out ? 'puzzle' : '') : s.out ? (s.t === 'unite' ? '' : s.t === 'best' ? 'keeper_surprise' : ['fork', 'vote'].includes(s.t) ? 'common' : 'cooperate') : s.t === 'rank' ? 'discovery' : s.t === 'mirror' ? (R.seats[s.who].grow !== null ? 'growth' : R.seats[s.who].feel === null ? 'page' : '') : 'page'; if (k) snd.play(k, id + (s.out ? 'o' : '')); if (s.t === 'unite' && s.out) snd.clock(id + 'clock'); if (s.t === 'rank') snd.play('treasure_sparkle', id, s.k === 'team' ? .8 : R.seats.length * .7 + .3); if (s.t === 'clue' && s.used.length && !s.out) snd.play('discovery', id + 'u' + s.used.length); }
 }
 
 /* ───────── 絵の部分 ───────── */
@@ -122,21 +124,31 @@ function answer() {
     el('div', { className: 'opts ' + step }, t.o.map((o, k) => option(o, k, { onclick: () => { snd.unlock(); snd.play('tap'); if (step === 'guess') { sel = { n: R.n, guess: k }; show(); } else doAnswer(k, mine ? null : sel.guess); } }))),
     step === 'self' && !mine ? btn('予想を選び直す', () => { sel.guess = null; show(); }, 'quiet') : null, helper()]);
 }
-const MOOD = { all: ['不思議なほど気が合う！', '全員が同じ答えでした'], each: ['個性豊かな仲間たち！', '答えは、みんなちがいました'], hit: ['通じ合ったね！', '予想が、ぴったり届きました'], new: ['新しい一面を発見！', '予想とはちがう答えでした'], walk: ['ひとつ、道が進んだ', ''] };
+/* 見出し。予想がどう当たったかで変える。予想した人が少ない時は、大げさに言わない */
+function headline(R, v, m) {
+  const hits = v.by.map((g, i) => (g === v.a ? i : -1)).filter((i) => i >= 0), n = v.by.filter((g) => g !== null).length, k = hits.length, early = R.n < R.seats.length; if (!n) return ['ひとつ、道が進んだ', hits];
+  if (n === 1) return [k ? 'お見通しだった！' : early ? '第一印象、ハズレ！' : 'まんまと、だまされた！', hits]; if (!k) return [early ? '第一印象、全員ハズレ！' : 'だれも、読めなかった！', hits];
+  return [k === n ? (early ? `${m}さん、分かりやすすぎる！` : 'もう何年も、一緒にいる？') : k === 1 ? `${nm(hits[0])}さんだけが、見ぬいていた！` : `${k}人が、見ぬいていた！`, hits];
+}
+/* 答え合わせの前半。先に、みんなの予想だけを見せて、ためる */
+function suspense(R, t, v) {
+  const mine = R.main === A.me; return frame([txt('p', t.q, 'smallq'), txt('h2', mine ? 'あなたは、こう見られていた' : v.by.filter((g) => g !== null).length === 1 ? 'さて、予想は……' : 'みんなの予想は、こう！', 'mid'),
+    el('div', { className: 'opts res' }, t.o.map((o, k) => option(o, k, { className: v.count[k] ? 'guessed' : 'dim' }, v.count[k] ? el('span', { className: 'who' }, el('span', { className: 'faces' }, v.by.map((g, i) => (g === k ? el('span', { className: 'f' }, face(i), nm(i)) : null)))) : null))),
+    el('p', { className: 'drum' }, `${nm(R.main)}さんの答えは……`), btn('答えを見る', () => { sus = -1; show(); }, 'main')]);
+}
 function reveal() {
-  const R = A.R, t = byId[R.topic], v = R.rev, a = t.o[v.a], m = nm(R.main), [h, s0] = MOOD[v.mood], right = v.count[v.a], s = v.mood === 'new' && right ? `${right}人は予想どおり、${v.miss}人には意外でした` : s0, others = R.seats.map((_, i) => i).filter((i) => i !== R.main && v.self[i] !== null), diff = others.filter((i) => v.self[i] !== v.a), got = A.me >= 0 && v.self[A.me] !== null ? t.o[v.self[A.me]] : null;
-  const hits = v.by.map((g, i) => (g === v.a ? i : -1)).filter((i) => i >= 0), quiz = R.seats.flatMap((x) => x.asked.filter((q) => q.by === A.me));
-  const talk = [el('li', {}, face(R.main), el('div', {}, txt('small', `${m}さんへ`), txt('b', a.ask)))];
-  if (v.same.length && v.mood !== 'all') talk.push(el('li', {}, face(v.same[0], '', true), el('div', {}, txt('small', '共通点を発見！'), el('b', {}, v.same.map(nm).join('さん、') + 'さんも同じ答え。似ているところは？'))));
-  if (v.miss) talk.push(el('li', {}, img(shardUrl('h'), 'face'), el('div', {}, txt('small', 'ちがうと思った人へ'), txt('b', `${m}さんに、どんな印象がありましたか？`))));
-  else if (diff.length) talk.push(el('li', {}, face(diff[R.n % diff.length]), el('div', {}, txt('small', `${nm(diff[R.n % diff.length])}さんへ`), txt('b', t.o[v.self[diff[R.n % diff.length]]].ask))));
-  return frame([el('div', { className: 'mood ' + v.mood }, txt('b', h), s ? txt('small', s) : null), hits.length ? el('div', { className: 'bingo' }, txt('b', '的中！'), hits.map((i) => el('span', { className: 'f' }, face(i, '', true), nm(i)))) : null, quiz.length ? txt('p', `あなたの予想は、ここまで ${quiz.length}問中${quiz.filter((a) => a.hit).length}問 的中`, 'note') : null, txt('p', t.q, 'smallq'),
+  const R = A.R, t = byId[R.topic], v = R.rev, a = t.o[v.a], m = nm(R.main); if (sus === R.n) return suspense(R, t, v);
+  const [h, hits] = headline(R, v, m), others = R.seats.map((_, i) => i).filter((i) => i !== R.main && v.self[i] !== null), got = A.me >= 0 && v.self[A.me] !== null ? t.o[v.self[A.me]] : null, quiz = R.seats.flatMap((x) => x.asked.filter((q) => q.by === A.me)), n = v.by.filter((g) => g !== null).length;
+  const sub = v.mood === 'all' && n ? '「自分なら」まで、全員同じ答え！' : v.mood === 'each' ? '「自分なら」は、見事にバラバラ！' : v.same.length === 1 && n > 1 ? `${nm(v.same[0])}さんとは、答えまで同じ` : '';
+  /* 質問は1つだけ。いちばん話が広がりそうなもの */
+  const talk = n > 1 && hits.length === 1 && R.n % 2 ? [face(hits[0], '', true), `見ぬいた、${nm(hits[0])}さんへ`, `どうして、${m}さんの答えが分かったんですか？`] : v.same.length && n > 1 && R.n % 3 === 2 ? [face(v.same[0], '', true), `${m}さんと、${nm(v.same[0])}さんへ`, 'この2人、意外と似ている？ ほかの共通点を、1つさがしてみて！'] : [face(R.main), hits.length || !n ? `${m}さんへ` : `${m}さん、これは読めませんでした`, a.ask];
+  return frame([el('div', { className: 'mood ' + (hits.length ? 'hit' : 'new') }, txt('b', h), sub ? txt('small', sub) : null), txt('p', t.q, 'smallq'), el('div', { className: 'truth' }, img(itemUrl(a.item)), el('div', {}, txt('small', `${m}さんの答え`), txt('b', a.t))),
+    talkBox('話してみよう', [talk]), 
     el('div', { className: 'opts res' }, t.o.map((o, k) => option(o, k, { className: k === v.a ? 'hit' : '' },
-      k !== v.a && !v.count[k] && !others.some((i) => v.self[i] === k) ? null : el('span', { className: 'who' }, k === v.a ? el('em', {}, `${m}さんの答え`) : null, v.count[k] ? txt('small', '予想 ' + v.by.map((g, i) => (g === k ? nm(i) : '')).filter(Boolean).join('、')) : null, el('span', { className: 'faces' }, others.filter((i) => v.self[i] === k).map((i) => el('span', { className: 'f' }, face(i), nm(i)))))))),
-    txt('p', '顔は、みんなの「自分なら」', 'note'),
-    el('section', { className: 'talk' }, txt('h3', '話してみよう'), el('ol', {}, talk), txt('p', '話せる分だけで大丈夫。', 'note')),
+      k !== v.a && !v.count[k] && !others.some((i) => v.self[i] === k) ? null : el('span', { className: 'who' }, v.count[k] ? txt('small', '予想 ' + v.by.map((g, i) => (g === k ? nm(i) : '')).filter(Boolean).join('、')) : null, el('span', { className: 'faces' }, others.filter((i) => v.self[i] === k).map((i) => el('span', { className: 'f' }, face(i), nm(i)))))))),
+    txt('p', '顔は、みんなの「自分なら」', 'note'), quiz.length ? txt('p', `あなたの予想は、ここまで ${quiz.length}問中${quiz.filter((q) => q.hit).length}問 的中`, 'note') : null,
     got ? el('div', { className: 'got' }, img(itemUrl(got.item)), img(shardUrl(got.k)), el('p', {}, txt('b', ITEMS[got.item].n), `と「${KAKERA[got.k].name}」かけらを手に入れた`)) : null,
-    A.me === R.main || isHost() ? btn(R.n + 1 >= R.total ? '道の先へ進む' : '話せたら、次の人へ', doNext, 'main') : txt('p', `話せたら、${m}さんが次へ進みます`, 'waitline'), el('p', { id: 'pace', className: 'note' })], (i) => (i === R.main || v.same.includes(i) ? 'happy' : ''));
+    A.me === R.main || isHost() ? btn(R.n + 1 >= R.total ? '道の先へ進む' : '話せたら、次の人へ', doNext, 'main') : txt('p', `話せたら、${m}さんが次へ進みます`, 'waitline'), el('p', { id: 'pace', className: 'note' })], (i) => (i === R.main || hits.includes(i) ? 'happy' : ''));
 }
 /* 部屋主にだけ、止まった時の助けを出す */
 export function helper() { const R = A.R, old = Date.now() - since > 45000; return isHost() ? el('div', { id: 'help', hidden: !old }, btn(R.phase === 'step' ? '待たずに進む' : R.phase === 'answer' && R.done[R.main] ? '待たずに公開する' : 'この番をとばす', dontWait, 'quiet small')) : null; }

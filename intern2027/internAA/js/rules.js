@@ -2,13 +2,15 @@
    R … 全員に配ってよい部屋の様子   S … 部屋主の端末だけが持つ、公開前の答え */
 import { TOPICS, byId } from './data/topics.js';
 import { WEIGHT } from './types.js';
-import { enter, shuffle } from './steps.js';
+import { enter, shuffle, makeIntro } from './steps.js';
 export { give, resolve, canNext, botMove, likely, sampleMinds, SAMPLES } from './steps.js';
 export const MAX = 6;
 export const TURNS = { short: { 2: 3, 3: 2, 4: 2, 5: 1, 6: 1 }, normal: { 2: 5, 3: 4, 4: 4, 5: 3, 6: 3 } };
 export const PACE = { short: (n) => (n === 4 ? 50 : 65), normal: () => 80 };      // 1回の番の目安（秒）。過ぎても止めない
 
-export const newRoom = (code) => ({ code, gen: 0, host: 0, mode: 'short', phase: 'lobby', seats: [], n: 0, total: 0, ch: 0, main: -1, cards: [], topic: '', done: [], rev: null, found: { same: 0, new: 0, walk: 0 }, used: [], order: [], plan: [], step: null });
+export const newRoom = (code) => ({ code, gen: 0, host: 0, mode: 'short', phase: 'lobby', seats: [], n: 0, total: 0, ch: 0, main: -1, cards: [], topic: '', done: [], rev: null, found: { same: 0, new: 0, walk: 0 }, used: [], order: [], plan: [], step: null, ...blankTrip() });
+/* 旅の記録。公開ずみのことだけを入れる。intro 出発前の場面 / votes 第一印象と、旅の後の印象 / deeds 謎で使った道具 / fix だれが、何で、どこを直したか / best 決め手になった人 */
+export const blankTrip = () => ({ intro: [], votes: [], deeds: [], fix: [], best: [] });
 /* look 旅人の姿 / log 前半の答え / ev 後半の自分の選択 / peer 仲間の見立て / cards もらった言葉 */
 export const newSeat = (id, name, role, bot = false, look = 0) => ({ id, name, role, bot, look, up: true, log: [], ev: [], peer: [], cards: [], rate: null, rates: [], asked: [], feel: null, grow: null });
 export const freeLook = (R) => [0, 1, 2, 3, 4, 5].find((k) => !R.seats.some((s) => s.look === k)) ?? 0;
@@ -25,21 +27,23 @@ export function start(R, rnd = Math.random) {
   const ring = [first, ...rest], times = TURNS[R.mode][n];
   R.order = Array.from({ length: n * times }, (_, k) => ring[k % n]); R.total = R.order.length;
   R.used = []; R.found = { same: 0, new: 0, walk: 0 }; for (const s of R.seats) Object.assign(s, { log: [], ev: [], peer: [], cards: [], rate: null, rates: [], asked: [], feel: null, grow: null }); R.plan = []; R.step = null;
-  R.n = -1; nextTurn(R, rnd); return true;
+  Object.assign(R, blankTrip()); R.intro = makeIntro(R, rnd); R.n = -1 - R.intro.length;      // 出発前の場面は、番号が負
+  nextTurn(R, rnd); return true;
 }
 const chapterOf = (k, total) => Math.min(3, Math.floor(k * 4 / total));
 
-/* 3枚のうち1枚は必ず実話、1枚は必ず「もしも」。足りなくなったら、ほかの人が使ったお題を戻す */
+/* 3枚のうち1枚は必ず実話、1枚は必ず「もしも」、1枚は必ず「笑える」。足りなくなったら、ほかの人が使ったお題を戻す */
 export function deal(R, rnd) {
   const mine = R.seats[R.main].log.filter((l) => l.main).map((l) => l.id);
   const fresh = (f) => { const a = TOPICS.filter(f), b = a.filter((t) => !R.used.includes(t.id)), c = a.filter((t) => R.used.includes(t.id) && !mine.includes(t.id)); return [...shuffle(b, rnd), ...shuffle(c, rnd)]; };
-  const real = fresh((t) => t.real && t.ch === R.ch), what = fresh((t) => !t.real), two = real.length > 1 && !R.used.includes(real[1].id) && rnd() < 0.7;
-  return shuffle([real[0], what[0], two ? real[1] : what[1]], rnd).map((t) => t.id);
+  const now = (t) => t.real && t.ch === R.ch, fun = (t) => t.cat === '笑える', real = fresh(now), what = fresh((t) => !t.real), set = [real[0], what[0]], left = (a) => a.filter((t) => !set.includes(t));
+  if (!set.some(fun)) set.push(left(fresh((t) => fun(t) && (now(t) || !t.real)))[0]); else { const more = left(real); set.push(more.length && !R.used.includes(more[0].id) && rnd() < 0.7 ? more[0] : left(what)[0]); }
+  return shuffle(set, rnd).map((t) => t.id);
 }
 function nextTurn(R, rnd) {
-  do R.n++; while (R.n < R.total && !R.seats[R.order[R.n]].up && R.seats.some((s) => s.up));      // いない人の番は飛ばす
+  do R.n++; while (R.n >= 0 && R.n < R.total && !R.seats[R.order[R.n]].up && R.seats.some((s) => s.up));      // いない人の番は飛ばす
   R.rev = null; R.topic = ''; R.done = R.seats.map(() => false);
-  if (R.n >= R.total) return enter(R, rnd);
+  if (R.n < 0 || R.n >= R.total) return enter(R, rnd);
   R.main = R.order[R.n]; R.ch = chapterOf(R.n, R.total); R.phase = 'pick'; R.cards = deal(R, rnd);
 }
 export function pick(R, i, c) {

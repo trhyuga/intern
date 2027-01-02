@@ -45,6 +45,13 @@ export async function play(k, id = '', wait = 0) {
   if (!b || set.off || document.hidden || ac.state !== 'running' || performance.now() - t0 > 1500) return;      // 遅れた音を、あとからまとめて鳴らさない
   const s = ac.createBufferSource(); s.buffer = b; s.connect(fx); s.start(ac.currentTime + wait);
 }
+/* 時計が動きだす音。カチリ → 静けさ → コチコチ → 町の鐘。画面の文が出る速さに合わせる */
+export function clock(id) {
+  if (set.off || !ac || ac.state !== 'running' || document.hidden || heard.has(id)) return; heard.add(id); const t0 = ac.currentTime;
+  const tone = (at, hz, sec, vol, type = 'sine') => { const o = ac.createOscillator(), g = ac.createGain(), t = t0 + at; o.type = type; o.frequency.value = hz; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .004); g.gain.exponentialRampToValueAtTime(.0001, t + sec); o.connect(g).connect(fx); o.start(t); o.stop(t + sec + .02); };
+  tone(.4, 1500, .07, .5, 'triangle'); tone(.46, 900, .1, .5, 'triangle'); for (let k = 0; k < 14; k++) tone(2.6 + k * .5, k % 2 ? 1250 : 1700, .05, .35, 'triangle');
+  for (const at of [4.7, 6.7, 8.7]) for (const [m, v, d] of [[1, .34, 3.2], [2.01, .2, 2.4], [2.76, .12, 1.6], [5.4, .05, .7]]) tone(at, 392 * m, d, v);
+}
 /* ほかのアプリへ移ったら止め、戻ったら続ける */
 document.addEventListener('visibilitychange', () => { if (!ac) return; if (document.hidden) { away = true; try { ac.suspend().catch(() => {}); } catch (e) { /* 止められない時は、そのまま */ } } else if (!set.off) wake(); });
 addEventListener('pagehide', () => { away = true; }); addEventListener('pageshow', (e) => { if (e.persisted) { away = true; if (ac && !set.off) wake(); } });

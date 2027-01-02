@@ -15,6 +15,6 @@ const soon = (list) => { for (const f of list) if (!asked.has(f)) { asked.add(f)
 export function need(looks, playing) { if (!ready) return; for (const k of looks) { get(`t${k}_0`); get(`t${k}_f0`); soon(['1', '2', '3', '4', 'f1', 'f3', 'smile'].map((n) => `t${k}_${n}`)); } if (playing) soon(LATER); }
 export const picture = (f) => get(f);
 /* 育ち具合 0〜4。何回の旅でも、前半の最後にはみんな完成する */
-export function grown(R) { if (!R || R.phase === 'lobby' || !R.total) return 0; const done = R.phase === 'end' || R.phase === 'step' ? R.total : R.n + (R.phase === 'reveal' ? 1 : 0); return done ? Math.max(1, Math.min(4, Math.floor(done * 4 / R.total))) : 0; }
+export function grown(R) { if (!R || R.phase === 'lobby' || !R.total || R.n < 0) return 0; const done = R.phase === 'end' || R.phase === 'step' ? R.total : R.n + (R.phase === 'reveal' ? 1 : 0); return done ? Math.max(1, Math.min(4, Math.floor(done * 4 / R.total))) : 0; }
 export const bodyArt = (look, step) => at(`t${look}_${step}`), smileArt = (look) => at(`t${look}_smile`), faceArt = (look, step, glad) => at(`t${look}_f${glad ? 3 : Math.min(2, step)}`), file = at;
 export const itemArt = (id) => (ready ? at('i_' + id) : ''), shardArt = (k) => (ready ? at('k_' + k) : ''), sceneArt = (k) => (ready ? at(k[1] === '_' ? k : 's_' + k) : '');

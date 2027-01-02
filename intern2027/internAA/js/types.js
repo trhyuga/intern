@@ -13,7 +13,7 @@ const mean = (a) => { const w = a.reduce((p, e) => p + e.w, 0); return w ? a.red
 const finish = (score, sign) => ({ score, sign, type: TYPES[sign.reduce((p, s) => p * 2 + (s > 0 ? 0 : 1), 0)] });
 
 /* 採点（1〜5が6つ）のうち、軸と同じ4つを -1〜1 に直す */
-const fromRate = (v, w, by) => (v ? HIGH.map((h, i) => ({ i, v: (v[i] - 3) / 2 * h, w, by })) : []);
+const fromRate = (v, w, by) => (v ? HIGH.map((h, i) => (v[i] === null ? null : { i, v: (v[i] - 3) / 2 * h, w, by })).filter(Boolean) : []);
 const mine = (s) => [...s.log.map((l) => byId[l.id].o[l.o].ax).filter(Boolean).map((x) => ({ x, w: 1 })), ...s.ev].map((e) => ({ i: SIDE[e.x][0], v: SIDE[e.x][1], w: e.w })).concat(fromRate(s.rate, WEIGHT.look));
 export function selfStyle(s) { const e = mine(s), score = AXES.map((_, i) => mean(e.filter((x) => x.i === i))); return finish(score, score.map((v) => (v ? Math.sign(v) : 1))); }
 const seen = (s) => [...s.peer.map((e) => ({ by: e.by, i: SIDE[e.x][0], v: SIDE[e.x][1], w: e.w })), ...s.rates.flatMap((r) => fromRate(r.v, WEIGHT.look, r.by))];
@@ -29,7 +29,7 @@ export function shift(s) {
 /* 言い切る人物像。タイプ・点の高い所と低い所・食い違い・本人の答えを組み合わせる */
 export function portrait(s) {
   const a = selfStyle(s), b = peerStyle(s), g = gap(s), pa = peerAvg(s), me = s.rate, salt = [...s.name].reduce((p, c) => p + c.codePointAt(0), s.look);
-  const blend = TRAITS6.map((_, k) => (me && pa ? (me[k] + pa[k]) / 2 : (me || pa || [3, 3, 3, 3, 3, 3])[k])), fits = (k) => k > 3 || Math.sign(blend[k] - 3) * HIGH[k] === a.sign[k];      // タイプの文章と逆のことは言わない
+  const blend = TRAITS6.map((_, k) => { const a = [me && me[k], pa && pa[k]].filter((v) => v !== null && v !== undefined); return a.length ? a.reduce((p, v) => p + v, 0) / a.length : 3; }), fits = (k) => k > 3 || Math.sign(blend[k] - 3) * HIGH[k] === a.sign[k];      // タイプの文章と逆のことは言わない
   const order = TRAITS6.map((_, k) => k).filter(fits).sort((x, y) => blend[y] - blend[x]), hi = order[0], lo = order[order.length - 1], lines = [...a.type.aru];
   if (hi !== undefined && blend[hi] >= 3.5) lines.push(TRAITS6[hi].high[salt % 2]); if (lo !== undefined && lo !== hi && blend[lo] <= 2.5) lines.push(TRAITS6[lo].low[salt % 2]);
   const own = s.log.filter((l) => l.main).map((l) => ({ t: byId[l.id], o: byId[l.id].o[l.o] })), ok = own.filter(({ o }) => o.ax && SIDE[o.ax][1] === a.sign[SIDE[o.ax][0]]), proof = ok[ok.length - 1] || own[own.length - 1];
