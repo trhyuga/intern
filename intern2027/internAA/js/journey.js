@@ -2,9 +2,8 @@
 import { A, isHost, openRoom, joinRoom, leave, lastRoom, setMe, startGame, setMode, addSample, dropSample, doLook, doPick, doAnswer, redo, doNext, dontWait, again, keepAwake } from './main.js';
 import { $, el, txt, img, toast, store } from './ui.js';
 import { CHAPTERS, KAKERA, byId } from './data/topics.js';
-import { avatarUrl, faceUrl, itemUrl as itemSvg, shardUrl as shardSvg, ITEMS } from './avatar.js';
+import { ITEMS } from './data/items.js';
 import * as art from './art.js';
-import { sceneUrl as sceneSvg } from './scene.js';
 import { PACE, TURNS, MAX, foundSum } from './rules.js';
 import { cleanCode } from './net.js';
 import * as snd from './sound.js';
@@ -14,9 +13,8 @@ import { qrcode } from '../lib/qrcode.mjs';
 
 export const ROLE = { student: '学生など', staff: '社員', hr: '人事' };
 export const btn = (t, fn, cls = '') => el('button', { type: 'button', className: 'btn ' + cls, onclick: (e) => { snd.unlock(); snd.play('tap'); fn(e.currentTarget); } }, t);
-export const face = (i, cls = '', glad = false) => { const s = A.R.seats[i]; return img(art.ready ? art.faceArt(s.look, A.R.phase === 'lobby' ? 2 : art.grown(A.R), glad) : faceUrl(s.look, s.log), 'face ' + cls); };
-const PLAIN = { cover: 'title', bridge: 0, fork: 2, ruins: 1, tower: 3, hall: 3, vault: 'end' };
-export const itemUrl = (id) => art.itemArt(id) || itemSvg(id), shardUrl = (k) => art.shardArt(k) || shardSvg(k), sceneUrl = (k) => art.sceneArt(String(k)) || sceneSvg(PLAIN[k] ?? (String(k)[1] === '_' ? 'end' : k));
+export const face = (i, cls = '', glad = false) => { const s = A.R.seats[i]; return img(art.faceArt(s.look, A.R.phase === 'lobby' ? 2 : art.grown(A.R), glad), 'face ' + cls); };
+export const itemUrl = (id) => art.file('i_' + id), shardUrl = (k) => art.file('k_' + k), sceneUrl = (k) => art.file(String(k)[1] === '_' ? k : 's_' + k);
 export const nm = (i) => A.R.seats[i].name;
 let sus = -1;      // 答え合わせで、予想だけを見せている番
 let sel = { n: -1, guess: null }, last = '', chap = -1, tick = 0, since = 0, typed = null;
@@ -48,7 +46,6 @@ function sounds(R, fresh, was) {
 export function stage(k, kids, cls = '') { return el('header', { className: 'stage ' + cls, style: { backgroundImage: `url("${sceneUrl(k)}")${k === 'cover' ? ', var(--blur)' : ''}` } }, kids); }
 /* 旅人1人。手描きの絵では、装備は着せずに、新しいものから2つを足元に置く */
 export function body(look, log, step, mood = '') {
-  if (!art.ready) return img(avatarUrl(look, log, mood));
   const own = [...new Set(log.map((l) => byId[l.id].o[l.o].item).reverse())].slice(0, 2);
   return el('div', { className: 'body' }, el('div', { className: 'cut' }, img(art.bodyArt(look, step)), mood === 'happy' && step > 0 ? img(art.smileArt(look), 'smile') : null), own.map((id, k) => img(itemUrl(id), 'gear g' + k)));
 }
@@ -73,7 +70,7 @@ function title() {
   const who = typed || { name: A.name, role: A.role }; typed = who; const room = lastRoom();
   const name = el('input', { id: 'name', value: who.name, placeholder: 'ニックネーム（8文字まで）', autocomplete: 'off', oninput: (e) => { who.name = e.target.value; } }), code = el('input', { id: 'code', value: A.asked, placeholder: 'ABCDE', autocomplete: 'off', autocapitalize: 'characters', maxLength: 8, 'aria-label': '部屋コード' });
   const go = (fn) => { setMe(name.value, who.role); keepAwake(); fn(); }, join = () => { const c = cleanCode(code.value); if (c.length !== 5) return toast('部屋コードは、英字5文字です'); go(() => joinRoom(c)); };
-  return [stage('cover', [el('div', { className: 'logo' }, txt('small', 'ひとりひとり、違う道を歩いてきた。'), el('h1', {}, txt('span', '人生は'), txt('span', '冒険だ！'))), art.ready ? null : el('div', { className: 'party n3 hero' }, [0, 1, 4].map((s, k) => el('figure', {}, img(avatarUrl(s, DEMO[s], k === 2 ? 'happy' : '')))))], 'tall'),
+  return [stage('cover', [el('div', { className: 'logo' }, txt('small', 'ひとりひとり、違う道を歩いてきた。'), el('h1', {}, txt('span', '人生は'), txt('span', '冒険だ！')))], 'tall'),
     el('main', { className: 'sheet' },
       room ? el('div', { className: 'back' }, txt('span', `さっきの部屋 ${room.code}`), btn('もどる', () => go(() => joinRoom(room.code, room.gen, room.token)), 'small')) : null,
       el('label', { className: 'field' }, txt('span', 'お名前'), name),
@@ -82,7 +79,6 @@ function title() {
       el('div', { className: 'join' }, code, btn('この部屋に入る', join, A.asked ? 'main' : '')), A.asked ? btn('自分で部屋をつくる', () => { A.asked = ''; go(openRoom); }, 'quiet') : null,
       txt('p', '2〜6人で遊びます。同じ場所でも、通話をつなぎながらでも。', 'note'))];
 }
-const DEMO = { 0: [{ id: 'shop', o: 3 }, { id: 'collect', o: 1 }, { id: 'choose', o: 0 }, { id: 'event', o: 0 }], 1: [{ id: 'event', o: 2 }, { id: 'absorb', o: 0 }, { id: 'absorb', o: 1 }, { id: 'gap', o: 1 }], 4: [{ id: 'now', o: 0 }, { id: 'free', o: 2 }, { id: 'free', o: 0 }, { id: 'learn', o: 0 }] };
 
 function inviteUrl() { const u = new URL(location.href); u.searchParams.set('room', A.R.code); u.hash = ''; return u.href; }
 let qrFor = '', qrEl = null;
@@ -96,7 +92,7 @@ function lobby() {
   return [stage('title', [party()], 'mid'), el('main', { className: 'sheet' },
     el('div', { className: 'invite' }, qr(), el('div', {}, txt('small', '部屋コード'), txt('strong', R.code), btn('招待を送る', share, 'small'))),
     el('ul', { className: 'seats' }, R.seats.map((s, i) => el('li', { className: s.up ? '' : 'away' }, face(i), txt('b', s.name), txt('small', ROLE[s.role] + (s.bot ? '・見本' : '')), i === R.host ? txt('em', '部屋主') : null)), n < MAX ? txt('li', `あと${MAX - n}人まで入れます`, 'empty') : null),
-    el('section', { className: 'looks' }, txt('h3', 'どの旅人で行く？'), el('div', {}, [0, 1, 2, 3, 4, 5].map((k) => { const o = R.seats.findIndex((s) => s.look === k), mine = o === A.me, free = o < 0 || R.seats[o].bot; return el('button', { type: 'button', className: mine ? 'on' : free ? '' : 'taken', disabled: !free && !mine, 'aria-pressed': String(mine), 'aria-label': `旅人${k + 1}${free || mine ? '' : '（' + nm(o) + 'さんが選んでいます）'}`, onclick: () => { snd.unlock(); snd.play('tap'); doLook(k); } }, img(art.ready ? art.faceArt(k, 2) : faceUrl(k, [])), o >= 0 ? txt('small', mine ? 'あなた' : '使用中') : null); }))),
+    el('section', { className: 'looks' }, txt('h3', 'どの旅人で行く？'), el('div', {}, [0, 1, 2, 3, 4, 5].map((k) => { const o = R.seats.findIndex((s) => s.look === k), mine = o === A.me, free = o < 0 || R.seats[o].bot; return el('button', { type: 'button', className: mine ? 'on' : free ? '' : 'taken', disabled: !free && !mine, 'aria-pressed': String(mine), 'aria-label': `旅人${k + 1}${free || mine ? '' : '（' + nm(o) + 'さんが選んでいます）'}`, onclick: () => { snd.unlock(); snd.play('tap'); doLook(k); } }, img(art.faceArt(k, 2)), o >= 0 ? txt('small', mine ? 'あなた' : '使用中') : null); }))),
     isHost() ? [el('div', { className: 'seg big', role: 'group', 'aria-label': '長さ' }, [['short', 'ショート', '約20分'], ['normal', '通常', '30〜60分']].map(([k, t, s]) => el('button', { type: 'button', className: R.mode === k ? 'on' : '', 'aria-pressed': String(R.mode === k), onclick: () => setMode(k) }, t, txt('small', s)))),
       n < 2 ? btn('見本の仲間を3人入れる', () => addSample(3), 'trio') : null, btn(n < 2 ? 'もう1人を待っています' : `${n}人で旅に出る`, () => (n < 2 ? toast('2人から遊べます') : startGame()), 'main' + (n < 2 ? ' off' : '')), txt('p', `主役の番は、1人${turns}回です。`, 'note'),
       el('div', { className: 'sample' }, txt('span', '一人で試すとき'), n < MAX ? [n < 2 || R.seats.some((s) => s.bot) ? null : btn('見本の仲間を3人入れる', () => addSample(3), 'small'), btn('1人足す', () => addSample(1), 'small quiet')] : null, R.seats.some((s) => s.bot) ? btn('減らす', dropSample, 'small quiet') : null)]
@@ -165,4 +161,4 @@ function sliders() {
 export function menu() { panel(txt('h2', 'メニュー'), el('p', { className: 'lead' }, '部屋コード ', txt('b', A.R.code)), ...sliders(), btn('部屋を出る', () => confirmBox('部屋を出ますか？ 同じコードで戻れます。', '出る', leave)), btn('とじる', shut, 'quiet')); }
 
 window.addEventListener('again', show);
-art.load(() => { document.body.classList.remove('art'); show(); });
+art.load();

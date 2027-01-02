@@ -3,7 +3,7 @@ import { A, isHost, doGive, doSay, doNext, again, leave } from './main.js';
 import { el, txt, img, toast, phrases } from './ui.js';
 import { btn, face, nm, itemUrl, shardUrl, sceneUrl, body, panel, shut, confirmBox, helper, talkBox, bar } from './journey.js';
 import { page, onward, waiting, keeper } from './quest.js';
-import { ITEMS } from './avatar.js';
+import { ITEMS } from './data/items.js';
 import { FAULTS, VOTES } from './data/quest.js';
 import { byId, CHAPTERS, KAKERA } from './data/topics.js';
 import { AXES, BRANCH } from './data/types.js';
@@ -16,7 +16,7 @@ import * as snd from './sound.js';
 const card = (id) => CARDS.find((c) => c.id === id), crest = (t, cls = '') => el('span', { className: 'crest ' + cls }, img(itemUrl(t.item)));
 const redraw = () => window.dispatchEvent(new Event('again'));
 
-export function treasureBox() { const R = A.R, all = treasures(R.seats), me = all[A.me], staff = R.seats[A.me].role !== 'student'; return el('section', { className: 'mytreasure' }, art.ready ? img(art.file('w_' + me.k), 'scene') : null, el('div', {}, txt('small', staff ? 'あなたが、いま歩いている冒険の宝物' : 'あなたの、これから始まる冒険の宝物'), txt('b', me.t)), el('ul', {}, all.map((t, i) => (i === A.me ? null : el('li', {}, face(i), el('span', {}, txt('small', nm(i) + 'さんの宝物'), t.t)))))); }
+export function treasureBox() { const R = A.R, all = treasures(R.seats), me = all[A.me], staff = R.seats[A.me].role !== 'student'; return el('section', { className: 'mytreasure' }, img(art.file('w_' + me.k), 'scene'), el('div', {}, txt('small', staff ? 'あなたが、いま歩いている冒険の宝物' : 'あなたの、これから始まる冒険の宝物'), txt('b', me.t)), el('ul', {}, all.map((t, i) => (i === A.me ? null : el('li', {}, face(i), el('span', {}, txt('small', nm(i) + 'さんの宝物'), t.t)))))); }
 
 /* ───────── 採点（6項目×5段階）と、言葉カード ───────── */
 let q = { n: -1 };
@@ -58,7 +58,7 @@ export function mirrorPage(s) {
     me.feel === null ? (mine ? null : txt('p', `${name}さんが、結果を見ています`, 'waitline'))
       : [talkBox('話してみよう', [no !== undefined ? [face(no), `「ちがう！」を押した、${nm(no)}さんへ`, `本当の${name}さんは、どんな人ですか？`] : me.feel === 2 ? [face(w, '', true), `${name}さんへ`, 'では、本当の自分を、ひとことで言うと？'] : far && Math.abs(g.top.d) >= 1 ? [img(shardUrl('h'), 'face'), `「${TRAITS6[g.top.k].name}」、自分${g.top.me}・仲間${one1(g.top.peer)}`, '仲間の人へ。どの場面で、そう見えましたか？'] : others.length ? [face(asker), `${nm(asker)}さんへ`, `${name}さんの「あるある」を、ひとつ足すなら？`] : null]),
         me.grow === null ? (mine ? el('div', { className: 'feel' }, txt('b', 'これから、いちばん育てたい力は？'), el('div', { className: 'grow' }, 'mynth'.split('').map((k) => el('button', { type: 'button', onclick: () => { snd.unlock(); doSay({ grow: k }); } }, img(shardUrl(k)), txt('b', BRANCH[k]))))) : txt('p', `話せたら、${name}さんが「育てたい力」を選びます`, 'waitline'))
-          : [el('p', { className: 'act bloom' }, img(art.ready ? art.file(`f_${me.grow}1`) : shardUrl(me.grow), 'pic'), el('span', {}, `${name}さんの樹に、「`, txt('b', BRANCH[me.grow]), '」の新しい花が咲いた！')), treeBox(), onward('次へ')]], me.grow === null && isHost() ? helper() : null], (i) => (i === w && me.feel !== null ? 'happy' : ''));
+          : [el('p', { className: 'act bloom' }, img(art.file(`f_${me.grow}1`), 'pic'), el('span', {}, `${name}さんの樹に、「`, txt('b', BRANCH[me.grow]), '」の新しい花が咲いた！')), treeBox(), onward('次へ')]], me.grow === null && isHost() ? helper() : null], (i) => (i === w && me.feel !== null ? 'happy' : ''));
 }
 
 /* ───────── 結果発表 ───────── */
@@ -93,7 +93,7 @@ export function pairsPage() {
 
 /* ───────── たき火 ───────── */
 export function endPage() {
-  const R = A.R, all = treasures(R.seats), won = awards(); if (art.ready && A.me >= 0) pic(art.file(`t${R.seats[A.me].look}_hero`));
+  const R = A.R, all = treasures(R.seats), won = awards(); if (A.me >= 0) pic(art.file(`t${R.seats[A.me].look}_hero`));
   return page('end', keeper(4), [el('div', { className: 'tale last' }, ['出会った時は、知らないことばかりだった。', '意外なところで笑って、意外なところで気が合って、', '一緒に、止まっていた時計を動かした。', '「さてと。次は、何する？」'].map((l, i) => el('p', { style: { '--i': i }, className: l[0] === '「' ? 'say' : '' }, l))), el('div', { className: 'motto' }, txt('b', 'つなげたいのは、'), txt('b', '気持ちです。')),
     el('div', { className: 'found2' }, [['意外な一面', R.found.new], ['共通点', R.found.same]].map(([t, n]) => el('div', {}, txt('small', t), el('p', {}, txt('b', String(n)), '回')))),
     btn('冒険者の記録をつくる', record, 'main'), txt('p', '1枚の画像にして、自分の端末に残せます。', 'note'),
@@ -104,21 +104,21 @@ export function endPage() {
 
 /* ───────── 絵をかく（画面と、記録の画像で同じものを使う） ───────── */
 const FONT = '"Hiragino Maru Gothic ProN","Hiragino Maru Gothic Pro","Zen Maru Gothic","BIZ UDPGothic","Yu Gothic UI","Yu Gothic",Meiryo,"Noto Sans CJK JP",sans-serif';
-const pics = new Map(); const pic = (src) => { if (!pics.has(src)) { const i = new Image(); i.src = src; pics.set(src, i.decode().then(() => i).catch(() => null)); } return pics.get(src); };
+const pics = new Map(); const pic = (src) => { if (!pics.has(src)) { const i = new Image(); i.src = src; pics.set(src, i.decode().then(() => i).catch(() => { pics.delete(src); return null; })); } return pics.get(src); };
 function words(x, t, px, py, max, lh, lines = 2, align = 'center') { const out = []; let cur = ''; for (const c of phrases(t).flatMap((w) => (x.measureText(w).width > max ? Array.from(w) : [w]))) { if (x.measureText(cur + c).width > max && cur && !'、。」！？ー'.includes(c)) { out.push(cur); cur = c; } else cur += c; } if (cur) out.push(cur); if (out.length > lines) { out.length = lines; out[lines - 1] = out[lines - 1].slice(0, -1) + '…'; } x.textAlign = align; out.forEach((l, i) => x.fillText(l, px, py + i * lh)); return out.length; }
 /* 記録のいちばん上。冒険スタイルの名前を大きな題にした、1枚の絵。HAND は、art.py でそろえた「かかげた手」の位置 */
 const HAND = [780, 105];
 /* 道具の下の端が手に乗るように、ずらす量 */
 const HOLD = { flag: [88, 16], hammer: [44, 8], map: [4, 7], guitar: [25, -14], book: [8, -14], goggles: [-19, 19], bag: [1, -15], bird: [-1, 2], medal: [13, -14], camera: [-12, 20], flower: [16, 7], ladle: [47, -14], kite: [-47, -14], gem: [36, -13], brush: [64, 4], lantern: [0, -12] };
 async function poster(x, W, s, p) {
-  const H = 1460, ox = 76, oy = 212, hx = ox + HAND[0], hy = oy + HAND[1] - 62, font = (w, z) => { x.font = `${w} ${z}px ${FONT}`; }, hero = art.ready && await pic(art.file(`t${s.look}_hero`)), type = p.a.type;
+  const H = 1460, ox = 76, oy = 212, hx = ox + HAND[0], hy = oy + HAND[1] - 62, font = (w, z) => { x.font = `${w} ${z}px ${FONT}`; }, hero = await pic(art.file(`t${s.look}_hero`)), type = p.a.type;
   const glow = (X, Y, r, a) => { const g = x.createRadialGradient(X, Y, 0, X, Y, r); g.addColorStop(0, `rgba(255,246,205,${a})`); g.addColorStop(.35, `rgba(255,226,140,${a * .55})`); g.addColorStop(1, 'rgba(255,220,120,0)'); x.fillStyle = g; x.fillRect(X - r, Y - r, r * 2, r * 2); };
   const star = (X, Y, r) => { x.beginPath(); for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, q = k % 2 ? r * .2 : r; x[k ? 'lineTo' : 'moveTo'](X + Math.sin(a) * q, Y - Math.cos(a) * q); } x.closePath(); x.fillStyle = '#fffbe6'; x.fill(); };
   x.save(); x.beginPath(); x.rect(0, 0, W, H); x.clip(); const bg = await pic(sceneUrl('title')); if (bg) { const w = bg.width * W / 1380, h = bg.width * 1380 / 1380; x.drawImage(bg, (bg.width - w) * .45, 0, w, Math.min(bg.height, h), 0, 0, W, 1380); }
   let g = x.createLinearGradient(0, 0, 0, 300); g.addColorStop(0, '#2b3f63cc'); g.addColorStop(1, '#2b3f6300'); x.fillStyle = g; x.fillRect(0, 0, W, 300);
   x.save(); x.translate(hx, hy); for (let k = 0; k < 18; k++) { x.rotate(Math.PI / 9); g = x.createLinearGradient(0, 0, 0, 1000); g.addColorStop(0, '#fff3b8aa'); g.addColorStop(1, '#fff3b800'); x.fillStyle = g; x.beginPath(); x.moveTo(-5, 0); x.lineTo(5, 0); x.lineTo(k % 2 ? 62 : 104, 1000); x.lineTo(k % 2 ? -62 : -104, 1000); x.fill(); } x.restore(); glow(W / 2, 760, 560, .55);
   glow(hx, hy, 230, .95);
-  x.save(); x.shadowColor = '#fff4c8'; x.shadowBlur = 34; if (hero) x.drawImage(hero, ox, oy, 930, 1170); else { const who = await pic(art.ready ? art.bodyArt(s.look, 4) : document.querySelector(`.party figure:nth-child(${A.me + 1}) img`).src); if (who) { const h = 1000, w = who.width * h / who.height; x.drawImage(who, W / 2 - w / 2, 300, w, h); } } x.restore();
+  x.save(); x.shadowColor = '#fff4c8'; x.shadowBlur = 34; if (hero) x.drawImage(hero, ox, oy, 930, 1170); else { const who = await pic(art.bodyArt(s.look, 4)); if (who) { const h = 1000, w = who.width * h / who.height; x.drawImage(who, W / 2 - w / 2, 300, w, h); } } x.restore();
   const held = await pic(itemUrl(type.item)); if (held) { x.save(); x.shadowColor = '#fff1b0'; x.shadowBlur = 26; const [dx, dy] = HOLD[type.item] || [0, 0]; x.drawImage(held, hx - 104 + dx, hy - 112 + dy, 208, 208); x.restore(); } for (const [a, b, r] of [[-142, -66, 34], [130, -96, 26], [120, 84, 20], [-104, 88, 18]]) star(hx + a, hy + b, r);
   g = x.createLinearGradient(0, 1010, 0, 1290); g.addColorStop(0, '#fbf3e000'); g.addColorStop(.75, '#fbf3e0f2'); g.addColorStop(1, '#fbf3e0'); x.fillStyle = g; x.fillRect(0, 1010, W, H - 1010);
   /* 旅で手に入れた道具を、左右にかざる */
@@ -140,7 +140,7 @@ function drawRadar(x, cx, cy, r, s) {
 /* 人生の樹。樹の形と大きさは、みんな同じ。花＝語った経験から見つけた力、つぼみ＝「もしも」から見つけた力。花の位置は、樹の絵の中の割合 */
 const SPOTS = { m: [.155, .492, 0], y: [.154, .248, 0], n: [.5, .15, 0], t: [.84, .245, 0], h: [.825, .518, 0] };
 async function drawTree(x, X, Y, W, seat, grow = null) {
-  const t = tree(seat), u = W / 400, H = 500, P = (a, b) => [X + a * u, Y + b * u], own = art.ready, [trunk, blooms] = await Promise.all([own ? pic(art.file('x_tree')) : null, Promise.all('mynth'.split('').map((k) => (t.state[k] ? pic(own ? art.file(`f_${k}${t.state[k] - 1}`) : shardUrl(k)) : null)))]);
+  const t = tree(seat), u = W / 400, H = 500, P = (a, b) => [X + a * u, Y + b * u], [trunk, blooms] = await Promise.all([pic(art.file('x_tree')), Promise.all('mynth'.split('').map((k) => (t.state[k] ? pic(art.file(`f_${k}${t.state[k] - 1}`)) : null)))]);
   const paint = (p) => {
     x.save(); x.lineJoin = 'round'; x.textAlign = 'center';
     if (trunk) x.drawImage(trunk, ...P(0, 0), 400 * u, H * u); else { x.strokeStyle = '#a5793f'; x.lineCap = 'round'; for (const k in SPOTS) { x.lineWidth = 9 * u; x.beginPath(); x.moveTo(...P(200, 440)); x.quadraticCurveTo(...P(200, 260), ...P(SPOTS[k][0] * 400, SPOTS[k][1] * H)); x.stroke(); } }

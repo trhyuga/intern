@@ -3,7 +3,7 @@ import { A, isHost, doGive, doSay, doNext, redo } from './main.js';
 import { el, txt, img } from './ui.js';
 import { btn, face, nm, itemUrl, shardUrl, stage, bar, party, menuBtn, helper, talkBox, confirmBox } from './journey.js';
 import { byId } from './data/topics.js';
-import { ITEMS } from './avatar.js';
+import { ITEMS } from './data/items.js';
 import { feats } from './score.js';
 import { TALES, VOTES, TOOLS, FAULTS, LANDMARKS, PARTS, TRAITS, FORKS, MOVES, POWERS } from './data/quest.js';
 import { foundSum } from './rules.js';
@@ -15,7 +15,7 @@ const NAME = { vote: '第一印象', fork: '本音の分かれ道', tower: '止�
 const place = (s) => (s.t === 'tale' ? TALES[s.id].title : s.t === 'clue' ? (s.kind === 'map' ? '地図の断片' : 'こわれた装置') : s.again ? '旅の終わりに' : NAME[s.t]);
 export const stepKey = () => { const s = A.R.step, m = s.t === 'mirror' ? A.R.seats[s.who] : null; return (s.out ? 'o' : '') + (s.tries || '') + (m ? `${m.feel}${m.grow}` : '') + (s.used ? 'u' + s.used.length : '') + (pick.n === A.R.n ? 'p' : ''); };
 export function stepStage() { const R = A.R, s = R.step; return el('div', { className: 'bar' }, el('div', { className: 'where' }, txt('b', s ? place(s) : '星空のたき火'), s && R.n >= 0 ? el('div', { className: 'long', style: { '--v': (R.n - R.total + 1) / R.plan.length } }, el('i')) : null), el('span', { className: 'found' }, img(shardUrl('h')), 'わかりあい ', txt('b', String(foundSum(R)))), menuBtn()); }
-export const keeper = (k, cls = '') => (art.ready ? img(art.file('c_' + k), 'keeper k' + k + ' ' + cls, '塔の番人') : null), prop = (f, cls = '') => (art.ready ? img(f.startsWith('i_') ? itemUrl(f.slice(2)) : art.file(f), 'prop ' + cls) : null);
+export const keeper = (k, cls = '') => img(art.file('c_' + k), 'keeper k' + k + ' ' + cls, '塔の番人'), prop = (f, cls = '') => img(art.file(f), 'prop ' + cls);
 export const page = (scene, things, kids, mood = () => '', cls = '') => [stage(scene, [bar(), ...[things].flat().filter(Boolean), party(mood)], cls), el('main', { className: 'sheet' }, kids)];
 /* 進めるのは、いまの読み手。部屋主にも、ひかえめなボタンを出す */
 export function onward(label) { const R = A.R; return R.main === A.me || (isHost() && R.seats[R.main].bot) ? btn(label, doNext, 'main') : el('div', { className: 'on' }, txt('p', `${nm(R.main)}さんが、次へ進みます`, 'waitline'), isHost() ? btn('代わりに進める', doNext, 'quiet small') : null); }
