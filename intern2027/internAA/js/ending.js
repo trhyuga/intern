@@ -4,11 +4,11 @@ import { el, txt, img, toast } from './ui.js';
 import { btn, face, nm, itemUrl, shardUrl, sceneUrl, body, panel, shut, confirmBox, helper, talkBox, bar } from './journey.js';
 import { page, onward, waiting } from './quest.js';
 import { byId, CHAPTERS, KAKERA } from './data/topics.js';
-import { BRANCH } from './data/types.js';
+import { AXES, BRANCH } from './data/types.js';
 import { CARDS } from './data/cards.js';
 import { selfStyle, portrait, shift, tree, treasures, pole } from './types.js';
 import { eye, known, gap, peerAvg, ranking, team, between2 } from './score.js';
-import { TRAITS6, EYE, KNOWN, GAP, TEAM } from './data/portrait.js';
+import { TRAITS6, EYE, KNOWN, GAP, GAPS, TEAM } from './data/portrait.js';
 import * as art from './art.js';
 import * as snd from './sound.js';
 const card = (id) => CARDS.find((c) => c.id === id), crest = (t, cls = '') => el('span', { className: 'crest ' + cls }, img(itemUrl(t.item)));
@@ -60,7 +60,7 @@ export function mirrorPage(s) {
 }
 
 /* ───────── 結果発表 ───────── */
-const RANK = { eye: ['見る目ランキング', '仲間のことを、どれだけ見ぬいていたか', EYE], known: ['わかってもらえたランキング', '仲間に、どれだけ分かってもらえていたか', KNOWN], gap: ['ズレ度ランキング', '自分が思う自分と、仲間から見た自分の差', GAP] };
+const RANK = { eye: ['見る目ランキング', '仲間のことを、どれだけ見ぬいていたか', EYE], known: ['わかってもらえたランキング', '仲間に、どれだけ分かってもらえていたか', KNOWN], gap: ['ズレ度ランキング', '自分が思う自分と、仲間から見た自分の差', GAPS] };
 const how = () => panel(txt('h2', '点数の決め方'), el('dl', { className: 'rule' }, [['見る目（100点）', '予想クイズの正解率で50点、採点の近さで50点。クイズは「主役ならどれ？」と、分かれ道の予想です。'], ['採点の近さ', '本人が自分に付けた点が正解。ぴったりで満点、1つちがいは7割、2つちがいは3割、3つ以上は0点です。'], ['わかってもらえた度', '同じ計算を、仲間が自分を見た分で出します。'], ['ズレ度', '自分の採点と、仲間の平均の差。平均で1段ずれるごとに40、いちばん大きくて100です。'], ['目安', 'でたらめに答えると、見る目は40点くらいになります。']].map(([a, b]) => [txt('dt', a), txt('dd', b)])), btn('とじる', shut, 'quiet'));
 export function rankPage(s) {
   const R = A.R, foot = [btn('点数の決め方', how, 'quiet small'), onward(s.k === 'team' ? 'たき火のそばへ' : '次の発表へ')];
@@ -70,7 +70,7 @@ export function rankPage(s) {
       el('div', { className: 'grid' }, txt('h3', 'だれが、だれを、どれだけ分かっていたか'), el('table', {}, el('tr', {}, el('th', {}, '見た人'), R.seats.map((_, j) => el('th', {}, face(j)))), R.seats.map((_, i) => el('tr', {}, el('th', {}, face(i), txt('span', nm(i))), R.seats.map((_, j) => { const v = i === j ? null : between2(R.seats, i, j); return el('td', { style: v ? { '--v': v.v / 100 } : {}, className: v ? 'v' : '' }, v ? String(v.v) : '–'); }))))), foot], () => 'happy');
   }
   const [title, sub, say] = RANK[s.k], list = ranking(R.seats, s.k), n = list.length, two = R.seats.length === 2, my = list.find((x) => x.i === A.me);
-  return page('end', [], [txt('p', '結果発表', 'kicker'), txt('h2', title, 'mid'), txt('p', sub, 'note'), n ? el('ol', { className: 'rank' + (two ? ' two2' : '') }, list.map((x, k) => el('li', { className: (x.at === 1 && !(two && list[1] && list[1].at === 1) ? 'top ' : '') + (x.i === A.me ? 'mine' : ''), style: { '--i': n - 1 - k } }, txt('i', two && s.k === 'gap' ? '' : `${x.at}位`, 'at'), face(x.i, '', x.at === 1), el('div', {}, txt('b', nm(x.i)), txt('small', say(x.r.v)), x.r.of !== undefined ? txt('em', `${x.r.of ? `クイズ ${x.r.of}問中${x.r.hit}問` : ''}${x.r.of && x.r.near !== null ? '・' : ''}${x.r.near !== null ? `採点の近さ ${x.r.near}%` : ''}`) : txt('em', `${TRAITS6[x.r.top.k].name} 自分${x.r.top.me}・仲間${one1(x.r.top.peer)}`)), el('strong', {}, String(x.r.v), txt('small', s.k === 'gap' ? '' : '点')))) ) : txt('p', '材料が足りず、出せませんでした', 'lead'),
+  return page('end', [], [txt('p', '結果発表', 'kicker'), txt('h2', title, 'mid'), txt('p', sub, 'note'), n ? el('ol', { className: 'rank' + (two ? ' two2' : '') }, list.map((x, k) => el('li', { className: (x.at === 1 && !(two && list[1] && list[1].at === 1) ? 'top ' : '') + (x.i === A.me ? 'mine' : ''), style: { '--i': n - 1 - k } }, two && s.k === 'gap' ? null : txt('i', `${x.at}位`, 'at'), face(x.i, '', x.at === 1), el('div', {}, txt('b', nm(x.i)), txt('small', say(x.r.v)), x.r.of !== undefined ? txt('em', `${x.r.of ? `クイズ ${x.r.of}問中${x.r.hit}問` : ''}${x.r.of && x.r.near !== null ? '・' : ''}${x.r.near !== null ? `採点の近さ ${x.r.near}%` : ''}`) : txt('em', `${TRAITS6[x.r.top.k].name} 自分${x.r.top.me}・仲間${one1(x.r.top.peer)}`)), el('strong', {}, String(x.r.v), txt('small', s.k === 'gap' ? '' : '点')))) ) : txt('p', '材料が足りず、出せませんでした', 'lead'),
     my ? null : txt('p', 'あなたの分は、材料が足りず出せませんでした', 'note'), foot], (i) => (list[0] && list.some((x) => x.i === i && x.at === 1) ? 'happy' : ''));
 }
 
@@ -106,7 +106,7 @@ function drawRadar(x, cx, cy, r, s) {
   x.save(); x.lineJoin = 'round'; for (let v = 5; v; v--) { ring(v); if (v === 5) { x.fillStyle = '#fffdf6'; x.fill(); } x.lineWidth = (v === 5 ? 4 : 2) * u; x.strokeStyle = v === 5 ? '#b99c68' : '#e2d3b0'; x.stroke(); } x.lineWidth = 2 * u; for (let k = 0; k < 6; k++) { x.beginPath(); x.moveTo(cx, cy); x.lineTo(...at(k, 5)); x.stroke(); }
   x.textAlign = 'center'; x.fillStyle = '#a8977c'; x.font = `700 ${19 * u}px ${FONT}`; for (let v = 1; v <= 5; v++) x.fillText(String(v), cx + 11 * u, at(0, v)[1] + 20 * u);
   for (const [v, line, fill, dash] of [[peer, '#3f6fb0', '#5b8fd055', [14, 9]], [s.rate, '#c9563c', '#e0785a44', []]]) if (v) { ring(v); x.fillStyle = fill; x.fill(); x.setLineDash(dash.map((d) => d * u)); x.lineWidth = 6 * u; x.strokeStyle = line; x.stroke(); x.setLineDash([]); for (let k = 0; k < 6; k++) { x.beginPath(); x.arc(...at(k, v[k]), 9 * u, 0, 7); x.fillStyle = line; x.fill(); } }
-  TRAITS6.forEach((t, k) => { const [a, b] = at(k, 5), X = k % 3 ? a + (k < 3 ? 92 : -92) * u : a, Y = k === 0 ? b - 58 * u : k === 3 ? b + 42 * u : b - 4 * u; x.textAlign = 'center'; x.font = `800 ${28 * u}px ${FONT}`; x.fillStyle = '#4b3a30'; x.fillText(t.name, X, Y); x.font = `700 ${26 * u}px ${FONT}`; const me = s.rate ? String(s.rate[k]) : '–', pe = peer ? one1(peer[k]) : '–'; x.fillStyle = '#c9563c'; x.fillText(me, X - 32 * u, Y + 34 * u); x.fillStyle = '#a8977c'; x.fillText('/', X, Y + 34 * u); x.fillStyle = '#3f6fb0'; x.fillText(pe, X + 34 * u, Y + 34 * u); }); x.restore();
+  TRAITS6.forEach((t, k) => { const [a, b] = at(k, 5), X = k % 3 ? a + (k < 3 ? 106 : -106) * u : a, Y = k === 0 ? b - 58 * u : k === 3 ? b + 42 * u : b - 4 * u; x.textAlign = 'center'; x.font = `800 ${28 * u}px ${FONT}`; x.fillStyle = '#4b3a30'; x.fillText(t.name, X, Y); x.font = `700 ${26 * u}px ${FONT}`; const me = s.rate ? String(s.rate[k]) : '–', pe = peer ? one1(peer[k]) : '–'; x.fillStyle = '#c9563c'; x.fillText(me, X - 32 * u, Y + 34 * u); x.fillStyle = '#a8977c'; x.fillText('/', X, Y + 34 * u); x.fillStyle = '#3f6fb0'; x.fillText(pe, X + 34 * u, Y + 34 * u); }); x.restore();
 }
 /* 人生の樹。樹の形と大きさは、みんな同じ。花＝語った経験から見つけた力、つぼみ＝「もしも」から見つけた力。花の位置は、樹の絵の中の割合 */
 const SPOTS = { m: [.155, .492, 0], y: [.154, .248, 0], n: [.5, .15, 0], t: [.84, .245, 0], h: [.825, .518, 0] };
