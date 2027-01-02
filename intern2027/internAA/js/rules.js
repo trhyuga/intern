@@ -10,7 +10,7 @@ export const PACE = { short: (n) => (n === 4 ? 50 : 65), normal: () => 80 };    
 
 export const newRoom = (code) => ({ code, gen: 0, host: 0, mode: 'short', phase: 'lobby', seats: [], n: 0, total: 0, ch: 0, main: -1, cards: [], topic: '', done: [], rev: null, found: { same: 0, new: 0, walk: 0 }, used: [], order: [], plan: [], step: null });
 /* look 旅人の姿 / log 前半の答え / ev 後半の自分の選択 / peer 仲間の見立て / cards もらった言葉 */
-export const newSeat = (id, name, role, bot = false, look = 0) => ({ id, name, role, bot, look, up: true, log: [], ev: [], peer: [], cards: [], feel: null, grow: null });
+export const newSeat = (id, name, role, bot = false, look = 0) => ({ id, name, role, bot, look, up: true, log: [], ev: [], peer: [], cards: [], rate: null, rates: [], asked: [], feel: null, grow: null });
 export const freeLook = (R) => [0, 1, 2, 3, 4, 5].find((k) => !R.seats.some((s) => s.look === k)) ?? 0;
 /* 旅人を選ぶ。先に選んだ人がいれば変えない。見本の相手とは入れかわる */
 export function setLook(R, i, k) { if (R.phase !== 'lobby' || !R.seats[i] || !Number.isInteger(k) || k < 0 || k > 5) return false; const o = R.seats.find((s) => s.look === k); if (o && !o.bot) return false; if (o) o.look = R.seats[i].look; R.seats[i].look = k; return true; }
@@ -24,7 +24,7 @@ export function start(R, rnd = Math.random) {
   const rest = shuffle(R.seats.map((_, i) => i).filter((i) => i !== first), rnd);
   const ring = [first, ...rest], times = TURNS[R.mode][n];
   R.order = Array.from({ length: n * times }, (_, k) => ring[k % n]); R.total = R.order.length;
-  R.used = []; R.found = { same: 0, new: 0, walk: 0 }; for (const s of R.seats) Object.assign(s, { log: [], ev: [], peer: [], cards: [], feel: null, grow: null }); R.plan = []; R.step = null;
+  R.used = []; R.found = { same: 0, new: 0, walk: 0 }; for (const s of R.seats) Object.assign(s, { log: [], ev: [], peer: [], cards: [], rate: null, rates: [], asked: [], feel: null, grow: null }); R.plan = []; R.step = null;
   R.n = -1; nextTurn(R, rnd); return true;
 }
 const chapterOf = (k, total) => Math.min(3, Math.floor(k * 4 / total));
@@ -61,7 +61,8 @@ export function reveal(R, S) {
   const count = [0, 1, 2, 3].map((k) => g.filter((v) => v === k).length), same = self.map((v, i) => i).filter((i) => i !== R.main && self[i] === a);
   const ans = self.filter((v) => v !== null), kinds = new Set(ans).size;
   const mood = ans.length > 1 && kinds === 1 ? 'all' : ans.length > 2 && kinds === ans.length ? 'each' : g.length && count[a] === g.length ? 'hit' : g.length ? 'new' : 'walk';
-  R.rev = { a, self, count, same, miss: g.length - count[a], mood }; R.phase = 'reveal';
+  const by = R.seats.map((_, i) => (i !== R.main && R.done[i] ? S.guess[i] : null)); by.forEach((v, i) => { if (v !== null) R.seats[R.main].asked.push({ by: i, hit: v === a }); });      // だれの予想が当たったか
+  R.rev = { a, self, by, count, same, miss: g.length - count[a], mood }; R.phase = 'reveal';
   const early = !R.seats[R.main].log.some((l) => l.main), to = R.seats[R.main]; R.seats.forEach((_, i) => { const x = i !== R.main && R.done[i] && t.o[S.guess[i]].ax; if (x) to.peer.push({ by: i, x, w: early ? WEIGHT.first : WEIGHT.journey }); });
   self.forEach((v, i) => { if (v !== null) R.seats[i].log.push({ id: t.id, o: v, ch: R.ch, main: i === R.main }); });
   R.found.walk++; if (same.length) R.found.same++; if (g.length > count[a]) R.found.new++;

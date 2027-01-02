@@ -7,9 +7,9 @@ import { TALES, ACTS, LANDMARKS, PARTS, TRAITS, FORKS, MOVES, LAST, POWERS } fro
 import { foundSum } from './rules.js';
 import * as art from './art.js';
 import * as snd from './sound.js';
-import { lookPage, mirrorPage, pairsPage, treasureBox } from './ending.js';
+import { lookPage, mirrorPage, pairsPage, rankPage, treasureBox } from './ending.js';
 
-const NAME = { tale: '', clue: '', fork: '本音の分かれ道', tower: 'ため息の塔', unite: 'ため息の塔', look: 'たき火のまわりで', mirror: '冒険のふり返り', pairs: '冒険のふり返り' };
+const NAME = { tale: '', clue: '', fork: '本音の分かれ道', tower: 'ため息の塔', unite: 'ため息の塔', look: 'たき火のまわりで', mirror: '冒険のふり返り', pairs: '冒険のふり返り', rank: '結果発表' };
 const place = (s) => (s.t === 'tale' ? TALES[s.id].title : s.t === 'clue' ? (s.kind === 'map' ? '地図の断片' : 'こわれた装置') : NAME[s.t]);
 export const stepKey = () => { const s = A.R.step, m = s.t === 'mirror' ? A.R.seats[s.who] : null; return (s.out ? 'o' : '') + (s.tries || '') + (m ? `${m.feel}${m.grow}` : '') + (pick.n === A.R.n ? 'p' : ''); };
 export function stepStage() { const R = A.R, s = R.step; return el('div', { className: 'bar' }, el('div', { className: 'where' }, txt('b', s ? place(s) : '星空のたき火'), s ? el('div', { className: 'long', style: { '--v': (R.n - R.total + 1) / R.plan.length } }, el('i')) : null), el('span', { className: 'found' }, img(shardUrl('h')), 'わかりあい ', txt('b', String(foundSum(R)))), menuBtn()); }
@@ -25,7 +25,7 @@ function act(shift) { const R = A.R, n = R.seats.length, i = (R.n + shift) % n, 
 let pick = { n: -1, v: 0 };
 export function stepPage() {
   const s = A.R.step; if (pick.n !== A.R.n) pick = { n: -1, v: 0 };
-  return { tale, clue, fork, tower, unite, look: lookPage, mirror: mirrorPage, pairs: pairsPage }[s.t](s);
+  return { tale, clue, fork, tower, unite, look: lookPage, mirror: mirrorPage, pairs: pairsPage, rank: rankPage }[s.t](s);
 }
 function tale(s) {
   const R = A.R, t = TALES[s.id], flying = t.burst ? el('div', { className: 'burst' }, Array.from({ length: 15 }, (_, i) => img(shardUrl('mynth'[i % 5]), '', '')).map((e, i) => { e.style.setProperty('--i', i); return e; })) : null;

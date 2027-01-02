@@ -20,13 +20,14 @@ export const itemUrl = (id) => art.itemArt(id) || itemSvg(id), shardUrl = (k) =>
 export const nm = (i) => A.R.seats[i].name;
 let sel = { n: -1, guess: null }, last = '', chap = -1, tick = 0, since = 0, typed = null;
 
+let place = '';
 export function show() {
   const R = A.R; if (R) art.need(R.seats.map((s) => s.look), R.phase !== 'lobby'); const key = A.busy ? 'busy' : !R ? 'title' : R.phase + R.n + (R.phase === 'step' ? stepKey() : '') + (R.phase === 'answer' && A.my ? 'w' : '') + (R.phase === 'answer' && sel.n === R.n && sel.guess !== null ? 'g' : ''), fresh = key !== last, was = last, top = $('#app .sheet') ? $('#app .sheet').scrollTop : 0;
   if (fresh) { const p = last.replace(/[wg]+$/, ''); last = key; if (key.replace(/[wg]+$/, '') !== p) since = Date.now(); }
   if (R && R.phase !== 'answer') sel = { n: R.n, guess: null }; else if (R && sel.n !== R.n) sel = { n: R.n, guess: null };
   document.body.classList.toggle('fresh', fresh); document.body.dataset.p = R && !A.busy ? R.phase : 'title'; document.body.dataset.s = R && !A.busy && R.step ? R.step.t : '';
   const page = A.busy ? busy() : !R ? title() : { lobby, pick, answer, reveal, step: stepPage, end: endPage }[R.phase]();
-  $('#app').replaceChildren(...page); if (!fresh && $('#app .sheet')) $('#app .sheet').scrollTop = top;
+  $('#app').replaceChildren(...page); const spot = R && !A.busy && R.step && R.step.t === 'mirror' ? R.code + R.n : ''; if ((!fresh || (spot && spot === place)) && $('#app .sheet')) $('#app .sheet').scrollTop = top; place = spot;      // 人物像は長いので、だれかが反応しても読んでいる所を動かさない
   sounds(R, fresh, was);
   if (R && ['pick', 'answer', 'reveal'].includes(R.phase)) { if (R.ch !== chap && R.phase === 'pick') chapter(R.ch); chap = R.ch; } else { chap = -1; $('#chap').hidden = true; }
   clearInterval(tick); tick = R && !A.busy && ['answer', 'pick', 'reveal', 'step'].includes(R.phase) ? setInterval(pace, 1000) : 0; if (tick) pace();
@@ -35,10 +36,10 @@ export function show() {
 /* 場面に合う曲と、出来事の音。入った直後や読み込み直しでは、過ぎた出来事の音を鳴らさない */
 function sounds(R, fresh, was) {
   if (!R || A.busy) return snd.scene(A.busy || R ? 'title' : 'title', false); const s = R.step, p = R.phase, id = R.code + R.gen + '.' + R.n + '.';
-  const tune = p === 'lobby' ? 'title' : p !== 'step' && p !== 'end' ? 'journey' : p === 'end' || ['look', 'mirror', 'pairs'].includes(s.t) ? 'campfire' : ['tower', 'unite'].includes(s.t) || ['tower', 'glow', 'name'].includes(s.id) ? 'keeper' : ['chest', 'shards', 'work'].includes(s.id) ? 'treasure' : 'adventure';
-  snd.scene(tune, p === 'reveal' || p === 'end' || (p === 'step' && (['clue', 'mirror', 'pairs', 'tale'].includes(s.t) || !!s.out))); if (!fresh || !was || was === 'busy' || was === 'title') return;
+  const tune = p === 'lobby' ? 'title' : p !== 'step' && p !== 'end' ? 'journey' : p === 'end' || ['look', 'mirror', 'pairs'].includes(s.t) ? 'campfire' : s.t === 'rank' ? 'title' : ['tower', 'unite'].includes(s.t) || ['tower', 'glow', 'name'].includes(s.id) ? 'keeper' : ['chest', 'shards', 'work'].includes(s.id) ? 'treasure' : 'adventure';
+  snd.scene(tune, p === 'reveal' || p === 'end' || (p === 'step' && (['clue', 'mirror', 'pairs', 'tale', 'rank'].includes(s.t) || !!s.out))); if (!fresh || !was || was === 'busy' || was === 'title') return;
   if (p === 'reveal') { snd.play(R.rev.mood === 'new' ? 'discovery' : 'common', id); snd.play('shard', id, 1.3); } else if (p === 'pick') snd.play('page', id); else if (p === 'answer' && !A.my && sel.guess === null) snd.play('page', id + 'a');
-  else if (p === 'step') { const k = s.t === 'tale' ? { meet: 'transition', tower: 'transition', glow: 'shard', chest: 'chest', shards: 'treasure_sparkle', work: '' }[s.id] : s.t === 'clue' ? (s.out ? 'puzzle' : '') : s.out ? (s.t === 'fork' ? 'common' : 'cooperate') : s.t === 'mirror' ? (R.seats[s.who].grow ? 'growth' : R.seats[s.who].feel === null ? 'page' : '') : 'page'; if (k) snd.play(k, id + (s.out ? 'o' : '')); if (s.t === 'tower' && s.out) snd.play('keeper_surprise', id, 1.6); }
+  else if (p === 'step') { const k = s.t === 'tale' ? { meet: 'transition', tower: 'transition', glow: 'shard', chest: 'chest', shards: 'treasure_sparkle', work: '' }[s.id] : s.t === 'clue' ? (s.out ? 'puzzle' : '') : s.out ? (s.t === 'fork' ? 'common' : 'cooperate') : s.t === 'rank' ? 'discovery' : s.t === 'mirror' ? (R.seats[s.who].grow !== null ? 'growth' : R.seats[s.who].feel === null ? 'page' : '') : 'page'; if (k) snd.play(k, id + (s.out ? 'o' : '')); if (s.t === 'rank') snd.play('treasure_sparkle', id, s.k === 'team' ? .8 : R.seats.length * .7 + .3); if (s.t === 'tower' && s.out) snd.play('keeper_surprise', id, 1.6); }
 }
 
 /* ───────── 絵の部分 ───────── */
@@ -124,13 +125,14 @@ function answer() {
 const MOOD = { all: ['不思議なほど気が合う！', '全員が同じ答えでした'], each: ['個性豊かな仲間たち！', '答えは、みんなちがいました'], hit: ['通じ合ったね！', '予想が、ぴったり届きました'], new: ['新しい一面を発見！', '予想とはちがう答えでした'], walk: ['ひとつ、道が進んだ', ''] };
 function reveal() {
   const R = A.R, t = byId[R.topic], v = R.rev, a = t.o[v.a], m = nm(R.main), [h, s0] = MOOD[v.mood], right = v.count[v.a], s = v.mood === 'new' && right ? `${right}人は予想どおり、${v.miss}人には意外でした` : s0, others = R.seats.map((_, i) => i).filter((i) => i !== R.main && v.self[i] !== null), diff = others.filter((i) => v.self[i] !== v.a), got = A.me >= 0 && v.self[A.me] !== null ? t.o[v.self[A.me]] : null;
+  const hits = v.by.map((g, i) => (g === v.a ? i : -1)).filter((i) => i >= 0), quiz = R.seats.flatMap((x) => x.asked.filter((q) => q.by === A.me));
   const talk = [el('li', {}, face(R.main), el('div', {}, txt('small', `${m}さんへ`), txt('b', a.ask)))];
   if (v.same.length && v.mood !== 'all') talk.push(el('li', {}, face(v.same[0], '', true), el('div', {}, txt('small', '共通点を発見！'), el('b', {}, v.same.map(nm).join('さん、') + 'さんも同じ答え。似ているところは？'))));
   if (v.miss) talk.push(el('li', {}, img(shardUrl('h'), 'face'), el('div', {}, txt('small', 'ちがうと思った人へ'), txt('b', `${m}さんに、どんな印象がありましたか？`))));
   else if (diff.length) talk.push(el('li', {}, face(diff[R.n % diff.length]), el('div', {}, txt('small', `${nm(diff[R.n % diff.length])}さんへ`), txt('b', t.o[v.self[diff[R.n % diff.length]]].ask))));
-  return frame([el('div', { className: 'mood ' + v.mood }, txt('b', h), s ? txt('small', s) : null), txt('p', t.q, 'smallq'),
+  return frame([el('div', { className: 'mood ' + v.mood }, txt('b', h), s ? txt('small', s) : null), hits.length ? el('div', { className: 'bingo' }, txt('b', '的中！'), hits.map((i) => el('span', { className: 'f' }, face(i, '', true), nm(i)))) : null, quiz.length ? txt('p', `あなたの予想は、ここまで ${quiz.length}問中${quiz.filter((a) => a.hit).length}問 的中`, 'note') : null, txt('p', t.q, 'smallq'),
     el('div', { className: 'opts res' }, t.o.map((o, k) => option(o, k, { className: k === v.a ? 'hit' : '' },
-      el('span', { className: 'who' }, k === v.a ? el('em', {}, `${m}さんの答え`) : null, v.count[k] ? txt('small', `予想 ${v.count[k]}人`) : null, el('span', { className: 'faces' }, others.filter((i) => v.self[i] === k).map((i) => el('span', { className: 'f' }, face(i), nm(i)))))))),
+      el('span', { className: 'who' }, k === v.a ? el('em', {}, `${m}さんの答え`) : null, v.count[k] ? txt('small', '予想 ' + v.by.map((g, i) => (g === k ? nm(i) : '')).filter(Boolean).join('、')) : null, el('span', { className: 'faces' }, others.filter((i) => v.self[i] === k).map((i) => el('span', { className: 'f' }, face(i), nm(i)))))))),
     txt('p', '顔は、みんなの「自分なら」', 'note'),
     el('section', { className: 'talk' }, txt('h3', '話してみよう'), el('ol', {}, talk), txt('p', '話せる分だけで大丈夫。', 'note')),
     got ? el('div', { className: 'got' }, img(itemUrl(got.item)), img(shardUrl(got.k)), el('p', {}, txt('b', ITEMS[got.item].n), `と「${KAKERA[got.k].name}」かけらを手に入れた`)) : null,
