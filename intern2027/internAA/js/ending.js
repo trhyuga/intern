@@ -49,7 +49,7 @@ export function mirrorPage(s) {
     p.eyes ? el('div', { className: 'note2 eyes' }, txt('small', `仲間の目には「${p.b.type.name}」`), txt('b', p.eyes)) : null,
     el('div', { className: 'note2 how' }, txt('small', `${name}さんの、取扱説明書`), txt('b', p.how)),
     p.proof ? el('p', { className: 'proof' }, `証拠：${p.proof.real ? '' : 'もしもの話で、'}「${p.proof.q}」に「${p.proof.t}」と答えた人です。`) : null,
-    mv ? el('p', { className: 'shift' }, `旅のはじめは「${mv.from.n}」、いまは「${mv.to.n}」。仲間から見た印象が、旅の中で変わりました。`) : null,
+    mv ? el('p', { className: 'shift' }, `旅の中で、印象がひっくり返りました。はじめは「${mv.from.t}」人。いまは「${mv.to.t}」人に見えています。`) : null,
     el('div', { className: 'feel say' }, txt('b', mine ? 'この結果、どう？' : `${name}さんの結果、どう思う？`), el('div', {}, SAY.map((t, k) => { const who = voice.map((v, i) => (v === k ? i : -1)).filter((i) => i >= 0); return el('div', {}, my === null && A.me >= 0 ? btn(t, () => doSay(mine ? { feel: k } : { say: k }), my === k ? 'on' : '') : txt('span', t, 'said' + (my === k ? ' on' : '')), el('span', { className: 'faces' }, who.map((i) => face(i)))); }))),
     me.cards.length ? el('div', { className: 'gifts' }, txt('h3', '仲間からの贈り物'), el('div', { className: 'deck' }, me.cards.map((g, k) => el('div', { className: 'word', style: { '--i': k } }, img(itemUrl(card(g.c).item)), txt('b', card(g.c).name), txt('small', card(g.c).t), txt('em', nm(g.by) + 'さんより'))))) : null,
     me.grow === null ? treeBox() : null,
