@@ -250,7 +250,6 @@
     box-shadow:0 8px 16px rgba(0,0,0,.45), 0 0 26px rgba(255,195,80,.35); }
   .thumb.nazo .chest::after{ content:""; position:absolute; left:50%; top:24px; width:18px; height:22px; margin-left:-9px; border-radius:4px 4px 9px 9px; background:radial-gradient(circle at 50% 42%, #1a120a 0 3px, transparent 3.6px), linear-gradient(#ffd977, #b98425); animation:glow 2.8s ease-in-out infinite; }
   @keyframes glow{ 0%,100%{box-shadow:0 0 4px rgba(255,200,80,.4)} 50%{box-shadow:0 0 16px rgba(255,215,110,.95)} }
-
   /* ゆけむりパーティのサムネイル（ゲームのタイトル画面の絵） */
   .thumb.yukemuri{ background:linear-gradient(180deg, rgba(20,34,62,.82), rgba(20,34,62,.5) 30%, transparent 46%), #2b2e58 url(intern2027/internZ/img/thumb.webp) center bottom / cover no-repeat; }
   .thumb.yukemuri .logo{ top:12px; color:#fff8e8; font-size:clamp(22px, 6.6vw, 27px); font-weight:900; letter-spacing:.05em; line-height:1.3; text-shadow:0 2px 0 #19354d, 0 0 9px #19354d, 0 0 16px #19354d; }
@@ -260,6 +259,10 @@
   @keyframes yuge{ from{ transform:none; opacity:0 } 30%{ opacity:.85 } to{ transform:translateY(-95px) scale(2.1); opacity:0 } }
   @media (prefers-reduced-motion:reduce){ .thumb.yukemuri i{ display:none } }
   @media (prefers-reduced-motion:reduce){ .thumb.psycos .dice, .thumb.nazo .chest::after{ animation:none } .thumb.fifth .meteor{ animation:none; opacity:1 } }
+
+  /* 人生は冒険だ！のサムネイル（表紙の絵） */
+  .thumb.journey{ background:#7fb5a8 url(intern2027/internAA/art/top.webp) center 62%/cover no-repeat; }
+  .thumb.journey .logo{ top:16px; color:#c8452c; font-size:30px; font-weight:900; letter-spacing:.04em; line-height:1.15; text-shadow:none; -webkit-text-stroke:7px #fffaf0; paint-order:stroke fill; transform:rotate(-3deg); }
 
   .card .body{ padding:20px 22px 22px; display:flex; flex-direction:column; gap:10px; flex:1; }
   .card .meta{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
@@ -549,6 +552,30 @@
         </p>
         <div class="actions">
           <a class="btn-play" href="intern2027/nazo/">▶ あそぶ</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- コミュニケーションゲーム: 人生は冒険だ！ -->
+    <div class="card">
+      <div class="thumb journey">
+        <div class="logo">人生は冒険だ！</div>
+      </div>
+      <div class="body">
+        <div class="meta">
+          <span class="tag t1">GAME</span>
+          <span class="tag t2">コミュニケーション</span>
+          <span class="tag t3">2〜6人・スマホ</span>
+        </div>
+        <h3>人生は冒険だ！</h3>
+        <div class="creator"><span class="avatar">AA</span>制作: internAA（intern2027）</div>
+        <p class="desc">
+          それぞれのスマホで集まって遊ぶ、お互いを知る協力ゲーム。
+          仲間の答えを予想して笑って、最後は「どうせムリ」が口ぐせの番人に、みんなで挑みます。
+          仲間を知っているチームほど、強い！
+        </p>
+        <div class="actions">
+          <a class="btn-play" href="intern2027/internAA/">▶ あそぶ</a>
         </div>
       </div>
     </div>
