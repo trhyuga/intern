@@ -2,8 +2,9 @@
 import { A, isHost, openRoom, joinRoom, leave, lastRoom, setMe, startGame, setMode, addSample, dropSample, doPick, doAnswer, redo, doNext, dontWait, again, keepAwake } from './main.js';
 import { $, el, txt, img, toast, store } from './ui.js';
 import { CHAPTERS, KAKERA, byId } from './data/topics.js';
-import { avatarUrl, faceUrl, itemUrl, shardUrl, ITEMS } from './avatar.js';
-import { sceneUrl } from './scene.js';
+import { avatarUrl, faceUrl, itemUrl as itemSvg, shardUrl as shardSvg, ITEMS } from './avatar.js';
+import * as art from './art.js';
+import { sceneUrl as sceneSvg } from './scene.js';
 import { PACE, TURNS, MAX, foundSum } from './rules.js';
 import { cleanCode } from './net.js';
 import * as snd from './sound.js';
@@ -11,7 +12,9 @@ import { qrcode } from '../lib/qrcode.mjs';
 
 const ROLE = { student: '学生など', staff: '社員', hr: '人事' };
 const btn = (t, fn, cls = '') => el('button', { type: 'button', className: 'btn ' + cls, onclick: (e) => { snd.unlock(); snd.play('tap'); fn(e.currentTarget); } }, t);
-const face = (i, cls = '') => img(faceUrl(i, A.R.seats[i].log), 'face ' + cls);
+const face = (i, cls = '') => img(art.ready ? art.faceArt(i, art.grown(A.R)) : faceUrl(i, A.R.seats[i].log), 'face ' + cls);
+const itemUrl = (id) => art.itemArt(id) || itemSvg(id), shardUrl = (k) => art.shardArt(k) || shardSvg(k), sceneUrl = (k) => art.sceneArt(k) || sceneSvg(k);
+if (art.wanted) art.load().then((ok) => { if (ok) { document.body.classList.add('art'); show(); } });
 const nm = (i) => A.R.seats[i].name;
 let sel = { n: -1, guess: null }, last = '', chap = -1, tick = 0, since = 0, typed = null;
 
@@ -29,8 +32,14 @@ export function show() {
 
 /* ───────── 絵の部分 ───────── */
 function stage(k, kids, cls = '') { return el('header', { className: 'stage ' + cls, style: { backgroundImage: `url("${sceneUrl(k)}")` } }, kids); }
+/* 旅人1人。手描きの絵では、装備は着せずに、新しいものから2つを足元に置く */
+function body(seat, log, step, mood = '') {
+  if (!art.ready) return img(avatarUrl(seat, log, mood));
+  const own = [...new Set(log.map((l) => byId[l.id].o[l.o].item).reverse())].slice(0, 2);
+  return el('div', { className: 'body' }, el('div', { className: 'cut' }, img(art.bodyArt(seat, step)), mood === 'happy' ? img(art.smileArt(seat), 'smile') : null), own.map((id, k) => img(itemUrl(id), 'gear g' + k)));
+}
 function party(mood = () => '') {
-  const R = A.R, n = R.seats.length; return el('div', { className: 'party n' + n }, R.seats.map((s, i) => el('figure', { className: (i === R.main ? 'main ' : '') + (s.up ? '' : 'away'), style: { '--i': i } }, img(avatarUrl(i, s.log, mood(i))), R.phase === 'answer' && R.done[i] ? txt('b', '✓', 'ok') : null, el('figcaption', {}, s.name, i === A.me ? txt('small', 'あなた') : null))));
+  const R = A.R, n = R.seats.length; return el('div', { className: 'party n' + n }, R.seats.map((s, i) => el('figure', { className: (i === R.main ? 'main ' : '') + (s.up ? '' : 'away'), style: { '--i': i } }, body(i, s.log, art.grown(R), mood(i)), R.phase === 'answer' && R.done[i] ? txt('b', '✓', 'ok') : null, el('figcaption', {}, s.name, i === A.me ? txt('small', 'あなた') : null))));
 }
 function bar() {
   const R = A.R, c = CHAPTERS[R.ch]; return el('div', { className: 'bar' }, el('div', { className: 'where' }, txt('b', c.name), el('span', { className: 'dots', 'aria-label': `${R.total}回のうち${R.n + 1}回目` }, Array.from({ length: R.total }, (_, i) => el('i', { className: i < R.n ? 'past' : i === R.n ? 'now' : '' })))),
@@ -48,7 +57,7 @@ function title() {
   const who = typed || { name: A.name, role: A.role }; typed = who; const room = lastRoom();
   const name = el('input', { id: 'name', value: who.name, placeholder: 'ニックネーム（8文字まで）', autocomplete: 'off', oninput: (e) => { who.name = e.target.value; } }), code = el('input', { id: 'code', value: A.asked, placeholder: 'ABCDE', autocomplete: 'off', autocapitalize: 'characters', maxLength: 8, 'aria-label': '部屋コード' });
   const go = (fn) => { setMe(name.value, who.role); keepAwake(); fn(); }, join = () => { const c = cleanCode(code.value); if (c.length !== 5) return toast('部屋コードは、英字5文字です'); go(() => joinRoom(c)); };
-  return [stage('title', [el('div', { className: 'logo' }, txt('small', 'ひとりひとり、違う道を歩いてきた。'), el('h1', {}, txt('span', '人生は'), txt('span', '冒険だ！'))), el('div', { className: 'party n3 hero' }, [0, 1, 4].map((s) => el('figure', {}, img(avatarUrl(s, DEMO[s])))))], 'tall'),
+  return [stage('title', [el('div', { className: 'logo' }, txt('small', 'ひとりひとり、違う道を歩いてきた。'), el('h1', {}, txt('span', '人生は'), txt('span', '冒険だ！'))), el('div', { className: 'party n3 hero' }, [0, 1, 4].map((s, k) => el('figure', {}, body(s, DEMO[s], k * 2, k === 2 ? 'happy' : ''))))], 'tall'),
     el('main', { className: 'sheet' },
       room ? el('div', { className: 'back' }, txt('span', `さっきの部屋 ${room.code}`), btn('もどる', () => go(() => joinRoom(room.code, room.gen, room.token)), 'small')) : null,
       el('label', { className: 'field' }, txt('span', 'お名前'), name),
