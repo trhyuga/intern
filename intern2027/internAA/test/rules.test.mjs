@@ -1,5 +1,7 @@
 /* node test/rules.test.mjs */
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { stamped } from '../tools/stamp.mjs';
 import * as G from '../js/rules.js';
 import { TOPICS, byId, KAKERA } from '../js/data/topics.js';
 const rng = (s) => () => ((s = Math.imul(s ^ s >>> 15, 2246822519) + 0x9e3779b9 | 0) >>> 0) / 2 ** 32;
@@ -24,3 +26,4 @@ for (const mode of ['short', 'normal']) for (let n = 2; n <= 6; n++) for (let se
   games++;
 }
 console.log('ルール OK', games, '回を最後まで / お題', TOPICS.length, '問、もしも', TOPICS.filter((t) => !t.real).length);
+assert.equal(readFileSync(new URL('../index.html', import.meta.url), 'utf8'), stamped(), 'node tools/stamp.mjs を実行して、版の番号を書き直してください');
