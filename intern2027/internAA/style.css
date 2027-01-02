@@ -22,11 +22,11 @@ body[data-p=reveal] .stage{flex-basis:25dvh;min-height:165px}
 .found{font-size:12.5px;white-space:nowrap}.found img{width:17px;height:17px;vertical-align:-4px}.found b{font-size:16px}
 .menu{width:44px;height:44px;border:2px solid var(--ink);border-radius:14px;background:#fffaf0;font-size:20px;line-height:1}
 .party{position:absolute;inset:auto 4px 3px;display:flex;justify-content:center;align-items:flex-end}
-.party figure{flex:0 1 24%;min-width:0;text-align:center;position:relative}.party.n2 figure,.party.n3 figure{flex-basis:28%}.party.n5 figure,.party.n6 figure{flex-basis:17%}.party.n5 figcaption,.party.n6 figcaption{font-size:10px;padding:0 3px}.party.n6 figcaption small{display:none}
+.party figure{flex:0 1 24%;min-width:0;text-align:center;position:relative}.party.n1 figure{flex-basis:33%}.party.n2 figure,.party.n3 figure{flex-basis:28%}.party.n4 figcaption{font-size:10.5px;padding:0 3px}.party.n5 figure,.party.n6 figure{flex-basis:17%}.party.n5 figcaption,.party.n6 figcaption{font-size:10px;padding:0 3px}
 .party img{display:block;width:100%;max-height:19dvh;object-fit:contain;object-position:bottom;filter:drop-shadow(0 2px 1px #fff9)}
 .party .main{z-index:2}.party .main img{transform:scale(1.2);transform-origin:bottom}.party .away img{opacity:.35}
-.party figcaption{font-size:11.5px;font-weight:700;background:#fffaf0e6;border-radius:9px;padding:0 5px;display:inline-block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative;z-index:3}.party figcaption small{color:var(--red);margin-left:3px}
-.party .main figcaption{background:var(--ink);color:#fff}.party .main figcaption small{color:#ffd98a}
+.party figcaption{font-size:11.5px;font-weight:700;background:#fffaf0e6;border-radius:9px;padding:0 5px;display:inline-block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative;z-index:3}
+.party .main figcaption{background:var(--ink);color:#fff}
 .party .ok{position:absolute;right:8%;top:34%;z-index:3;width:24px;height:24px;border-radius:50%;background:var(--green);color:#fff;font-size:15px;line-height:24px;border:0}
 .hero figure{flex-basis:26%}.hero img{max-height:24dvh}
 .logo{position:absolute;inset:calc(3.4dvh + env(safe-area-inset-top)) 0 auto;text-align:center;z-index:2}.logo small{font-size:14px;font-weight:700;color:#6b5140}
@@ -37,7 +37,7 @@ body[data-p=reveal] .stage{flex-basis:25dvh;min-height:165px}
 .seg{display:flex;border:2.5px solid var(--ink);border-radius:16px;overflow:hidden;background:var(--card);flex-shrink:0}.seg button{flex:1;min-height:46px;border:0;border-right:2px solid var(--line);background:none;font-weight:700}.seg button:last-child{border:0}.seg .on{background:var(--gold)}.seg small{display:block;font-weight:500;font-size:12px}
 .back{display:flex;align-items:center;justify-content:space-between;background:#fff3cf;border:2px dashed var(--gold);border-radius:14px;padding:8px 12px;font-size:14px}
 .invite{display:flex;gap:16px;align-items:center;justify-content:center}.invite canvas{width:128px;height:128px;border:2.5px solid var(--ink);border-radius:12px}.invite strong{display:block;font-size:31px;letter-spacing:.1em;line-height:1.25}.invite small{color:var(--sub)}
-.seats{display:grid;grid-template-columns:1fr 1fr;gap:8px}.seats li{display:grid;grid-template-columns:40px 1fr;align-items:center;column-gap:8px;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:5px 8px;position:relative;min-height:54px}.seats .face{grid-row:span 2;width:40px;height:40px}.seats b{font-size:14.5px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.seats small{font-size:11.5px;color:var(--sub);line-height:1.2}.seats em{position:absolute;right:6px;bottom:5px;font-style:normal;font-size:10.5px;color:#fff;background:var(--blue);border-radius:7px;padding:1px 6px}.seats .empty{display:flex;justify-content:center;border-style:dashed;background:none;color:var(--sub);font-size:13px}.seats .away{opacity:.5}
+.seats{display:grid;grid-template-columns:1fr 1fr;gap:8px}.seats li{display:grid;grid-template-columns:36px 1fr;align-items:center;column-gap:6px;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:5px 6px;position:relative;min-height:54px}.seats .face{grid-row:span 2;width:36px;height:36px}.seats b{font-size:13.5px;line-height:1.3;overflow-wrap:anywhere}.seats small{font-size:11.5px;color:var(--sub);line-height:1.2}.seats em{position:absolute;right:6px;bottom:5px;font-style:normal;font-size:10.5px;color:#fff;background:var(--blue);border-radius:7px;padding:1px 6px}.seats .empty{display:flex;justify-content:center;border-style:dashed;background:none;color:var(--sub);font-size:13px}.seats .away{opacity:.5}
 .sample{display:flex;align-items:center;justify-content:center;gap:2px;flex-wrap:wrap;font-size:13px;color:var(--sub)}.waitline{text-align:center;font-size:15px;font-weight:700;padding:8px}.waitline small{font-weight:500;color:var(--sub)}
 .face{width:34px;height:34px;border-radius:50%;background:#f6e6c6;border:2px solid var(--ink);flex-shrink:0}.pic{width:42px;height:42px;flex-shrink:0;object-fit:contain}
 /* お題と答え */
@@ -67,10 +67,9 @@ body[data-p=reveal] .stage{flex-basis:25dvh;min-height:165px}
 @media (max-height:640px){.stage{min-height:160px}.opt{min-height:52px}.sheet{gap:10px;padding-top:14px}}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-delay:0s!important}}
 @media (max-height:700px){.party img{max-height:14.5dvh}}
-@media (max-width:345px){.party figcaption small{display:none}}
 /* 手描きの絵。--h は旅人の背の高さ、--z は拡大、--s は見せる割合。4人からは腰から上を大きくして、肩を少し重ねる */
-.art .party{--h:20dvh;--z:1;--s:1;gap:0}.art .party.n2 figure,.art .party.n3 figure{flex-basis:30%}
-.art .party.n4,.art .party.n5,.art .party.n6{--z:1.5;--s:.62}.art .party.n4 figure{flex-basis:23%}.art .party.n5 figure,.art .party.n6 figure{flex-basis:16%}
+.art .party{--h:20dvh;--z:1;--s:1;gap:0}.art .party.n2 figure,.art .party.n3 figure{flex-basis:30%}@media (max-width:360px){.art .party.n2 figure,.art .party.n3 figure{flex-basis:33%}}
+.art .party.n4,.art .party.n5,.art .party.n6{--z:1.5;--s:.62}.art .party.n4 figure{flex-basis:24.6%}.art .party.n5 figure,.art .party.n6 figure{flex-basis:16%}
 .art .body{position:relative;height:calc(var(--h)*var(--z)*var(--s))}.art .cut{height:100%;clip-path:inset(-8% -60% 0)}
 .art .party .cut img{position:absolute;top:0;left:50%;width:auto;height:calc(var(--h)*var(--z));max-width:none;max-height:none;translate:-50% 0;filter:none}
 .art .party .gear{position:absolute;bottom:-4px;left:-2px;width:30px;height:30px;z-index:2;filter:drop-shadow(0 0 2px #fffaf0) drop-shadow(0 0 2px #fffaf0)}.art .party .g1{left:auto;right:-2px}.art .party.n5 .gear,.art .party.n6 .gear{width:25px;height:25px}
@@ -118,5 +117,6 @@ body[data-p=reveal] .stage{flex-basis:25dvh;min-height:165px}
 @media (max-width:360px){.where{font-size:12.5px}.where b{padding:3px 7px}.found{font-size:0;padding:3px 7px}.found b{font-size:15px;margin-left:3px}}
 @media (max-height:700px){.keeper{height:66%}.keeper.k0{height:54%}}
 .act.bloom .pic{width:52px;height:52px;animation:pop .7s}
-.party small,.party em{white-space:nowrap}.party.n4 figcaption small,.party.n5 figcaption small,.party.n6 figcaption small{display:none}
 .party .mine figcaption{box-shadow:0 0 0 2px var(--red)}
+@media (max-width:360px){.party figcaption{font-size:10.5px;padding:0 3px}}
+@media (max-width:360px){.seats em{top:-8px;bottom:auto}.seats .empty{font-size:12px}}
