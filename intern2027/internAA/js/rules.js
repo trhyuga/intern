@@ -1,0 +1,66 @@
+/* 進行のルール。画面も通信も知らない。
+   R … 全員に配ってよい部屋の様子   S … 部屋主の端末だけが持つ、公開前の答え */
+import { TOPICS, byId } from './data/topics.js';
+export const MAX = 6;
+export const TURNS = { short: { 2: 3, 3: 2, 4: 2, 5: 1, 6: 1 }, normal: { 2: 5, 3: 4, 4: 4, 5: 3, 6: 3 } };
+export const PACE = { short: (n) => (n === 4 ? 50 : 65), normal: () => 80 };      // 1回の番の目安（秒）。過ぎても止めない
+const shuffle = (a, rnd) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+export const newRoom = (code) => ({ code, gen: 0, host: 0, mode: 'short', phase: 'lobby', seats: [], n: 0, total: 0, ch: 0, main: -1, cards: [], topic: '', done: [], rev: null, found: { same: 0, new: 0, walk: 0 }, used: [], order: [] });
+export const newSeat = (id, name, role, bot = false) => ({ id, name, role, bot, up: true, log: [] });
+export const newSecret = () => ({ self: [], guess: [] });
+
+/* 人事・社員がいれば、そのうちの1人から始める。学生が先に話す緊張をやわらげるため */
+export function start(R, rnd = Math.random) {
+  const n = R.seats.length; if (n < 2 || n > MAX) return false;
+  const staff = R.seats.map((s, i) => i).filter((i) => R.seats[i].role !== 'student' && !R.seats[i].bot);
+  const first = staff.length ? staff[Math.floor(rnd() * staff.length)] : R.host;
+  const rest = shuffle(R.seats.map((_, i) => i).filter((i) => i !== first), rnd);
+  const ring = [first, ...rest], times = TURNS[R.mode][n];
+  R.order = Array.from({ length: n * times }, (_, k) => ring[k % n]); R.total = R.order.length;
+  R.used = []; R.found = { same: 0, new: 0, walk: 0 }; for (const s of R.seats) s.log = [];
+  R.n = -1; nextTurn(R, rnd); return true;
+}
+const chapterOf = (k, total) => Math.min(3, Math.floor(k * 4 / total));
+
+/* 3枚のうち1枚は必ず実話、1枚は必ず「もしも」。足りなくなったら、ほかの人が使ったお題を戻す */
+export function deal(R, rnd) {
+  const mine = R.seats[R.main].log.filter((l) => l.main).map((l) => l.id);
+  const fresh = (f) => { const a = TOPICS.filter(f), b = a.filter((t) => !R.used.includes(t.id)), c = a.filter((t) => R.used.includes(t.id) && !mine.includes(t.id)); return [...shuffle(b, rnd), ...shuffle(c, rnd)]; };
+  const real = fresh((t) => t.real && t.ch === R.ch), what = fresh((t) => !t.real), two = real.length > 1 && !R.used.includes(real[1].id) && rnd() < 0.7;
+  return shuffle([real[0], what[0], two ? real[1] : what[1]], rnd).map((t) => t.id);
+}
+function nextTurn(R, rnd) {
+  do R.n++; while (R.n < R.total && !R.seats[R.order[R.n]].up && R.seats.some((s) => s.up));      // いない人の番は飛ばす
+  R.rev = null; R.topic = ''; R.done = R.seats.map(() => false);
+  if (R.n >= R.total) { R.phase = 'end'; R.main = -1; R.cards = []; return; }
+  R.main = R.order[R.n]; R.ch = chapterOf(R.n, R.total); R.phase = 'pick'; R.cards = deal(R, rnd);
+}
+export function pick(R, i, c) {
+  if (R.phase !== 'pick' || i !== R.main || !R.cards[c]) return false;
+  R.topic = R.cards[c]; R.used.push(R.topic); R.phase = 'answer'; R.done = R.seats.map(() => false); return true;
+}
+const ok = (v) => Number.isInteger(v) && v >= 0 && v < 4;
+/* 公開までは何度でも選び直せる。同じ人の答えは上書きなので、二重に数えない */
+export function answer(R, S, i, self, guess) {
+  if (R.phase !== 'answer' || !R.seats[i] || !ok(self) || (i !== R.main && !ok(guess))) return false;
+  S.self[i] = self; S.guess[i] = i === R.main ? null : guess; R.done[i] = true; return true;
+}
+/* away(i): もう待たなくてよい人か */
+export const allDone = (R, away = () => false) => R.phase === 'answer' && R.done[R.main] && R.seats.every((_, i) => R.done[i] || away(i));
+export function reveal(R, S) {
+  if (R.phase !== 'answer' || !R.done[R.main]) return false;
+  const t = byId[R.topic], self = R.seats.map((_, i) => (R.done[i] ? S.self[i] : null)), a = self[R.main];
+  const g = R.seats.map((_, i) => (i !== R.main && R.done[i] ? S.guess[i] : null)).filter((v) => v !== null);
+  const count = [0, 1, 2, 3].map((k) => g.filter((v) => v === k).length), same = self.map((v, i) => i).filter((i) => i !== R.main && self[i] === a);
+  const ans = self.filter((v) => v !== null), kinds = new Set(ans).size;
+  const mood = ans.length > 1 && kinds === 1 ? 'all' : ans.length > 2 && kinds === ans.length ? 'each' : g.length && count[a] === g.length ? 'hit' : g.length ? 'new' : 'walk';
+  R.rev = { a, self, count, same, miss: g.length - count[a], mood }; R.phase = 'reveal';
+  self.forEach((v, i) => { if (v !== null) R.seats[i].log.push({ id: t.id, o: v, ch: R.ch, main: i === R.main }); });
+  R.found.walk++; if (same.length) R.found.same++; if (g.length > count[a]) R.found.new++;
+  S.self = []; S.guess = []; return true;
+}
+export function advance(R, S, rnd = Math.random) { if (R.phase !== 'reveal') return false; Object.assign(S, newSecret()); nextTurn(R, rnd); return true; }
+/* 主役が戻らない時など、この番を飛ばす */
+export function skip(R, S, rnd = Math.random) { if (R.phase !== 'pick' && R.phase !== 'answer') return false; Object.assign(S, newSecret()); nextTurn(R, rnd); return true; }
+export const foundSum = (R) => R.found.same + R.found.new + R.found.walk;

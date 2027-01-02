@@ -1,0 +1,45 @@
+/* 手元の取り次ぎサーバーで、複数の画面をつないで通しで遊ぶ。
+   準備: npm i peer（別のフォルダでよい）  実行: NODE_PATH=…/node_modules node test/e2e.cjs <場面 1〜4> [画像の保存先]　4つは同時に走らせてよい */
+const { chromium } = require('playwright'), { PeerServer } = require('peer'), http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict');
+const ROOT = path.join(__dirname, '..'), PART = +process.argv[2] || 1, OUT = process.argv[3], sleep = (t) => new Promise((r) => setTimeout(r, t)), TYPE = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.html': 'text/html' };
+const web = http.createServer((q, r) => { const f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html')); fs.readFile(f, (e, d) => { r.statusCode = e ? 404 : 200; r.setHeader('content-type', TYPE[path.extname(f)] || 'text/plain'); r.end(d); }); }).listen(8110 + PART);
+const sig = PeerServer({ port: 9000 + PART, host: '127.0.0.1', path: '/' }), BASE = `http://localhost:${8110 + PART}/?peerhost=localhost&peerport=${9000 + PART}`, SIZES = [[390, 844], [320, 568], [430, 932], [375, 667], [360, 740], [390, 844]];
+const errors = [];
+(async () => {
+  const b = await chromium.launch();
+  async function open(i, url = BASE) { const x = await b.newContext({ viewport: { width: SIZES[i][0], height: SIZES[i][1] }, hasTouch: true, deviceScaleFactor: 2 }), p = await x.newPage(); p.on('pageerror', (e) => errors.push(i + ': ' + e.message)); await p.goto(url); await p.addScriptTag({ type: 'module', content: "import * as M from './js/main.js';window.M=M" }); await p.waitForFunction('window.M'); return p; }
+  const st = (p) => p.evaluate(() => M.A.R && { phase: M.A.R.phase, n: M.A.R.n, main: M.A.R.main, me: M.A.me, mode: M.A.mode, busy: M.A.busy, total: M.A.R.total, host: M.A.R.host, gen: M.A.R.gen, done: M.A.R.done, seats: M.A.R.seats.map((s) => [s.name, s.up, s.log.length]), topic: M.A.R.topic });
+  const until = async (p, f, what, ms = 45000) => { const t = Date.now(); for (;;) { const s = await st(p); if (s && f(s)) return s; if (Date.now() - t > ms) throw new Error('待っても来ない: ' + what + ' ' + JSON.stringify(s)); await sleep(80); } };
+  const wide = async (p, tag) => { const o = await p.evaluate(() => { const w = innerWidth, bad = []; if (document.querySelector('.sheet') && document.querySelector('.sheet').scrollWidth > document.querySelector('.sheet').clientWidth) bad.push('sheet'); for (const e of document.querySelectorAll('.sheet *')) { const r = e.getBoundingClientRect(); if (r.width && (r.right > w + 1 || r.left < -1)) bad.push(e.className || e.tagName); } return bad; }); if (o.length) errors.push('はみ出し ' + tag + ' ' + o.slice(0, 4)); };
+  const shot = async (ps, tag) => { for (const i of ps.keys()) { await wide(ps[i], tag + i); if (OUT) { await ps[i].screenshot({ path: `${OUT}/${tag}-${i}.png` }); } } };
+  async function room(n) {
+    const h = await open(0); if (OUT) await h.screenshot({ path: `${OUT}/title-0.png` }); await h.fill('#name', 'ひゅうが'); await h.click('text=人事'); await h.click('text=部屋をつくる'); await until(h, (s) => s.phase === 'lobby', '部屋'); const code = await h.evaluate(() => M.A.R.code), ps = [h];
+    for (let i = 1; i < n; i++) { const p = await open(i, BASE + '&room=' + code); await p.fill('#name', ['', 'あおいとりさん8', 'ミナ', 'そら', 'レン', 'ハル'][i]); if (i === 1) await p.click('text=この部屋に入る'); else await p.evaluate(() => [...document.querySelectorAll('.btn')].find((x) => x.textContent === 'この部屋に入る').click()); ps.push(p); await until(p, (s) => s.phase === 'lobby', '入室'); }
+    await until(h, (s) => s.seats.length === n, '全員'); return ps;
+  }
+  async function turn(ps, tag) {
+    const s0 = await until(ps[0], (s) => s.phase === 'pick' || s.phase === 'end', '番'); if (s0.phase === 'end') return false; const seat = []; for (const p of ps) { const s = await until(p, (s) => s.n === s0.n && s.phase === 'pick', '同じ番'); seat.push(s.me); } const m = ps[seat.indexOf(s0.main)];
+    if (tag) { await shot(ps.slice(0, 2), tag + '-chap'); } for (const p of ps) await p.evaluate(() => document.querySelector('#chap').click()); await sleep(450); if (tag) await shot(ps, tag + '-pick');
+    await m.click(`.card >> nth=${s0.n % 3}`); for (const p of ps) await until(p, (s) => s.phase === 'answer', '答え'); if (tag) { await sleep(700); await shot(ps, tag + '-ans'); }
+    const secret = s0.n % 4; await m.click(`.opt >> nth=${secret}`); for (const p of ps) if (p !== m) await until(p, (s) => s.done[s0.main], '選び終わり');
+    for (const p of ps) if (p !== m) { const leak = await p.evaluate(() => JSON.stringify(M.A.R)); assert.ok(!/"self"|"guess"/.test(leak), '公開前の答えがもれている'); }
+    for (const [k, p] of ps.entries()) if (p !== m) { await p.click(`.opts.guess .opt >> nth=${(k + s0.n) % 4}`); await p.waitForSelector('.opts.self'); await p.click(`.opts.self .opt >> nth=${(k * 2 + s0.n) % 4}`); if (tag && k === 1) { await sleep(300); await shot(ps, tag + '-wait'); } }
+    for (const p of ps) { const s = await until(p, (s) => s.phase === 'reveal', '公開'); assert.equal(new Set(s.seats.filter((x) => x[1]).map((x) => x[2])).size, 1, '記録の数'); } if (tag) { await sleep(2100); await shot(ps, tag + '-rev'); }
+    await m.click('.sheet .btn.main'); return true;
+  }
+  /* 2人・ショートを最後まで */
+  let ps, s; if (PART === 1) { ps = await room(2); await shot(ps, 'lobby2'); await ps[0].click('text=2人で旅に出る'); for (let k = 0; await turn(ps, k === 0 ? 't2a' : k === 5 ? 't2f' : ''); k++); await until(ps[1], (s) => s.phase === 'end', '終わり'); await sleep(900); await shot(ps, 'end2');
+  const kept = await ps[1].evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }])); assert.ok(!/log|self|guess|topic/.test(kept), '答えが保存されている ' + kept); await ps[0].click('text=同じメンバーで、もう一度'); await until(ps[1], (s) => s.phase === 'lobby', 'もう一度'); for (const p of ps) await p.context().close(); console.log('2人 OK'); }
+  /* 6人・ショート。途中で読み込み直し、部屋主の離脱と引きつぎ */
+  if (PART === 2) { ps = await room(6); await shot(ps, 'lobby6'); await ps[0].click('text=6人で旅に出る'); await turn(ps, 't6a');
+  s = await until(ps[3], (x) => x.phase === 'pick', '次'); await ps[3].reload(); await ps[3].addScriptTag({ type: 'module', content: "import * as M from './js/main.js';window.M=M" }); await ps[3].waitForFunction('window.M'); await ps[3].click('text=もどる'); const b3 = await until(ps[3], (x) => x.phase === 'pick', '復帰'); assert.equal(b3.seats.length, 6); await until(ps[0], (x) => x.seats.every((y) => y[1]), '全員いる'); console.log('読み込み直し OK'); await turn(ps, '');
+  s = await until(ps[1], (x) => x.phase === 'pick', '次'); const quitter = ps.shift(), t0 = Date.now(); await quitter.context().close(); const heir = await until(ps[0], (x) => x.mode === 'host' && x.gen === 1, '引きつぎ', 60000); console.log('引きつぎ OK', ((Date.now() - t0) / 1000).toFixed(1) + '秒');
+  for (const p of ps) await until(p, (x) => x.gen === 1 && x.seats.filter((y) => y[1]).length === 5, 'つなぎ直し', 60000); console.log('全員がつなぎ直し', ((Date.now() - t0) / 1000).toFixed(1) + '秒'); await sleep(300); if (OUT) await shot(ps.slice(0, 2), 'takeover');
+  for (let k = 0; k < 8; k++) { const s1 = await until(ps[0], (x) => x.phase === 'pick' || x.phase === 'end', '番'); if (s1.phase === 'end') break; await turn(ps, k === 1 ? 't6d' : ''); } for (const p of ps) await until(p, (x) => x.phase === 'end', '6人の終わり'); await sleep(900); await shot(ps, 'end6'); for (const p of ps) await p.context().close(); console.log('6人 OK'); }
+  /* 答えの途中で部屋主が切れても、二重に数えない */
+  if (PART === 3) { ps = await room(3); await ps[0].click('text=3人で旅に出る'); let a = await until(ps[0], (x) => x.phase === 'pick', '番'); assert.equal(a.main, 0); for (const p of ps) await p.evaluate(() => document.querySelector('#chap').click()); await sleep(500); await ps[0].click('.card >> nth=0'); await until(ps[1], (x) => x.phase === 'answer', '答え'); await ps[1].click('.opt >> nth=1'); await ps[1].waitForSelector('.opts.self'); await ps[1].click('.opt >> nth=2'); await until(ps[2], (x) => x.done[1], '送信'); await ps[0].context().close(); ps.shift();
+  await until(ps[1], (x) => x.gen === 1 && x.done.includes(true), '答えの送り直し', 60000); a = await until(ps[0], (x) => x.n === 1 && x.phase === 'pick', '主役がいない番を飛ばす', 60000); assert.ok(a.seats.every((x) => x[2] === 0)); console.log('途中の引きつぎ OK'); for (const p of ps) await p.context().close(); }
+  /* 見本の相手で一人で試す */
+  if (PART === 4) { const h = await open(0); await h.click('text=部屋をつくる'); await until(h, (x) => x.phase === 'lobby', '部屋'); await h.click('text=見本の相手を入れる'); await h.click('text=2人で旅に出る'); let guard = 0; for (;;) { const x = await st(h); if (x.phase === 'end') break; assert.ok(++guard < 900); await h.evaluate(() => { document.querySelector('#chap').click(); const q = document.querySelector('button.card,button.opt,body[data-p=reveal] .btn.main'); if (q) q.click(); }); await sleep(150); } console.log('見本の相手 OK'); }
+  console.log(errors.length ? '問題 ' + [...new Set(errors)].join('\n') : 'エラー・はみ出しなし'); await b.close(); process.exit(errors.length ? 1 : 0);
+})().catch((e) => { console.error(e, errors); process.exit(1); });
