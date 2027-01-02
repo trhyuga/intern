@@ -10,7 +10,7 @@ for (const mode of ['short', 'normal']) for (let n = 2; n <= 6; n++) for (let se
   const r = rng(seed * 97 + n), R = G.newRoom('ABCDE'), S = G.newSecret(); R.mode = mode;
   for (let i = 0; i < n; i++) R.seats.push(G.newSeat('p' + i, 'P' + i, i === n - 1 ? 'hr' : 'student'));
   assert.ok(G.start(R, r)); assert.equal(R.main, n - 1, '人事から始まる'); let guard = 0; const mains = Array(n).fill(0);
-  while (R.phase !== 'end') {
+  while (R.phase !== 'step') {
     assert.ok(++guard < 200); const c = R.cards.map((id) => byId[id]);
     assert.equal(new Set(R.cards).size, 3); assert.ok(c.some((t) => !t.real), 'もしもがある'); assert.ok(c.some((t) => t.real && t.ch === R.ch), '実話がある');
     assert.ok(!G.pick(R, (R.main + 1) % n, 0)); mains[R.main]++;

@@ -1,5 +1,5 @@
 /* 画面。R（部屋の様子）から、そのつど作り直す */
-import { A, isHost, openRoom, joinRoom, leave, lastRoom, setMe, startGame, setMode, addSample, dropSample, doPick, doAnswer, redo, doNext, dontWait, again, keepAwake } from './main.js';
+import { A, isHost, openRoom, joinRoom, leave, lastRoom, setMe, startGame, setMode, addSample, dropSample, doLook, doPick, doAnswer, redo, doNext, dontWait, again, keepAwake } from './main.js';
 import { $, el, txt, img, toast, store } from './ui.js';
 import { CHAPTERS, KAKERA, byId } from './data/topics.js';
 import { avatarUrl, faceUrl, itemUrl as itemSvg, shardUrl as shardSvg, ITEMS } from './avatar.js';
@@ -8,56 +8,69 @@ import { sceneUrl as sceneSvg } from './scene.js';
 import { PACE, TURNS, MAX, foundSum } from './rules.js';
 import { cleanCode } from './net.js';
 import * as snd from './sound.js';
+import { stepPage, stepKey, stepStage } from './quest.js';
+import { endPage } from './ending.js';
 import { qrcode } from '../lib/qrcode.mjs';
 
-const ROLE = { student: '学生など', staff: '社員', hr: '人事' };
-const btn = (t, fn, cls = '') => el('button', { type: 'button', className: 'btn ' + cls, onclick: (e) => { snd.unlock(); snd.play('tap'); fn(e.currentTarget); } }, t);
-const face = (i, cls = '') => img(art.ready ? art.faceArt(i, art.grown(A.R)) : faceUrl(i, A.R.seats[i].log), 'face ' + cls);
-const itemUrl = (id) => art.itemArt(id) || itemSvg(id), shardUrl = (k) => art.shardArt(k) || shardSvg(k), sceneUrl = (k) => art.sceneArt(k) || sceneSvg(k);
-if (art.wanted) art.load().then((ok) => { if (ok) { document.body.classList.add('art'); show(); } });
-const nm = (i) => A.R.seats[i].name;
+export const ROLE = { student: '学生など', staff: '社員', hr: '人事' };
+export const btn = (t, fn, cls = '') => el('button', { type: 'button', className: 'btn ' + cls, onclick: (e) => { snd.unlock(); snd.play('tap'); fn(e.currentTarget); } }, t);
+export const face = (i, cls = '', glad = false) => { const s = A.R.seats[i]; return img(art.ready ? art.faceArt(s.look, A.R.phase === 'lobby' ? 2 : art.grown(A.R), glad) : faceUrl(s.look, s.log), 'face ' + cls); };
+const PLAIN = { cover: 'title', bridge: 0, fork: 2, ruins: 1, tower: 3, hall: 3, vault: 'end' };
+export const itemUrl = (id) => art.itemArt(id) || itemSvg(id), shardUrl = (k) => art.shardArt(k) || shardSvg(k), sceneUrl = (k) => art.sceneArt(String(k)) || sceneSvg(PLAIN[k] ?? (String(k)[1] === '_' ? 'end' : k));
+export const nm = (i) => A.R.seats[i].name;
 let sel = { n: -1, guess: null }, last = '', chap = -1, tick = 0, since = 0, typed = null;
 
 export function show() {
-  const R = A.R, key = A.busy ? 'busy' : !R ? 'title' : R.phase + R.n + (R.phase === 'answer' && A.my ? 'w' : '') + (R.phase === 'answer' && sel.n === R.n && sel.guess !== null ? 'g' : ''), fresh = key !== last, top = $('#app .sheet') ? $('#app .sheet').scrollTop : 0;
+  const R = A.R; if (R) art.need(R.seats.map((s) => s.look), R.phase !== 'lobby'); const key = A.busy ? 'busy' : !R ? 'title' : R.phase + R.n + (R.phase === 'step' ? stepKey() : '') + (R.phase === 'answer' && A.my ? 'w' : '') + (R.phase === 'answer' && sel.n === R.n && sel.guess !== null ? 'g' : ''), fresh = key !== last, was = last, top = $('#app .sheet') ? $('#app .sheet').scrollTop : 0;
   if (fresh) { const p = last.replace(/[wg]+$/, ''); last = key; if (key.replace(/[wg]+$/, '') !== p) since = Date.now(); }
   if (R && R.phase !== 'answer') sel = { n: R.n, guess: null }; else if (R && sel.n !== R.n) sel = { n: R.n, guess: null };
-  document.body.classList.toggle('fresh', fresh); document.body.dataset.p = R && !A.busy ? R.phase : 'title';
-  const page = A.busy ? busy() : !R ? title() : { lobby, pick, answer, reveal, end }[R.phase]();
+  document.body.classList.toggle('fresh', fresh); document.body.dataset.p = R && !A.busy ? R.phase : 'title'; document.body.dataset.s = R && !A.busy && R.step ? R.step.t : '';
+  const page = A.busy ? busy() : !R ? title() : { lobby, pick, answer, reveal, step: stepPage, end: endPage }[R.phase]();
   $('#app').replaceChildren(...page); if (!fresh && $('#app .sheet')) $('#app .sheet').scrollTop = top;
-  if (fresh && R && !A.busy) { if (R.phase === 'reveal') snd.play(R.rev.mood === 'new' ? 'new' : 'show'); if (R.phase === 'answer' && !A.my && sel.guess === null) snd.play('pick'); }
+  sounds(R, fresh, was);
   if (R && ['pick', 'answer', 'reveal'].includes(R.phase)) { if (R.ch !== chap && R.phase === 'pick') chapter(R.ch); chap = R.ch; } else { chap = -1; $('#chap').hidden = true; }
-  clearInterval(tick); tick = R && !A.busy && ['answer', 'pick', 'reveal'].includes(R.phase) ? setInterval(pace, 1000) : 0; if (tick) pace();
+  clearInterval(tick); tick = R && !A.busy && ['answer', 'pick', 'reveal', 'step'].includes(R.phase) ? setInterval(pace, 1000) : 0; if (tick) pace();
+}
+
+/* 場面に合う曲と、出来事の音。入った直後や読み込み直しでは、過ぎた出来事の音を鳴らさない */
+function sounds(R, fresh, was) {
+  if (!R || A.busy) return snd.scene(A.busy || R ? 'title' : 'title', false); const s = R.step, p = R.phase, id = R.code + R.gen + '.' + R.n + '.';
+  const tune = p === 'lobby' ? 'title' : p !== 'step' && p !== 'end' ? 'journey' : p === 'end' || ['look', 'mirror', 'pairs'].includes(s.t) ? 'campfire' : ['tower', 'unite'].includes(s.t) || ['tower', 'glow', 'name'].includes(s.id) ? 'keeper' : ['chest', 'shards', 'work'].includes(s.id) ? 'treasure' : 'adventure';
+  snd.scene(tune, p === 'reveal' || p === 'end' || (p === 'step' && (['clue', 'mirror', 'pairs', 'tale'].includes(s.t) || !!s.out))); if (!fresh || !was || was === 'busy' || was === 'title') return;
+  if (p === 'reveal') { snd.play(R.rev.mood === 'new' ? 'discovery' : 'common', id); snd.play('shard', id, 1.3); } else if (p === 'pick') snd.play('page', id); else if (p === 'answer' && !A.my && sel.guess === null) snd.play('page', id + 'a');
+  else if (p === 'step') { const k = s.t === 'tale' ? { meet: 'transition', tower: 'transition', glow: 'shard', chest: 'chest', shards: 'treasure_sparkle', work: '' }[s.id] : s.t === 'clue' ? (s.out ? 'puzzle' : '') : s.out ? (s.t === 'fork' ? 'common' : 'cooperate') : s.t === 'mirror' ? (R.seats[s.who].grow ? 'growth' : R.seats[s.who].feel === null ? 'page' : '') : 'page'; if (k) snd.play(k, id + (s.out ? 'o' : '')); if (s.t === 'tower' && s.out) snd.play('keeper_surprise', id, 1.6); }
 }
 
 /* ───────── 絵の部分 ───────── */
-function stage(k, kids, cls = '') { return el('header', { className: 'stage ' + cls, style: { backgroundImage: `url("${sceneUrl(k)}")` } }, kids); }
+export function stage(k, kids, cls = '') { return el('header', { className: 'stage ' + cls, style: { backgroundImage: `url("${sceneUrl(k)}")` } }, kids); }
 /* 旅人1人。手描きの絵では、装備は着せずに、新しいものから2つを足元に置く */
-function body(seat, log, step, mood = '') {
-  if (!art.ready) return img(avatarUrl(seat, log, mood));
+export function body(look, log, step, mood = '') {
+  if (!art.ready) return img(avatarUrl(look, log, mood));
   const own = [...new Set(log.map((l) => byId[l.id].o[l.o].item).reverse())].slice(0, 2);
-  return el('div', { className: 'body' }, el('div', { className: 'cut' }, img(art.bodyArt(seat, step)), mood === 'happy' ? img(art.smileArt(seat), 'smile') : null), own.map((id, k) => img(itemUrl(id), 'gear g' + k)));
+  return el('div', { className: 'body' }, el('div', { className: 'cut' }, img(art.bodyArt(look, step)), mood === 'happy' && step > 0 ? img(art.smileArt(look), 'smile') : null), own.map((id, k) => img(itemUrl(id), 'gear g' + k)));
 }
-function party(mood = () => '') {
-  const R = A.R, n = R.seats.length; return el('div', { className: 'party n' + n }, R.seats.map((s, i) => el('figure', { className: (i === R.main ? 'main ' : '') + (s.up ? '' : 'away'), style: { '--i': i } }, body(i, s.log, art.grown(R), mood(i)), R.phase === 'answer' && R.done[i] ? txt('b', '✓', 'ok') : null, el('figcaption', {}, s.name, i === A.me ? txt('small', 'あなた') : null))));
+export function party(mood = () => '') {
+  const R = A.R, n = R.seats.length; return el('div', { className: 'party n' + n }, R.seats.map((s, i) => el('figure', { className: (i === R.main ? 'main ' : '') + (s.up ? '' : 'away'), style: { '--i': i } }, body(s.look, s.log, art.grown(R), mood(i)), (R.phase === 'answer' || (R.phase === 'step' && !R.step.out)) && R.done[i] ? txt('b', '✓', 'ok') : null, el('figcaption', {}, s.name, i === A.me ? txt('small', 'あなた') : null))));
 }
-function bar() {
-  const R = A.R, c = CHAPTERS[R.ch]; return el('div', { className: 'bar' }, el('div', { className: 'where' }, txt('b', c.name), el('span', { className: 'dots', 'aria-label': `${R.total}回のうち${R.n + 1}回目` }, Array.from({ length: R.total }, (_, i) => el('i', { className: i < R.n ? 'past' : i === R.n ? 'now' : '' })))),
-    el('span', { className: 'found' }, img(shardUrl('h')), 'わかりあい ', txt('b', String(foundSum(R)))), el('button', { type: 'button', className: 'menu', 'aria-label': 'メニュー', onclick: menu }, '≡'));
+export function bar() {
+  const R = A.R, c = CHAPTERS[R.ch]; if (R.phase === 'step' || R.phase === 'end') return stepStage(); return el('div', { className: 'bar' }, el('div', { className: 'where' }, txt('b', c.name), el('span', { className: 'dots', 'aria-label': `${R.total}回のうち${R.n + 1}回目` }, Array.from({ length: R.total }, (_, i) => el('i', { className: i < R.n ? 'past' : i === R.n ? 'now' : '' })))),
+    el('span', { className: 'found' }, img(shardUrl('h')), 'わかりあい ', txt('b', String(foundSum(R)))), menuBtn());
 }
+export const menuBtn = () => el('button', { type: 'button', className: 'menu', 'aria-label': 'メニュー', onclick: menu }, '≡');
 function chapter(c) {
-  const e = $('#chap'); e.hidden = false; e.replaceChildren(el('div', { className: 'page', style: { backgroundImage: `url("${sceneUrl(c)}")` } }, el('div', { className: 'plate' }, txt('small', ['一', '二', '三', '四'][c] + 'つめの道'), txt('h2', CHAPTERS[c].name), txt('p', CHAPTERS[c].sub)))); snd.play('chap');
-  const shut = () => { if (!e.hidden) e.classList.add('out'); setTimeout(() => { e.hidden = true; e.classList.remove('out'); }, 420); }; e.onclick = shut; const at = ++chapter.n; setTimeout(() => { if (at === chapter.n) shut(); }, 2600);
+  const e = $('#chap'); e.hidden = false; e.replaceChildren(el('div', { className: 'page', style: { backgroundImage: `url("${sceneUrl(c)}")` } }, el('div', { className: 'plate' }, txt('small', ['一', '二', '三', '四'][c] + 'つめの道'), txt('h2', CHAPTERS[c].name), txt('p', CHAPTERS[c].sub))));
+  const shut = () => { if (!e.hidden) e.classList.add('out'); setTimeout(() => { e.hidden = true; e.classList.remove('out'); }, 320); }; e.onclick = shut; const at = ++chapter.n; setTimeout(() => { if (at === chapter.n) shut(); }, 1500);
 }
 chapter.n = 0;
+export const talkBox = (title, list, note = '') => el('section', { className: 'talk' }, txt('h3', title), el('ol', {}, list.filter(Boolean).map(([pic, small, big]) => el('li', {}, pic, el('div', {}, small ? txt('small', small) : null, txt('b', big))))), note ? txt('p', note, 'note') : null);
 
 /* ───────── はじめ ───────── */
-const busy = () => [stage('title', [], 'tall'), el('main', { className: 'sheet mid' }, el('div', { className: 'spin' }), txt('p', A.busy + '…'), btn('やめる', leave, 'quiet'))];
+const busy = () => [stage('cover', [], 'tall'), el('main', { className: 'sheet mid' }, el('div', { className: 'spin' }), txt('p', A.busy + '…'), btn('やめる', leave, 'quiet'))];
 function title() {
   const who = typed || { name: A.name, role: A.role }; typed = who; const room = lastRoom();
   const name = el('input', { id: 'name', value: who.name, placeholder: 'ニックネーム（8文字まで）', autocomplete: 'off', oninput: (e) => { who.name = e.target.value; } }), code = el('input', { id: 'code', value: A.asked, placeholder: 'ABCDE', autocomplete: 'off', autocapitalize: 'characters', maxLength: 8, 'aria-label': '部屋コード' });
   const go = (fn) => { setMe(name.value, who.role); keepAwake(); fn(); }, join = () => { const c = cleanCode(code.value); if (c.length !== 5) return toast('部屋コードは、英字5文字です'); go(() => joinRoom(c)); };
-  return [stage('title', [el('div', { className: 'logo' }, txt('small', 'ひとりひとり、違う道を歩いてきた。'), el('h1', {}, txt('span', '人生は'), txt('span', '冒険だ！'))), el('div', { className: 'party n3 hero' }, [0, 1, 4].map((s, k) => el('figure', {}, body(s, DEMO[s], k * 2, k === 2 ? 'happy' : ''))))], 'tall'),
+  return [stage('cover', [el('div', { className: 'logo' }, txt('small', 'ひとりひとり、違う道を歩いてきた。'), el('h1', {}, txt('span', '人生は'), txt('span', '冒険だ！'))), art.ready ? null : el('div', { className: 'party n3 hero' }, [0, 1, 4].map((s, k) => el('figure', {}, img(avatarUrl(s, DEMO[s], k === 2 ? 'happy' : '')))))], 'tall'),
     el('main', { className: 'sheet' },
       room ? el('div', { className: 'back' }, txt('span', `さっきの部屋 ${room.code}`), btn('もどる', () => go(() => joinRoom(room.code, room.gen, room.token)), 'small')) : null,
       el('label', { className: 'field' }, txt('span', 'お名前'), name),
@@ -80,6 +93,7 @@ function lobby() {
   return [stage('title', [party()], 'mid'), el('main', { className: 'sheet' },
     el('div', { className: 'invite' }, qr(), el('div', {}, txt('small', '部屋コード'), txt('strong', R.code), btn('招待を送る', share, 'small'))),
     el('ul', { className: 'seats' }, R.seats.map((s, i) => el('li', { className: s.up ? '' : 'away' }, face(i), txt('b', s.name), txt('small', s.bot ? '見本' : ROLE[s.role]), i === R.host ? txt('em', '部屋主') : null)), n < MAX ? txt('li', `あと${MAX - n}人まで入れます`, 'empty') : null),
+    el('section', { className: 'looks' }, txt('h3', 'どの旅人で行く？'), el('div', {}, [0, 1, 2, 3, 4, 5].map((k) => { const o = R.seats.findIndex((s) => s.look === k), mine = o === A.me, free = o < 0 || R.seats[o].bot; return el('button', { type: 'button', className: mine ? 'on' : free ? '' : 'taken', disabled: !free && !mine, 'aria-pressed': String(mine), 'aria-label': `旅人${k + 1}${free || mine ? '' : '（' + nm(o) + 'さんが選んでいます）'}`, onclick: () => { snd.unlock(); snd.play('tap'); doLook(k); } }, img(art.ready ? art.faceArt(k, 2) : faceUrl(k, [])), o >= 0 ? txt('small', mine ? 'あなた' : nm(o)) : null); }))),
     isHost() ? [el('div', { className: 'seg big', role: 'group', 'aria-label': '長さ' }, [['short', 'ショート', '約20分'], ['normal', '通常', '30〜60分']].map(([k, t, s]) => el('button', { type: 'button', className: R.mode === k ? 'on' : '', 'aria-pressed': String(R.mode === k), onclick: () => setMode(k) }, t, txt('small', s)))),
       btn(n < 2 ? 'もう1人を待っています' : `${n}人で旅に出る`, () => (n < 2 ? toast('2人から遊べます') : startGame()), 'main' + (n < 2 ? ' off' : '')), txt('p', `主役の番は、1人${turns}回です。`, 'note'),
       el('div', { className: 'sample' }, txt('span', '一人で試すとき'), btn('見本の相手を入れる', addSample, 'small quiet'), R.seats.some((s) => s.bot) ? btn('減らす', dropSample, 'small quiet') : null)]
@@ -111,7 +125,7 @@ const MOOD = { all: ['不思議なほど気が合う！', '全員が同じ答え
 function reveal() {
   const R = A.R, t = byId[R.topic], v = R.rev, a = t.o[v.a], m = nm(R.main), [h, s0] = MOOD[v.mood], right = v.count[v.a], s = v.mood === 'new' && right ? `${right}人は予想どおり、${v.miss}人には意外でした` : s0, others = R.seats.map((_, i) => i).filter((i) => i !== R.main && v.self[i] !== null), diff = others.filter((i) => v.self[i] !== v.a), got = A.me >= 0 && v.self[A.me] !== null ? t.o[v.self[A.me]] : null;
   const talk = [el('li', {}, face(R.main), el('div', {}, txt('small', `${m}さんへ`), txt('b', a.ask)))];
-  if (v.same.length && v.mood !== 'all') talk.push(el('li', {}, face(v.same[0]), el('div', {}, txt('small', '共通点を発見！'), el('b', {}, v.same.map(nm).join('さん、') + 'さんも同じ答え。似ているところは？'))));
+  if (v.same.length && v.mood !== 'all') talk.push(el('li', {}, face(v.same[0], '', true), el('div', {}, txt('small', '共通点を発見！'), el('b', {}, v.same.map(nm).join('さん、') + 'さんも同じ答え。似ているところは？'))));
   if (v.miss) talk.push(el('li', {}, img(shardUrl('h'), 'face'), el('div', {}, txt('small', 'ちがうと思った人へ'), txt('b', `${m}さんに、どんな印象がありましたか？`))));
   else if (diff.length) talk.push(el('li', {}, face(diff[R.n % diff.length]), el('div', {}, txt('small', `${nm(diff[R.n % diff.length])}さんへ`), txt('b', t.o[v.self[diff[R.n % diff.length]]].ask))));
   return frame([el('div', { className: 'mood ' + v.mood }, txt('b', h), s ? txt('small', s) : null), txt('p', t.q, 'smallq'),
@@ -120,26 +134,21 @@ function reveal() {
     txt('p', '顔は、みんなの「自分なら」', 'note'),
     el('section', { className: 'talk' }, txt('h3', '話してみよう'), el('ol', {}, talk), txt('p', '話せる分だけで大丈夫。', 'note')),
     got ? el('div', { className: 'got' }, img(itemUrl(got.item)), img(shardUrl(got.k)), el('p', {}, txt('b', ITEMS[got.item].n), `と「${KAKERA[got.k].name}」かけらを手に入れた`)) : null,
-    A.me === R.main || isHost() ? btn(R.n + 1 >= R.total ? 'ここまでの旅をふり返る' : '話せたら、次の人へ', doNext, 'main') : txt('p', `話せたら、${m}さんが次へ進みます`, 'waitline'), el('p', { id: 'pace', className: 'note' })], (i) => (i === R.main || v.same.includes(i) ? 'happy' : ''));
+    A.me === R.main || isHost() ? btn(R.n + 1 >= R.total ? '道の先へ進む' : '話せたら、次の人へ', doNext, 'main') : txt('p', `話せたら、${m}さんが次へ進みます`, 'waitline'), el('p', { id: 'pace', className: 'note' })], (i) => (i === R.main || v.same.includes(i) ? 'happy' : ''));
 }
 /* 部屋主にだけ、止まった時の助けを出す */
-function helper() { const R = A.R, old = Date.now() - since > 45000; return isHost() ? el('div', { id: 'help', hidden: !old }, btn(R.phase === 'answer' && R.done[R.main] ? '待たずに公開する' : 'この番をとばす', dontWait, 'quiet small')) : null; }
+export function helper() { const R = A.R, old = Date.now() - since > 45000; return isHost() ? el('div', { id: 'help', hidden: !old }, btn(R.phase === 'step' ? '待たずに進む' : R.phase === 'answer' && R.done[R.main] ? '待たずに公開する' : 'この番をとばす', dontWait, 'quiet small')) : null; }
 function pace() { const R = A.R, h = $('#help'), p = $('#pace'), sec = (Date.now() - since) / 1000; if (h && sec > 45) h.hidden = false; if (p && R && R.phase === 'reveal') p.textContent = sec > PACE[R.mode](R.seats.length) ? 'いい話の途中なら、そのまま続けて大丈夫です' : ''; }
 
-/* ───────── ここまでのふり返り（試作版の終わり） ───────── */
-function end() {
-  const R = A.R, n = R.seats.length, pairs = []; for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) { const A1 = R.seats[a].log, hit = A1.filter((l) => R.seats[b].log.some((x) => x.id === l.id && x.o === l.o)); pairs.push({ a, b, hit }); }
-  pairs.sort((x, y) => y.hit.length - x.hit.length); const best = pairs[0], me = R.seats[A.me], asks = R.seats.map((s, i) => ({ s, i, l: s.log.filter((l) => me && !me.log.some((x) => x.id === l.id && x.o === l.o)) })).filter((x) => x.i !== A.me && x.l.length);
-  return [stage('end', [el('div', { className: 'bar' }, el('div', { className: 'where' }, txt('b', 'みんなの足あと')), el('span', { className: 'found' }, img(shardUrl('h')), 'わかりあい ', txt('b', String(foundSum(R)))), el('button', { type: 'button', className: 'menu', 'aria-label': 'メニュー', onclick: menu }, '≡')), party(() => 'happy')]),
-    el('main', { className: 'sheet' }, txt('h2', '道が、ここで交わった'), txt('p', `意外な一面 ${R.found.new}回、共通点 ${R.found.same}回。`, 'lead'),
-      best && best.hit.length ? el('section', { className: 'pair' }, el('div', {}, face(best.a), face(best.b)), el('p', {}, txt('b', `${nm(best.a)}さんと${nm(best.b)}さん`), `は、同じ答えが${best.hit.length}回ありました。`)) : null,
-      asks.length ? el('section', { className: 'talk' }, txt('h3', 'もう少し、聞いてみたいこと'), el('ol', {}, asks.map(({ s, i, l }) => { const x = l[(A.me + i) % l.length], o = byId[x.id].o[x.o]; return el('li', {}, face(i), el('div', {}, txt('small', `${s.name}さんの答え「${o.t}」`), txt('b', o.ask))); }))) : null,
-      R.seats.map((s, i) => { const own = s.log.filter((l) => l.main); return el('section', { className: 'path' }, el('h3', {}, face(i), s.name), el('ul', {}, own.map((l) => { const t = byId[l.id], o = t.o[l.o]; return el('li', {}, img(itemUrl(o.item), 'pic'), el('div', {}, txt('small', (t.real ? '' : 'もしも｜') + t.q), txt('b', o.t))); }))); }),
-      isHost() ? btn('同じメンバーで、もう一度', again, 'main') : txt('p', '部屋主がもう一度はじめられます', 'waitline'), btn('旅を終える', () => confirmBox('旅を終えますか？ ここまでの答えは消えます。', '終える', leave), 'quiet'), txt('p', 'ここまでが試作版です。この先に、協力の冒険とふり返りが続きます。', 'note'))];
-}
-
 /* ───────── 小窓 ───────── */
-function panel(...k) { const p = $('#panel'); p.hidden = false; p.replaceChildren(el('div', { className: 'box', role: 'dialog', 'aria-modal': 'true' }, ...k)); p.onclick = (e) => { if (e.target === p) shut(); }; }
-const shut = () => { $('#panel').hidden = true; };
-function confirmBox(t, yes, fn) { panel(txt('p', t, 'lead'), btn(yes, () => { shut(); fn(); }, 'main'), btn('やめておく', shut, 'quiet')); }
-function menu() { panel(txt('h2', 'メニュー'), el('p', { className: 'lead' }, '部屋コード ', txt('b', A.R.code)), btn(snd.muted() ? '音を出す' : '音を消す', () => { snd.toggle(); menu(); }), btn('部屋を出る', () => confirmBox('部屋を出ますか？ 同じコードで戻れます。', '出る', leave)), btn('とじる', shut, 'quiet')); }
+export function panel(...k) { const p = $('#panel'); p.hidden = false; p.replaceChildren(el('div', { className: 'box', role: 'dialog', 'aria-modal': 'true' }, ...k)); p.onclick = (e) => { if (e.target === p) shut(); }; }
+export const shut = () => { $('#panel').hidden = true; };
+export function confirmBox(t, yes, fn) { panel(txt('p', t, 'lead'), btn(yes, () => { shut(); fn(); }, 'main'), btn('やめておく', shut, 'quiet')); }
+function sliders() {
+  const v = snd.setting(), on = (k, a, b) => btn(v[k] ? a : b, () => { snd.change(k, !v[k]); snd.unlock(); menu(); }, 'small'), bar1 = (k, t) => el('label', { className: 'vol' }, t, el('input', { type: 'range', min: 0, max: 100, step: 2, value: v[k], oninput: (e) => snd.change(k, +e.target.value), onchange: () => snd.play('confirm') }));
+  return v.off ? [on('off', '音を出す', '')] : [on('music', 'この端末の音楽を止める', 'この端末の音楽を流す'), txt('p', '同じ場所で遊ぶ時は、1台だけ音楽を流すのがおすすめです。', 'note'), v.music ? bar1('bgm', '音楽') : null, bar1('se', '効果音'), on('off', '', 'すべての音を消す')];
+}
+export function menu() { panel(txt('h2', 'メニュー'), el('p', { className: 'lead' }, '部屋コード ', txt('b', A.R.code)), ...sliders(), btn('部屋を出る', () => confirmBox('部屋を出ますか？ 同じコードで戻れます。', '出る', leave)), btn('とじる', shut, 'quiet')); }
+
+window.addEventListener('again', show);
+art.load(() => { document.body.classList.toggle('art', art.ready); show(); });

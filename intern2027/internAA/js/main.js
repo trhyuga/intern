@@ -17,12 +17,14 @@ function remember() { const v = A.R ? { code: A.R.code, gen: A.R.gen, token, t: 
 export function lastRoom() { const v = session.get('room') || store.get('room'); return v && /^[A-Z]{5}$/.test(v.code) && typeof v.token === 'string' && Date.now() - v.t < 3 * 3600e3 ? v : null; }
 export function setMe(name, role) { A.name = cleanName(name) || 'たびびと'; A.role = ['student', 'staff', 'hr'].includes(role) ? role : 'student'; store.set('me', { name: A.name, role: A.role }); }
 
+const seenLook = () => Math.floor(Math.random() * 6);
+
 /* ───────── 部屋主 ───────── */
 export async function openRoom() {
   await who(); A.busy = '部屋を用意しています'; show(); const my = ++run, n = new HostNet();
   try { await n.open(onLink, null); } catch (e) { n.stop(); if (my === run) { A.busy = ''; show(); toast('部屋を作れませんでした。電波を確かめて、もう一度お試しください'); } return; }
   if (my !== run) return n.stop();
-  net = n; A.mode = 'host'; A.busy = ''; A.R = G.newRoom(n.code); A.R.seats.push(G.newSeat(id, A.name, A.role)); A.me = 0; S = G.newSecret(); publish();
+  net = n; A.mode = 'host'; A.busy = ''; A.R = G.newRoom(n.code); A.R.seats.push(G.newSeat(id, A.name, A.role, false, seenLook())); A.me = 0; S = G.newSecret(); publish();
 }
 export function publish() {
   const R = A.R; for (const [sid, l] of links) { const you = R.seats.findIndex((s) => s.id === sid); if (you >= 0) l.send({ k: 'room', you, r: R }); }
@@ -38,7 +40,7 @@ function onLink(l) {
       if (!s) {
         if (R.phase !== 'lobby') { l.send({ k: 'no', why: 'この部屋は、もう旅に出ています。次の回で参加してください' }); return setTimeout(() => l.close(), 1500); }
         if (R.seats.length >= G.MAX) { const b = R.seats.findIndex((x) => x.bot); if (b < 0) { l.send({ k: 'no', why: 'この部屋は満員です（6人まで）' }); return setTimeout(() => l.close(), 1500); } R.seats.splice(b, 1); }
-        s = G.newSeat(m, cleanName(d.name) || 'たびびと', ['student', 'staff', 'hr'].includes(d.role) ? d.role : 'student'); R.seats.push(s);
+        s = G.newSeat(m, cleanName(d.name) || 'たびびと', ['student', 'staff', 'hr'].includes(d.role) ? d.role : 'student', false, G.freeLook(R)); R.seats.push(s);
       }
       sid = m; const old = links.get(m); links.set(m, l); if (old && old !== l) { old.onClose = null; old.send({ k: 'moved' }); setTimeout(() => old.close(), 300); }
       s.up = true; gone.delete(m); return publish();
@@ -55,22 +57,27 @@ function left(sid, bye) {
 function act(i, d) {
   const R = A.R; if (i < 0 || !R || d.n !== R.n) return; let done = false;
   if (d.k === 'pick') done = G.pick(R, i, d.c); else if (d.k === 'ans') done = G.answer(R, S, i, d.self, d.guess);
-  else if (d.k === 'next' && (i === R.main || i === R.host)) done = G.advance(R, S);
+  else if (d.k === 'look') done = G.setLook(R, i, d.v); else if (d.k === 'give') done = G.give(R, S, i, d.v);
+  else if (d.k === 'next' && (R.phase === 'step' ? G.canNext(R, i) : i === R.main || i === R.host)) done = G.advance(R, S);
   if (done) { settle(); publish(); }
 }
-function settle() { const R = A.R; if (G.allDone(R, isAway)) G.reveal(R, S); else if ((R.phase === 'pick' || (R.phase === 'answer' && !R.done[R.main])) && isAway(R.main)) { const n = R.seats[R.main].name; G.skip(R, S); toast(n + 'さんの番は、あとで話しましょう'); } }
+function settle() {
+  const R = A.R; if (R.phase === 'step') { const moved = R.step.t === 'mirror' ? isAway(R.main) : G.resolve(R, S, isAway); if (moved && (R.step.t === 'mirror' || R.step.t === 'look')) G.advance(R, S); return moved; }
+  if (G.allDone(R, isAway)) G.reveal(R, S); else if ((R.phase === 'pick' || (R.phase === 'answer' && !R.done[R.main])) && isAway(R.main)) { const n = R.seats[R.main].name; G.skip(R, S); toast(n + 'さんの番は、あとで話しましょう'); }
+}
 export function startGame() { A.R.seats = A.R.seats.filter((s) => s.up); A.R.host = A.R.seats.findIndex((s) => s.id === id); S = G.newSecret(); if (G.start(A.R)) publish(); else toast('2人から遊べます'); }
 export function setMode(m) { A.R.mode = m; publish(); }
-export function addSample() { const R = A.R, n = ['見本のアオ', '見本のミナ', '見本のソラ', '見本のハル', '見本のレン'].find((x) => !R.seats.some((s) => s.name === x)); if (n && R.seats.length < G.MAX) { R.seats.push(G.newSeat('bot' + n, n, 'student', true)); publish(); } }
+export function addSample() { const R = A.R, n = ['見本のアオ', '見本のミナ', '見本のソラ', '見本のハル', '見本のレン'].find((x) => !R.seats.some((s) => s.name === x)); if (n && R.seats.length < G.MAX) { R.seats.push(G.newSeat('bot' + n, n, 'student', true, G.freeLook(R))); publish(); } }
 export function dropSample() { const i = A.R.seats.findLastIndex((s) => s.bot); if (i >= 0) { A.R.seats.splice(i, 1); publish(); } }
-export function dontWait() { const R = A.R; if (!G.reveal(R, S)) G.skip(R, S); publish(); }
-export function again() { const R = A.R, n = G.newRoom(R.code); Object.assign(n, { gen: R.gen, mode: R.mode, seats: R.seats.filter((s) => s.up).map((s) => G.newSeat(s.id, s.name, s.role, s.bot)) }); n.host = n.seats.findIndex((s) => s.id === id); A.R = n; A.my = null; S = G.newSecret(); publish(); }
+export function dontWait() { const R = A.R; if (R.phase === 'step') { if (!G.resolve(R, S, isAway, true) || R.step.t === 'look') G.advance(R, S); return publish(); } if (!G.reveal(R, S)) G.skip(R, S); publish(); }
+export function again() { const R = A.R, n = G.newRoom(R.code); Object.assign(n, { gen: R.gen, mode: R.mode, seats: R.seats.filter((s) => s.up).map((s) => G.newSeat(s.id, s.name, s.role, s.bot, s.look)) }); n.host = n.seats.findIndex((s) => s.id === id); A.R = n; A.my = null; S = G.newSecret(); publish(); }
 
 /* 一人で試すための「見本の相手」。でたらめに選ぶ */
 let botAt = 0;
 function bots() {
   const R = A.R, now = Date.now(); if (!R.seats.some((s) => s.bot) || now < botAt) return; botAt = now + 900 + Math.random() * 900; const r4 = () => Math.floor(Math.random() * 4);
   if (R.phase === 'pick' && R.seats[R.main].bot) return act(R.main, { k: 'pick', n: R.n, c: Math.floor(Math.random() * 3) });
+  if (R.phase === 'step') { for (const [i, s] of R.seats.entries()) if (s.bot) { const v = G.botMove(R, i, Math.random); if (v) return act(i, { k: 'give', n: R.n, v }); } if (R.seats[R.main] && R.seats[R.main].bot && R.step.t === 'mirror' && R.seats[R.main].grow) return; }
   if (R.phase === 'answer') { const i = R.seats.findIndex((s, j) => s.bot && !R.done[j]); if (i >= 0) act(i, { k: 'ans', n: R.n, self: r4(), guess: r4() }); }
 }
 
@@ -109,7 +116,7 @@ function search(R, my) {
 }
 /* 公開ずみの内容は全員が持っているので、そのまま続けられる。答えの途中だった問いだけやり直す */
 function takeOver(h) {
-  const R = A.R, t = Date.now(); net = h; links = new Map(); gone = new Map(); S = G.newSecret(); A.mode = 'host'; A.busy = ''; R.gen++; R.host = A.me; R.done = R.seats.map(() => false);
+  const R = A.R, t = Date.now(); net = h; links = new Map(); gone = new Map(); S = G.newSecret(); A.mode = 'host'; A.busy = ''; R.gen++; R.host = A.me; R.done = R.seats.map(() => false); if (R.step && R.step.votes) R.step.votes = R.seats.map(() => null);
   for (const s of R.seats) if (!s.bot && s.id !== id) { s.up = false; gone.set(s.id, t); } publish(); toast('部屋主を引きつぎました');
 }
 /* 自分が部屋主のまま全員と切れた時、別の人が引きついでいないか確かめる */
@@ -120,13 +127,17 @@ async function lookAround() {
 
 /* ───────── 共通 ───────── */
 export function doPick(c) { send({ k: 'pick', n: A.R.n, c }); }
-export function doAnswer(self, guess) { A.my = { n: A.R.n, self, guess }; send({ k: 'ans', ...A.my }); show(); }
+export function doAnswer(self, guess) { A.my = { k: 'ans', n: A.R.n, self, guess }; send(A.my); show(); }
+export function doGive(v) { A.my = { k: 'give', n: A.R.n, v }; send(A.my); show(); }
+export function doSay(v) { send({ k: 'give', n: A.R.n, v }); }
+export function doLook(v) { send({ k: 'look', n: A.R.n, v }); }
 export function redo() { A.my = null; show(); }
 export function doNext() { send({ k: 'next', n: A.R.n }); }
 function send(d) { if (isHost()) act(A.me, d); else if (net && net.link) net.link.send(d); }
 /* 引きつぎで答えが消えた時は、手元の答えをもう一度送る */
 let sent = 0;
-function sync() { const R = A.R; if (A.my && (A.my.n !== R.n || R.phase !== 'answer')) A.my = null; if (A.my && !R.done[A.me] && Date.now() - sent > 1500) { sent = Date.now(); const d = { k: 'ans', ...A.my }; setTimeout(() => { if (A.R && A.R.phase === 'answer' && A.R.n === d.n && !A.R.done[A.me] && A.my) send(d); }, 50); } }
+const open = () => { const R = A.R, m = A.my; return m && m.n === R.n && (m.k === 'ans' ? R.phase === 'answer' : R.phase === 'step' && !R.step.out && (R.step.t !== 'clue' || m.v.tries === R.step.tries)); };
+function sync() { const R = A.R; if (A.my && !open()) A.my = null; if (A.my && !R.done[A.me] && Date.now() - sent > 1500) { sent = Date.now(); const d = A.my; setTimeout(() => { if (A.R && A.my === d && open() && !A.R.done[A.me]) send(d); }, 50); } }
 export function leave() {
   run++; if (net) { if (isHost()) { net.stop(); } else { if (net.link) { net.link.onClose = null; net.link.send({ k: 'bye' }); } const n = net; setTimeout(() => n.stop(), 300); } }
   net = null; links = new Map(); gone = new Map(); S = G.newSecret(); Object.assign(A, { mode: '', R: null, me: -1, my: null, busy: '' }); session.set('room', null); store.set('room', null); show();
@@ -134,7 +145,7 @@ export function leave() {
 setInterval(() => {
   if (!A.R || A.busy) return; const now = Date.now(); if (isHost()) {
     for (const l of links.values()) if (l.silent > 7000) l.close();
-    const R = A.R, before = R.n + R.phase; settle(); if (before !== R.n + R.phase) publish(); bots();
+    const R = A.R, before = R.n + R.phase, moved = settle(); if (moved || before !== R.n + R.phase) publish(); bots();
     if (R.phase === 'lobby') { const k = R.seats.length; R.seats = R.seats.filter((s, i) => i === A.me || s.up || !isAway(i)); if (k !== R.seats.length) { A.me = R.host = R.seats.findIndex((s) => s.id === id); publish(); } }
     if (links.size) lonely = 0; else if (R.seats.some((s) => !s.bot && s.id !== id)) { lonely ||= now; if (now - lonely > 6000 && now - lastLook > 12000) { lastLook = now; lookAround(); } }
   } else if (net && net.link && net.link.silent > 7000) net.link.close();

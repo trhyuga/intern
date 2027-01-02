@@ -1,17 +1,27 @@
-/* 音。すべてその場で合成する（オルゴール風） */
+/* 音。曲は6つ、効果音は15種（audio/）。どの端末でも、同じ進行に合わせて自分で鳴らす。
+   読めない時や、鳴らせない端末では、だまって遊べる。話している間は、曲を小さくする */
 import { store } from './ui.js';
-let ac = null, out = null, timer = 0, at = 0, step = 0, off = store.get('mute') === true;
-export const muted = () => off;
-export function toggle() { off = !off; store.set('mute', off); if (off) stop(); else unlock(); return off; }
+const LONG = { title: 43.5, journey: 58.5, adventure: 48.5, keeper: 43.5, treasure: 27, campfire: 58.5 }, ONCE = ['treasure'];
+const SE = ['tap', 'confirm', 'page', 'ready', 'transition', 'discovery', 'common', 'shard', 'growth', 'gift', 'puzzle', 'cooperate', 'keeper_surprise', 'chest', 'treasure_sparkle'];
+const set = { off: false, music: true, bgm: 16, se: 40, ...(store.get('sound') || {}) };
+let ac = null, all, music, fx, now = null, want = '', talk = false, turn = 0; const files = new Map(), heard = new Set();
+export const setting = () => ({ ...set });
+export function change(k, v) { set[k] = v; store.set('sound', set); levels(); if (!set.off && set.music) begin(); else hush(); }
+function levels() { if (!ac) return; const t = ac.currentTime; all.gain.setTargetAtTime(set.off ? 0 : .85, t, .05); music.gain.setTargetAtTime(set.music ? set.bgm / 100 * (talk ? .42 : 1) : 0, t, .25); fx.gain.setTargetAtTime(set.se / 100 * (talk ? .7 : 1), t, .05); }
+function file(f) { if (!files.has(f)) files.set(f, fetch(new URL(`../audio/${f}.mp3`, import.meta.url)).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((b) => new Promise((ok, no) => ac.decodeAudioData(b, ok, no))).catch(() => { files.delete(f); return null; })); return files.get(f); }
+/* 画面にさわった時に呼ぶ。自動では鳴らせない端末が多いため */
 export function unlock() {
-  if (off) return; try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); if (!out) { out = ac.createGain(); out.gain.value = .5; out.connect(ac.destination); } if (ac.state !== 'running') ac.resume(); if (!timer) { at = ac.currentTime + .1; timer = setInterval(pump, 250); } } catch (e) { /* 音が出せなくても遊べる */ }
+  if (set.off) return; try { if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); [all, music, fx] = [0, 0, 0].map(() => ac.createGain()); music.connect(all); fx.connect(all); all.connect(ac.destination); levels(); for (const k of SE) file('se/' + k); } if (ac.state !== 'running') ac.resume().then(begin).catch(() => {}); else begin(); } catch (e) { /* 音が出せなくても遊べる */ }
 }
-export function stop() { clearInterval(timer); timer = 0; if (ac) ac.suspend(); }
-const hz = (n) => 440 * 2 ** ((n - 69) / 12);
-function bell(n, t, v, len = 1.6) { const g = ac.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .008); g.gain.exponentialRampToValueAtTime(.0004, t + len); g.connect(out); for (const [m, a] of [[1, 1], [2.01, .28], [4.1, .08]]) { const o = ac.createOscillator(), k = ac.createGain(); o.frequency.value = hz(n) * m; k.gain.value = a; o.connect(k).connect(g); o.start(t); o.stop(t + len); } }
-/* 静かな8小節のくり返し。会話のじゃまをしない大きさ */
-const CH = [[60, 64, 67], [57, 60, 64], [53, 57, 60], [55, 59, 62], [60, 64, 67], [52, 55, 59], [53, 57, 60], [55, 60, 62]], ME = [76, 0, 79, 0, 76, 74, 72, 0, 72, 0, 69, 0, 67, 0, 69, 72, 74, 0, 76, 0, 74, 72, 74, 0, 72, 0, 74, 0, 71, 0, 67, 0];
-function pump() { if (!ac || ac.state !== 'running') { if (ac) at = ac.currentTime + .1; return; } if (at < ac.currentTime) at = ac.currentTime + .05; while (at < ac.currentTime + .7) { const c = CH[Math.floor(step / 4) % 8]; bell(c[[0, 1, 2, 1][step % 4]], at, .035, 1.8); const m = ME[step % 32]; if (m && step % 64 < 32) bell(m, at, .05, 2); step++; at += .46; } }
-const SE = { tap: [[84, 0]], pick: [[72, 0], [79, .08]], show: [[67, 0], [72, .1], [76, .2], [84, .32]], new: [[72, 0], [78, .09], [81, .18], [86, .27], [90, .38]], get: [[76, 0], [83, .1], [88, .2]], chap: [[60, 0], [67, .18], [72, .36], [76, .54]] };
-export function play(k) { if (off || !ac || ac.state !== 'running') return; for (const [n, d] of SE[k] || []) bell(n, ac.currentTime + d, k === 'tap' ? .07 : .12, 1.2); }
-document.addEventListener('visibilitychange', () => { if (!ac || off) return; document.hidden ? ac.suspend() : ac.resume(); });
+function hush(sec = 1.1) { turn++; if (!now) return; const { src, g } = now, t = ac.currentTime; now = null; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + sec); try { src.stop(t + sec + .05); } catch (e) { /* もう止まっている */ } }
+async function begin() {
+  if (!ac || ac.state !== 'running' || set.off || !set.music || !want || (now && now.name === want)) return; const name = want, my = ++turn, b = await file('bgm/' + name); if (!b || my !== turn || want !== name || set.off || !set.music) return;
+  hush(); turn = my; const src = ac.createBufferSource(), g = ac.createGain(), t = ac.currentTime; src.buffer = b; src.loop = !ONCE.includes(name);
+  const over = b.duration - LONG[name]; if (over > .012) { src.loopStart = .025; src.loopEnd = .025 + LONG[name]; }      // MP3の前後に付く、ごく短い無音をとばす
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 1.1); src.connect(g).connect(music); src.start(); now = { name, src, g };
+}
+/* 場面が変わった時だけ曲を変える。同じ曲なら、そのまま続ける */
+export function scene(name, talking) { if (talk !== talking) { talk = talking; levels(); } if (want === name) return; want = name; if (!name) hush(); else begin(); }
+/* id を付けると、同じ出来事では1度しか鳴らさない */
+export async function play(k, id = '', wait = 0) { if (set.off || !ac || ac.state !== 'running') return; if (id) { const key = id + k; if (heard.has(key)) return; heard.add(key); } const b = await file('se/' + k); if (!b || set.off) return; const s = ac.createBufferSource(); s.buffer = b; s.connect(fx); s.start(ac.currentTime + wait); }
+document.addEventListener('visibilitychange', () => { if (!ac) return; if (document.hidden) ac.suspend(); else if (!set.off) ac.resume().then(begin).catch(() => {}); });
