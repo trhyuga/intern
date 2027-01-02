@@ -3,7 +3,7 @@
 import { TOPICS, byId } from './data/topics.js';
 import { WEIGHT } from './types.js';
 import { enter, shuffle } from './steps.js';
-export { give, resolve, canNext, botMove } from './steps.js';
+export { give, resolve, canNext, botMove, likely, sampleMinds, SAMPLES } from './steps.js';
 export const MAX = 6;
 export const TURNS = { short: { 2: 3, 3: 2, 4: 2, 5: 1, 6: 1 }, normal: { 2: 5, 3: 4, 4: 4, 5: 3, 6: 3 } };
 export const PACE = { short: (n) => (n === 4 ? 50 : 65), normal: () => 80 };      // 1回の番の目安（秒）。過ぎても止めない

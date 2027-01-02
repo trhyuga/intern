@@ -16,7 +16,7 @@ export function stepStage() { const R = A.R, s = R.step; return el('div', { clas
 const keeper = (k, cls = '') => (art.ready ? img(art.file('c_' + k), 'keeper k' + k + ' ' + cls, '塔の番人') : null), prop = (f, cls = '') => (art.ready ? img(f.startsWith('i_') ? itemUrl(f.slice(2)) : art.file(f), 'prop ' + cls) : null);
 export const page = (scene, things, kids, mood = () => '', cls = '') => [stage(scene, [bar(), ...[things].flat().filter(Boolean), party(mood)], cls), el('main', { className: 'sheet' }, kids)];
 /* 進めるのは、いまの読み手。部屋主にも、ひかえめなボタンを出す */
-export function onward(label) { const R = A.R; return R.main === A.me ? btn(label, doNext, 'main') : el('div', { className: 'on' }, txt('p', `${nm(R.main)}さんが、次へ進みます`, 'waitline'), isHost() ? btn('代わりに進める', doNext, 'quiet small') : null); }
+export function onward(label) { const R = A.R; return R.main === A.me || (isHost() && R.seats[R.main].bot) ? btn(label, doNext, 'main') : el('div', { className: 'on' }, txt('p', `${nm(R.main)}さんが、次へ進みます`, 'waitline'), isHost() ? btn('代わりに進める', doNext, 'quiet small') : null); }
 export const waiting = () => { const R = A.R, w = R.seats.map((_, i) => i).filter((i) => !R.done[i] && i !== A.me); return txt('p', w.length ? w.map(nm).join('さん、') + 'さんを待っています' : 'まもなく進みます', 'waitline'); };
 /* 旅人の装備が活きる、見せ場のひとこと */
 function act(shift) { const R = A.R, n = R.seats.length, i = (R.n + shift) % n, own = R.seats[i].log.map((l) => byId[l.id].o[l.o].item); if (!own.length) return null; const it = own[(R.n * 3 + i) % own.length]; return el('p', { className: 'act' }, face(i), img(itemUrl(it), 'pic'), el('span', {}, txt('b', nm(i) + 'さん'), `は、${ACTS[it]}！`)); }
@@ -36,7 +36,7 @@ function tale(s) {
 /* ───────── 声で伝え合う謎 ───────── */
 const SPOT = ['上の左', '上のまん中', '上の右', 'まん中の左', 'どまん中', 'まん中の右', '下の左', '下のまん中', '下の右'];
 function clue(s) {
-  const R = A.R, map = s.kind === 'map', out = s.out, mineToo = R.seats.map((_, i) => i).filter((i) => i === A.me || !R.seats[i].up), all = s.tries > 0 || out, see = new Set(all ? [0, 1, 2, 3, 4, 5, 6, 7, 8] : mineToo.flatMap((i) => s.see[i])), me = s.votes[A.me], votes = s.votes.filter((v) => v !== null), split = R.seats.every((x, i) => R.done[i] || !x.up) && new Set(votes).size > 1;
+  const R = A.R, map = s.kind === 'map', out = s.out, mineToo = R.seats.map((_, i) => i).filter((i) => i === A.me || !R.seats[i].up || R.seats[i].bot), all = s.tries > 0 || out, see = new Set(all ? [0, 1, 2, 3, 4, 5, 6, 7, 8] : mineToo.flatMap((i) => s.see[i])), me = s.votes[A.me], votes = s.votes.filter((v) => v !== null), split = R.seats.every((x, i) => R.done[i] || !x.up) && new Set(votes).size > 1;
   const cells = s.cells.map((c, k) => { const off = s.off.includes(k), who = s.votes.map((v, i) => (v === k ? i : -1)).filter((i) => i >= 0), right = out && k === s.ans;
     const label = map ? [txt('small', SPOT[k]), txt('b', see.has(k) ? LANDMARKS[c] : '？')] : [txt('b', '部品' + PARTS[k]), ...TRAITS.map((t, f) => (see.has(f) ? txt('small', t.v[c[f]]) : null))];
     return el(out || off ? 'div' : 'button', { ...(out || off ? {} : { type: 'button', onclick: () => { snd.unlock(); snd.play('tap'); doGive({ at: k, tries: s.tries }); } }), className: 'cell' + (off ? ' off' : '') + (me === k ? ' on' : '') + (right ? ' right' : '') + (map && !see.has(k) ? ' fog' : '') }, label, el('span', { className: 'faces' }, out ? null : who.map((i) => face(i)))); });

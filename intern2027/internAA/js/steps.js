@@ -86,11 +86,17 @@ export function resolve(R, S, away = () => false, force = false) {
 }
 /* 次の場面へ進めてよいか */
 export const canNext = (R, i) => { const s = R.step; if (!s || (i !== R.main && i !== R.host)) return false; return s.t === 'tale' || s.t === 'pairs' ? true : s.t === 'mirror' ? R.seats[s.who].grow !== null || i === R.host : !!s.out; };
-/* 見本の相手の動き。persona があれば、その性格どおりに選ぶ（確かめ用） */
+/* 一人で試すための、見本の仲間。p は4つの軸の性格（1=左、-1=右） */
+export const SAMPLES = [{ n: '見本のミナ', role: 'staff', p: [1, -1, -1, 1] }, { n: '見本のソラ', role: 'student', p: [-1, -1, 1, -1] }, { n: '見本のレン', role: 'staff', p: [-1, 1, 1, 1] }, { n: '見本のハル', role: 'student', p: [1, 1, -1, -1] }, { n: '見本のアオ', role: 'hr', p: [1, 1, 1, 1] }];
+/* 見本のそれぞれの性格。本物の参加者は null（見本には分からない） */
+export const sampleMinds = (R) => R.seats.map((s) => (s.bot && SAMPLES.find((x) => x.n === s.name)?.p) || null);
+/* 性格 p に合う選択肢。合うものが無いか、性格が分からない時は、どれか */
+export function likely(axes, p, rnd) { const a = p ? axes.map((x, k) => [k, axisOf(x)]).filter(([, x]) => x && p[x[0]] === x[1]).map(([k]) => k) : []; return a.length ? a[Math.floor(rnd() * a.length)] : Math.floor(rnd() * axes.length); }
+/* 見本の仲間の動き。who は席ごとの性格 */
 export function botMove(R, i, rnd, who = null) {
-  const s = R.step, r = (n) => Math.floor(rnd() * n); if (!s || s.out) return null; const like = (o, p) => { if (!p) return r(o.length); const a = o.map((x, k) => [k, axisOf(x.x)]).filter(([, [ax, v]]) => p[ax] === v).map(([k]) => k); return a.length ? a[r(a.length)] : r(o.length); };
+  const s = R.step, r = (n) => Math.floor(rnd() * n); if (!s || s.out) return null; const like = (o, p) => likely(o.map((x) => x.x), p, rnd);
   if (s.t === 'mirror') return i !== s.who ? null : R.seats[i].feel === null ? { feel: r(2) } : R.seats[i].grow === null ? { grow: 'mynth'[r(5)] } : null;
   if (s.t === 'clue') { const v = s.votes.find((x, j) => x !== null && !R.seats[j].bot); const at = v ?? (R.seats.every((x) => x.bot) ? s.ans : null); return at === null || at === undefined || s.votes[i] === at ? null : { at, tries: s.tries }; }
   if (R.done[i]) return null; if (s.t === 'fork') return { self: like(FORKS[s.q].o, who && who[i]), guess: like(FORKS[s.q].o, who && who[s.to[i]]) }; if (s.t === 'tower') return { self: like(MOVES[s.m].o, who && who[i]), guess: like(POWERS[s.set], who && who[s.to[i]]) }; if (s.t === 'unite') return {};
-  if (s.t === 'look') return { peer: s.ask[i].map((q) => (who ? who[q.to][q.ax] : r(3) - 1)), self: unsure(R.seats[i]).map((ax) => (who ? who[i][ax] : r(2) ? 1 : -1)), gift: s.deck[i].slice(0, s.gift[i].length) }; return null;
+  if (s.t === 'look') return { peer: s.ask[i].map((q) => (who?.[q.to] ? who[q.to][q.ax] : r(3) - 1)), self: unsure(R.seats[i]).map((ax) => (who?.[i] ? who[i][ax] : r(2) ? 1 : -1)), gift: s.deck[i].slice(0, s.gift[i].length) }; return null;
 }

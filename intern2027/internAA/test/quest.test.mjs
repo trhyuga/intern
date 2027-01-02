@@ -32,6 +32,14 @@ for (const noise of [0, .2]) for (const mode of ['short', 'normal']) for (let n 
   }
   assert.ok(seen.every((x) => x >= 2), '見せ場'); for (const [i, s] of R.seats.entries()) { assert.equal(s.cards.length, n === 2 || mode === 'normal' ? 2 : 1); const a = selfStyle(s), b = peerStyle(s); assert.ok(a.type && b.type); const want = (x) => x.sign.every((v, k) => v === real[i][k]); all++; if (want(a)) selfHit++; if (want(b)) peerHit++; names[a.type.name] = (names[a.type.name] || 0) + 1; } assert.equal(treasures(R.seats).length, n); games++;
 }
+/* 本物1人と見本3人。見本は、決めた性格どおりのスタイルになる */
+for (let seed = 1; seed <= 200; seed++) {
+  const r = rng(seed), R = G.newRoom('ABCDE'), S = G.newSecret(); R.seats.push(G.newSeat('me', 'わたし', 'hr')); for (const x of G.SAMPLES.slice(0, 3)) R.seats.push(G.newSeat('bot' + x.n, x.n, x.role, true, G.freeLook(R))); assert.deepEqual(R.seats.slice(1).map((s) => s.role).sort(), ['staff', 'staff', 'student']); const minds = G.sampleMinds(R); assert.equal(minds[0], null); G.start(R, r); assert.equal(R.main, 0);
+  for (let g = 0; R.phase !== 'end'; g++) { assert.ok(g < 900, R.phase); if (R.phase === 'pick') G.pick(R, R.main, 0); else if (R.phase === 'answer') { const ax = byId[R.topic].o.map((o) => o.ax); minds.forEach((p, i) => G.answer(R, S, i, G.likely(ax, p, r), G.likely(ax, minds[R.main], r))); G.reveal(R, S); } else if (R.phase === 'reveal' || R.step.out || ['tale', 'pairs'].includes(R.step.t) || R.step.t === 'mirror' && R.seats[R.step.who].grow) G.advance(R, S, r);
+    else { if (R.step.t === 'clue') assert.ok(G.give(R, S, 0, { at: R.step.ans, tries: R.step.tries })); for (const i of R.seats.keys()) { const v = G.botMove(R, i, r, minds); if (v) assert.ok(G.give(R, S, i, v), R.step.t); } G.resolve(R, S); } }
+  R.seats.forEach((s, i) => { const a = selfStyle(s); assert.ok(a.type && peerStyle(s).type); if (i) assert.deepEqual(a.sign, minds[i], s.name); });
+}
+console.log('本物1人と見本3人 OK 200 回');
 const share = (v) => (v / all * 100).toFixed(0) + '%'; assert.ok(selfHit / all > .85 && peerHit / all > .85); assert.equal(Object.keys(names).length, 16);
 console.log('後半 OK', games, '回 / 謎', hard, '個 / 決めた性格に戻った割合 自分', share(selfHit), '仲間', share(peerHit), '/ 本人に聞き直した軸 平均', (asked[0] / asked[1]).toFixed(1));
 const bal = {}; for (const t of TOPICS) for (const o of t.o) if (o.ax) bal[o.ax] = (bal[o.ax] || 0) + 1; console.log('お題の軸の数', JSON.stringify(bal));

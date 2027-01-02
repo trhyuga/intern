@@ -118,3 +118,5 @@ body[data-p=reveal] .stage{flex-basis:25dvh;min-height:165px}
 @media (max-width:360px){.where{font-size:12.5px}.where b{padding:3px 7px}.found{font-size:0;padding:3px 7px}.found b{font-size:15px;margin-left:3px}}
 @media (max-height:700px){.keeper{height:66%}.keeper.k0{height:54%}}
 .act.bloom .pic{width:52px;height:52px;animation:pop .7s}
+.party small,.party em{white-space:nowrap}.party.n4 figcaption small,.party.n5 figcaption small,.party.n6 figcaption small{display:none}
+.party .mine figcaption{box-shadow:0 0 0 2px var(--red)}

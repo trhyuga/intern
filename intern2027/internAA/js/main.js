@@ -3,6 +3,7 @@
 import { HostNet, GuestNet, cleanCode } from './net.js';
 import { store, session, newToken, mark, cleanName, toast } from './ui.js';
 import * as G from './rules.js';
+import { byId } from './data/topics.js';
 import { show } from './journey.js';
 
 const AWAY = 20000;      // 切れた人を待つ時間
@@ -67,18 +68,19 @@ function settle() {
 }
 export function startGame() { A.R.seats = A.R.seats.filter((s) => s.up); A.R.host = A.R.seats.findIndex((s) => s.id === id); S = G.newSecret(); if (G.start(A.R)) publish(); else toast('2人から遊べます'); }
 export function setMode(m) { A.R.mode = m; publish(); }
-export function addSample() { const R = A.R, n = ['見本のアオ', '見本のミナ', '見本のソラ', '見本のハル', '見本のレン'].find((x) => !R.seats.some((s) => s.name === x)); if (n && R.seats.length < G.MAX) { R.seats.push(G.newSeat('bot' + n, n, 'student', true, G.freeLook(R))); publish(); } }
+/* 見本の仲間を count 人まで足す（名前の重なりと満員は避ける） */
+export function addSample(count = 1) { const R = A.R; for (const x of G.SAMPLES) { if (count < 1 || R.seats.length >= G.MAX) break; if (R.seats.some((s) => s.name === x.n)) continue; R.seats.push(G.newSeat('bot' + x.n, x.n, x.role, true, G.freeLook(R))); count--; } publish(); }
 export function dropSample() { const i = A.R.seats.findLastIndex((s) => s.bot); if (i >= 0) { A.R.seats.splice(i, 1); publish(); } }
 export function dontWait() { const R = A.R; if (R.phase === 'step') { if (!G.resolve(R, S, isAway, true) || R.step.t === 'look') G.advance(R, S); return publish(); } if (!G.reveal(R, S)) G.skip(R, S); publish(); }
 export function again() { const R = A.R, n = G.newRoom(R.code); Object.assign(n, { gen: R.gen, mode: R.mode, seats: R.seats.filter((s) => s.up).map((s) => G.newSeat(s.id, s.name, s.role, s.bot, s.look)) }); n.host = n.seats.findIndex((s) => s.id === id); A.R = n; A.my = null; S = G.newSecret(); publish(); }
 
-/* 一人で試すための「見本の相手」。でたらめに選ぶ */
+/* 一人で試すための「見本の仲間」。それぞれの性格に沿って選び、時々ちがう答えも選ぶ */
 let botAt = 0;
 function bots() {
-  const R = A.R, now = Date.now(); if (!R.seats.some((s) => s.bot) || now < botAt) return; botAt = now + 900 + Math.random() * 900; const r4 = () => Math.floor(Math.random() * 4);
+  const R = A.R, now = Date.now(); if (!R.seats.some((s) => s.bot) || now < botAt) return; botAt = now + 900 + Math.random() * 900; const minds = G.sampleMinds(R), sway = (p) => (Math.random() < .15 ? null : p);
   if (R.phase === 'pick' && R.seats[R.main].bot) return act(R.main, { k: 'pick', n: R.n, c: Math.floor(Math.random() * 3) });
-  if (R.phase === 'step') { for (const [i, s] of R.seats.entries()) if (s.bot) { const v = G.botMove(R, i, Math.random); if (v) return act(i, { k: 'give', n: R.n, v }); } if (R.seats[R.main] && R.seats[R.main].bot && R.step.t === 'mirror' && R.seats[R.main].grow) return; }
-  if (R.phase === 'answer') { const i = R.seats.findIndex((s, j) => s.bot && !R.done[j]); if (i >= 0) act(i, { k: 'ans', n: R.n, self: r4(), guess: r4() }); }
+  if (R.phase === 'step') { for (const [i, s] of R.seats.entries()) if (s.bot) { const v = G.botMove(R, i, Math.random, minds); if (v) return act(i, { k: 'give', n: R.n, v }); } if (R.seats[R.main] && R.seats[R.main].bot && R.step.t === 'mirror' && R.seats[R.main].grow) return; }
+  if (R.phase === 'answer') { const i = R.seats.findIndex((s, j) => s.bot && !R.done[j]); if (i >= 0) { const axes = byId[R.topic].o.map((o) => o.ax), my = (k) => G.likely(axes, sway(minds[k]), Math.random); act(i, { k: 'ans', n: R.n, self: my(i), guess: my(R.main) }); } }
 }
 
 /* ───────── 参加者 ───────── */
