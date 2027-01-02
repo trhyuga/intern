@@ -28,7 +28,7 @@ export async function openRoom() {
   net = n; A.mode = 'host'; A.busy = ''; A.R = G.newRoom(n.code); A.R.seats.push(G.newSeat(id, A.name, A.role, false, seenLook())); A.me = 0; S = G.newSecret(); publish();
 }
 export function publish() {
-  const R = A.R; for (const [sid, l] of links) { const you = R.seats.findIndex((s) => s.id === sid); if (you >= 0) l.send({ k: 'room', you, r: R }); }
+  const R = A.R; G.openClues(R, isAway); for (const [sid, l] of links) { const you = R.seats.findIndex((s) => s.id === sid); if (you >= 0) l.send({ k: 'room', you, r: G.viewOf(R, you) }); }
   sync(); remember(); show();
 }
 function onLink(l) {
@@ -118,7 +118,7 @@ function search(R, my) {
 }
 /* 公開ずみの内容は全員が持っているので、そのまま続けられる。答えの途中だった問いだけやり直す */
 function takeOver(h) {
-  const R = A.R, t = Date.now(); net = h; links = new Map(); gone = new Map(); S = G.newSecret(); A.mode = 'host'; A.busy = ''; R.gen++; R.host = A.me; R.done = R.seats.map(() => false); if (R.step && R.step.votes) R.step.votes = R.seats.map(() => null);
+  const R = A.R, t = Date.now(); net = h; links = new Map(); gone = new Map(); S = G.newSecret(); A.mode = 'host'; A.busy = ''; R.gen++; R.host = A.me; R.done = R.seats.map(() => false); G.remakeClue(R);
   for (const s of R.seats) if (!s.bot && s.id !== id) { s.up = false; gone.set(s.id, t); } publish(); toast('部屋主を引きつぎました');
 }
 /* 自分が部屋主のまま全員と切れた時、別の人が引きついでいないか確かめる */
@@ -147,7 +147,7 @@ export function leave() {
 setInterval(() => {
   if (!A.R || A.busy) return; const now = Date.now(); if (isHost()) {
     for (const l of links.values()) if (l.silent > 7000) l.close();
-    const R = A.R, before = R.n + R.phase, moved = settle(); if (moved || before !== R.n + R.phase) publish(); bots();
+    const R = A.R, before = R.n + R.phase, moved = settle(); if (G.openClues(R, isAway) || moved || before !== R.n + R.phase) publish(); bots();
     if (R.phase === 'lobby') { const k = R.seats.length; R.seats = R.seats.filter((s, i) => i === A.me || s.up || !isAway(i)); if (k !== R.seats.length) { A.me = R.host = R.seats.findIndex((s) => s.id === id); publish(); } }
     if (links.size) lonely = 0; else if (R.seats.some((s) => !s.bot && s.id !== id)) { lonely ||= now; if (now - lonely > 6000 && now - lastLook > 12000) { lastLook = now; lookAround(); } }
   } else if (net && net.link && net.link.silent > 7000) net.link.close();

@@ -4,12 +4,12 @@ import { el, txt, img, toast, phrases } from './ui.js';
 import { btn, face, nm, itemUrl, shardUrl, sceneUrl, body, panel, shut, confirmBox, helper, talkBox, bar } from './journey.js';
 import { page, onward, waiting, keeper } from './quest.js';
 import { ITEMS } from './data/items.js';
-import { FAULTS, VOTES } from './data/quest.js';
+import { VOTES } from './data/quest.js';
 import { byId, CHAPTERS, KAKERA } from './data/topics.js';
 import { AXES, BRANCH } from './data/types.js';
 import { CARDS } from './data/cards.js';
 import { selfStyle, portrait, shift, tree, treasures, pole } from './types.js';
-import { eye, known, gap, peerAvg, ranking, team, between2, prizes } from './score.js';
+import { eye, known, gap, peerAvg, ranking, team, between2, prizes, work } from './score.js';
 import { TRAITS6, EYE, GAP, GAPS, TEAM } from './data/portrait.js';
 import * as art from './art.js';
 import * as snd from './sound.js';
@@ -63,10 +63,11 @@ export function mirrorPage(s) {
 
 /* ───────── 結果発表 ───────── */
 const RANK = { eye: ['見る目ランキング', '仲間のことを、どれだけ見ぬいていたか', EYE], gap: ['ズレ度ランキング', '自分が思う自分と、仲間から見た姿の差', GAPS] };
-const awards = () => prizes(A.R, (k) => ITEMS[k].n, FAULTS), why = (w) => (typeof w === 'string' ? txt('p', w) : el('p', {}, `「${VOTES[w.q]}」　はじめ${w.a}票 → いま${w.b}票`));
-const how = () => panel(txt('h2', '点数の決め方'), el('dl', { className: 'rule' }, [['見る目（100点）', '予想クイズの正解率で50点、印象の近さで50点。クイズは「主役ならどれ？」と、分かれ道の予想です。'], ['印象の近さ', 'あなたから見た仲間の点が、本人が自分に付けた点に、どれだけ近かったか。ぴったりで満点、1つちがいは7割、2つちがいは3割、3つ以上は0点です。'], ['わかられ度', '同じ計算を、仲間が自分を見た分で出します。'], ['ズレ度', '自分で付けた点と、仲間から見た点の平均との差。平均で1段ずれるごとに40、いちばん大きくて100です。'], ['目安', 'でたらめに答えると、見る目は40点くらいになります。']].map(([a, b]) => [txt('dt', a), txt('dd', b)])), btn('とじる', shut, 'quiet'));
+const awards = () => prizes(A.R, (k) => ITEMS[k].n), why = (w) => (typeof w === 'string' ? txt('p', w) : el('p', {}, `「${VOTES[w.q]}」　はじめ${w.a}票 → いま${w.b}票`));
+const how = () => panel(txt('h2', '点数の決め方'), el('dl', { className: 'rule' }, [['貢献度（％）', '番人の「どうせムリ」を減らした力の合計を100%として、1人ずつの分け前を出します。3つの力の合計です。'], ['自分を知る力', '前半で答えてきた自分に合う動きほど強く、1回に6〜16。'], ['道具の力', '番人に響く種類なら15、響かなければ7、正反対なら3。種類は、拾った時の答えで決まります。'], ['仲間を知る力', '仲間の動きを当てると連携。戦う前までの予想の正解率が半分以上なら20、4分の1以上なら16、それより下は10。読んだ人と、読まれた人に半分ずつ入ります。'], ['見る目（100点）', '予想クイズの正解率で50点、印象の近さで50点。クイズは「主役ならどれ？」と、分かれ道・番人戦の予想です。'], ['印象の近さ', 'あなたから見た仲間の点が、本人が自分に付けた点に、どれだけ近かったか。ぴったりで満点、1つちがいは7割、2つちがいは3割、3つ以上は0点です。'], ['わかられ度', '同じ計算を、仲間が自分を見た分で出します。'], ['ズレ度', '自分で付けた点と、仲間から見た点の平均との差。平均で1段ずれるごとに40、いちばん大きくて100です。'], ['目安', 'でたらめに答えると、見る目は40点くらいになります。']].map(([a, b]) => [txt('dt', a), txt('dd', b)])), btn('とじる', shut, 'quiet'));
 export function rankPage(s) {
   const R = A.R, foot = [btn('点数の決め方', how, 'quiet small'), onward(s.k === 'team' ? '最後の、宝物へ' : '次の発表へ')];
+  if (s.k === 'work') return workPage(foot);
   if (s.k === 'prize') return page('end', [], [txt('p', '結果発表', 'kicker'), txt('h2', 'この旅の、表彰式', 'mid'), txt('p', '全員、ひとつずつ。点数では測れない活躍です。', 'note'), el('ul', { className: 'prizes' }, awards().map((x, i) => el('li', { className: i === A.me ? 'mine' : '', style: { '--i': i } }, face(i, '', true), el('div', {}, txt('small', nm(i) + 'さん'), txt('b', x.title), why(x.why))))), foot[1]], () => 'happy');
   if (s.k === 'team') {
     const t = team(R.seats), b = t.best, did = R.seats.map((_, i) => i).filter((i) => R.seats[i].rate); return page('end', [], [txt('p', '最後の発表', 'kicker'), txt('h2', 'このチームの、相互理解度', 'mid'), t.v === null ? txt('p', '材料が足りず、出せませんでした', 'lead') : el('div', { className: 'total' }, txt('b', String(t.v)), txt('small', '点'), txt('p', TEAM(t.v))),
@@ -76,6 +77,14 @@ export function rankPage(s) {
   const [title, sub, say] = RANK[s.k], list = ranking(R.seats, s.k), n = list.length, two = R.seats.length === 2, my = list.find((x) => x.i === A.me);
   return page('end', [], [txt('p', '結果発表', 'kicker'), txt('h2', title, 'mid'), txt('p', sub, 'note'), n ? el('ol', { className: 'rank' + (two ? ' two2' : '') }, list.map((x, k) => el('li', { className: (x.at === 1 && !(two && list[1] && list[1].at === 1) ? 'top ' : '') + (x.i === A.me ? 'mine' : ''), style: { '--i': n - 1 - k } }, two && s.k === 'gap' ? null : txt('i', `${x.at}位`, 'at'), face(x.i, '', x.at === 1), el('div', {}, txt('b', nm(x.i)), txt('small', say(x.r.v)), x.r.of !== undefined ? [x.r.of ? txt('em', `クイズ ${x.r.of}問中${x.r.hit}問`) : null, x.r.near !== null ? txt('em', `印象の近さ ${x.r.near}%`) : null] : [txt('em', `${TRAITS6[x.r.top.k].name}が、いちばんズレた`), txt('em', `自分 ${x.r.top.me} → 仲間 ${one1(x.r.top.peer)}`)]), el('strong', {}, String(x.r.v), txt('small', s.k === 'gap' ? '' : '点')))) ) : txt('p', '材料が足りず、出せませんでした', 'lead'),
     my ? null : txt('p', 'あなたの分は、材料が足りず出せませんでした', 'note'), foot], (i) => (list[0] && list.some((x) => x.i === i && x.at === 1) ? 'happy' : ''));
+}
+
+/* 仕事の結果と、貢献度。だれの動きも必ず効いているので、どう効いたかを言う */
+const ROLES = { read: '仲間をよく見て、連携を生んだ', led: '仲間が合わせやすい、合図になった', own: '自分の動きで、まっすぐ届けた', tool: '道具の使いどころで、心を動かした' };
+function workPage(foot) {
+  const R = A.R, F = R.fight, list = work(R), n = list.length, links = list.reduce((p, x) => p + x.reads, 0), even = n > 1 && list[n - 1].at === 1;
+  return page('end', [], [txt('p', '結果発表', 'kicker'), txt('h2', 'この旅でやりとげた、仕事', 'mid'), el('div', { className: 'done' }, txt('b', '番人の心を動かし、時計を動かした'), F ? el('p', {}, el('span', {}, '協力', txt('b', String(F.round + 1)), '回'), el('span', {}, '連携', txt('b', String(links)), '回')) : null), txt('h3', even ? '仕事への貢献度は、全員おなじ！' : '仕事への、貢献度', 'mid'),
+    n ? el('ol', { className: 'rank' }, list.map((x, k) => el('li', { className: (x.at === 1 && !even ? 'top ' : '') + (x.i === A.me ? 'mine' : ''), style: { '--i': n - 1 - k } }, even ? null : txt('i', `${x.at}位`, 'at'), face(x.i, '', x.at === 1), el('div', {}, txt('b', nm(x.i)), txt('small', ROLES[x.best]), txt('em', `自分を知る力 ${x.own}`), txt('em', `仲間を知る力 ${x.read + x.led}`), txt('em', `道具の力 ${x.tool}`)), el('strong', {}, String(x.v), txt('small', '%'))))) : txt('p', '材料が足りず、出せませんでした', 'lead'), foot], () => 'happy');
 }
 
 /* ───────── 二人組 ───────── */
@@ -93,12 +102,12 @@ export function pairsPage() {
 
 /* ───────── たき火 ───────── */
 export function endPage() {
-  const R = A.R, all = treasures(R.seats), won = awards(); if (A.me >= 0) pic(art.file(`t${R.seats[A.me].look}_hero`));
-  return page('end', keeper(4), [el('div', { className: 'tale last' }, ['出会った時は、知らないことばかりだった。', '意外なところで笑って、意外なところで気が合って、', '一緒に、止まっていた時計を動かした。', '「さてと。次は、何する？」'].map((l, i) => el('p', { style: { '--i': i }, className: l[0] === '「' ? 'say' : '' }, l))), el('div', { className: 'motto' }, txt('b', 'つなげたいのは、'), txt('b', '気持ちです。')),
+  const R = A.R, all = treasures(R.seats), won = awards(), did = work(R); if (A.me >= 0) pic(art.file(`t${R.seats[A.me].look}_hero`));
+  return page('end', keeper(4), [el('div', { className: 'tale last' }, ['出会った時は、知らないことばかりだった。', '意外なところで笑って、意外なところで気が合って、', '一緒に、番人の心と、止まった時計を動かした。', '「さてと。次は、何する？」'].map((l, i) => el('p', { style: { '--i': i }, className: l[0] === '「' ? 'say' : '' }, l))), el('div', { className: 'motto' }, txt('b', 'つなげたいのは、'), txt('b', '気持ちです。')),
     el('div', { className: 'found2' }, [['意外な一面', R.found.new], ['共通点', R.found.same]].map(([t, n]) => el('div', {}, txt('small', t), el('p', {}, txt('b', String(n)), '回')))),
     btn('冒険者の記録をつくる', record, 'main'), txt('p', '1枚の画像にして、自分の端末に残せます。', 'note'),
     el('ul', { className: 'all' }, R.seats.map((s, i) => { const p = portrait(s), e = eye(R.seats, i), g = gap(s); return el('li', {}, el('div', { className: 'top1' }, face(i, '', true), el('div', {}, txt('small', s.name + 'さん'), txt('b', p.a.type.name))), txt('p', p.one),
-      el('div', { className: 'nums' }, [['見る目', e], ['ズレ度', g]].map(([t, v]) => el('div', {}, txt('small', t), txt('b', v ? String(v.v) : '–')))), el('div', { className: 'gold' }, txt('small', 'この旅の賞'), txt('b', won[i].title)), el('div', { className: 'gold' }, txt('small', '仕事の宝物'), txt('b', all[i].t))); })),
+      el('div', { className: 'nums' }, [['貢献度', did.find((x) => x.i === i), '%'], ['見る目', e, ''], ['ズレ度', g, '']].map(([t, v, u]) => el('div', {}, txt('small', t), txt('b', v ? v.v + u : '–')))), el('div', { className: 'gold' }, txt('small', 'この旅の賞'), txt('b', won[i].title)), el('div', { className: 'gold' }, txt('small', '仕事の宝物'), txt('b', all[i].t))); })),
     txt('p', 'あなたの冒険は、まだまだ続く。', 'waitline'), isHost() ? btn('同じメンバーで、もう一度', again) : null, btn('旅を終える', () => confirmBox('旅を終えますか？ ここまでの答えは消えます。', '終える', leave), 'quiet')], () => 'happy', 'high');
 }
 
@@ -158,11 +167,11 @@ function treeCanvas(i) { const s = A.R.seats[i], key = A.R.code + A.R.gen + A.R.
 async function record() {
   panel(el('div', { className: 'spin' }), txt('p', '記録をつくっています…', 'lead'));
   try {
-    const R = A.R, s = R.seats[A.me], p = portrait(s), a = p.a, b = p.b, nums = [['見る目', eye(R.seats, A.me), 'eye'], ['わかられ度', known(R.seats, A.me), 'known'], ['ズレ度', gap(s), 'gap']], gold = treasures(R.seats)[A.me], won = awards(), own = s.log.filter((l) => l.main).slice(0, 5), W = 1080, H = 5400 + own.length * 74 + (s.cards.length ? 230 : 0), c = el('canvas', { width: W, height: H }), x = c.getContext('2d'), ink = '#4b3a30', font = (w, z) => { x.font = `${w} ${z}px ${FONT}`; };
+    const R = A.R, s = R.seats[A.me], p = portrait(s), a = p.a, b = p.b, done = work(R), nums = [['貢献度', done.find((z) => z.i === A.me), 'work'], ['見る目', eye(R.seats, A.me), 'eye'], ['わかられ度', known(R.seats, A.me), 'known'], ['ズレ度', gap(s), 'gap']], gold = treasures(R.seats)[A.me], won = awards(), own = s.log.filter((l) => l.main).slice(0, 5), W = 1080, H = 5400 + own.length * 74 + (s.cards.length ? 230 : 0), c = el('canvas', { width: W, height: H }), x = c.getContext('2d'), ink = '#4b3a30', font = (w, z) => { x.font = `${w} ${z}px ${FONT}`; };
     const box = (X, Y, w, h, f, line = '#dcc9a6') => { x.beginPath(); x.roundRect ? x.roundRect(X, Y, w, h, 34) : x.rect(X, Y, w, h); x.fillStyle = f; x.fill(); x.lineWidth = 4; x.strokeStyle = line; x.stroke(); }, head = (t, Y) => { font(700, 32); x.fillStyle = '#bb472e'; x.textAlign = 'center'; x.fillText(t, W / 2, Y); };
     x.fillStyle = '#fbf3e0'; x.fillRect(0, 0, W, H); let y = await poster(x, W, s, p); y += 20;
     box(50, y, 980, 196, '#e2ebf5', '#9db8d8'); { const im = await pic(itemUrl(b.type.item)); x.beginPath(); x.arc(160, y + 98, 70, 0, 7); x.fillStyle = '#fffaf0'; x.fill(); x.lineWidth = 7; x.strokeStyle = '#e3ae3c'; x.stroke(); if (im) x.drawImage(im, 108, y + 46, 104, 104); x.textAlign = 'left'; font(700, 27); x.fillStyle = '#3f6a96'; x.fillText(b.type === a.type ? '仲間の目にも、おなじ' : '仲間の目には、こう見えている', 262, y + 52); font(800, 44); x.fillStyle = ink; x.fillText(b.type.name, 262, y + 108, 740); font(700, 28); x.fillText(b.type.one, 262, y + 158, 740); } y += 236;
-    for (const [i, [t, v, k]] of nums.entries()) { const X = 50 + i * 332, r = ranking(R.seats, k).find((z) => z.i === A.me); box(X, y, 316, 168, '#fffaf0', '#e3ae3c'); x.textAlign = 'center'; font(700, 27); x.fillStyle = '#7d6756'; x.fillText(t, X + 158, y + 42); font(800, 68); x.fillStyle = '#bb472e'; x.fillText(v ? String(v.v) : '–', X + 158, y + 112); font(700, 25); x.fillStyle = '#7d6756'; if (r && k !== 'known' && R.seats.length > 2) x.fillText(`${R.seats.length}人中 ${r.at}位`, X + 158, y + 149); }
+    for (const [i, [t, v, k]] of nums.entries()) { const X = 50 + i * 249, r = (k === 'work' ? done : ranking(R.seats, k)).find((z) => z.i === A.me); box(X, y, 233, 168, '#fffaf0', '#e3ae3c'); x.textAlign = 'center'; font(700, 27); x.fillStyle = '#7d6756'; x.fillText(t, X + 116, y + 42); font(800, 68); x.fillStyle = '#bb472e'; x.fillText(v ? v.v + (k === 'work' ? '%' : '') : '–', X + 116, y + 112); font(700, 25); x.fillStyle = '#7d6756'; if (r && k !== 'known' && R.seats.length > 2) x.fillText(`${R.seats.length}人中 ${r.at}位`, X + 116, y + 149); }
     y += 196; { const w = won[A.me]; box(50, y, 980, 132, '#fff3cf', '#e3ae3c'); x.textAlign = 'center'; font(700, 26); x.fillStyle = '#7d6756'; x.fillText('この旅の賞', W / 2, y + 42); font(800, 46); x.fillStyle = '#bb472e'; x.fillText(w.title, W / 2, y + 99, 900); } y += 200; drawRadar(x, W / 2, y + 340, 262, s); y += 765; font(700, 26); x.textAlign = 'center'; x.fillStyle = '#bb472e'; x.fillText('実線 = 自分では', W / 2 - 190, y); x.fillStyle = '#3f6fb0'; x.fillText('点線 = 仲間から見ると（平均）', W / 2 + 190, y); y += 84;
     head(s.name + 'さん、あるある', y); y += 20; font(700, 30); for (const l of p.lines) { x.fillStyle = '#e3ae3c'; x.beginPath(); x.arc(92, y + 30, 9, 0, 7); x.fill(); x.fillStyle = ink; font(700, 31); x.textAlign = 'left'; x.fillText(l, 122, y + 41, 890); y += 54; } y += 34;
     for (const [t, l] of [p.but && ['意外と', p.but], ['取扱説明書', p.how]].filter(Boolean)) { box(60, y, 960, 140, '#fffaf0'); font(700, 25); x.fillStyle = '#bb472e'; x.textAlign = 'center'; x.fillText(t, W / 2, y + 40); font(700, 28); x.fillStyle = ink; words(x, l, W / 2, y + 79, 890, 38); y += 158; }

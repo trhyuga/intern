@@ -4,16 +4,17 @@ import { el, txt, img } from './ui.js';
 import { btn, face, nm, itemUrl, shardUrl, stage, bar, party, menuBtn, helper, talkBox, confirmBox } from './journey.js';
 import { byId } from './data/topics.js';
 import { ITEMS } from './data/items.js';
-import { feats } from './score.js';
-import { TALES, VOTES, TOOLS, FAULTS, LANDMARKS, PARTS, TRAITS, FORKS, MOVES, POWERS } from './data/quest.js';
+import { work, moveOf } from './score.js';
+import { sight, UNIT, kitLeft } from './steps.js';
+import { TALES, GOALS, VOTES, TOOLS, LANDMARKS, PARTS, TRAITS, FORKS, MOVES, KIND } from './data/quest.js';
 import { foundSum } from './rules.js';
 import * as art from './art.js';
 import * as snd from './sound.js';
 import { lookPage, mirrorPage, pairsPage, rankPage, treasureBox } from './ending.js';
 
-const NAME = { vote: '第一印象', fork: '本音の分かれ道', tower: '止まった時計', fix: 'まさかの修理', best: 'まさかの修理', unite: '最後の、ねじ', feat: 'ここまでの旅', look: 'たき火のまわりで', mirror: '冒険のふり返り', pairs: '冒険のふり返り', rank: '結果発表' };
+const NAME = { vote: '第一印象', fork: '本音の分かれ道', tower: '番人との戦い', unite: '最後の、ひと押し', feat: 'ここまでの旅', look: 'たき火のまわりで', mirror: '冒険のふり返り', pairs: '冒険のふり返り', rank: '結果発表' };
 const place = (s) => (s.t === 'tale' ? TALES[s.id].title : s.t === 'clue' ? (s.kind === 'map' ? '地図の断片' : 'こわれた装置') : s.again ? '旅の終わりに' : NAME[s.t]);
-export const stepKey = () => { const s = A.R.step, m = s.t === 'mirror' ? A.R.seats[s.who] : null; return (s.out ? 'o' : '') + (s.tries || '') + (m ? `${m.feel}${m.grow}` : '') + (s.used ? 'u' + s.used.length : '') + (pick.n === A.R.n ? 'p' : ''); };
+export const stepKey = () => { const s = A.R.step, m = s.t === 'mirror' ? A.R.seats[s.who] : null; return (s.out ? 'o' : '') + (s.tries || '') + (m ? `${m.feel}${m.grow}` : '') + (s.used ? 'u' + s.used.length : '') + (pick.n === A.R.n ? 'p' + (pick.v && pick.v.at ? pick.v.at : '') : ''); };
 export function stepStage() { const R = A.R, s = R.step; return el('div', { className: 'bar' }, el('div', { className: 'where' }, txt('b', s ? place(s) : '星空のたき火'), s && R.n >= 0 ? el('div', { className: 'long', style: { '--v': (R.n - R.total + 1) / R.plan.length } }, el('i')) : null), el('span', { className: 'found' }, img(shardUrl('h')), 'わかりあい ', txt('b', String(foundSum(R)))), menuBtn()); }
 export const keeper = (k, cls = '') => img(art.file('c_' + k), 'keeper k' + k + ' ' + cls, '塔の番人'), prop = (f, cls = '') => img(art.file(f), 'prop ' + cls);
 export const page = (scene, things, kids, mood = () => '', cls = '') => [stage(scene, [bar(), ...[things].flat().filter(Boolean), party(mood)], cls), el('main', { className: 'sheet' }, kids)];
@@ -30,29 +31,32 @@ function gear() { const all = A.R.seats.map((s) => itemsOf(s)[0]).filter(Boolean
 let pick = { n: null, v: 0 };
 export function stepPage() {
   const s = A.R.step; if (pick.n !== A.R.n) pick = { n: null, v: 0 };
-  return { tale, vote, clue, fork, tower, fix, best, unite, feat, look: lookPage, mirror: mirrorPage, pairs: pairsPage, rank: rankPage }[s.t](s);
+  return { tale, vote, clue, fork, tower, unite, feat, look: lookPage, mirror: mirrorPage, pairs: pairsPage, rank: rankPage }[s.t](s);
 }
+/* 遊ぶ前に必ず伝える、1つだけのルール */
+export const rule = () => el('section', { className: 'hush' }, txt('small', 'たった1つのルール'), txt('b', '自分が何を選ぶかは、話しちゃダメ！'), txt('b', '「これを選んで」と、人に頼むのもナシ！'), txt('p', '答えが出たら、たくさん話そう。謎の手がかりだけは、声に出して伝え合ってOK。'));
+export const goals = () => el('section', { className: 'goals' }, txt('h3', 'この旅の、3つの目的'), el('ol', {}, GOALS.map(([a, b]) => el('li', {}, el('div', {}, txt('b', a), txt('small', b))))));
+const mission = () => el('section', { className: 'goals fight' }, txt('h3', 'チームのミッション'), txt('p', '番人の「どうせムリ」ゲージを0にして、もう一度、仕事に向き合ってもらおう！', 'big'), txt('p', 'ここまでの旅で知ったことが、3つの力になる。', 'note'), el('ol', {}, [['仲間を知る力', '仲間の動きを当てると「連携」。これまで予想を当てた人ほど強い'], ['自分を知る力', '自分らしい動きほど強い。いつもの自分を思い出そう'], ['道具の力', '番人に響く種類の道具ほど強い。1つの道具は、1回だけ']].map(([a, b]) => el('li', {}, el('div', {}, txt('b', a), txt('small', b))))));
 function tale(s) {
   const R = A.R, t = TALES[s.id];
   return page(t.scene, [t.prop && prop(t.prop, t.prop[0]), t.face !== undefined && keeper(t.face)], [txt('h2', t.title), el('div', { className: 'tale' }, t.lines.map((l, i) => el('p', { style: { '--i': i }, className: l[0] === '「' ? 'say' : '' }, l))),
-    s.id === 'meet' ? gear() : null, s.id === 'work' ? treasureBox() : null, el('p', { className: 'reader' }, face(R.main), R.main === A.me ? 'あなたが読み手です。声に出して、読んでみてください' : `${nm(R.main)}さんの声で、聞いてみましょう`), onward(t.go)], s.id === 'work' ? () => 'happy' : undefined, s.id === 'work' ? 'work' : 'high');
+    s.id === 'start' ? [rule(), goals()] : null, s.id === 'meet' ? gear() : null, s.id === 'tower' ? mission() : null, s.id === 'work' ? treasureBox() : null, el('p', { className: 'reader' }, face(R.main), R.main === A.me ? 'あなたが読み手です。声に出して、読んでみてください' : `${nm(R.main)}さんの声で、聞いてみましょう`), onward(t.go)], s.id === 'work' ? () => 'happy' : undefined, s.id === 'work' ? 'work' : 'high');
 }
 
 /* ───────── 声で伝え合う謎 ───────── */
 const SPOT = ['上の左', '上のまん中', '上の右', 'まん中の左', 'どまん中', 'まん中の右', '下の左', '下のまん中', '下の右'];
 function clue(s) {
-  const R = A.R, map = s.kind === 'map', out = s.out, mineToo = R.seats.map((_, i) => i).filter((i) => i === A.me || !R.seats[i].up || R.seats[i].bot), all = s.tries > 0 || out, see = new Set(all || s.lit ? [0, 1, 2, 3, 4, 5, 6, 7, 8] : mineToo.flatMap((i) => s.see[i])), me = s.votes[A.me], votes = s.votes.filter((v) => v !== null), split = R.seats.every((x, i) => R.done[i] || !x.up) && new Set(votes).size > 1;
+  const R = A.R, map = s.kind === 'map', out = s.out, mineToo = R.seats.map((_, i) => i).filter((i) => i === A.me || s.open.includes(i)), all = s.tries > 0 || out, see = sight(s, A.me), me = s.votes[A.me], votes = s.votes.filter((v) => v !== null), split = R.seats.every((x, i) => R.done[i] || !x.up) && new Set(votes).size > 1;
   const cells = s.cells.map((c, k) => { const off = s.off.includes(k), who = s.votes.map((v, i) => (v === k ? i : -1)).filter((i) => i >= 0), right = out && k === s.ans;
     const label = map ? [txt('small', SPOT[k]), txt('b', see.has(k) ? LANDMARKS[c] : '？')] : [txt('b', '部品' + PARTS[k]), ...TRAITS.map((t, f) => (see.has(f) ? txt('small', t.v[c[f]]) : null))];
     return el(out || off ? 'div' : 'button', { ...(out || off ? {} : { type: 'button', onclick: () => { snd.unlock(); snd.play('tap'); doGive({ at: k, tries: s.tries }); } }), className: 'cell' + (off ? ' off' : '') + (me === k ? ' on' : '') + (right ? ' right' : '') + (map && !see.has(k) ? ' fog' : '') }, label, el('span', { className: 'faces' }, out ? null : who.map((i) => face(i)))); });
   const board = el('div', { className: 'board ' + s.kind }, cells), stagebits = map ? prop('i_map', 'i') : prop(out ? 'x_machine1' : 'x_machine0', 'x' + (out ? ' lit' : ''));
   const log = s.used.map((d) => el('p', { className: 'act' }, face(d.by), img(itemUrl(d.item), 'pic'), el('span', {}, txt('b', nm(d.by) + 'さん'), `は、${TOOLS[d.item].t}。`, txt('b', d.fx === 'see' ? '見えなかった所が、全員に見えた！' : `ちがう所が、${d.n}つ消えた！`, 'fx'))));
-  if (out) return page(map ? 'bridge' : 'ruins', stagebits, [el('div', { className: 'mood hit' }, txt('b', map ? '道が見えた！' : '装置が動きだした！'), txt('small', map ? `道は「${LANDMARKS[s.cells[s.ans]]}」へ続いていた` : `直すのは、部品${PARTS[s.ans]}だった`)), log, board,
-    out.skip ? null : el('div', { className: 'clues small' }, txt('h3', 'これを、つなぎ合わせた'), R.seats.map((_, i) => el('p', {}, face(i), s.clues[i]))), onward('先へ進む')], () => 'happy');
+  if (out) return page(map ? 'bridge' : 'ruins', stagebits, [el('div', { className: 'mood hit' }, txt('b', map ? '道が見えた！' : '装置が動きだした！'), txt('small', map ? `道は「${LANDMARKS[s.cells[s.ans]]}」へ続いていた` : `直すのは、部品${PARTS[s.ans]}だった`)), log, board, onward('先へ進む')], () => 'happy');
   const mytools = s.left > 0 ? itemsOf(R.seats[A.me]).filter((k) => !s.used.some((d) => d.by === A.me && d.item === k)).slice(0, 4) : [];
-  return page(map ? 'bridge' : 'ruins', stagebits, [txt('h2', map ? '宝への道は、どこを通る？' : 'どの部品を、直せばいい？'), txt('p', '手がかりは、一人ずつちがう。画面は見せずに、声で集めよう。', 'lead'),
+  return page(map ? 'bridge' : 'ruins', stagebits, [txt('h2', map ? '宝への道は、どこを通る？' : 'どの部品を、直せばいい？'), txt('p', R.seats.every((x, i) => i === A.me || s.open.includes(i)) ? '手がかりを全部つなぎ合わせて、答えを1つにしぼろう。' : 'あなたの手がかりは、あなたにしか見えない。声に出して、伝え合おう。', 'lead'),
     s.tries ? el('div', { className: 'hint' }, txt('b', 'そこではなかった。でも、手がかりが増えた！'), txt('small', s.tries === 1 ? (map ? '霧が晴れて、地図がぜんぶ見えるようになった' : '部品のようすが、ぜんぶ見えるようになった') : 'ちがう所が、さらに消えた')) : null,
-    el('div', { className: 'clues' }, mineToo.map((i) => el('p', { className: 'clue' }, txt('small', i === A.me ? 'あなただけの手がかり' : `${nm(i)}さんの手がかり`), txt('b', s.clues[i])))), log, board,
+    el('div', { className: 'clues' }, mineToo.map((i) => el('p', { className: 'clue' }, txt('small', i === A.me ? 'あなただけの手がかり' : R.seats[i].bot ? `${nm(i)}さんの手がかり` : `いまいない、${nm(i)}さんの手がかり`), txt('b', s.clues[i])))), log, board,
     mytools.length ? el('div', { className: 'tools' }, txt('b', '困ったら、拾った道具の出番！'), txt('small', 'チームで1回だけ。何が起きるかは、使ってみてのお楽しみ'), el('div', {}, mytools.map((k) => el('button', { type: 'button', onclick: () => confirmBox(`${item(k)}を、使ってみますか？`, '使ってみる', () => { snd.unlock(); doSay({ tool: k }); }) }, img(itemUrl(k)), txt('span', item(k)))))) : null,
     txt('p', split ? 'まだ分かれています。もう一度、手がかりを集めてみよう' : me === null && !all && !s.lit ? (map ? '？ の場所は、だれかの画面に見えています' : '見えていない特徴は、だれかの画面にあります') : '全員が同じ所を選ぶと、先へ進めます', 'note'), helper()]);
 }
@@ -74,12 +78,22 @@ function fork(s) {
   if (A.my) return page('fork', [], [head, ...myPick([[`${nm(to)}さんの予想`, f.o[A.my.v.guess].t], ['自分なら', f.o[A.my.v.self].t]])]);
   const two = pick.n === R.n; return page('fork', [], [head, two ? ask(A.me, '自分なら', '、どれ？') : ask(to, nm(to) + 'さん', 'なら、どれを選びそう？'), el('div', { className: 'opts ' + (two ? 'self' : 'guess') }, f.o.map((o, k) => choice(k, el('span', { className: 't' }, o.t), (v) => (two ? doGive({ guess: pick.v, self: v }) : first(v))))), two ? back() : null, helper()]);
 }
+/* 番人のゲージ。was から hp へ減らして見せる */
+const gauge = (hp, was = hp) => { const F = A.R.fight; return el('div', { className: 'gauge' + (hp < was ? ' hit' : ''), role: 'img', 'aria-label': `どうせムリ ゲージ、のこり${hp}、はじめは${F.max}`, style: { '--a': was / F.max, '--b': hp / F.max } }, el('p', {}, txt('b', '「どうせムリ」'), txt('span', `${hp} / ${F.max}`)), el('div', {}, el('i'))); };
+const kind = (ax) => (ax ? KIND[ax] : 'ふしぎ');
+const chip = (pic, text, v, good) => el('em', { className: good ? 'good' : '' }, pic, el('span', {}, text), txt('strong', String(v)));
 function tower(s) {
-  const R = A.R, m = MOVES[s.m], P = POWERS[s.set], to = s.to[A.me], say = el('div', { className: 'bubble' }, txt('b', m.say), txt('small', m.look));
-  if (s.out) { const same = new Set(s.out.self.filter((v) => v !== null)).size === 1;
-    return page('hall', keeper(Math.max(1, m.face), 'shake'), [el('div', { className: 'mood new' }, txt('b', same ? 'まさかの、全員おなじ作戦！' : '時計が、少しずつ動きだした！')), el('ul', { className: 'moves' }, R.seats.map((_, i) => { const v = s.out.self[i], j = s.to.indexOf(i), p = s.out.guess[j]; if (v === null) return null; return el('li', { style: { '--i': i } }, face(i), el('div', {}, txt('small', m.o[v].t), txt('b', m.o[v].out), p !== null && p !== undefined ? el('em', {}, img(itemUrl(P[p].item)), el('span', {}, `${nm(j)}さんが借りた力「${P[p].t}」`)) : null)); })), el('div', { className: 'bubble plain' }, txt('small', '塔の番人'), txt('b', m.react)), onward('次へ')], () => 'happy', 'high'); }
-  if (A.my) return page('hall', keeper(m.face), [say, ...myPick([['自分の動き', m.o[A.my.v.self].t], [`${nm(to)}さんに借りる力`, P[A.my.v.guess].t]])], undefined, 'high');
-  const two = pick.n === R.n; return page('hall', keeper(m.face), [two ? null : say, two ? [ask(to, nm(to) + 'さん', 'に、どんな力を借りたい？'), quote(to)] : ask(A.me, '自分なら', '、どう動く？'), el('div', { className: 'opts ' + (two ? 'self' : 'guess') }, (two ? P : m.o).map((o, k) => choice(k, [o.item ? img(itemUrl(o.item), 'pic') : null, el('span', { className: 't' }, o.t)], (v) => (two ? doGive({ self: pick.v, guess: v }) : first(v))))), two ? back() : null, helper()], undefined, 'high');
+  const R = A.R, F = R.fight, m = MOVES[s.m], to = s.to[A.me], act = F.acts[A.me], cheer = to === s.aim, floor = F.hp <= UNIT * F.crew, say = el('div', { className: 'bubble' }, txt('b', m.say), txt('small', m.look));
+  if (s.out) { const o = s.out, n = o.link.filter(Boolean).length, any = o.self.some((v) => v !== null);
+    return page('hall', keeper(Math.max(1, m.face), 'shake'), [gauge(F.hp, o.was), el('div', { className: 'mood ' + (n ? 'hit' : 'new') }, txt('b', o.broke ? '番人のほうが、先に折れた！' : !any ? '番人が、ひとりで考えこんでいる' : n && n === o.self.length ? '全員の連携が決まった！' : n ? `連携が、${n}つ決まった！` : 'みんなの動きが、届いた！'), txt('small', o.broke ? 'あきらめない姿に、心が動いた' : any ? `「どうせムリ」が、${o.was - F.hp}減った` : '')),
+      el('ul', { className: 'moves fight' }, R.seats.map((_, i) => { const v = o.self[i], h = o.hits[i], j = s.to.indexOf(i); if (v === null) return null; return el('li', { style: { '--i': i } }, face(i), el('div', {}, txt('small', m.o[v].t), txt('b', m.o[v].out), chip(null, h.fit >= 13 ? '自分らしい動き！' : h.fit <= 8 ? 'いつもとちがう動き' : '自分の動き', h.own, h.fit >= 13), h.item ? chip(img(itemUrl(h.item)), `${item(h.item)}（${kind(h.ax)}）${h.pow >= 15 ? 'が響いた！' : ''}`, h.tool, h.pow >= 15) : null, h.read ? chip(face(s.to[i]), `${nm(s.to[i])}さんの動きを読んだ！`, h.read, true) : null, h.led ? chip(face(j), `${nm(j)}さんが読んでいた！${i === s.aim ? ' 立ち直って2倍' : ''}`, h.led, true) : null), txt('strong', String(o.dmg[i]))); })),
+      n || !any ? null : txt('p', '仲間の動きを当てると、もっと減らせる。次は、仲間らしい動きを思い浮かべてみよう。', 'note'), el('div', { className: 'bubble plain' }, txt('small', '塔の番人'), txt('b', m.react)), onward(floor ? 'あと、少し！' : 'もう一度、いどむ')], () => 'happy', 'high'); }
+  const top = keeper(m.face), bar1 = gauge(F.hp);
+  if (A.my) return page('hall', top, [bar1, say, ...myPick([[`${nm(to)}さんの動き`, m.o[A.my.v.guess].t], ['自分の動き', m.o[A.my.v.self].t], ...(A.my.v.item ? [['使う道具', item(A.my.v.item)]] : [])])], undefined, 'high');
+  const v = pick.n === R.n ? pick.v : { at: 0 }, kit = kitLeft(F, A.me), moves = (cls, fn) => el('div', { className: 'opts ' + cls }, m.o.map((o, k) => choice(k, el('span', { className: 't' }, o.t), fn)));
+  if (!v.at) return page('hall', top, [bar1, say, ask(to, nm(to) + 'さん', cheer ? 'は、ため息で弱気に。どう動きそう？ 当てれば連携2倍！' : 'は、どう動きそう？'), quote(to), moves('guess', (k) => first({ at: 1, guess: k })), txt('p', act.of ? `あなたの連携の力 ${act.link}（これまでの予想 ${act.of}問中${act.hit}問）` : `あなたの連携の力 ${act.link}`, 'note'), helper()], undefined, 'high');
+  if (v.at === 1) return page('hall', top, [bar1, s.aim === A.me ? el('p', { className: 'sigh' }, face(A.me), el('span', {}, 'ため息をあびて、あなたは弱気に。', txt('b', `${nm(s.to.indexOf(s.aim))}さん`), 'が動きを当ててくれれば、立ち直れる！')) : null, ask(A.me, '自分なら', '、どう動く？'), txt('p', '自分らしい動きほど、番人に強く届く。', 'note'), moves('self', (k) => (kit.length ? first({ at: 2, guess: v.guess, self: k }) : doGive({ guess: v.guess, self: k }))), back(), helper()], undefined, 'high');
+  return page('hall', top, [bar1, el('div', { className: 'q' }, txt('small', 'どの道具を使う？'), txt('h2', ['いまの番人に響くのは、', ...[...m.weak].map((w) => `「${KIND[w]}」`)].join(''))), el('div', { className: 'tools kit' }, el('div', {}, kit.map((k) => el('button', { type: 'button', onclick: () => { snd.unlock(); snd.play('tap'); doGive({ guess: v.guess, self: v.self, item: k.item }); } }, img(itemUrl(k.item)), txt('span', item(k.item)), txt('small', kind(k.ax)))))), txt('p', '種類は、その道具を拾った時の、あなたの答えで決まっている。', 'note'), back(), helper()], undefined, 'high');
 }
 
 /* ───────── 人を指さす ───────── */
@@ -97,30 +111,15 @@ function vote(s) {
     el('div', { className: 'people' }, R.seats.map((_, i) => el('button', { type: 'button', style: { '--i': i }, onclick: () => { snd.unlock(); snd.play('tap'); const a = [...cur, i]; if (a.length === s.qs.length) doGive({ who: a }); else first(a); } }, face(i), txt('b', nm(i)), i === A.me ? txt('small', '自分') : null))), k ? back() : null, helper()]);
 }
 
-/* ───────── まさかの修理 ───────── */
-function fix(s) {
-  const R = A.R, fault = FAULTS[s.fault[A.me]];
-  if (s.out) { const f = R.fix[R.main] || R.fix.find(Boolean), two = R.seats.length === 2; return page('hall', keeper(2, 'shake'), [el('div', { className: 'mood new' }, txt('b', 'え、それで直したの！？')), txt('p', '1人ずつ、「どうやって直したのか」を、堂々と説明しよう。言い張った者勝ち！', 'lead mid'),
-    el('ul', { className: 'fixes' }, R.fix.map((x, i) => (x ? el('li', { style: { '--i': i } }, face(i), img(itemUrl(x.item), 'pic'), el('div', {}, txt('small', nm(i) + 'さん'), txt('b', `${FAULTS[x.fault]}を、${item(x.item)}で直した！`), el('details', {}, txt('summary', '言いわけの例を見る'), txt('p', `「${TOOLS[x.item].fix}」`)))) : null))),
-    f ? el('div', { className: 'bubble plain' }, txt('small', '塔の番人'), txt('b', `「ちょっと待って。その${item(f.item)}、何なんすか」`)) : null, onward(two ? '時計を、見てみる' : '全員の説明を、聞き終えた')], () => 'happy', 'high'); }
-  if (A.my) return page('hall', keeper(2), [txt('h2', '修理の準備、よし！'), ...myPick([[`${fault}を直す道具`, item(A.my.v.item)]])], undefined, 'high');
-  return page('hall', keeper(2), [el('div', { className: 'q' }, txt('small', 'あなたの担当'), txt('h2', fault)), txt('p', 'どの道具で直す？ 直し方は、あとでみんなに説明してもらいます。', 'lead'), el('div', { className: 'opts self' }, s.bag[A.me].map((k, j) => choice(j, [img(itemUrl(k), 'pic'), el('span', { className: 't' }, item(k))], () => doGive({ item: k })))), helper()], undefined, 'high');
-}
-const combo = (list) => { const a = [...new Set(list.map((i) => item(A.R.fix[i].item)))]; return list.length > 2 ? 'みんなの、合わせ技！' : a.length ? ['決め手は、', ...a.map((t, k) => txt('span', t + (k < a.length - 1 ? 'と' : '！'), 'nb'))] : '時計が、直っていく！'; };
-function best(s) {
-  const R = A.R, row = (i) => [img(itemUrl(R.fix[i].item), 'pic'), el('span', { className: 't' }, txt('small', `${nm(i)}さん　${FAULTS[R.fix[i].fault]}を、`), txt('b', `${item(R.fix[i].item)}で直した`))], who = R.fix.map((x, i) => (x ? i : -1)).filter((i) => i >= 0);
-  if (s.out) return page('hall', keeper(2, 'shake'), [el('div', { className: 'mood hit' }, el('b', {}, combo(R.best)), txt('small', '止まっていた時計が、あと少しで動く')), el('div', { className: 'heroes' }, R.best.slice(0, 6).map((i) => el('div', {}, img(itemUrl(R.fix[i].item)), txt('b', nm(i) + 'さん')))), el('div', { className: 'opts res' }, who.map((i, k) => el('div', { className: 'opt' + (R.best.includes(i) ? ' hit' : ''), style: { '--i': k } }, row(i), el('span', { className: 'who' }, el('span', { className: 'faces' }, s.out.who.map((v, j) => (v === i ? el('span', { className: 'f' }, face(j), nm(j)) : null))))))), el('div', { className: 'bubble plain' }, txt('small', '塔の番人'), txt('b', '「……いや、直っちゃったけどさ」')), onward('残りは、あと1か所')], () => 'happy', 'high');
-  if (A.my) return page('hall', keeper(2), [txt('h2', '投票、おわり！'), ...myPick([['いちばん好きな直し方', `${nm(A.my.v.who)}さんの、${item(R.fix[A.my.v.who].item)}`]])], undefined, 'high');
-  return page('hall', keeper(2), [txt('h2', 'いちばん好きな直し方は？'), txt('p', '選ばれた道具が、時計を動かす決め手になる。自分には入れられません。', 'lead'), el('div', { className: 'opts self' }, who.filter((i) => i !== A.me).map((i, k) => el('button', { type: 'button', className: 'opt', style: { '--i': k }, onclick: () => { snd.unlock(); snd.play('tap'); doGive({ who: i }); } }, row(i)))), helper()], undefined, 'high');
-}
+/* ───────── 最後のひと押しと、ふり返り ───────── */
 function unite(s) {
-  const R = A.R; if (s.out) return page('hall', [el('div', { className: 'light' }), keeper(4)], [el('div', { className: 'tale slow' }, ['カチリ。', '……。', 'コチ、コチ、コチ……。', '「……動いた」', '遠くで、町の鐘が鳴りはじめた。', '「あれ。直るの、待ってる人がいたんだ」', '名前を聞くと、番人は照れくさそうに笑った。', '「ハジメ。……俺も、一緒に行っていい？」'].map((l, i) => el('p', { style: { '--i': i }, className: l[0] === '「' ? 'say' : '' }, l))), onward('ハジメと、宝の部屋へ')], () => 'happy', 'high');
-  return page('hall', keeper(3), [el('div', { className: 'bubble' }, txt('b', '「……もう一回、やってみない？」'), txt('small', '番人が、おそるおそる工具を受けとった。')), R.best.length ? txt('p', `${R.best.slice(0, 2).map((i) => nm(i) + 'さんの' + item(R.fix[i].item)).join('と、')}のおかげで、ここまで来た。最後のねじは、番人の手で。`, 'lead') : null,
+  const R = A.R, F = R.fight; if (s.out) return page('hall', [el('div', { className: 'light' }), keeper(4)], [gauge(0, UNIT * F.crew), el('div', { className: 'tale slow' }, ['カチリ。', '……。', 'コチ、コチ、コチ……。', '「……動いた」', '遠くで、町の鐘が鳴りはじめた。', '「あれ。直るの、待ってる人がいたんだ」', '名前を聞くと、番人は照れくさそうに笑った。', '「ハジメ。……俺も、一緒に行っていい？」'].map((l, i) => el('p', { style: { '--i': i }, className: l[0] === '「' ? 'say' : '' }, l))), onward('ハジメと、宝の部屋へ')], () => 'happy', 'high');
+  return page('hall', keeper(3), [gauge(F.hp), el('div', { className: 'bubble' }, txt('b', '「……やっても、また止まるかもよ？」'), txt('small', '番人が、おそるおそる工具を受けとった。')), txt('p', 'ゲージは、あと少し。全員の声で、番人の背中を押そう！', 'lead'),
     A.my ? [el('div', { className: 'gather' }, 'mynth'.split('').map((k) => img(shardUrl(k)))), waiting()] : btn('もう一回、やってみよう！', () => { snd.play('confirm'); doGive({}); }, 'main'), helper()], undefined, 'high');
 }
 /* 宝箱の前でのふり返り。記録に残っていることだけを言う */
 function feat() {
-  const R = A.R, say = (f) => (f.k === 'best' ? `${FAULTS[f.fault]}を、${item(f.item)}で直して、決め手になった` : f.k === 'fix' ? `${FAULTS[f.fault]}を、${item(f.item)}で直した` : f.k === 'tool' ? `${f.kind === 'map' ? '地図の謎' : 'こわれた装置'}で、${item(f.item)}が役に立った` : '一緒に、旅をした'), fly = el('div', { className: 'burst' }, Array.from({ length: 15 }, (_, i) => { const e = img(shardUrl('mynth'[i % 5])); e.style.setProperty('--i', i); return e; }));
-  return page('vault', [prop('x_chest1', 'x lit'), fly], [txt('h2', 'みんなの道具が、光りだした'), el('ul', { className: 'fixes' }, feats(R).map((f, i) => el('li', { style: { '--i': i } }, face(i, '', true), img(f.item ? itemUrl(f.item) : shardUrl('t'), 'pic'), el('div', {}, txt('small', nm(i) + 'さん'), txt('b', say(f)))))), el('p', { className: 'joined' }, 'そして、みんなで時計を動かした。'),
-    el('div', { className: 'bubble plain' }, txt('small', 'ハジメ'), txt('b', '「あの時計を直すの、俺の仕事だったんだけどさ」'), txt('b', '「仕事がこんなに面白いって、忘れてたわ」')), onward('たき火を囲む')], () => 'happy', 'high');
+  const R = A.R, w = work(R), say = (x) => (x.best === 'read' ? `仲間の動きを${x.reads}回読んで、連携を決めた` : x.best === 'tool' && x.tools ? `番人に響く道具を、${x.tools}回見つけた` : x.best === 'led' ? `動きを${x.leds}回読んでもらい、連携が決まった` : x.best === 'own' && x.fits > 1 ? `自分らしい動きを、${x.fits}回つらぬいた` : moveOf(x) ? `「${moveOf(x).t.replace(/[「」]/g, '')}」が、番人に届いた` : '最後のひと押しで、番人の背中を押した'), tool = (i) => R.deeds.find((d) => d.by === i), fly = el('div', { className: 'burst' }, Array.from({ length: 15 }, (_, i) => { const e = img(shardUrl('mynth'[i % 5])); e.style.setProperty('--i', i); return e; }));
+  return page('vault', [prop('x_chest1', 'x lit'), fly], [txt('h2', '思い出したのは、仲間の活躍'), el('ul', { className: 'fixes' }, R.seats.map((_, i) => { const x = w.find((y) => y.i === i), d = tool(i); return el('li', { style: { '--i': i } }, face(i, '', true), el('div', {}, txt('small', nm(i) + 'さん'), txt('b', x ? say(x) : '一緒に、旅をした'), d ? txt('small', `謎では、${item(d.item)}が役に立った`) : null), img(d ? itemUrl(d.item) : shardUrl('t'), 'pic')); })), el('p', { className: 'joined' }, 'そして、みんなで番人の心を動かした。'),
+    el('div', { className: 'bubble plain' }, txt('small', 'ハジメ'), txt('b', '「一人でやるもんだと、思ってたんだよね」'), txt('b', '「仕事がこんなに面白いって、忘れてたわ」')), onward('たき火を囲む')], () => 'happy', 'high');
 }

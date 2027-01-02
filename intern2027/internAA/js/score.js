@@ -1,6 +1,7 @@
 /* 点数と順位。画面も通信も知らない。
    seat.rate = 自分の採点 / seat.rates = [{ by, v }] 仲間からの採点 / seat.asked = [{ by, hit }] 本人についての予想クイズ */
 import { byId } from './data/topics.js';
+import { MOVES } from './data/quest.js';
 const NEAR = [1, .7, .3, 0, 0], avg = (a) => (a.length ? a.reduce((p, v) => p + v, 0) / a.length : null);
 /* 分担して採点するので、仲間の採点には空き（null）がある。空きは数えない */
 export const closeness = (a, b) => avg(a.map((v, k) => (v === null ? null : NEAR[Math.abs(v - b[k])])).filter((v) => v !== null));
@@ -23,22 +24,32 @@ export function team(seats) {
   const all = seats.map((_, i) => eye(seats, i)).filter(Boolean), pairs = []; for (let i = 0; i < seats.length; i++) for (let j = i + 1; j < seats.length; j++) { const a = between2(seats, i, j), b = between2(seats, j, i); if (a && b) pairs.push({ i, j, v: Math.round((a.v + b.v) / 2) }); }
   return { v: all.length ? Math.round(avg(all.map((x) => x.v))) : null, best: pairs.sort((a, b) => b.v - a.v)[0] || null };
 }
-/* 賞。1人に1つ。「いちばん」と言うのは、記録でほんとうにいちばんの時だけ。name 道具の名前 / faults 故障の名前 */
-export function prizes(R, name, faults) {
+/* 貢献度：番人のゲージを減らした力の合計を100%として、1人ずつの分け前。同じだけ減らした人は、必ず同じ数字（四捨五入なので、合計が99や101になることはある）。
+   best は、その人がいちばん効いた所（own 自分らしい動き / tool 響く道具 / read 仲間を読んだ / led 読んでもらえた） */
+export const moveOf = (a) => { const m = a.moves[a.moves.length - 1]; return m ? MOVES[m[0]].o[m[1]] : null; };
+export function work(R) {
+  if (!R.fight) return []; const a = R.fight.acts.map((x, i) => ({ i, ...x, pt: x.own + x.tool + x.read + x.led + x.last })).filter((x) => x.pt), sum = a.reduce((p, x) => p + x.pt, 0);
+  for (const x of a) { x.v = Math.round(x.pt / sum * 100); const r = x.moves.length || 1, top = [['own', x.own / r / 16], ['tool', x.tool / r / 15], ['read', x.read / r / 10], ['led', x.led / r / 10]].sort((p, q) => q[1] - p[1])[0]; x.best = top[0]; }
+  a.sort((p, q) => q.pt - p.pt || p.i - q.i); return a.map((x) => ({ ...x, at: a.findIndex((y) => y.pt === x.pt) + 1 }));
+}
+/* 賞。1人に1つ。「いちばん」と言うのは、記録でほんとうにいちばんの時だけ。name 道具の名前 */
+export function prizes(R, name) {
   const S = R.seats, n = S.length, all = S.map((_, i) => i), got = all.map(() => null), log = (i) => S[i].log, give = (title, list) => { for (const [i, why] of list) if (!got[i]) got[i] = { title, why }; };
   const most = (f, min) => { const v = all.map(f), top = Math.max(...v.filter((x) => x !== null)); return top >= min ? all.filter((i) => v[i] === top) : []; }, only = (a) => (a.length < n ? a : []), sum = (a, f) => a.reduce((p, x) => p + f(x), 0);
-  const fixed = (i) => R.fix[i] && `${faults[R.fix[i].fault]}を、${name(R.fix[i].item)}で直した`, asked = (i) => S[i].asked, hits = (i) => asked(i).filter((a) => a.hit).length, mine = (i) => S.flatMap((s) => s.asked.filter((a) => a.by === i));
-  give('決め手の道具賞', only(R.best).filter((i) => R.fix[i]).map((i) => [i, `${name(R.fix[i].item)}の直し方が、いちばん人気だった`]));
+  const act = (i) => R.fight?.acts[i], asked = (i) => S[i].asked, hits = (i) => asked(i).filter((a) => a.hit).length, mine = (i) => S.flatMap((s) => s.asked.filter((a) => a.by === i));
   /* 第一印象と、旅の後で、票がいちばん動いた人 */
   const swing = all.map((i) => R.votes.map((v) => { const at = (a) => a.filter((x, j) => x === i && v.a[j] !== null && v.b[j] !== null).length; return { q: v.q, a: at(v.a), b: at(v.b), d: at(v.b) - at(v.a), full: v.b.some((x) => x !== null) }; }).filter((x) => x.full).sort((x, y) => Math.abs(y.d) - Math.abs(x.d))[0]), turned = n > 2 ? only(most((i) => (swing[i] ? Math.abs(swing[i].d) : null), 2)) : [];
   give('印象ひっくり返り賞', turned.slice(0, 2).map((i) => [i, { q: swing[i].q, a: swing[i].a, b: swing[i].b }]));
+  give('連携の達人賞', only(most((i) => act(i)?.reads ?? null, 2)).slice(0, 2).map((i) => [i, `番人との戦いで、仲間の動きを${act(i).reads}回も読み切った`]));
+  give('背中を押した賞', only(all.filter((i) => act(i)?.cheers)).slice(0, 2).map((i) => [i, 'ため息をあびた仲間を、連携で立ち直らせた']));
+  give('以心伝心賞', only(most((i) => act(i)?.leds ?? null, 2)).slice(0, 1).map((i) => [i, `動きを${act(i).leds}回読まれて、連携の中心になった`]));
+  give('自分をわかってる賞', only(most((i) => act(i)?.fits ?? null, 2)).slice(0, 1).map((i) => [i, `番人の前でも、自分らしい動きを${act(i).fits}回つらぬいた`]));
+  give('道具の目利き賞', only(most((i) => act(i)?.tools ?? null, 2)).slice(0, 1).map((i) => [i, `番人に響く道具を、${act(i).tools}回も見つけた`]));
   const miss = (i) => (asked(i).length > 1 ? 1 - hits(i) / asked(i).length : null); give('読めない人賞', only(most(miss, .6)).slice(0, 2).map((i) => [i, `予想${asked(i).length}回のうち、${asked(i).length - hits(i)}回、裏切った`]));
   const aim = (i) => (mine(i).length ? mine(i).filter((a) => a.hit).length / mine(i).length : null); give('名探偵賞', only(most(aim, .3)).slice(0, 2).map((i) => [i, `予想クイズ${mine(i).length}問中、${mine(i).filter((a) => a.hit).length}問を当てた`]));
   const pair = []; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) pair.push({ i, j, v: sum(log(i), (l) => (log(j).some((m) => m.id === l.id && m.o === l.o) ? 1 : 0)) }); pair.sort((a, b) => b.v - a.v); const twin = pair.find((p) => !got[p.i] && !got[p.j]); if (n > 2 && twin && twin.v > 1 && twin.v === pair[0].v) for (const [a, b] of [[twin.i, twin.j], [twin.j, twin.i]]) got[a] = { title: 'まさかの双子賞', why: `${S[b].name}さんと、${twin.v}回も同じ答えだった` };
   const open = (i) => (asked(i).length > 1 ? hits(i) / asked(i).length : null); give('顔に出てる賞', only(most(open, .5)).slice(0, 2).map((i) => [i, `予想${asked(i).length}回のうち、${hits(i)}回、当てられた`]));
   const alone = (i) => sum(log(i), (l) => (S.some((s, j) => j !== i && s.log.some((m) => m.id === l.id && m.o === l.o)) ? 0 : 1)); if (n > 2) give('わが道賞', only(most(alone, 2)).slice(0, 1).map((i) => [i, `だれともかぶらない答えが、${alone(i)}回`]));
   const used = (i) => R.deeds.find((d) => d.by === i); give('持っててよかった賞', all.filter(used).map((i) => [i, `謎の途中で、${name(used(i).item)}が役に立った`]));
-  give('まさかの修理賞', all.filter((i) => R.fix[i]).map((i) => [i, fixed(i)])); give('道具もち賞', all.map((i) => [i, `旅で、道具を${new Set(log(i).map((l) => byId[l.id].o[l.o].item)).size}個ひろった`])); return got;
+  give('番人を動かした賞', all.filter((i) => act(i) && moveOf(act(i))).map((i) => [i, `「${moveOf(act(i)).t.replace(/[「」]/g, '')}」が、番人に届いた`])); give('道具もち賞', all.map((i) => [i, `旅で、道具を${new Set(log(i).map((l) => byId[l.id].o[l.o].item)).size}個ひろった`])); return got;
 }
-/* ここまでの旅で、その人が実際にしたこと。1人1つ。道具・故障・力の名前は画面で付ける */
-export function feats(R) { return R.seats.map((_, i) => { const d = R.deeds.find((x) => x.by === i), f = R.fix[i]; return f && R.best.includes(i) ? { k: 'best', ...f } : d ? { k: 'tool', ...d } : f ? { k: 'fix', ...f } : { k: 'walk' }; }); }

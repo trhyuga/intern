@@ -5,7 +5,7 @@ import { AXES, TYPES } from './data/types.js';
 import { TREASURES } from './data/quest.js';
 import { TRAITS6, HIGH, EVEN } from './data/portrait.js';
 import { gap, peerAvg } from './score.js';
-export const WEIGHT = { first: 1, journey: 1.5, fork: 2, power: 2.5, look: 3 };
+export const WEIGHT = { first: 1, journey: 1.5, fork: 2, look: 3 };
 const SIDE = {}; AXES.forEach((a, i) => { SIDE[a.l.x] = [i, 1]; SIDE[a.r.x] = [i, -1]; });
 export const axisOf = (x) => SIDE[x];
 export const pole = (i, v) => (v >= 0 ? AXES[i].l : AXES[i].r);

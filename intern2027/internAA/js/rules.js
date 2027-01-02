@@ -3,14 +3,14 @@
 import { TOPICS, byId } from './data/topics.js';
 import { WEIGHT } from './types.js';
 import { enter, shuffle, makeIntro } from './steps.js';
-export { give, resolve, canNext, botMove, likely, sampleMinds, SAMPLES } from './steps.js';
+export { give, resolve, canNext, botMove, likely, sampleMinds, SAMPLES, openClues, sight, viewOf, remakeClue } from './steps.js';
 export const MAX = 6;
 export const TURNS = { short: { 2: 3, 3: 2, 4: 2, 5: 1, 6: 1 }, normal: { 2: 5, 3: 4, 4: 4, 5: 3, 6: 3 } };
 export const PACE = { short: (n) => (n === 4 ? 50 : 65), normal: () => 80 };      // 1回の番の目安（秒）。過ぎても止めない
 
 export const newRoom = (code) => ({ code, gen: 0, host: 0, mode: 'short', phase: 'lobby', seats: [], n: 0, total: 0, ch: 0, main: -1, cards: [], topic: '', done: [], rev: null, found: { same: 0, new: 0, walk: 0 }, used: [], order: [], plan: [], step: null, ...blankTrip() });
-/* 旅の記録。公開ずみのことだけを入れる。intro 出発前の場面 / votes 第一印象と、旅の後の印象 / deeds 謎で使った道具 / fix だれが、何で、どこを直したか / best 決め手になった人 */
-export const blankTrip = () => ({ intro: [], votes: [], deeds: [], fix: [], best: [] });
+/* 旅の記録。公開ずみのことだけを入れる。intro 出発前の場面 / votes 第一印象と、旅の後の印象 / deeds 謎で使った道具 / fight 番人との戦い（ゲージと、1人ずつの貢献） */
+export const blankTrip = () => ({ intro: [], votes: [], deeds: [], fight: null });
 /* look 旅人の姿 / log 前半の答え / ev 後半の自分の選択 / peer 仲間の見立て / cards もらった言葉 */
 export const newSeat = (id, name, role, bot = false, look = 0) => ({ id, name, role, bot, look, up: true, log: [], ev: [], peer: [], cards: [], rate: null, rates: [], asked: [], feel: null, grow: null });
 export const freeLook = (R) => [0, 1, 2, 3, 4, 5].find((k) => !R.seats.some((s) => s.look === k)) ?? 0;

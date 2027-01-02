@@ -7,7 +7,7 @@ import * as art from './art.js';
 import { PACE, TURNS, MAX, foundSum } from './rules.js';
 import { cleanCode } from './net.js';
 import * as snd from './sound.js';
-import { stepPage, stepKey, stepStage } from './quest.js';
+import { stepPage, stepKey, stepStage, goals, rule } from './quest.js';
 import { endPage } from './ending.js';
 import { qrcode } from '../lib/qrcode.mjs';
 
@@ -36,10 +36,10 @@ export function show() {
 /* 場面に合う曲と、出来事の音。入った直後や読み込み直しでは、過ぎた出来事の音を鳴らさない */
 function sounds(R, fresh, was) {
   if (!R || A.busy) return snd.scene(A.busy || R ? 'title' : 'title', false); const s = R.step, p = R.phase, id = R.code + R.gen + '.' + R.n + '.';
-  const tune = p === 'lobby' ? 'title' : p !== 'step' && p !== 'end' ? 'journey' : p === 'end' || ['look', 'mirror', 'pairs'].includes(s.t) ? 'campfire' : R.n < 0 || s.t === 'rank' || s.t === 'vote' ? 'title' : ['tower', 'fix', 'best', 'unite'].includes(s.t) || ['tower', 'past'].includes(s.id) ? 'keeper' : s.t === 'feat' || ['chest', 'work'].includes(s.id) ? 'treasure' : 'adventure';
+  const tune = p === 'lobby' ? 'title' : p !== 'step' && p !== 'end' ? 'journey' : p === 'end' || ['look', 'mirror', 'pairs'].includes(s.t) ? 'campfire' : R.n < 0 || s.t === 'rank' || s.t === 'vote' ? 'title' : ['tower', 'unite'].includes(s.t) || ['tower', 'past'].includes(s.id) ? 'keeper' : s.t === 'feat' || ['chest', 'work'].includes(s.id) ? 'treasure' : 'adventure';
   snd.scene(tune, p === 'reveal' || p === 'end' || (p === 'step' && (['clue', 'mirror', 'pairs', 'tale', 'rank', 'feat'].includes(s.t) || !!s.out))); if (!fresh || !was || was === 'busy' || was === 'title') return;
   if (p === 'reveal' && sus === R.n) snd.play('page', id + 'z'); else if (p === 'reveal') { snd.play(R.rev.mood === 'new' ? 'discovery' : 'common', id); snd.play('shard', id, 1.3); } else if (p === 'pick') snd.play('page', id); else if (p === 'answer' && !A.my && sel.guess === null) snd.play('page', id + 'a');
-  else if (p === 'step') { const k = s.t === 'tale' ? { start: 'transition', meet: 'transition', tower: 'transition', past: 'shard', chest: 'chest', work: 'treasure_sparkle' }[s.id] : s.t === 'feat' ? 'treasure_sparkle' : s.t === 'clue' ? (s.out ? 'puzzle' : '') : s.out ? (s.t === 'unite' ? '' : s.t === 'best' ? 'keeper_surprise' : ['fork', 'vote'].includes(s.t) ? 'common' : 'cooperate') : s.t === 'rank' ? 'discovery' : s.t === 'mirror' ? (R.seats[s.who].grow !== null ? 'growth' : R.seats[s.who].feel === null ? 'page' : '') : 'page'; if (k) snd.play(k, id + (s.out ? 'o' : '')); if (s.t === 'unite' && s.out) snd.clock(id + 'clock'); if (s.t === 'rank') snd.play('treasure_sparkle', id, s.k === 'team' ? .8 : R.seats.length * .7 + .3); if (s.t === 'clue' && s.used.length && !s.out) snd.play('discovery', id + 'u' + s.used.length); }
+  else if (p === 'step') { const k = s.t === 'tale' ? { start: 'transition', meet: 'transition', tower: 'transition', past: 'shard', chest: 'chest', work: 'treasure_sparkle' }[s.id] : s.t === 'feat' ? 'treasure_sparkle' : s.t === 'clue' ? (s.out ? 'puzzle' : '') : s.out ? (s.t === 'unite' ? '' : s.t === 'tower' && s.out.link.some(Boolean) ? 'keeper_surprise' : ['fork', 'vote'].includes(s.t) ? 'common' : 'cooperate') : s.t === 'rank' ? 'discovery' : s.t === 'mirror' ? (R.seats[s.who].grow !== null ? 'growth' : R.seats[s.who].feel === null ? 'page' : '') : 'page'; if (k) snd.play(k, id + (s.out ? 'o' : '')); if (s.t === 'unite' && s.out) snd.clock(id + 'clock'); if (s.t === 'rank') snd.play('treasure_sparkle', id, s.k === 'team' ? .8 : R.seats.length * .7 + .3); if (s.t === 'clue' && s.used.length && !s.out) snd.play('discovery', id + 'u' + s.used.length); }
 }
 
 /* ───────── 絵の部分 ───────── */
@@ -72,6 +72,7 @@ function title() {
   const go = (fn) => { setMe(name.value, who.role); keepAwake(); fn(); }, join = () => { const c = cleanCode(code.value); if (c.length !== 5) return toast('部屋コードは、英字5文字です'); go(() => joinRoom(c)); };
   return [stage('cover', [el('div', { className: 'logo' }, txt('small', 'ひとりひとり、違う道を歩いてきた。'), el('h1', {}, txt('span', '人生は'), txt('span', '冒険だ！')))], 'tall'),
     el('main', { className: 'sheet' },
+      txt('p', '仲間をよく知り、自分も知ってもらい、力を合わせて「どうせムリ」な番人の心を動かす、協力ゲーム。', 'aim'),
       room ? el('div', { className: 'back' }, txt('span', `さっきの部屋 ${room.code}`), btn('もどる', () => go(() => joinRoom(room.code, room.gen, room.token)), 'small')) : null,
       el('label', { className: 'field' }, txt('span', 'お名前'), name),
       el('div', { className: 'seg', role: 'group', 'aria-label': '参加する立場' }, Object.entries(ROLE).map(([k, t]) => el('button', { type: 'button', className: who.role === k ? 'on' : '', 'aria-pressed': String(who.role === k), onclick: () => { who.role = k; who.name = name.value; A.asked = code.value; show(); } }, t))),
@@ -92,10 +93,11 @@ function lobby() {
   return [stage('title', [party()], 'mid'), el('main', { className: 'sheet' },
     el('div', { className: 'invite' }, qr(), el('div', {}, txt('small', '部屋コード'), txt('strong', R.code), btn('招待を送る', share, 'small'))),
     el('ul', { className: 'seats' }, R.seats.map((s, i) => el('li', { className: s.up ? '' : 'away' }, face(i), txt('b', s.name), txt('small', ROLE[s.role] + (s.bot ? '・見本' : '')), i === R.host ? txt('em', '部屋主') : null)), n < MAX ? txt('li', `あと${MAX - n}人まで入れます`, 'empty') : null),
+    rule(), goals(),
     el('section', { className: 'looks' }, txt('h3', 'どの旅人で行く？'), el('div', {}, [0, 1, 2, 3, 4, 5].map((k) => { const o = R.seats.findIndex((s) => s.look === k), mine = o === A.me, free = o < 0 || R.seats[o].bot; return el('button', { type: 'button', className: mine ? 'on' : free ? '' : 'taken', disabled: !free && !mine, 'aria-pressed': String(mine), 'aria-label': `旅人${k + 1}${free || mine ? '' : '（' + nm(o) + 'さんが選んでいます）'}`, onclick: () => { snd.unlock(); snd.play('tap'); doLook(k); } }, img(art.faceArt(k, 2)), o >= 0 ? txt('small', mine ? 'あなた' : '使用中') : null); }))),
     isHost() ? [el('div', { className: 'seg big', role: 'group', 'aria-label': '長さ' }, [['short', 'ショート', '約20分'], ['normal', '通常', '30〜60分']].map(([k, t, s]) => el('button', { type: 'button', className: R.mode === k ? 'on' : '', 'aria-pressed': String(R.mode === k), onclick: () => setMode(k) }, t, txt('small', s)))),
-      n < 2 ? btn('見本の仲間を3人入れる', () => addSample(3), 'trio') : null, btn(n < 2 ? 'もう1人を待っています' : `${n}人で旅に出る`, () => (n < 2 ? toast('2人から遊べます') : startGame()), 'main' + (n < 2 ? ' off' : '')), txt('p', `主役の番は、1人${turns}回です。`, 'note'),
-      el('div', { className: 'sample' }, txt('span', '一人で試すとき'), n < MAX ? [n < 2 || R.seats.some((s) => s.bot) ? null : btn('見本の仲間を3人入れる', () => addSample(3), 'small'), btn('1人足す', () => addSample(1), 'small quiet')] : null, R.seats.some((s) => s.bot) ? btn('減らす', dropSample, 'small quiet') : null)]
+      btn(n < 2 ? 'もう1人を待っています' : `${n}人で旅に出る`, () => (n < 2 ? toast('2人から遊べます') : startGame()), 'main' + (n < 2 ? ' off' : '')), txt('p', `主役の番は、1人${turns}回です。`, 'note'),
+      el('div', { className: 'sample' }, txt('span', '一人で試すとき'), n < MAX ? btn('見本の仲間を1人足す', () => addSample(1), 'small quiet') : null, R.seats.some((s) => s.bot) ? btn('減らす', dropSample, 'small quiet') : null)]
       : el('p', { className: 'waitline' }, `${nm(R.host)}さんが出発の合図をするまで、お待ちください。`, el('br'), txt('small', R.mode === 'short' ? 'ショート（約20分）' : '通常（30〜60分）')),
     btn('部屋を出る', () => confirmBox('部屋を出ますか？', '出る', leave), 'quiet'))];
 }
