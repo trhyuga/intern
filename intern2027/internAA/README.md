@@ -68,7 +68,7 @@ js/net.js ui.js sound.js   通信・画面の部品・音
 art/ audio/         絵（WebP）と音（MP3）
 lib/                PeerJS・qrcode-generator（いずれも MIT）
 test/               自動テスト
-tools/art.py        絵の素材から art/ を作る道具
+tools/art.py        絵の素材から art/ を作る道具　　tools/pose.py  記録画像のポーズを作る（numpy・opencv・scipy が要る）
 ```
 
 お題を足すには `js/data/topics.js` に1つ書き、`node test/rules.test.mjs` と `node test/quest.test.mjs` を実行します。点数や人物像の文章を変えたら `node test/score.test.mjs` も実行します。

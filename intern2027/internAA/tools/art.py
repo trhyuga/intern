@@ -129,6 +129,13 @@ def tools(src, out):
     read = lambda n: Image.open(os.path.join(src, n + '.png')); return read, lambda im, name, q=84: im.save(os.path.join(out, name + '.webp'), 'WEBP', quality=q, method=4)
 
 
+def hero(src, out, k, full=None):
+    """記録画像のポーズ。道具をかかげる手の位置は、どの旅人も同じ所にそろえる（js/ending.js の HAND）"""
+    import pose
+    read, save = tools(src, out); full = full or line_up(clear(read(TRAVELERS[k]['src']).convert('RGBA')), TRAVELERS[k])[0]; im = np.asarray(full.crop(BOX)); body, tip = pose.pose(im, k); s = im.shape[0] / 900
+    page = Image.new('RGBA', (round(620 * s), round(780 * s))); page.paste(Image.fromarray(body), (round((520 - tip[0]) * s), round((70 - tip[1]) * s))); save(page.resize((930, 1170), Image.LANCZOS), f't{k}_hero', 84)
+
+
 def traveler(src, out, k):
         cv2.setNumThreads(1); read, save = tools(src, out); t0 = TRAVELERS[k]
         full, t = line_up(clear(read(t0['src']).convert('RGBA')), t0); a = np.asarray(full).astype(float); rgb, alpha = a[..., :3], a[..., 3]; white = read(t['white']).convert('RGBA') if t.get('white') else whiten(rgb, alpha, t)
@@ -137,7 +144,7 @@ def traveler(src, out, k):
         for n, im in enumerate(steps): save(fit(im), f't{k}_{n}', 82)
         ex, ey = (t['eyes'][0][0] + t['eyes'][1][0]) / 2, t['eyes'][0][1]; head = [round(v) for v in (ex - 112, ey - 126, ex + 112, ey + 98)]
         for n in range(3): save(steps[n].crop(head).resize((144, 144), Image.LANCZOS), f't{k}_f{n}')
-        sheet = np.asarray(read('travelers_smiles').convert('RGB')); face = smile(rgb, alpha, t, sheet, k); save(fit(face), f't{k}_smile', 90)
+        sheet = np.asarray(read('travelers_smiles').convert('RGB')); face = smile(rgb, alpha, t, sheet, k); save(fit(face), f't{k}_smile', 90); hero(src, out, k, full)
         save(head_icon(sheet, SMILES[k]) if k else Image.alpha_composite(full, face).crop(head).resize((144, 144), Image.LANCZOS), f't{k}_f3')
 
 
